@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5 — November 20, 2026
+
+- Updated 22 level 60 DPS talent builds from MythicSim's November 20 WoW Forever snapshot.
+- Talent Builds now recommends single-target DPS builds under **Raids** and five-target DPS builds under **Dungeons** for the selected class.
+- Ranked builds show their simulated DPS, board position, and a copyable MythicSim source link. Both comparisons use fixed reference gear with empty trinket slots. The five-target fight runs for 60 seconds.
+- Frostfire and Shockadin display their simulated results as experimental hybrids.
+- Verified the imported talent allocations and planning orders against the bundled trees. Automated class coverage and Talent Builds UI tests passed.
+
+Type `/reload` after updating if WoW is already open.
+
 ## 0.1.4 — November 14, 2026
 
 - Stopped reassigning Blizzard's shared command and Escape-frame tables during
