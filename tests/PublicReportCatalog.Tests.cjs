@@ -42,6 +42,15 @@ async function main(){
  assert(catalog.examples.every(e=>e.scenario.items[0].itemID===900&&e.rotations.length===2));
  assert(catalog.examples.every(e=>e.kill&&e.complete&&e.spellCountsComplete&&e.rankingScope==='dungeon'));
  assert(catalog.examples.every(e=>['ruins-of-lordaeron','shadowfang-keep'].includes(e.dungeonKey)));
+ const aliased=await collectPublicReports({reports:['PublicReport0001'],client:{...client,report:async code=>{
+  const r=report(code);
+  const [living,terrace]=r.fights;
+  living.name='Stratholme';living.gameZone.name=living.name;
+  living.dungeonPulls[1].encounterID=478;living.dungeonPulls[1].name='Balnazzar';
+  terrace.name="The Shaper's Terrace";terrace.gameZone.name=terrace.name;
+  return r;
+ }}});
+ assert.deepEqual([...new Set(aliased.examples.map(e=>e.instance))],['Stratholme: Living',"Shaper's Terrace"]);
  let unsupportedEvents=0;
  const raids=await collectPublicReports({reports:['PublicReport0001'],client:{...client,
   report:async code=>{const r=report(code);return {...r,fights:r.fights.map(f=>({...f,name:'Fixture raid boss',gameZone:{id:999,name:'Molten Core'}}))};},
@@ -69,6 +78,10 @@ assert(c.scan.incomplete)`);
  run('unpack=unpack or table.unpack');
  for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/SupportedDungeons.lua','addons/ForeverCoaching/Data/PublicReportCatalog.lua','addons/ForeverCoaching/Core/WarcraftLogs.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/WarcraftLogs.lua','addons/ForeverCoaching/UI/EncounterLearning.lua'])run(fs.readFileSync(file,'utf8'));
  run(`assert(#ForeverCoaching.WarcraftLogs:PublicExamples()>0,'Bundled real public excerpt must validate')`);
+ for(const dungeonKey of ['stratholme-living','shapers-terrace']){
+  const example=aliased.examples.find(e=>e.dungeonKey===dungeonKey);
+  run(`assert(ForeverCoaching.WarcraftLogs:PreparePublicExample(${toLua(example)}))`);
+ }
  const offRole={...catalog.runs.find(e=>e.class==='SHAMAN'&&e.spec==='Restoration'&&e.dungeonKey==='ruins-of-lordaeron'),actorID:77777,role:'dps',metric:'dps',performance:99999,totalDamage:5999940};
  run('TestCatalog='+toLua({...catalog,runs:[...catalog.runs,offRole]})+';ExpectedDungeons='+toLua(dungeons));
  const winner=structuredClone(catalog.examples.find(e=>e.class==='SHAMAN'&&e.spec==='Enhancement'&&e.dungeonKey==='ruins-of-lordaeron'));

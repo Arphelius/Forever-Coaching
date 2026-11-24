@@ -59,7 +59,7 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
     if(!rotations.length){found.scan.incomplete=true;notes.push(`${code}, fight ${fight.id}: no usable encounter sequences for a scored candidate; trying the next run.`);continue;}
     const url=`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`;
     examples.push({code,fightID:fight.id,actorID:actor.id,player:actor.name,class:actor.subType.toUpperCase(),spec,
-     dungeonKey:dungeon.key,instanceId:fight.gameZone.id,instance:fight.gameZone.name,encounterId:fight.encounterID,encounter:fight.name,difficulty:fight.difficulty,gameVersion:report.masterData.gameVersion,rankingScope:'dungeon',
+     dungeonKey:dungeon.key,instanceId:fight.gameZone.id,instance:dungeon.name,encounterId:fight.encounterID,encounter:fight.name,difficulty:fight.difficulty,gameVersion:report.masterData.gameVersion,rankingScope:'dungeon',
      started:report.startTime+fight.startTime,duration:p.duration,role:output.role,metric:output.metric,performance,totalDamage:candidate.totalDamage,totalHealing:candidate.totalHealing,recordedDeaths:p.deaths.length,complete:true,kill:true,
      scenario:recordedScenario(p,url),rotations,spells:[...p.counts.values()].filter(r=>r.id>0).sort((a,b)=>b.count-a.count||a.id-b.id).slice(0,20).map(r=>({spellID:r.id,name:r.name,count:r.count})),spellCountsComplete:true});
     break;
@@ -77,7 +77,7 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
   if(!winnerKeys.has(key)&&stream?.complete){
    const p=profile(report,fight,actor,stream),rotations=encounterDamageSummaries(p);
    if(rotations.length){const scenario=recordedScenario(p,`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`);scenario.casts=[];scenario.items=[];scenario.buffs=[];
-    extraExamples.push({...common,player:actor.name,instanceId:fight.gameZone.id,instance:fight.gameZone.name,encounterId:fight.encounterID,encounter:fight.name,recordedDeaths:p.deaths.length,scenario,rotations,spells:[],spellCountsComplete:false});}
+    extraExamples.push({...common,player:actor.name,instanceId:fight.gameZone.id,encounterId:fight.encounterID,encounter:fight.name,recordedDeaths:p.deaths.length,scenario,rotations,spells:[],spellCountsComplete:false});}
   }
  }
  found.scan.rankedCandidates=coverage.reduce((n,r)=>n+(r.rankedCandidates||0),0);
