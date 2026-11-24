@@ -56,7 +56,9 @@ async function refresh({client,stateFile,destinations,seeds=[],hours=4,now=Date.
   const options={client,reports:state.codes,discover:false,maxReports:5000,strictFetch:true,onProgress};
   if(progressive){
    options.scannedReports=await scanReports(client,state.codes,options);
-   if(options.scannedReports.reports.length!==state.codes.length)throw Error('Report metadata scan did not finish; existing catalog preserved.');
+   const {scan,notes}=options.scannedReports;
+   if(scan.reports+scan.permissionDenied.length!==state.codes.length)throw Error('Report metadata scan did not finish. '+notes.slice(0,3).join(' '));
+   if(scan.permissionDenied.length)onProgress(`Warcraft Logs denied access to ${scan.permissionDenied.length} reports; scoring ${scan.reports} accessible reports.`);
    const completed=new Set(state.window.completedDungeons||[]);
    for(const dungeon of dungeons){
     if(completed.has(dungeon.key))continue;
@@ -70,7 +72,8 @@ async function refresh({client,stateFile,destinations,seeds=[],hours=4,now=Date.
    }
   }
   const catalog=await collect(options);
-  if(!catalog.examples.length||catalog.coverage.some(r=>r.unavailable)||catalog.scan.reportsAttempted!==state.codes.length||catalog.scan.reports!==state.codes.length)
+  const inaccessible=progressive?options.scannedReports.scan.permissionDenied.length:0;
+  if(!catalog.examples.length||catalog.coverage.some(r=>r.unavailable)||catalog.scan.reportsAttempted!==state.codes.length||catalog.scan.reports+inaccessible!==state.codes.length)
    throw Error('Collection did not finish successfully; existing catalog preserved.');
   // Validate every delivery destination before touching any catalog.
   for(const file of destinations){fs.mkdirSync(path.dirname(file),{recursive:true});if(fs.existsSync(file)&&fs.lstatSync(file).isSymbolicLink())throw Error('Catalog cannot be a symbolic link.');}

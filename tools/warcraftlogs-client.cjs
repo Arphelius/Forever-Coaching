@@ -47,7 +47,9 @@ function createClient({clientId=process.env.WCL_CLIENT_ID,clientSecret=process.e
   const result=await jsonRequest(API_HOST+'/api/v2/'+api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables})},fetcher);
   if(result.errors?.length||!result.data){
    const messages=(result.errors||[]).slice(0,3).map(e=>String(e.message||'Query unavailable').replace(/[\x00-\x1f]/g,' ').slice(0,300));
-   throw Error('Warcraft Logs API rejected this query. '+messages.join(' '));
+   const error=Error('Warcraft Logs API rejected this query. '+messages.join(' '));
+   if(result.errors?.length===1&&messages[0]==='You do not have permission to view this report.')error.code='WCL_REPORT_PERMISSION';
+   throw error;
   }
   cache?.set(cacheKey,result.data);
   return result.data;

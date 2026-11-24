@@ -38,13 +38,18 @@ async function main(){
   const scored=[];
   const partial={examples:[{dungeonKey:first,actorID:123}],runs:[],additionalExamples:[]};
   const progressiveOptions={...opts,progressive:true,stateFile:progressiveFile,client:{
-   instanceReports:async()=>({codes:[a],hasMore:false}),report:async code=>({code,fights:[]})
+   instanceReports:async()=>({codes:[a],hasMore:false}),report:async code=>{
+    if(code===a)throw Object.assign(Error('Permission denied'),{code:'WCL_REPORT_PERMISSION'});
+    return {code,fights:[]};
+   }
   },collect:async options=>{
    scored.push(options.dungeonKey);
+   assert.deepEqual(options.scannedReports.scan.permissionDenied,[a]);
+   assert(options.scannedReports.scan.incomplete);
    if(options.dungeonKey===first)return partial;
    if(interrupted)throw Object.assign(Error('Budget'),{code:'WCL_REQUEST_BUDGET'});
    if(options.dungeonKey)return {examples:[]};
-   return {examples:[{}],coverage:[],scan:{reports:options.reports.length,reportsAttempted:options.reports.length}};
+   return {examples:[{}],coverage:[],scan:options.scannedReports.scan};
   }};
   await assert.rejects(refresh(progressiveOptions),e=>e.code==='WCL_REQUEST_BUDGET');
   assert.deepEqual(JSON.parse(fs.readFileSync(progressiveFile)).window.completedDungeons,[first]);
@@ -61,6 +66,9 @@ async function main(){
   assert.equal((await refresh(progressiveOptions)).status,'saved');
   assert.equal(scored.filter(key=>key===first).length,1);
   destinations.forEach(file=>assert.equal(fs.readFileSync(file,'utf8'),'UPDATED'));
+  await assert.rejects(refresh({...progressiveOptions,stateFile:path.join(root,'transient.json'),client:{
+   ...progressiveOptions.client,report:async()=>{throw Error('Temporary API failure');}
+  }}),/Temporary API failure/);
   assert(!fs.readFileSync(stateFile,'utf8').includes('clientSecret'));
   console.log('PASS: live All Dungeons pagination, deduplication, frozen-window resume, fresh discovery per cycle, scheduled intervals, budget/rate backoff and preserving catalogs on failed/incomplete collection. Simulated API only.');
  }finally{fs.rmSync(root,{recursive:true,force:true});}
