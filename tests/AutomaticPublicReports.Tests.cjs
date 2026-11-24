@@ -1,5 +1,5 @@
 const assert=require('assert/strict'),fs=require('fs'),os=require('os'),path=require('path');
-const {refresh}=require('../tools/automatic-public-reports.cjs');
+const {refresh,writeDungeonUpdate}=require('../tools/automatic-public-reports.cjs');
 async function main(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'fc-automatic-'));
  try{
@@ -31,6 +31,36 @@ async function main(){
   const rateFile=path.join(root,'rate.json');
   await assert.rejects(refresh({...opts,stateFile:rateFile,client:{instanceReports:async()=>{throw Object.assign(Error('Rate limited'),{code:'WCL_RATE_LIMIT'});}}}));
   assert.equal(JSON.parse(fs.readFileSync(rateFile)).nextCheckAt,now+3600000);
+  const progressiveFile=path.join(root,'progressive.json'),first='hall-of-thanes';
+  const baseline='ForeverCoaching.PublicReportCatalog={examples={{dungeonKey="deadmines"}}}\n';
+  destinations.forEach(file=>fs.writeFileSync(file,baseline));
+  let interrupted=true;
+  const scored=[];
+  const partial={examples:[{dungeonKey:first,actorID:123}],runs:[],additionalExamples:[]};
+  const progressiveOptions={...opts,progressive:true,stateFile:progressiveFile,client:{
+   instanceReports:async()=>({codes:[a],hasMore:false}),report:async code=>({code,fights:[]})
+  },collect:async options=>{
+   scored.push(options.dungeonKey);
+   if(options.dungeonKey===first)return partial;
+   if(interrupted)throw Object.assign(Error('Budget'),{code:'WCL_REQUEST_BUDGET'});
+   if(options.dungeonKey)return {examples:[]};
+   return {examples:[{}],coverage:[],scan:{reports:options.reports.length,reportsAttempted:options.reports.length}};
+  }};
+  await assert.rejects(refresh(progressiveOptions),e=>e.code==='WCL_REQUEST_BUDGET');
+  assert.deepEqual(JSON.parse(fs.readFileSync(progressiveFile)).window.completedDungeons,[first]);
+  for(const file of destinations){
+   const updated=fs.readFileSync(file,'utf8');
+   assert(updated.startsWith(baseline));
+   assert(updated.includes('["actorID"]=123'));
+   writeDungeonUpdate({...partial,examples:[{dungeonKey:first,actorID:456}]},first,file);
+   const replaced=fs.readFileSync(file,'utf8');
+   assert(replaced.startsWith(baseline));
+   assert(replaced.includes('["actorID"]=456')&&!replaced.includes('["actorID"]=123'));
+  }
+  now+=15*60000;interrupted=false;
+  assert.equal((await refresh(progressiveOptions)).status,'saved');
+  assert.equal(scored.filter(key=>key===first).length,1);
+  destinations.forEach(file=>assert.equal(fs.readFileSync(file,'utf8'),'UPDATED'));
   assert(!fs.readFileSync(stateFile,'utf8').includes('clientSecret'));
   console.log('PASS: live All Dungeons pagination, deduplication, frozen-window resume, fresh discovery per cycle, scheduled intervals, budget/rate backoff and preserving catalogs on failed/incomplete collection. Simulated API only.');
  }finally{fs.rmSync(root,{recursive:true,force:true});}

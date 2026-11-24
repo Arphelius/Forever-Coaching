@@ -12,17 +12,18 @@ function spellsFromActions(actions){
  const counts=new Map();for(const e of actions){if(!e.spellID)continue;const row=counts.get(e.spellID)||{spellID:e.spellID,name:e.name,count:0};row.count++;counts.set(e.spellID,row);}
  return [...counts.values()].sort((a,b)=>b.count-a.count||a.spellID-b.spellID).slice(0,20);
 }
-async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient(),discover=true,maxReports=500,maxPages=100,strictFetch=false,onProgress=()=>{}}={}){
+async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient(),discover=true,maxReports=500,maxPages=100,strictFetch=false,onProgress=()=>{},dungeonKey,scannedReports}={}){
  const codes=[...new Set(reports.map(reportCode))];if(!codes.length||codes.length>5000)throw Error('Supply one to five thousand public report codes.');
- const found=await scanReports(client,codes,{discover,maxReports,maxPages,zoneIDs:[3000],onProgress});
+ const found=scannedReports?{...scannedReports,scan:{...scannedReports.scan}}:await scanReports(client,codes,{discover,maxReports,maxPages,zoneIDs:[3000],onProgress});
  const examples=[],notes=[...found.notes],coverage=[],candidates=new Map(),streams=new Map();
  for(const report of found.reports){
   const code=report.code;
-  onProgress(`Scoring dungeon runs in ${code}`);
+  if(!dungeonKey)onProgress(`Scoring dungeon runs in ${code}`);
   try{
    let recorded=0;
    for(const fight of report.fights.filter(f=>f.encounterID>=0&&!f.inProgress&&f.endTime>f.startTime&&f.kill&&isDungeonRun(f))){
     const dungeon=resolveDungeon(fight.gameZone?.name,fight.name,fight.dungeonPulls);
+    if(dungeonKey&&dungeon?.key!==dungeonKey)continue;
     if(!dungeon){notes.push(`${code}, fight ${fight.id}: unsupported or ambiguous dungeon/wing; skipped. Raids are outside the current scope.`);continue;}
     const outputs=new Map(),damageTotals=new Map(),healingTotals=new Map();
     for(const metric of ['dps','hps']){try{for(const row of await client.observedPlayers(code,fight,metric)){
@@ -103,10 +104,13 @@ function writePublicCatalog(catalog,destination){
  if(!catalog.examples.length)throw Error(['No public examples collected; existing catalog was preserved.',
   catalog.scan?`Examined ${catalog.scan.reports} reports; scored ${catalog.scan.rankedCandidates||0} candidates.`:'',
   ...(catalog.notes||[])].filter(Boolean).join('\n'));
+ writeCatalogText(destination,'-- Public Warcraft Logs examples. No credentials or personal comparisons.\nForeverCoaching=ForeverCoaching or {}\nForeverCoaching.PublicReportCatalog='+toLua(catalog)+'\n');
+}
+function writeCatalogText(destination,text){
  fs.mkdirSync(path.dirname(destination),{recursive:true});
  if(fs.existsSync(destination)&&fs.lstatSync(destination).isSymbolicLink())throw Error('The public catalog must not be redirected.');
  const tmp=destination+'.'+require('crypto').randomBytes(8).toString('hex')+'.tmp';
- try{fs.writeFileSync(tmp,'-- Public Warcraft Logs examples. No credentials or personal comparisons.\nForeverCoaching=ForeverCoaching or {}\nForeverCoaching.PublicReportCatalog='+toLua(catalog)+'\n',{flag:'wx'});fs.renameSync(tmp,destination);}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}
+ try{fs.writeFileSync(tmp,text,{flag:'wx'});fs.renameSync(tmp,destination);}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}
 }
 if(require.main===module){
  const args=process.argv.slice(2);let reports=KNOWN_REPORTS,gameRoot,reportPages,requestBudget=100;const limits={};
@@ -126,4 +130,4 @@ if(require.main===module){
   }).catch(e=>{console.error(e.message);console.log(`${client.requestStats.network} new API requests; ${client.requestStats.cached} cached responses reused.`);if(e.code==='WCL_RATE_LIMIT')console.log('Completed responses are cached. Wait for the API limit to reset, then run the same command again.');process.exitCode=e.code==='WCL_REQUEST_BUDGET'?75:1;});
  }catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog};
+module.exports={KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog,writeCatalogText};

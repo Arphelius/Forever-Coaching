@@ -21,7 +21,7 @@ async function main(){
   if(alive){console.log('Another catalog update is running.');return;}fs.unlinkSync(lock);
  }
  const fd=fs.openSync(lock,'wx');fs.writeFileSync(fd,String(process.pid));
- try{await refresh({client,seeds,stateFile:path.join(root,'.local/optimization/automatic-state.json'),hours:Number(options['--hours']||4),destinations:[path.join(root,'addons/ForeverCoaching/Data/PublicReportCatalog.lua'),path.join(addon,'Data/PublicReportCatalog.lua')],onProgress:console.log});}
+ try{await refresh({client,seeds,stateFile:path.join(root,'.local/optimization/automatic-state.json'),hours:Number(options['--hours']||4),destinations:[path.join(root,'addons/ForeverCoaching/Data/PublicReportCatalog.lua'),path.join(addon,'Data/PublicReportCatalog.lua')],onProgress:console.log,progressive:true});}
  finally{fs.closeSync(fd);fs.unlinkSync(lock);}
 }
 main().catch(e=>{console.error(e.message);process.exitCode=e.code==='WCL_REQUEST_BUDGET'?75:1;});

@@ -1,14 +1,32 @@
 // Scheduled, resumable public discovery. No secrets enter the state or catalog.
 const fs=require('fs'),path=require('path');
 const {reportCode}=require('./warcraftlogs-client.cjs');
-const {KNOWN_REPORTS,collectPublicReports,writePublicCatalog}=require('./Build-PublicReportCatalog.cjs');
+const {KNOWN_REPORTS,collectPublicReports,writePublicCatalog,writeCatalogText}=require('./Build-PublicReportCatalog.cjs');
+const {dungeons}=require('./forever-dungeons.cjs');
+const {scanReports}=require('./public-report-scan.cjs');
+const {toLua}=require('./lua-data.cjs');
+// Keep the existing Lua catalog loadable while replacing one dungeon at a time.
+// The final catalog replaces the base and all interim updates in one write.
+function writeDungeonUpdate(catalog,dungeonKey,destination){
+ if(!fs.existsSync(destination))return;
+ if(fs.lstatSync(destination).isSymbolicLink())throw Error('Catalog cannot be a symbolic link.');
+ const original=fs.readFileSync(destination,'utf8');
+ if(!original.includes('ForeverCoaching.PublicReportCatalog='))throw Error('Existing catalog format is unsupported.');
+ const start='\n-- Dungeon update '+dungeonKey+'\n',end='\n-- End dungeon update '+dungeonKey+'\n';
+ const offset=original.indexOf(start),endOffset=offset<0?-1:original.indexOf(end,offset+start.length);
+ if(offset>=0&&endOffset<0)throw Error('Existing dungeon update is incomplete.');
+ const key=toLua(dungeonKey);
+ const update=start+'do\nlocal catalog=ForeverCoaching.PublicReportCatalog\nlocal update='+toLua({examples:catalog.examples,additionalExamples:catalog.additionalExamples,runs:catalog.runs})+'\nfor field,rows in pairs(update) do\n local merged={}\n for _,row in ipairs(catalog[field] or {}) do if row.dungeonKey~='+key+' then merged[#merged+1]=row end end\n for _,row in ipairs(rows) do merged[#merged+1]=row end\n catalog[field]=merged\nend\nif catalog.scan then catalog.scan.incomplete=true end\nend'+end;
+ const next=offset<0?original+update:original.slice(0,offset)+update+original.slice(endOffset+end.length);
+ if(next!==original)writeCatalogText(destination,next);
+}
 function save(file,state){
  fs.mkdirSync(path.dirname(file),{recursive:true});
  if(fs.existsSync(file)&&fs.lstatSync(file).isSymbolicLink())throw Error('Update state cannot be a symbolic link.');
  const tmp=file+'.'+require('crypto').randomBytes(8).toString('hex')+'.tmp';
  try{fs.writeFileSync(tmp,JSON.stringify(state),{flag:'wx'});fs.renameSync(tmp,file);}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}
 }
-async function refresh({client,stateFile,destinations,seeds=[],hours=4,now=Date.now,collect=collectPublicReports,write=writePublicCatalog,onProgress=()=>{}}){
+async function refresh({client,stateFile,destinations,seeds=[],hours=4,now=Date.now,collect=collectPublicReports,write=writePublicCatalog,onProgress=()=>{},progressive=false}){
  if(!Number.isInteger(hours)||hours<1||hours>24)throw Error('Update interval must be 1–24 hours.');
  let state={schema:1,codes:[]};
  if(fs.existsSync(stateFile)){
@@ -35,7 +53,23 @@ async function refresh({client,stateFile,destinations,seeds=[],hours=4,now=Date.
    if(state.codes.length>5000)throw Error('Discovery exceeds 5000 reports; existing catalog preserved.');
    w.seen=[...new Set([...w.seen,...codes])];w.page++;w.complete=!batch.hasMore;checkpoint();
   }
-  const catalog=await collect({client,reports:state.codes,discover:false,maxReports:5000,strictFetch:true,onProgress});
+  const options={client,reports:state.codes,discover:false,maxReports:5000,strictFetch:true,onProgress};
+  if(progressive){
+   options.scannedReports=await scanReports(client,state.codes,options);
+   if(options.scannedReports.reports.length!==state.codes.length)throw Error('Report metadata scan did not finish; existing catalog preserved.');
+   const completed=new Set(state.window.completedDungeons||[]);
+   for(const dungeon of dungeons){
+    if(completed.has(dungeon.key))continue;
+    onProgress('Scoring '+dungeon.name);
+    const partial=await collect({...options,dungeonKey:dungeon.key});
+    if(partial.examples.length){
+     for(const file of destinations)writeDungeonUpdate(partial,dungeon.key,file);
+     onProgress('Dungeon saved: '+dungeon.name+'. Reload WoW to load updated examples.');
+    }
+    completed.add(dungeon.key);state.window.completedDungeons=[...completed];checkpoint();
+   }
+  }
+  const catalog=await collect(options);
   if(!catalog.examples.length||catalog.coverage.some(r=>r.unavailable)||catalog.scan.reportsAttempted!==state.codes.length||catalog.scan.reports!==state.codes.length)
    throw Error('Collection did not finish successfully; existing catalog preserved.');
   // Validate every delivery destination before touching any catalog.
@@ -50,4 +84,4 @@ async function refresh({client,stateFile,destinations,seeds=[],hours=4,now=Date.
   state.nextCheckAt=now()+(error.code==='WCL_RATE_LIMIT'?3600000:15*60000);checkpoint();throw error;
  }
 }
-module.exports={refresh};
+module.exports={refresh,writeDungeonUpdate};

@@ -1,5 +1,6 @@
 const assert=require('assert/strict'),fs=require('fs'),os=require('os'),path=require('path');
 const {collectPublicReports,writePublicCatalog}=require('../tools/Build-PublicReportCatalog.cjs');
+const {writeDungeonUpdate}=require('../tools/automatic-public-reports.cjs');
 const {extractReportCodes,readReportPages}=require('../tools/saved-report-pages.cjs');
 assert.deepEqual(extractReportCodes(`<a href='/reports/PublicReport0001?fight=1'>one</a><a href="https://forever.warcraftlogs.com/reports/PublicReport0001">duplicate</a><a href="https://example.com/reports/PublicReport0002">foreign</a><script>/reports/PublicReport0003</script>`),['PublicReport0001'],'Only valid Forever report hyperlinks, deduplicated; never execute saved scripts');
 const pageTemp=fs.mkdtempSync(path.join(os.tmpdir(),'saved-report-pages-'));try{fs.writeFileSync(path.join(pageTemp,'dungeon.html'),`<a href='/reports/PublicReport0001'>run</a>`);assert.deepEqual(readReportPages(pageTemp),{codes:['PublicReport0001'],pages:1});fs.writeFileSync(path.join(pageTemp,'next.html'),`<a href='/reports/PublicReport0002'>run</a>`);assert.equal(readReportPages(pageTemp).codes.length,2);}finally{fs.rmSync(pageTemp,{recursive:true,force:true});}
@@ -52,6 +53,19 @@ async function main(){
  assert(missingRoles.notes.some(n=>n.includes('output')));
  const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
  function run(s){if(lauxlib.luaL_dostring(L,to_luastring(s))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));}
+ const updateDir=fs.mkdtempSync(path.join(os.tmpdir(),'fc-dungeon-update-'));
+ try{
+  const file=path.join(updateDir,'catalog.lua'),target='deadmines',other='gnomeregan';
+  const stale={dungeonKey:target,actorID:1},untouched={dungeonKey:other,actorID:2},fresh={dungeonKey:target,actorID:3};
+  writePublicCatalog({examples:[stale,untouched],additionalExamples:[stale,untouched],runs:[stale,untouched],scan:{incomplete:false}},file);
+  writeDungeonUpdate({examples:[fresh],additionalExamples:[],runs:[fresh]},target,file);
+  run(fs.readFileSync(file,'utf8'));
+  run(`local c=ForeverCoaching.PublicReportCatalog
+assert(#c.examples==2 and c.examples[1].actorID==2 and c.examples[2].actorID==3)
+assert(#c.runs==2 and c.runs[1].actorID==2 and c.runs[2].actorID==3)
+assert(#c.additionalExamples==1 and c.additionalExamples[1].actorID==2)
+assert(c.scan.incomplete)`);
+ }finally{fs.rmSync(updateDir,{recursive:true,force:true});}
  run('unpack=unpack or table.unpack');
  for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/SupportedDungeons.lua','addons/ForeverCoaching/Data/PublicReportCatalog.lua','addons/ForeverCoaching/Core/WarcraftLogs.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/WarcraftLogs.lua','addons/ForeverCoaching/UI/EncounterLearning.lua'])run(fs.readFileSync(file,'utf8'));
  run(`assert(#ForeverCoaching.WarcraftLogs:PublicExamples()>0,'Bundled real public excerpt must validate')`);
