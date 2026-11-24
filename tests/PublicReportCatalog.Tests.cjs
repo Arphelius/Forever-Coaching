@@ -17,6 +17,11 @@ async function main(){
  assert.equal(resolveDungeon('Scarlet Monastery','Library')?.key,'scarlet-monastery-library');
  assert.equal(resolveDungeon('Dire Maul','West')?.key,'dire-maul-west');
  assert.equal(resolveDungeon('Stratholme','Undead')?.key,'stratholme-undead');
+ const balnazzar={encounterID:478,kill:true},rivendare={encounterID:484,kill:true};
+ assert.equal(resolveDungeon('Stratholme','Stratholme',[balnazzar])?.key,'stratholme-living');
+ assert.equal(resolveDungeon('Stratholme','Stratholme',[rivendare])?.key,'stratholme-undead');
+ assert.equal(resolveDungeon('Stratholme','Stratholme',[balnazzar,rivendare]),null);
+ assert.equal(resolveDungeon('Stratholme','Stratholme',[{...balnazzar,kill:false}]),null);
  assert.equal(resolveDungeon('Scarlet Monastery','Fixture boss'),null,'Never guess a wing from an ambiguous parent name');
  assert.equal(resolveDungeon('Molten Core','Fixture boss'),null,'Raids are outside the current supported scope');
  let streams=0;

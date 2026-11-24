@@ -11,7 +11,7 @@ async function scanReports(client,seeds,{discover=true,maxReports=500,maxPages=1
    try{
     onProgress(`Reading report ${cursor}/${Math.min(queue.length,maxReports)}: ${code}`);
     const report=await client.report(code);reports.push(report);
-    for(const fight of report.fights){const dungeon=resolveDungeon(fight.gameZone?.name,fight.name);if(!dungeon||!Number.isSafeInteger(fight.gameZone?.id)||!Number.isSafeInteger(report.zone?.id))continue;
+    for(const fight of report.fights){const dungeon=resolveDungeon(fight.gameZone?.name,fight.name,fight.dungeonPulls);if(!dungeon||!Number.isSafeInteger(fight.gameZone?.id)||!Number.isSafeInteger(report.zone?.id))continue;
      const key=fight.gameZone.id+':'+report.zone.id+':'+report.masterData.gameVersion;
      if(!scopeKeys.has(key)){scopeKeys.add(key);scopes.push({gameZone: fight.gameZone.id,zoneID:report.zone.id});}
     }

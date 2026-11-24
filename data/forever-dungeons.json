@@ -33,5 +33,5 @@
   {"key":"stratholme-living","name":"Stratholme: Living","aliases":[]},
   {"key":"stratholme-undead","name":"Stratholme: Undead","aliases":["Stratholme: UD"]},
   {"key":"scholomance","name":"Scholomance","aliases":[]},
-  {"key":"shapers-terrace","name":"Shaper's Terrace","aliases":[]}
+  {"key":"shapers-terrace","name":"Shaper's Terrace","aliases":["The Shaper's Terrace"]}
 ]

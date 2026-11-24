@@ -22,7 +22,7 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
   try{
    let recorded=0;
    for(const fight of report.fights.filter(f=>f.encounterID>=0&&!f.inProgress&&f.endTime>f.startTime&&f.kill&&isDungeonRun(f))){
-    const dungeon=resolveDungeon(fight.gameZone?.name,fight.name);
+    const dungeon=resolveDungeon(fight.gameZone?.name,fight.name,fight.dungeonPulls);
     if(!dungeon){notes.push(`${code}, fight ${fight.id}: unsupported or ambiguous dungeon/wing; skipped. Raids are outside the current scope.`);continue;}
     const outputs=new Map(),damageTotals=new Map(),healingTotals=new Map();
     for(const metric of ['dps','hps']){try{for(const row of await client.observedPlayers(code,fight,metric)){
