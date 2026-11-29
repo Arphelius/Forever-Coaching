@@ -1,7 +1,7 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
 function FC:BuildGearGuidePage(parent)
- local document=FC.ClassicTheme:Document(parent,FC.ClassicTheme.METRICS.documentTop)
+ local document=FC.ClassicTheme:Document(parent,FC.ClassicTheme.METRICS.documentTop,'collection')
  local draw
  local professions=false;local goal='leveling';local sourceLinks={}
  local goalPicker,craftedToggle
@@ -29,7 +29,7 @@ function FC:BuildGearGuidePage(parent)
   local guide=FC.GearGuide:ForBuild(class,build,UnitLevel and UnitLevel('player'))
   if not guide.available then document:Line(guide.notice or 'Choose a build.') else
    document:Line((guide.spec or guide.title or class)..(guide.role and ' / '..guide.role or ''),true)
-   for _,stat in ipairs(guide.stats or {}) do document:Group(stat.name,stat.why) end
+   document:Tiles(guide.stats or {})
   end
   document:Group('Compare upgrades with SimGearForever',guide.companion)
   local steps={};for i,text in ipairs(guide.steps or {}) do steps[#steps+1]=i..'. '..text end

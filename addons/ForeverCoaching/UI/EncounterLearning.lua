@@ -73,7 +73,7 @@ end
 function FC:BuildEncounterLearningPage(parent,mode)
  local coach=self.EncounterCoach;if not coach then return end
  local Theme=FC.ClassicTheme
- local document=Theme:Document(parent,Theme.METRICS.documentTop)
+ local document=Theme:Document(parent,Theme.METRICS.documentTop,'book')
  local guideLink=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');guideLink:SetSize(680,24);guideLink:SetAutoFocus(false)
  guideLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);guideLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  local previous,nextButton,counter,picker,draw

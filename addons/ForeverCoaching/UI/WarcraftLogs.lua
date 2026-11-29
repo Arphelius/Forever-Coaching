@@ -3,7 +3,7 @@ local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
 
 function FC:BuildOptimizationPage(parent)
  local W=self.WarcraftLogs;local Theme=self.ClassicTheme;local M=Theme.METRICS
- local document=Theme:Document(parent,M.documentTop)
+ local document=Theme:Document(parent,M.documentTop,'legacy')
  local toolbar=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
  local spec=self:GuidePicker(parent,0,0,220,function(key)W:SetPublicSpec(key)end)
  local dungeon=self:GuidePicker(parent,0,0,235,function(key)W:SetPublicEncounter(key)end)

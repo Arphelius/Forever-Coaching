@@ -104,10 +104,10 @@ for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/Level
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(`ForeverCoaching:ToggleWindow()
 local navigation={};for _,frame in ipairs(TestFrames)do if frame.navigationIndex then navigation[frame.navigationIndex]=frame end end
-for index=1,7 do
+for index=1,8 do
  local button=navigation[index];assert(button and button.scripts.OnClick);button.scripts.OnClick(button)
  assert(ForeverCoachingFrame.width==820 and ForeverCoachingFrame.height==540,'Every tab must use the one dashboard size')
- assert(button.parent==navigation[1].parent and button.height==22,'Tabs stay in the header row on every tab')
+ assert(button.parent==navigation[1].parent and button.height==17,'Compact tabs stay in the header row')
  -- Toolbar rows: shown widgets at the same top offset must not overlap.
  local rows={}
  for _,frame in ipairs(TestFrames)do
@@ -159,23 +159,45 @@ for index=1,7 do
   assert(rowCount<=3,'The 51-point progression must take at most three rows so the trees get the room')
   local tooltipLines={};GameTooltip={SetOwner=function()end,SetText=function(_,value)tooltipLines[#tooltipLines+1]=value end,AddLine=function(_,value)tooltipLines[#tooltipLines+1]=value end,Show=function()end,Hide=function()end}
   squares[1].scripts.OnEnter(squares[1]);assert(table.concat(tooltipLines,' '):find('Level 10'),'Hover must show the point level and talent rank')
- else assert(menus>=2,'Every dashboard section needs class/spec selection')end
+ elseif button.text~='Tutorial' then assert(menus>=2,'Class-based dashboard sections need class/spec selection')end
 end
 assert(talentChecked,'The Talent Builds tab must be found by its label')
 assert(navigation[1].text=='Talent Builds' and navigation[2].text=='Learn' and navigation[3].text=='Optimization' and navigation[4].text=='My Logs','My Logs follows Optimization')
 -- Tabs are as wide as their labels and laid out left to right without overlap.
 local previousRight=0
-for index=1,7 do
- local tab=navigation[index];assert(tab.width>=#(tab.text or '')*7+20,'Tab must be wider than its label')
+for index=1,8 do
+ local tab=navigation[index];assert(tab.width>=#(tab.text or '')*7+12,'Compact tabs retain label padding')
  previousRight=previousRight+tab.width+2
 end
-assert(previousRight<=820-130,'All seven tabs fit on one header row with room for Language')
+assert(previousRight<=820-130,'All eight tabs fit on one header row with room for Language')
 -- The Language list belongs to the dashboard (it opened behind it as a separate window).
 local languageRow
 for _,frame in ipairs(TestFrames)do if frame.text=='Romana' then languageRow=frame end end
 local inside=false;local up=languageRow and languageRow.parent;while up do if up==ForeverCoachingFrame then inside=true end;up=up.parent end
 assert(inside,'Language menu must be part of the dashboard')
-print('PASS: all seven real dashboard sections expose selectors in non-overlapping toolbars, one window size, fitted tabs; talent class icons retain their original colors.')`);
+print('PASS: all eight dashboard tabs share compact navigation and non-overlapping toolbars; talent class icons retain their original colors.')`);
+
+run(`local fc=ForeverCoaching
+local parent=CreateFrame('Frame');parent:SetSize(730,580)
+local book=fc.ClassicTheme:Document(parent,-60,'book')
+book:Group('Ability','|cffffcc66Why:|r Recorded use')
+book:Finish()
+assert(book.style=='book' and book.panel.color[1]>.7 and book.groups[1].body.text:find('|cff694124',1,true),'Book pages use parchment and readable ink')
+local legacy=fc.ClassicTheme:Document(parent,-60,'legacy')
+legacy:Group('Dungeon totals','Recorded output')
+legacy:Finish()
+assert(legacy.panel.classicArtwork and legacy.panel.color[4]<1,'Legacy pages show background artwork beneath the report')
+local collection=fc.ClassicTheme:Document(parent,-60,'collection')
+collection.scroll:SetWidth(660)
+collection:Tiles({{name='First',why='One'},{name='Second',why='Two'},{name='Third',why='Three'}})
+collection:Finish()
+local tiles=collection.tileGrid.tiles
+assert(tiles[2].anchor[2]>tiles[1].anchor[2] and tiles[3].anchor[3]==tiles[1].anchor[3],'Gear stats share a tile row on wide screens')
+collection.scroll:SetWidth(350);collection:Layout()
+assert(tiles[2].anchor[2]==tiles[1].anchor[2] and tiles[2].anchor[3]<tiles[1].anchor[3],'Narrow collections reflow into one column')
+collection:Reset();collection:Group('Alternate mode','Separate guide');collection:Finish()
+assert(not collection.tileGrid:IsShown(),'Switching Gear modes hides old tiles')
+`);
 run(`local browser=ForeverCoaching.GuideBrowser;local planner=ForeverCoaching.BuildPlanner
 browser.activity='raids'
 for _,class in ipairs(planner.classes)do

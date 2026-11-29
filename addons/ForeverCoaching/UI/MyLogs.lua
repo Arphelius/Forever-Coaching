@@ -2,7 +2,7 @@ local FC=ForeverCoaching
 local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
 function FC:BuildMyLogsPage(parent)
  local Theme=self.ClassicTheme;local M=Theme.METRICS
- local document=Theme:Document(parent,M.documentTop);local toolbar=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
+ local document=Theme:Document(parent,M.documentTop,'legacy');local toolbar=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
  local fight=self:GuidePicker(parent,0,0,240,function(key)FC.MyLogs:SetFight(key)end)
  local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end)
  local role=self:GuidePicker(parent,0,0,90,function(key)FC.MyLogs:SetRole(key)end)

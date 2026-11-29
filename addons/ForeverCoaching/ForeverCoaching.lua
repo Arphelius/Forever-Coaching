@@ -108,7 +108,7 @@ local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 header:SetPoint("TOPLEFT", frame, "TOPLEFT", M.gutter, -M.gutter)
 header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -M.gutter, -M.gutter)
 header:SetHeight(M.headerHeight)
-MakeBackdrop(header, { PANEL[1], PANEL[2], PANEL[3], .80 }, GOLD)
+MakeBackdrop(header, { PANEL[1], PANEL[2], PANEL[3], .66 }, GOLD)
 
 local logo = header:CreateTexture(nil, "ARTWORK")
 logo:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
@@ -191,7 +191,7 @@ local content = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 content:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -6)
 content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -M.gutter, M.gutter)
 MakeBackdrop(content, { PANEL[1], PANEL[2], PANEL[3], M.contentAlpha }, EDGE)
-if FC.ClassicTheme then FC.ClassicTheme:Artwork(content,.24) end
+if FC.ClassicTheme then FC.ClassicTheme:Artwork(content,.34) end
 
 -- Character details, one line in the header.
 local function UpdateCharacterInfo()
@@ -265,20 +265,22 @@ end
 local function AddResourceRow(parent, heading, description, url, y)
     local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     row:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, y)
-    row:SetSize(CARD_W, 66)
-    MakeBackdrop(row, DARK, EDGE)
+    row:SetSize(CARD_W - 20, 62)
+    MakeBackdrop(row, {.105,.079,.05,.72}, {.32,.25,.15})
+    local marker=AddText(row, "!", 16, GOLD)
+    marker:SetPoint("TOPLEFT",row,"TOPLEFT",13,-9)
 
     local rowTitle = AddText(row, heading, 12, GOLD)
-    rowTitle:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -9)
+    rowTitle:SetPoint("TOPLEFT", row, "TOPLEFT", 33, -9)
 
     local rowDescription = AddText(row, description, 10, MUTED)
     rowDescription:SetPoint("TOPLEFT", rowTitle, "BOTTOMLEFT", 0, -4)
-    rowDescription:SetWidth(CARD_W - 24)
+    rowDescription:SetWidth(CARD_W - 66)
     rowDescription:SetJustifyH("LEFT")
     rowDescription:SetWordWrap(false)
 
     local urlBox = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
-    urlBox:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 16, 7)
+    urlBox:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 36, 7)
     urlBox:SetWidth(math.floor(CARD_W * .7))
     urlBox:SetHeight(18)
     urlBox:SetFontObject("GameFontHighlightSmall")
@@ -507,10 +509,21 @@ local function ShowTab(tabName)
     end
 
     if tabName == "Resources" then
-        local scroll=CreateFrame("ScrollFrame",nil,currentPage,"UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT",0,M.documentTop);scroll:SetPoint("BOTTOMRIGHT",-26,12)
-        local links=CreateFrame("Frame",nil,scroll);links:SetSize(CARD_W+36,600);scroll:SetScrollChild(links)
-        local guideRow=AddResourceRow(links,'Build guide','','',0)
+        local journal=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
+        journal:SetPoint("TOPLEFT",14,M.documentTop);journal:SetPoint("BOTTOMRIGHT",-14,14)
+        MakeBackdrop(journal,{.07,.055,.035,.68},{.56,.41,.21})
+        local scroll=CreateFrame("ScrollFrame",nil,journal,"UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT",0,-12);scroll:SetPoint("BOTTOMRIGHT",-22,12)
+        if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
+        local links=CreateFrame("Frame",nil,scroll);links:SetSize(CARD_W+12,392);scroll:SetScrollChild(links)
+        local function category(label,y)
+            local name=AddText(links,label,11,MUTED);name:SetPoint("TOPLEFT",18,y)
+            local rule=links:CreateTexture(nil,"ARTWORK")
+            rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.61,.43,.22,.48)
+            rule:SetPoint("LEFT",name,"RIGHT",10,0);rule:SetPoint("RIGHT",links,"RIGHT",-22,0);rule:SetHeight(1)
+        end
+        category("Build reference",0)
+        local guideRow=AddResourceRow(links,'Build guide','','',-18)
         local function updateGuideSource()
             local class,build=FC.GuideBrowser:GetContext()
             guideRow.title:SetText(build and build.title or class)
@@ -524,7 +537,8 @@ local function ShowTab(tabName)
             {"MYTHICSIM - BUILDS & SIMULATIONS","Build references and simulation research. See each build's own source for its assumptions.","https://mythicsim.com/"},
             {"SIMGEARFOREVER - GEARING COMPANION","Companion addon for gear and stat optimization. Gear integration is planned separately.","https://www.curseforge.com/wow/addons/simgearforever"},
         }
-        for index,resource in ipairs(resources) do AddResourceRow(links,resource[1],resource[2],resource[3],-index*72) end
+        category("Source library",-93)
+        for index,resource in ipairs(resources) do AddResourceRow(links,resource[1],resource[2],resource[3],-111-(index-1)*68) end
     end
 
     UpdateCharacterInfo()
@@ -547,7 +561,7 @@ local function LayoutTabs()
     local previous
     for _, tab in ipairs(tabs) do
         local button = navButtons[tab.name]
-        Theme:FitButton(button, 40, 20)
+        Theme:FitButton(button, 32, 12)
         button:ClearAllPoints()
         if previous then button:SetPoint("LEFT", previous, "RIGHT", 2, 0)
         else button:SetPoint("TOPLEFT", header, "TOPLEFT", 6, TAB_TOP) end
@@ -632,7 +646,7 @@ local function buildSetupTutorial(parent,popup)
     local window=CreateFrame("Frame",popup and "ForeverCoachingSetupTutorial" or nil,parent,"BackdropTemplate")
     window:SetSize(setupWidth,setupHeight)
     window:EnableMouse(true)
-    MakeBackdrop(window,DARK,EDGE)
+    MakeBackdrop(window,{.047,.072,.086,.97},{.46,.58,.65})
     if popup then
         window:SetPoint("CENTER")
         window:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -648,8 +662,17 @@ local function buildSetupTutorial(parent,popup)
     titleBar:SetPoint("TOPLEFT",window,"TOPLEFT",4,-4)
     titleBar:SetPoint("TOPRIGHT",window,"TOPRIGHT",-34,-4)
     titleBar:SetHeight(38)
+    local badge=CreateFrame("Frame",nil,titleBar,"BackdropTemplate")
+    badge:SetSize(31,31)
+    badge:SetPoint("TOPLEFT",titleBar,"TOPLEFT",10,-6)
+    MakeBackdrop(badge,{.10,.19,.24,1},{.67,.53,.28})
+    local symbol=AddText(badge,"?",21,GOLD)
+    symbol:SetPoint("CENTER")
     local title=AddText(titleBar,"Forever Coaching Setup",17,GOLD)
-    title:SetPoint("TOPLEFT",titleBar,"TOPLEFT",14,-13)
+    title:SetPoint("LEFT",badge,"RIGHT",8,0)
+    local rule=titleBar:CreateTexture(nil,"ARTWORK")
+    rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.46,.62,.69,.50)
+    rule:SetPoint("BOTTOMLEFT",titleBar,"BOTTOMLEFT",10,-6);rule:SetPoint("BOTTOMRIGHT",titleBar,"BOTTOMRIGHT",8,-6);rule:SetHeight(1)
     if popup then
         titleBar:EnableMouse(true)
         titleBar:RegisterForDrag("LeftButton")
