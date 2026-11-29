@@ -154,12 +154,12 @@ end
 tutorialButton('Start logging manually').scripts.OnClick()
 assert(logged,'Logging is enabled only by the explicit setup action')
 tutorialButton('Next').scripts.OnClick()
-assert(archonLink:IsShown() and archonLink.text=='Helpers\\Create-Import-Shortcut.cmd','Helper setup shows the packaged one-time launcher')
+assert(archonLink:IsShown() and archonLink.text=='Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd','Helper setup shows the packaged watcher path')
 local watcherInstructions=false
 for _,candidate in ipairs(TestFrames)do
-    if candidate.parent==tutorial and candidate.text and candidate.text:find('Watch Forever Logs',1,true) then watcherInstructions=true end
+    if candidate.parent==tutorial and candidate.text and candidate.text:find('WoW Forever > Interface > AddOns > ForeverCoaching > Helpers',1,true) and candidate.text:find('Watch-MyLogs.cmd',1,true) then watcherInstructions=true end
 end
-assert(watcherInstructions,'Helper setup names the desktop watcher')
+assert(watcherInstructions,'Helper setup explains where to open the watcher')
 tutorialButton('Next').scripts.OnClick()
 assert(not archonLink:IsShown(),'Hide the setup field on the build step')
 tutorialButton('Back').scripts.OnClick()

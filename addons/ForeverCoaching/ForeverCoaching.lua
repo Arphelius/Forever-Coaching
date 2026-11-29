@@ -695,7 +695,7 @@ local function buildSetupTutorial(parent,popup)
 
     local steps={
         {"Record dungeon runs","Install Archon, sign in to Warcraft Logs, and select WoW: Forever. Keep Auto Log and the dungeon upload rule enabled. Confirm ArchonLogger is enabled in WoW.","https://www.archon.gg/download"},
-        {"Set up the log helper","On Windows, install Node.js if needed. In your ForeverCoaching addon folder, run the setup file below once. Then open Watch Forever Logs from your desktop and leave it running while you play.","Helpers\\Create-Import-Shortcut.cmd"},
+        {"Set up the log helper","On Windows, open WoW Forever > Interface > AddOns > ForeverCoaching > Helpers. Double-click Watch-MyLogs.cmd and leave its window open while you play. The helper requires Node.js.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
         {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
         {"Review your run","After leaving a dungeon, wait for Dungeon review prepared in the helper window. Open My Logs and click Load latest review to see your combined trash and boss results."},
     }
