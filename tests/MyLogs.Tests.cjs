@@ -53,19 +53,24 @@ local cases={{'DRUID','Guardian','tank'},{'HUNTER','Beast Mastery','dps'},{'MAGE
 for _,case in ipairs(cases)do
  local class,spec,role=unpack(case);UnitClass=function()return class,class end
  ForeverCoachingDB={};fc.ForeverSpellCatalog={classes={[class]={spells={['Fixture class ability']={}}}}}
- local fight={id='1',guid='target-fixture',dungeonKey='blackfathom-deeps',kind='boss',name='Fixture boss',difficulty=1,started=1,duration=60,kill=true,deaths=0,healing=1200,damage={{spellID=1,name='Fixture class ability',amount=6000}},casts={{spellID=1,name='Fixture class ability',count=2}}}
- fc.PersonalCombatLog={schema=1,fights={fight,{id='alien',guid='other-character',duration=60,difficulty=1,damage={},casts={}}}}
- local peer={specKey=class..':fixture',spec=spec,class=class,dungeonKey='blackfathom-deeps',difficulty=10,role=role,complete=true,kill=true,rankingScope='dungeon',performance=200,rotations={{kind='boss',name='Fixture boss',fullSequence=true,complete=true,kill=true,start=0,['end']=60,damage={{amount=12000}},healing={{amount=12000}},steps={{name='Fixture class ability',count=10}}}}}
+ local fight={id='run-1',guid='target-fixture',dungeonKey='blackfathom-deeps',kind='run',name='Overall dungeon',difficulty=1,started=1,duration=60,kill=true,deaths=0,healing=1200,damage={{spellID=1,name='Fixture class ability',amount=6000}},casts={{spellID=1,name='Fixture class ability',count=2}}}
+ local boss={id='9',guid='target-fixture',dungeonKey='blackfathom-deeps',kind='boss',duration=60,difficulty=1,damage={},casts={},kill=true}
+ local trash={id='10',guid='target-fixture',dungeonKey='blackfathom-deeps',kind='trash',duration=60,difficulty=1,damage={},casts={},kill=true}
+ fc.PersonalCombatLog={schema=1,runs={fight,{id='alien',guid='other-character',kind='run',duration=60,difficulty=1,damage={},casts={},kill=true}},fights={boss,trash}}
+ local peer={specKey=class..':fixture',spec=spec,class=class,dungeonKey='blackfathom-deeps',difficulty=10,role=role,complete=true,kill=true,rankingScope='dungeon',performance=200,duration=60,rotations={
+  {kind='trash',fullSequence=true,complete=true,steps={{name='Fixture class ability',count=4}}},
+  {kind='boss',name='Fixture boss',fullSequence=true,complete=true,kill=true,steps={{name='Fixture class ability',count=6}}}}}
  fc.WarcraftLogs={PublicExamples=function()return {peer}end,GetPublicReportModel=function()return {selectedSpec=class..':fixture'}end,GetLogging=function()return false end}
- local model=fc.MyLogs:GetModel();assert(#model.fights==1 and model.reference==peer and model.difficultyNotice:find('cannot be verified',1,true),'Match character/spec/encounter and disclose the separate difficulty namespaces')
+ fc.MyLogs:SetFight('9')
+ local model=fc.MyLogs:GetModel();assert(#model.fights==1 and model.selectedFight=='run-1' and model.reference==peer and model.difficultyNotice:find('cannot be verified',1,true),'Ignore boss and trash entries, including a stale boss selection')
  assert(model.review:find('2.0 uses/min',1,true) and model.next:find('Fixture class ability',1,true),'Coaching must explain measured cast-frequency differences')
- if role=='healer'then assert(model.outputHeading=='Healing done' and model.yourOutput:find('20 HPS',1,true) and model.referenceOutput:find('200 HPS',1,true) and not model.yourOutput:find('DPS',1,true),'Healers compare healing and HPS, not damage')else assert(model.yourOutput:find('100 DPS',1,true) and model.referenceOutput:find('200 DPS',1,true))end
+ if role=='healer'then assert(model.outputHeading=='Dungeon healing and HPS' and model.yourOutput:find('20 HPS',1,true) and model.referenceOutput:find('200 HPS',1,true) and not model.yourOutput:find('DPS',1,true),'Healers compare healing and HPS, not damage')else assert(model.yourOutput:find('100 DPS',1,true) and model.referenceOutput:find('200 DPS',1,true))end
  assert(model.message:find('does not verify',1,true),'Selected spec must not be presented as recorded fact')
  fight.character='Fixture-Normal-EU';peer.player='Fixture';assert(fc.MyLogs:GetModel().missing,'Skip a reference identifiable as the same character');fight.character=nil;peer.player=nil
  fc.MyLogs:SetRole(role=='tank' and 'healer' or 'tank');assert(fc.MyLogs:GetModel().missing,'Reference must match the selected role');fc.MyLogs:SetRole(role)
  peer.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Reject unrelated ranking difficulties');peer.difficulty=10;fight.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Do not substitute a heroic client run');fight.difficulty=1
- peer.rotations[1].name='Other boss';assert(fc.MyLogs:GetModel().missing,'Never substitute a different boss');peer.rotations[1].name='Fixture boss'
- fight.kill=false;assert(fc.MyLogs:GetModel().missing,'Unfinished encounters are not compared to full clears');fight.kill=true
+ peer.rotations[1].fullSequence=false;assert(fc.MyLogs:GetModel().missing,'Withhold practice goals from incomplete run details');peer.rotations[1].fullSequence=true
+ fight.kill=false;assert(not fc.MyLogs:GetModel().ready and fc.MyLogs:GetModel().message:find('re-import',1,true),'Legacy boss and trash rows cannot stand in for an overall run');fight.kill=true
  fight.casts[1].count=10;assert(fc.MyLogs:GetModel().good:find('similar or higher',1,true),'Report a measured positive habit')
  local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.importButton)
  view.importButton.scripts.OnClick();assert(view.importGuide,'Import setup is available from a single button')

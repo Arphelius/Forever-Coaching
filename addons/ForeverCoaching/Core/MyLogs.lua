@@ -105,12 +105,10 @@ function M:GetModel()
  local saved,guid=state();local _,class=UnitClass('player');local model={fights={},specs={},ready=false}
  local catalog=FC.PersonalCombatLog;local available={}
  for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then available[#available+1]=run end end
- if catalog and catalog.schema==1 then
-  for _,section in ipairs({'runs','fights'})do
-   for _,fight in ipairs(type(catalog[section])=='table' and catalog[section] or {})do
-    if fight.guid==guid and type(fight.id)=='string' and finite(fight.duration) and fight.duration>0 and finite(fight.difficulty) and type(fight.damage)=='table' and type(fight.casts)=='table'then
-     available[#available+1]=fight
-    end
+ if catalog and catalog.schema==1 and type(catalog.runs)=='table' then
+  for _,run in ipairs(catalog.runs)do
+   if run.guid==guid and run.kind=='run' and run.kill and type(run.id)=='string' and finite(run.duration) and run.duration>0 and finite(run.difficulty) and type(run.damage)=='table' and type(run.casts)=='table'then
+    available[#available+1]=run
    end
   end
  end
@@ -118,14 +116,14 @@ function M:GetModel()
  local selected
  for _,fight in ipairs(available)do
   local dungeon=fight.dungeonKey;for _,d in ipairs(FC.SupportedDungeons or {})do if d.key==dungeon then dungeon=d.name;break end end
-  model.fights[#model.fights+1]={value=fight.id,label=plain(dungeon)..' / '..plain(fight.name)..' #'..fight.id..(fight.kill and '' or ' (unfinished)')}
+  local runLabel=fight.reportRole and ('Report fight '..(fight.id:match(':(%d+):') or '')) or ('Run '..fight.id:gsub('^run%-',''))
+  model.fights[#model.fights+1]={value=fight.id,label=plain(dungeon)..' / '..runLabel}
   if not selected and (saved.dungeonReview and matchesVisit(fight,saved.dungeonReview) or fight.id==saved.fight)then selected=fight end
  end
  if not saved.dungeonReview then selected=selected or available[1] end
  model.selectedFight=selected and selected.id
- local overall=selected and selected.kind=='run'
  local source=FC.WarcraftLogs
- local examples=overall and source.PublicRuns and source:PublicRuns() or source:PublicExamples();local specs={}
+ local examples=source.PublicRuns and source:PublicRuns() or source:PublicExamples();local specs={}
  for _,entry in ipairs(examples)do if entry.class==class and not specs[entry.specKey]then specs[entry.specKey]=entry.spec;model.specs[#model.specs+1]={value=entry.specKey,label=entry.spec}end end
  table.sort(model.specs,function(a,b)return a.label<b.label end)
  local live
@@ -135,7 +133,7 @@ function M:GetModel()
  model.roles={{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
  model.selectedRole=(saved.role=='dps' or saved.role=='healer' or saved.role=='tank') and saved.role or role(class,model.specName)
  if not selected then
-  model.message=saved.dungeonReview and ('Import the report for your ' .. plain(saved.dungeonReview.name) .. ' run to review it here.') or 'Select Import report to add a run for this character.'
+  model.message=saved.dungeonReview and ('Import the report for your ' .. plain(saved.dungeonReview.name) .. ' run to review it here.') or 'Select Import report to add an overall dungeon run. For older local imports, re-import the original combat log.'
   return model
  end
  model.fight=selected;model.ready=true;model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. Confirm the spec and role you played; the local log does not verify them.'
@@ -146,47 +144,33 @@ function M:GetModel()
   for _,choice in ipairs(model.roles)do if choice.value==model.selectedRole then model.roles={choice};break end end
   model.message='Spec and role from the imported Warcraft Logs run.'
  end
- local chosen,chosenRotations
+ local chosen
  local ownName=normal((selected.character or ''):gsub('%-Normal%-%u%u$',''))
  -- Warcraft Logs difficulty 10 is a dungeon category, not client difficulty 10.
  -- Only normal client dungeons are supported here; the catalog does not verify
  -- exact client difficulty, so disclose that instead of equating the two IDs.
  for _,entry in ipairs(examples)do if entry.class==class and entry.specKey==model.selectedSpec and entry.dungeonKey==selected.dungeonKey and entry.difficulty==10 and (selected.reportRole or selected.difficulty==1) and entry.role==model.selectedRole and entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.performance and entry.key~=selected.id and (ownName=='' or normal(entry.player)~=ownName)then
-  local rotations={}
-  for _,r in ipairs(entry.rotations or {})do
-   if r.fullSequence and r.complete and (overall or (r.kind=='trash' or r.kill) and r.kind==selected.kind and (r.kind=='trash' or normal(r.name)==normal(selected.name)))then rotations[#rotations+1]=r end
-  end
-  if (overall or #rotations>0) and (not chosen or entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key and chosen.key and entry.key<chosen.key)then chosen,chosenRotations=entry,rotations end
+  if not chosen or entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key and chosen.key and entry.key<chosen.key then chosen=entry end
  end end
- if selected.kind=='boss' and not selected.kill then chosen=nil end
  local yourDamage=0;for _,spell in ipairs(selected.damage)do if finite(spell.amount) and spell.amount>=0 then yourDamage=yourDamage+spell.amount end end
  local healing=model.selectedRole=='healer';local yourTotal=selected.reportTotal or (healing and (selected.healing or 0) or yourDamage)
- model.outputHeading=healing and 'Healing done' or 'Overall damage and DPS'
+ model.outputHeading=healing and 'Dungeon healing and HPS' or 'Dungeon damage and DPS'
  model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'
- if not chosen then model.missing=selected.kill and 'No complete reference matches this spec, dungeon, encounter and difficulty in the current catalog.' or 'This attempt was unfinished. Choose a completed boss attempt for a full-fight comparison.';return model end
+ if not chosen then model.missing='No overall dungeon reference matches this spec, role, dungeon and difficulty in the current catalog.';return model end
  model.difficultyNotice='The catalog uses a general dungeon category; the reference\'s exact client difficulty cannot be verified.'
  model.reference=chosen
  local code,fightID,actorID=(chosen.key or ''):match('^(%w+):(%d+):(%d+)$')
  if code and #code==16 then model.referenceURL='https://forever.warcraftlogs.com/reports/'..code..'#fight='..fightID..'&source='..actorID end
- local referenceDamage,referenceTime,last=0,0,0;local referenceCasts={};local healingAvailable=true
- table.sort(chosenRotations,function(a,b)return a.start<b.start end)
- for _,r in ipairs(chosenRotations)do
-  referenceTime=referenceTime+math.max(0,r['end']-math.max(r.start,last));last=math.max(last,r['end'])
-  if healing and not r.healing then healingAvailable=false end
-  for _,spell in ipairs((healing and r.healing or not healing and r.damage) or {})do referenceDamage=referenceDamage+spell.amount end
+ local referenceTime=chosen.duration
+ if not finite(referenceTime) or referenceTime<=0 then model.missing='The reference run duration is unavailable.';return model end
+ if not selected.reportRole then model.runNotice='Your recorded window combines trash and bosses from the first captured combat through the last recorded boss kill. Warcraft Logs uses its full run window.' end
+ model.referenceOutput=amount(chosen.performance*referenceTime)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',chosen.performance,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',referenceTime)
+ local referenceCasts={}
+ local rotations=chosen.rotations or {}
+ if #rotations==0 then model.missing='Ability details are unavailable for this top-scoring run.';return model end
+ for _,r in ipairs(rotations)do
+  if not r.fullSequence or not r.complete then model.missing='Ability details are incomplete for this top-scoring run.';return model end
   for _,step in ipairs(r.steps or {})do local key=normal(step.name);local count=referenceCasts[key] or {name=step.name,count=0};count.count=count.count+step.count;referenceCasts[key]=count end
- end
- if overall then
-  referenceTime=chosen.duration
-  if not finite(referenceTime) or referenceTime<=0 then model.missing='The reference run duration is unavailable.';return model end
-  referenceDamage=chosen.performance*referenceTime;healingAvailable=true
-  if not selected.reportRole then model.runNotice='Your recorded window runs from the first captured combat through the last recorded boss kill. Warcraft Logs uses its full run window. Recording start, route and group pace affect the comparison.' end
- end
- if referenceTime<=0 then model.missing='The reference encounter duration is unavailable.';return model end
- model.referenceOutput=healing and not healingAvailable and 'Healing totals are not available for this reference encounter.' or amount(referenceDamage)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',referenceDamage/referenceTime,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',referenceTime)
- if overall and (#chosenRotations==0 or #chosenRotations~=#(chosen.rotations or {}))then
-  model.missing='Ability details are unavailable for this top-scoring run.'
-  return model
  end
  local book=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class];local known={}
  local racial={bloodfury=true,berserking=true,warstomp=true,stoneform=true,devouringplague=true,starshards=true,feedback=true,hexofweakness=true,shadowguard=true,touchofweakness=true,desperateprayer=true,elunesgrace=true,willoftheforsaken=true}

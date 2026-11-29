@@ -69,18 +69,17 @@ version-22 Forever combat logs, with completed/unfinished bosses kept separate a
 trash combined within each recorded dungeon visit. New addon files require one
 client restart after installation; later imports need only `/reload`.
 
-The tab shows imports only for the current character's GUID. Choose a recorded
-fight, the spec actually played, and your role. **Spec and role selections are user
-declarations, not facts recovered from this raw log.** References match class, selected spec,
-logged role, dungeon and boss/trash section. Only normal client dungeons are
-currently supported. Warcraft Logs difficulty 10 is a general dungeon category,
-not the client difficulty ID; the tab explicitly discloses that exact reference
-difficulty cannot be verified. Heroic client runs are not substituted. The highest dungeon-output
-run with a usable matching section supplies the example; unrelated encounters and
-unfinished boss attempts are not substituted. Recorded direct damage, elapsed
-encounter DPS and class casts per minute are compared for damage roles. Healers
-compare effective healing and HPS instead. Pet attribution, gear, talents, buff uptime, threat and mechanic decisions
-are not graded. Frequency differences prompt review; they are not proven mistakes.
+My Logs lists one overall entry per recorded dungeon run for the current
+character. Local runs combine trash and bosses from the first recorded combat
+through the last recorded boss kill. Re-import older local logs to generate
+their overall summaries. Confirm the spec and role you played when using a
+local log.
+
+The reference uses the highest recorded dungeon DPS or HPS in the catalog for
+the matching class, spec, role and dungeon. Local comparisons support normal
+client dungeons. Warcraft Logs difficulty 10 identifies the general dungeon
+category, and its exact client difficulty is unavailable. Coaching compares
+class casts per minute when the reference has complete ability details.
 
 The private `Data/PersonalCombatLog.lua` contains at most 200 recent summaries from
 the selected file. It replaces the previous local import. Packages always replace

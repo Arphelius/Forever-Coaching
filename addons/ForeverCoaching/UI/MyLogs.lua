@@ -28,7 +28,7 @@ function FC:BuildMyLogsPage(parent)
  function view.refresh()
   local model=FC.MyLogs:GetModel();view.model=model;document:Reset()
   for _,widget in ipairs({archon,helper,reference,service,code,submit,localImport})do widget:Hide()end
-  fight:SetOptions(model.fights,model.selectedFight,'Choose your recorded fight');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
+  fight:SetOptions(model.fights,model.selectedFight,'Choose a dungeon run');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   role:SetOptions(model.roles,model.selectedRole,'Role')
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging');toolbar:Layout()
   if view.notice then document:Line(view.notice,false,'caution')end
@@ -64,7 +64,7 @@ function FC:BuildMyLogsPage(parent)
    if model.difficultyNotice then document:Line(model.difficultyNotice,false,'caution')end
    if model.runNotice then document:Line(model.runNotice,false,'muted')end
    if model.missing then document:Line(model.missing,false,'caution')else
-    document:Line('This is not a verified ranking across every log on Warcraft Logs. Level, gear, talents, group composition and fight conditions affect results. Only recorded output and class-ability counts are compared; pet attribution, buff uptime and mechanic decisions are not graded. Healing also depends on incoming damage and assignments. Trash covers the recorded portion, with pulls separated by 15-second gaps in combat activity.',false,'muted')
+    document:Line('Level, gear, talents, group composition and route affect recorded output. Healing also depends on incoming damage and assignments. This review compares recorded output and class-ability counts.',false,'muted')
     document:Group('What you did well',model.good,true)
     document:Group('Class ability use',model.abilityUse,true)
    end
