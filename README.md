@@ -34,6 +34,12 @@ Private imports are excluded from release ZIPs. The tab recommends the
 [Archon App](https://www.archon.gg/download) for Warcraft Logs uploads and live
 logging; local addon imports are a separate step.
 
+**Next Run Review** gives one practice goal and a copyable reference link.
+When the game confirms a Dungeon Finder completion, leaving the instance opens
+a reminder that leads to that visit in My Logs. Import the recorded file and
+reload to see the comparison. Overall dungeon reviews use the highest observed
+DPS or HPS for the matching spec, role, and dungeon in the bundled catalog.
+
 Class-guide references use **Wowhead Forever**, matched to the selected class,
 specialization and role. Practical summaries are checked against current tuning;
 see [the guide source review](docs/research/wowhead-guides.md).

@@ -10,7 +10,7 @@ function csv(text){
 }
 function timestamp(text){const m=text.match(/^(\d+)\/(\d+)\/(\d{4}) (\d+):(\d+):(\d+)(?:\.(\d+))?$/);if(!m)return;return Date.UTC(+m[3],+m[1]-1,+m[2],+m[4],+m[5],+m[6],Math.floor(Number('0.'+(m[7]||0))*1000));}
 function logParser(){
- const identities=new Map(),fights=[];let version,advanced=false,zone,zoneDifficulty=0,boss,trash,last=0,serial=0,malformed=0,zoneSerial=0;
+ const identities=new Map(),fights=[],visits=new Map();let version,advanced=false,zone,zoneDifficulty=0,boss,trash,last=0,serial=0,malformed=0,zoneSerial=0;
  function segment(kind,start,name,difficulty=zoneDifficulty){return {kind,start,end:start,name,difficulty,dungeonKey:zone.key,zoneSerial,actors:new Map()};}
  function actor(s,guid){if(!s.actors.has(guid))s.actors.set(guid,{damage:new Map(),healing:0,casts:new Map(),deaths:0});return s.actors.get(guid);}
  function close(s,end,kill){if(!s)return;s.end=Math.max(s.start+1000,end);s.kill=kill;fights.push(s);}
@@ -20,7 +20,12 @@ function logParser(){
   const split=line.indexOf('  ');if(split<0)return;const at=timestamp(line.slice(0,split));if(!Number.isFinite(at))return;last=at;
   const p=csv(line.slice(split+2)),type=p[0];
   if(type==='COMBAT_LOG_VERSION'){closeZone();version=Number(p[1]);advanced=p[3]==='1';if(version!==22)throw Error(`Combat log version ${version} is not supported; no private data was delivered.`);return;}
-  if(type==='ZONE_CHANGE'){closeZone();zone=resolveDungeon(p[2]);zoneDifficulty=Number(p[3])||0;zoneSerial++;return;}
+  if(type==='ZONE_CHANGE'){
+   if(zone)visits.get(zoneSerial).exited=true;
+   closeZone();zone=resolveDungeon(p[2]);zoneDifficulty=Number(p[3])||0;zoneSerial++;
+   if(zone)visits.set(zoneSerial,{zoneName:p[2],difficulty:zoneDifficulty});
+   return;
+  }
   if(!zone)return;
   if(type==='ENCOUNTER_START'){closeTrash();if(boss)close(boss,at,false);boss=segment('boss',at,p[2],Number(p[3]));return;}
   if(type==='ENCOUNTER_END'){if(boss&&boss.name===p[2]){close(boss,at,p[5]==='1');boss=null;}return;}
@@ -57,10 +62,24 @@ function logParser(){
   }
  }
  function finish(){
-  closeZone();const output=[],trashGroups=new Map();
+  closeZone();const output=[],trashGroups=new Map(),runs=new Map();
+  for(const s of fights){
+   const visit=visits.get(s.zoneSerial);
+   if(visit.exited&&s.kind==='boss'&&s.kill)visit.bossEnd=s.end;
+  }
   for(const s of fights){
    for(const [guid,stats]of s.actors){
     const duration=(s.end-s.start)/1000,key=s.zoneSerial+':'+guid,trashGroup=trashGroups.get(key);
+    const visit=visits.get(s.zoneSerial);
+    if(visit.bossEnd&&s.end<=visit.bossEnd){
+     if(!runs.has(key))runs.set(key,{id:'run-' + s.zoneSerial,guid,character:identities.get(guid),dungeonKey:s.dungeonKey,kind:'run',
+      name:'Overall dungeon',zoneName:visit.zoneName,difficulty:visit.difficulty,started:s.start,
+      startedLocal:new Date(s.start).toISOString().slice(0,19),endedLocal:new Date(visit.bossEnd).toISOString().slice(0,19),
+      duration:(visit.bossEnd-s.start)/1000,kill:true,deaths:0,healing:0,damage:new Map(),casts:new Map()});
+     const run=runs.get(key);run.deaths+=stats.deaths;run.healing+=stats.healing;
+     for(const item of stats.damage.values()){const old=run.damage.get(item.spellID);if(old)old.amount+=item.amount;else run.damage.set(item.spellID,{...item});}
+     for(const item of stats.casts.values()){const old=run.casts.get(item.spellID);if(old)old.count+=item.count;else run.casts.set(item.spellID,{spellID:item.spellID,name:item.name,count:item.count});}
+    }
     if(s.kind==='trash'&&trashGroup){
      trashGroup.duration+=duration;trashGroup.deaths+=stats.deaths;trashGroup.healing+=stats.healing;
      for(const item of stats.damage.values()){const old=trashGroup.damage.find(v=>v.spellID===item.spellID);if(old)old.amount+=item.amount;else trashGroup.damage.push({...item});}
@@ -70,7 +89,8 @@ function logParser(){
     }
    }
   }
-  return {schema:1,source:'Local combat log',malformedDamageEvents:malformed,fights:output.slice(-200)};
+  return {schema:1,source:'Local combat log',malformedDamageEvents:malformed,fights:output.slice(-200),
+   runs:[...runs.values()].slice(-50).map(run=>({...run,damage:[...run.damage.values()],casts:[...run.casts.values()]}))};
  }
  return {consume,finish};
 }

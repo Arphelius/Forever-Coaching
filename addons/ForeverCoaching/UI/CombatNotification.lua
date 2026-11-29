@@ -36,8 +36,14 @@ local function makeButton(label, width, x, onClick)
     return button
 end
 
-makeButton("Review fight", 146, 12, function()
+local dungeonReview,queuedDungeonReview
+local reviewButton=makeButton("Review fight", 146, 12, function()
+    local visit=dungeonReview
     FC:HideCombatAnalysisNotice()
+    if visit then
+        if FC.OpenMyLogs then FC:OpenMyLogs(visit) end
+        return
+    end
     if FC.CombatReview then FC.CombatReview:SetSource("local") end
     if FC.OpenCombatReview then FC:OpenCombatReview() end
 end)
@@ -54,14 +60,21 @@ local noticeVersion = 0
 
 function FC:HideCombatAnalysisNotice()
     noticeVersion = noticeVersion + 1
+    dungeonReview=nil
     notice:Hide()
 end
 
-function FC:NotifyCombatAnalysisReady(report)
+function FC:NotifyCombatAnalysisReady(report,visit)
     if FC.CombatReview and not FC.CombatReview:GetReadyNoticeEnabled() then return end
     if UnitAffectingCombat and UnitAffectingCombat("player") then return end
+    if not visit and dungeonReview and notice:IsShown() then return end
+    dungeonReview=visit
+    title:SetText(visit and "Dungeon completed" or "Fight finished - review your fight")
+    reviewButton:SetText(visit and "Review dungeon" or "Review fight")
     local summary="Check Combat Review for what went well and what needs improving."
-    if report then
+    if visit then
+        summary="Open My Logs to import your run and compare with the top matching dungeon reference."
+    elseif report then
         local format="%ds fight · %d casts recorded."
         if FC.Text then format=FC:Text(format) end
         summary=string.format(format,math.floor(report.duration or 0),report.casts or 0).."\n"..summary
@@ -79,14 +92,33 @@ function FC:NotifyCombatAnalysisReady(report)
     local currentVersion = noticeVersion
     if C_Timer and C_Timer.After then
         C_Timer.After(20, function()
-            if currentVersion == noticeVersion then notice:Hide() end
+            if currentVersion == noticeVersion then FC:HideCombatAnalysisNotice() end
         end)
     end
 end
 
 -- Never leave a post-fight popup covering the next combat.
 notice:RegisterEvent("PLAYER_REGEN_DISABLED")
-notice:SetScript("OnEvent",function() FC:HideCombatAnalysisNotice() end)
+for _,event in ipairs({"PLAYER_ENTERING_WORLD","ZONE_CHANGED_NEW_AREA","LFG_COMPLETION_REWARD","PLAYER_REGEN_ENABLED"})do
+    pcall(notice.RegisterEvent,notice,event)
+end
+notice:SetScript("OnEvent",function(_,event)
+    if event=="PLAYER_REGEN_DISABLED" then FC:HideCombatAnalysisNotice();return end
+    if event=="PLAYER_REGEN_ENABLED" then
+        if queuedDungeonReview then
+            FC:NotifyCombatAnalysisReady(nil,queuedDungeonReview)
+            queuedDungeonReview=nil
+        end
+        return
+    end
+    if not FC.MyLogs then return end
+    if event=="LFG_COMPLETION_REWARD" then FC.MyLogs:CompleteDungeon();return end
+    local visit=FC.MyLogs:TrackDungeon()
+    if visit then
+        if UnitAffectingCombat and UnitAffectingCombat("player") then queuedDungeonReview=visit
+        else FC:NotifyCombatAnalysisReady(nil,visit) end
+    end
+end)
 if not SlashCmdList then SlashCmdList = {} end
 SLASH_FOREVERCOACHINGREMINDERS1="/fcreminders"
 SlashCmdList.FOREVERCOACHINGREMINDERS=function(message)

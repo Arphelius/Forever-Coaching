@@ -17,8 +17,9 @@ function FC:BuildMyLogsPage(parent)
  end
  local archon=copyBox('https://www.archon.gg/download')
  local helper=copyBox('Interface\\AddOns\\ForeverCoaching\\Helpers\\Import-MyLogs.cmd')
+ local reference=copyBox('')
  function view.refresh()
-  local model=FC.MyLogs:GetModel();view.model=model;document:Reset();archon:Hide();helper:Hide()
+  local model=FC.MyLogs:GetModel();view.model=model;document:Reset();archon:Hide();helper:Hide();reference:Hide()
   fight:SetOptions(model.fights,model.selectedFight,'Choose your recorded fight');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   role:SetOptions(model.roles,model.selectedRole,'Role')
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging');toolbar:Layout()
@@ -29,13 +30,22 @@ function FC:BuildMyLogsPage(parent)
    helper:Show();document:AddWidget(helper,28)
    document:Group('Archon recommended','Install Archon to upload or live-log your runs to Warcraft Logs. Configure combat logging and select the Forever service in Archon. Importing the local file here works separately and needs no Warcraft Logs API credentials. The local helper requires Node.js.')
    archon:Show();document:AddWidget(archon,28)
-  else document:Line('Recommended: Archon for logging and uploading your runs. Select Import logs for setup.',false,'muted')end
+  end
+  if not model.ready and #model.fights==0 then
+   document:Group('Sample Next Run Review','Example only. You used a class cooldown once. The reference used it twice over a similar window. Next run, look for a safe opportunity for a second use.',true)
+  end
   if model.ready then
-   document:Group(model.outputHeading,'You: '..model.yourOutput..(model.referenceOutput and ('\nCatalog example: '..model.referenceOutput) or ''),true)
+   if model.next then document:Group('Next Run Review',(model.observation and (model.observation..'\n') or '')..model.next,true)end
+   document:Group(model.outputHeading,'You: '..model.yourOutput..(model.referenceOutput and ('\nTop matching catalog example: '..model.referenceOutput) or ''),true)
+   if model.referenceURL then
+    document:Line('Warcraft Logs reference',false,'muted')
+    reference:SetText(model.referenceURL);reference:Show();document:AddWidget(reference,28)
+   end
+   if model.difficultyNotice then document:Line(model.difficultyNotice,false,'caution')end
+   if model.runNotice then document:Line(model.runNotice,false,'muted')end
    if model.missing then document:Line(model.missing,false,'caution')else
-    document:Line(model.difficultyNotice,false,'caution')
     document:Line('This is not a verified ranking across every log on Warcraft Logs. Level, gear, talents, group composition and fight conditions affect results. Only recorded output and class-ability counts are compared; pet attribution, buff uptime and mechanic decisions are not graded. Healing also depends on incoming damage and assignments. Trash covers the recorded portion, with pulls separated by 15-second gaps in combat activity.',false,'muted')
-    document:Group('What you did well',model.good,true);document:Group('What to review',model.review,true);document:Group('Try next fight',model.next,true)
+    document:Group('What you did well',model.good,true)
     document:Group('Class ability use',model.abilityUse,true)
    end
   end

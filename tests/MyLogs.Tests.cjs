@@ -34,6 +34,11 @@ for(const advanced of [false,true]){
  const boss=data.fights.find(v=>v.kind==='boss'),trash=data.fights.find(v=>v.kind==='trash');
  assert.equal(boss.damage.reduce((n,s)=>n+s.amount,0),200,'Exclude overkill and duplicate SWING_DAMAGE_LANDED');assert.equal(boss.healing,210,'Effective healing includes consumed shields from both absorbed-event layouts');assert(boss.kill);assert.equal(boss.duration,5);
  assert.equal(trash.damage.reduce((n,s)=>n+s.amount,0),300,'Trash excludes boss damage and other players');assert.equal(trash.duration,4,'Separate trash intervals exclude boss and downtime');
+ const [run]=data.runs;
+ assert.equal(run.dungeonKey,'blackfathom-deeps');
+ assert.equal(run.duration,9,'Include time between pulls through the last recorded boss kill');
+ assert.equal(run.damage.reduce((n,s)=>n+s.amount,0),300,'Exclude combat after the last recorded boss kill');
+ assert.equal(run.healing,210);
 }
 assert.throws(()=>logParser().consume('11/8/2026 15:00:00.000  COMBAT_LOG_VERSION,21,ADVANCED_LOG_ENABLED,1'),/not supported/);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'my-logs-'));
@@ -66,6 +71,63 @@ for _,case in ipairs(cases)do
  view.importButton.scripts.OnClick();assert(view.importGuide,'Import setup is available from a single button')
 end
 fc.PersonalCombatLog={};assert(not fc.MyLogs:GetModel().ready,'Clear personal data on characters without a matching import')
+ForeverCoachingDB={}
+UnitClass=function()return 'Mage','MAGE' end
+local f=fc.MyLogs
+local dungeon,difficulty='Blackfathom Deeps',1
+local clock='2026-11-29T12:00:00'
+date=function()return clock end
+GetInstanceInfo=function()if dungeon then return dungeon,'party',difficulty,nil,nil,nil,nil,48 end;return 'Wetlands','none',0 end
+assert(not f:TrackDungeon())
+dungeon=nil
+assert(not f:TrackDungeon(),'Leaving before completion does not produce a reminder')
+dungeon='Blackfathom Deeps'
+f:TrackDungeon();f:CompleteDungeon()
+assert(not f:TrackDungeon(),'Completion alone does not trigger the reminder')
+clock='2026-11-29T12:10:00';dungeon=nil
+local visit=f:TrackDungeon()
+assert(visit and visit.name=='Blackfathom Deeps' and not f:TrackDungeon(),'Leaving a completed dungeon produces exactly one reminder')
+f:SelectDungeonReview(visit)
+local run={id='run-1',guid='target-fixture',dungeonKey='blackfathom-deeps',kind='run',zoneName='Blackfathom Deeps',difficulty=1,started=1,duration=60,kill=true,name='Overall dungeon',damage={},casts={},startedLocal='2026-11-29T12:01:00',endedLocal='2026-11-29T12:09:00'}
+local peer={key='PublicReport0001:1:2',specKey='MAGE:fire',spec='Fire',class='MAGE',dungeonKey='blackfathom-deeps',difficulty=10,role='dps',complete=true,kill=true,rankingScope='dungeon',performance=350,duration=100,rotations={}}
+local lower={specKey='MAGE:fire',spec='Fire',class='MAGE',dungeonKey='blackfathom-deeps',difficulty=10,role='dps',complete=true,kill=true,rankingScope='dungeon',performance=200,duration=100,rotations={{fullSequence=true,complete=true,start=0,['end']=5,steps={}}}}
+fc.WarcraftLogs={PublicExamples=function()return {lower}end,PublicRuns=function()return {lower,peer}end,GetLiveSpecKey=function()return 'MAGE:fire'end,GetLogging=function()return false end}
+fc.PersonalCombatLog={schema=1,runs={run}}
+local overall=f:GetModel()
+assert(overall.reference==peer and overall.referenceOutput:find('350 DPS',1,true) and overall.referenceURL:find('#fight=1&source=2',1,true))
+assert(overall.missing and not overall.next,'Show the top overall score when its ability details are unavailable')
+peer.rotations={{kind='boss',fullSequence=true,complete=true,kill=true,start=0,['end']=30,steps={{name='Fixture class ability',count=5}}}}
+fc.ForeverSpellCatalog={classes={MAGE={spells={['Fixture class ability']={}}}}}
+overall=f:GetModel()
+assert(overall.observation:find('3.0 in the example',1,true) and overall.next:find('Fixture class ability',1,true),'Use whole-run duration for the practice goal')
+run.startedLocal='2026-11-28T12:01:00'
+assert(not f:GetModel().ready,'Never open an earlier visit from a dungeon reminder')
+f:SetFight('run-1');assert(f:GetModel().ready,'Manual selection still works for earlier visits')
+`);
+run(fs.readFileSync('addons/ForeverCoaching/UI/CombatNotification.lua','utf8'));
+run(`
+local fc=ForeverCoaching
+local notice=ForeverCoachingCombatNotice
+local visit={name='Blackfathom Deeps'}
+local opened
+fc.OpenMyLogs=function(_,review)opened=review end
+fc.CombatReview={GetReadyNoticeEnabled=function()return true end}
+local dispatch=notice:GetScript('OnEvent')
+assert(not notice:IsShown())
+fc.MyLogs.TrackDungeon=function()return visit end
+local completed=false
+fc.MyLogs.CompleteDungeon=function()completed=true end
+dispatch(notice,'LFG_COMPLETION_REWARD')
+assert(completed and not notice:IsShown())
+dispatch(notice,'PLAYER_ENTERING_WORLD')
+assert(notice:IsShown())
+for _,button in ipairs(TestFrames)do
+ if button.parent==notice and button.text=='Review dungeon' then button:GetScript('OnClick')() end
+end
+assert(opened==visit and not notice:IsShown())
+fc.CombatReview.GetReadyNoticeEnabled=function()return false end
+dispatch(notice,'ZONE_CHANGED_NEW_AREA')
+assert(not notice:IsShown(),'Existing reminder preference silences dungeon notices')
 `);
 f.lua.lua_close(L);
 console.log('PASS: local version-22 standard/advanced combat parsing, owner isolation, overkill/duplicate prevention, boss/trash segmentation, effective healing, safe delivery, nine-class comparisons, context/spec disclosure, coaching and real My Logs UI. Synthetic fixtures only.');

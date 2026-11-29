@@ -590,6 +590,13 @@ function FC:OpenCombatReview()
     frame:Show()
 end
 
+function FC:OpenMyLogs(visit)
+    self.MyLogs:SelectDungeonReview(visit)
+    ShowTab("MyLogs")
+    if self.myLogsView then self.myLogsView.refresh() end
+    frame:Show()
+end
+
 frame:SetScript("OnShow", function()
     UpdateCharacterInfo()
     UpdateReviewText()
