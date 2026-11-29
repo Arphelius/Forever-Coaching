@@ -73,6 +73,7 @@ for _,case in ipairs(cases)do
  fight.kill=false;assert(not fc.MyLogs:GetModel().ready and fc.MyLogs:GetModel().message:find('re-import',1,true),'Legacy boss and trash rows cannot stand in for an overall run');fight.kill=true
  fight.casts[1].count=10;assert(fc.MyLogs:GetModel().good:find('similar or higher',1,true),'Report a measured positive habit')
  local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.importButton)
+ for _,widget in ipairs(TestFrames)do assert(widget.text~='Class ability use','My Logs keeps ability-level comparisons in the practice suggestion')end
  view.importButton.scripts.OnClick();assert(view.importGuide,'Import setup is available from a single button')
 end
 fc.PersonalCombatLog={};assert(not fc.MyLogs:GetModel().ready,'Clear personal data on characters without a matching import')

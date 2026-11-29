@@ -193,20 +193,18 @@ function M:GetModel()
  local racial={bloodfury=true,berserking=true,warstomp=true,stoneform=true,devouringplague=true,starshards=true,feedback=true,hexofweakness=true,shadowguard=true,touchofweakness=true,desperateprayer=true,elunesgrace=true,willoftheforsaken=true}
  for name,spell in pairs(book and book.spells or {})do if not spell.passive and not racial[normal(name)]then known[normal(name)]=name end end
  local yours={};for _,spell in ipairs(selected.casts)do if finite(spell.count) and spell.count>=0 then yours[normal(spell.name)]=(yours[normal(spell.name)] or 0)+spell.count end end
- local lines,differences,positive={},{},{}
+ local differences,positive,compared={},{},false
  for key,spell in pairs(referenceCasts)do if known[key]then
+  compared=true
   local count=yours[key] or 0;local yourRate=count*60/selected.duration;local peerRate=spell.count*60/referenceTime
-  lines[#lines+1]=plain(spell.name)..string.format(': you %d (%.1f/min) - example %d (%.1f/min)',count,yourRate,spell.count,peerRate)
   if spell.count>=2 and yourRate<peerRate*.75 then differences[#differences+1]={name=spell.name,yourRate=yourRate,peerRate=peerRate,gap=peerRate-yourRate}
   elseif count>0 and yourRate>=peerRate*.9 then positive[#positive+1]='You used '..plain(spell.name)..' at a similar or higher rate than the example.'end
  end end
- for key,count in pairs(yours)do if known[key] and not referenceCasts[key]then lines[#lines+1]=plain(known[key])..string.format(': you %d (%.1f/min) - example 0 (0.0/min)',count,count*60/selected.duration)end end
- table.sort(lines);table.sort(positive);table.sort(differences,function(a,b)return a.gap>b.gap end)
- model.abilityUse=#lines>0 and table.concat(lines,'\n') or 'No reviewed class abilities overlap with the reference.'
+ table.sort(positive);table.sort(differences,function(a,b)return a.gap>b.gap end)
  model.good=positive[1] or 'Your fight has been recorded. No specific positive rotation habit can be established from the available counts alone.'
  local review={};for i=1,math.min(3,#differences)do local d=differences[i];review[#review+1]=plain(d.name)..string.format(': %.1f uses/min for you, %.1f in the example. Check whether targets, resources or mechanics explain the gap.',d.yourRate,d.peerRate)end
  model.review=#review>0 and table.concat(review,'\n') or 'No large class-ability frequency gaps were identified. This does not confirm an optimal rotation.'
  model.next=#differences>0 and ('Review '..plain(differences[1].name)..' in Learn, then check its opportunities in your next similar fight. Do not cast it blindly just to match a count.') or 'Review cooldown timing and encounter mechanics next; cast counts alone cannot judge those decisions.'
- model.observation=review[1] or (#lines>0 and 'The recorded class abilities show no large frequency gaps.' or model.abilityUse)
+ model.observation=review[1] or (compared and 'The recorded class abilities show no large frequency gaps.' or 'No reviewed class abilities are available in the reference.')
  return model
 end

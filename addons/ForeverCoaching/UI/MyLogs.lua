@@ -68,7 +68,6 @@ function FC:BuildMyLogsPage(parent)
    if model.missing then document:Line(model.missing,false,'caution')else
     document:Line('Level, gear, talents, group composition and route affect recorded output. Healing also depends on incoming damage and assignments. This review compares recorded output and class-ability counts.',false,'muted')
     document:Group('What you did well',model.good,true)
-    document:Group('Class ability use',model.abilityUse,true)
    end
   end
   document:Finish()
