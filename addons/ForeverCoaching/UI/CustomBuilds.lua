@@ -19,7 +19,7 @@ end
 local PAD,LEFT_W,GAP=14,168,18
 local RIGHT_X=PAD+LEFT_W+GAP
 local RIGHT_W=804-RIGHT_X-PAD
-local TREE_W,TREE_STEP,NODE_X,NODE_Y=186,191,43,42
+local TREE_W,TREE_STEP,NODE_X=186,191,43
 function FC:BuildCustomTalentPage(parent)
  local model=FC.CustomBuilds;local _,class=UnitClass('player');local drafts={}
  if FC.GuideBrowser and FC.GuideBrowser.class then class=FC.GuideBrowser.class end
@@ -54,8 +54,7 @@ function FC:BuildCustomTalentPage(parent)
  local savedList=CreateFrame('Frame',nil,savedScroll);savedList:SetSize(LEFT_W-22,1);savedScroll:SetScrollChild(savedList)
  local status=text(parent,'',RIGHT_W,11);status:SetPoint('TOPLEFT',RIGHT_X,-48);status:SetHeight(14);status:SetWordWrap(false)
  local selected=text(parent,'',RIGHT_W,10);selected:SetPoint('TOPLEFT',RIGHT_X,-63);selected:SetHeight(13);selected:SetWordWrap(false);selected:SetTextColor(.85,.83,.78)
- local treeScroll=CreateFrame('ScrollFrame',nil,parent,'UIPanelScrollFrameTemplate');treeScroll:SetPoint('TOPLEFT',RIGHT_X,-82);treeScroll:SetPoint('BOTTOMLEFT',RIGHT_X,34);treeScroll:SetWidth(RIGHT_W-22)
- local trees=CreateFrame('Frame',nil,treeScroll);trees:SetSize(RIGHT_W-22,400);treeScroll:SetScrollChild(trees)
+ local trees=CreateFrame('Frame',nil,parent);trees:SetPoint('TOPLEFT',RIGHT_X,-82);trees:SetPoint('BOTTOMLEFT',RIGHT_X,34);trees:SetWidth(RIGHT_W-22)
  local panels={}
  for ti=1,3 do
   local panel=CreateFrame('Frame',nil,trees,'BackdropTemplate');panel:SetPoint('TOPLEFT',(ti-1)*TREE_STEP,0);panel:SetWidth(TREE_W);panel:SetHeight(400);surface(panel)
@@ -125,9 +124,13 @@ function FC:BuildCustomTalentPage(parent)
   selected:SetText(active==draft.id and draft.id and ('Active custom build: '..draft.name) or 'No changes are applied to your character by this calculator.')
   delete:SetEnabled(draft.id~=nil)
   for _,n in ipairs(nodes)do n:Hide()end
-  local nodeIndex,height=0,0
+  local nodeIndex=0
+  local height=math.max(250,(parent:GetHeight() or 0)-116)
   for ti,tree in ipairs(FC.TalentTrees[class])do
    local panel=panels[ti];panel.title:SetText(tree.name);if FC.ClassicTheme then FC.ClassicTheme:Talent(panel,class,ti)end
+   local lastTier=0
+   for _,node in ipairs(tree.nodes) do lastTier=math.max(lastTier,node.row) end
+   local tierPitch=math.floor((height-80)/math.max(6,lastTier))
    for ni,node in ipairs(tree.nodes)do
     nodeIndex=nodeIndex+1;local b=nodes[nodeIndex]
     if not b then
@@ -136,7 +139,8 @@ function FC:BuildCustomTalentPage(parent)
      b.rank=text(b,'',46,10);b.rank:SetPoint('BOTTOMRIGHT',7,-7);b.rank:SetJustifyH('RIGHT');nodes[nodeIndex]=b
     end
     local treeIndex,talentIndex,talent=ti,ni,node;local rank=draft.ranks[ti..':'..ni] or 0
-    b:SetParent(panel);b:ClearAllPoints();b:SetPoint('TOPLEFT',12+node.col*NODE_X,-40-node.row*NODE_Y);surface(b,rank>0)
+    local size=math.min(36,tierPitch-2)
+    b:SetSize(size,size);b:SetParent(panel);b:ClearAllPoints();b:SetPoint('TOPLEFT',12+node.col*NODE_X,-40-node.row*tierPitch);surface(b,rank>0)
     local texture=node.icon or (node.spellId and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(node.spellId)) or (GetSpellTexture and GetSpellTexture(node.spellId))))
     b.icon:SetTexture(texture or 'Interface\\Icons\\INV_Misc_QuestionMark');b.icon:SetDesaturated(rank==0);b.rank:SetText(rank..'/'..node.maxRank)
     b:SetScript('OnClick',function(_,mouse)
@@ -151,10 +155,9 @@ function FC:BuildCustomTalentPage(parent)
      GameTooltip:AddLine((FC.Text and FC:Text('Build allocation:') or 'Build allocation:')..' '..(draft.ranks[treeIndex..':'..talentIndex] or 0)..'/'..talent.maxRank,1,.76,.32)
      GameTooltip:AddLine(FC.Text and FC:Text('Left-click: add. Right-click: remove.') or 'Left-click: add. Right-click: remove.',.8,.8,.8);GameTooltip:Show()
     end);b:SetScript('OnLeave',function()GameTooltip:Hide()end);b:Show()
-    height=math.max(height,92+node.row*NODE_Y)
    end
   end
-  trees:SetHeight(height);for _,p in ipairs(panels)do p:SetHeight(height)end
+  for _,p in ipairs(panels)do p:SetHeight(height)end
  end
  parent:HookScript('OnShow',refresh);refresh()
 end

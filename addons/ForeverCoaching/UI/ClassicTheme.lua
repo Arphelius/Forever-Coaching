@@ -165,23 +165,24 @@ end
 local readingStyles={
  book={panel={.80,.67,.47,1},border={.42,.25,.12,1},fill={.43,.24,.10,.06},accent={.49,.29,.16,.48},
   title={.25,.12,.065},ink={.19,.11,.065},muted={.32,.21,.13},warning={.52,.18,.10}},
- legacy={panel={.105,.069,.052,.72},border={.52,.36,.21,1},fill={.115,.078,.052,.72},accent={.82,.58,.30,.72},
+ legacy={panel={.24,.145,.078,.86},border={.65,.43,.23,1},fill={.17,.104,.06,.64},accent={.87,.64,.36,.72},
   title={1,.83,.58},ink={.92,.87,.82},muted={.83,.77,.70},warning={1,.62,.39}},
- collection={panel={.095,.111,.108,.75},border={.38,.49,.43,1},fill={.12,.16,.15,.91},accent={.64,.75,.59,.86},
-  title={.87,.93,.71},ink={.89,.91,.85},muted={.76,.82,.76},warning={1,.69,.47}},
+ faction={panel={.095,.065,.046,.89},border={.53,.36,.20,1},fill={.18,.115,.067,.91},accent={.75,.52,.26,.86},
+  title={1,.83,.57},ink={.94,.88,.79},muted={.83,.76,.65},warning={1,.69,.47}},
 }
 function Theme:Document(parent,top,kind)
  local style=readingStyles[kind]
  local panel=CreateFrame('Frame',nil,parent,'BackdropTemplate')
- panel:SetPoint('TOPLEFT',14,top);panel:SetPoint('BOTTOMRIGHT',-14,14)
+ local inset=kind=='book' and 72 or 14
+ panel:SetPoint('TOPLEFT',inset,top);panel:SetPoint('BOTTOMRIGHT',-inset,kind=='book' and 34 or 14)
  panel:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=1})
  panel:SetBackdropColor(.035,.028,.02,self.METRICS.readingAlpha);panel:SetBackdropBorderColor(.24,.19,.12,1)
  if style then
   panel:SetBackdropColor(unpack(style.panel));panel:SetBackdropBorderColor(unpack(style.border))
-  if kind=='legacy' then self:Artwork(panel,.22) end
  end
  local scroll=CreateFrame('ScrollFrame',nil,panel,'UIPanelScrollFrameTemplate')
- scroll:SetPoint('TOPLEFT',16,-16);scroll:SetPoint('BOTTOMRIGHT',-30,16)
+ local gutter=kind=='book' and 54 or 16
+ scroll:SetPoint('TOPLEFT',gutter,-20);scroll:SetPoint('BOTTOMRIGHT',kind=='book' and -50 or -30,16)
  if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
  local content=CreateFrame('Frame',nil,scroll);content:SetSize(480,1);scroll:SetScrollChild(content)
  if kind=='book' then
@@ -197,7 +198,28 @@ function Theme:Document(parent,top,kind)
   local edge=panel:CreateTexture(nil,'BORDER')
   edge:SetTexture(WHITE);edge:SetVertexColor(.98,.87,.64,.45)
   edge:SetPoint('TOPLEFT',10,-2);edge:SetPoint('BOTTOMLEFT',10,2);edge:SetWidth(1)
+  local binding=panel:CreateTexture(nil,'BORDER')
+  binding:SetTexture(WHITE);binding:SetVertexColor(.31,.16,.08,.28)
+  binding:SetPoint('TOPLEFT',33,-2);binding:SetPoint('BOTTOMLEFT',33,2);binding:SetWidth(3)
+  for i=1,3 do
+   local leaf=panel:CreateTexture(nil,'BORDER')
+   leaf:SetTexture(WHITE);leaf:SetVertexColor(.38,.22,.11,.26)
+   leaf:SetPoint('TOPRIGHT',-i*3,-2);leaf:SetPoint('BOTTOMRIGHT',-i*3,2);leaf:SetWidth(1)
+  end
  elseif kind=='legacy' then
+  local patina=panel:CreateTexture(nil,'BORDER',nil,-3)
+  patina:SetPoint('TOPLEFT',2,-2);patina:SetPoint('BOTTOMRIGHT',-2,2);patina:SetTexture(WHITE)
+  if patina.SetGradient and CreateColor then
+   patina:SetGradient('VERTICAL',CreateColor(.075,.038,.019,.8),CreateColor(.71,.46,.23,.30))
+  else patina:SetVertexColor(.43,.25,.12,.18) end
+  self:Artwork(panel,.14)
+  for i=1,52 do
+   local speck=panel:CreateTexture(nil,'BORDER')
+   speck:SetTexture(WHITE);speck:SetVertexColor(.88,.66,.38,.12+(i%4)*.032)
+   speck:SetSize(i%5==0 and 2 or 1,1)
+   if i%2==0 then speck:SetPoint('TOPLEFT',8+(i*113)%725,-6-(i*17)%18)
+   else speck:SetPoint('BOTTOMLEFT',8+(i*113)%725,6+(i*17)%18) end
+  end
   local rail=panel:CreateTexture(nil,'BORDER')
   rail:SetTexture(WHITE);rail:SetVertexColor(.7,.46,.25,.43)
   rail:SetPoint('TOPLEFT',22,-16);rail:SetPoint('BOTTOMLEFT',22,16);rail:SetWidth(1)
@@ -303,13 +325,13 @@ function Theme:Document(parent,top,kind)
    if not tile then
     tile=CreateFrame('Frame',nil,grid,'BackdropTemplate')
     tile:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
-    tile:SetBackdropColor(.095,.135,.13,.95);tile:SetBackdropBorderColor(.43,.54,.45,1)
-    local rail=tile:CreateTexture(nil,'ARTWORK');rail:SetTexture(WHITE);rail:SetVertexColor(.67,.76,.53,.72)
+    tile:SetBackdropColor(unpack(style.fill));tile:SetBackdropBorderColor(unpack(style.border))
+    local rail=tile:CreateTexture(nil,'ARTWORK');rail:SetTexture(WHITE);rail:SetVertexColor(unpack(style.accent))
     rail:SetPoint('TOPLEFT',12,-13);rail:SetPoint('TOPRIGHT',-12,-13);rail:SetHeight(2)
     tile.heading=tile:CreateFontString(nil,'OVERLAY','GameFontNormal');tile.heading:SetPoint('TOPLEFT',12,-22)
-    tile.heading:SetTextColor(.89,.94,.68);tile.heading:SetJustifyH('LEFT');tile.heading:SetWordWrap(true)
+    tile.heading:SetTextColor(unpack(style.title));tile.heading:SetJustifyH('LEFT');tile.heading:SetWordWrap(true)
     tile.body=tile:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
-    tile.body:SetTextColor(.89,.91,.85);tile.body:SetJustifyH('LEFT');tile.body:SetWordWrap(true)
+    tile.body:SetTextColor(unpack(style.ink));tile.body:SetJustifyH('LEFT');tile.body:SetWordWrap(true)
     grid.tiles[i]=tile
    end
    tile.heading:SetText(entry.name);tile.body:SetText(entry.why);tile:Show()
@@ -365,7 +387,7 @@ end
 function Theme:Talent(panel,class,index)
  if not panel.classicTalentArt then
   local texture=panel:CreateTexture(nil,'BORDER',nil,-2)
-  texture:SetPoint('TOPLEFT',1,-42);texture:SetPoint('BOTTOMRIGHT',-1,1)
+  texture:SetPoint('TOPLEFT',1,-25);texture:SetPoint('BOTTOMRIGHT',-1,1)
   texture:SetAlpha(.65);panel.classicTalentArt=texture
  end
  panel.classicTalentArt:SetTexture(root..class..'-'..index..'.tga')

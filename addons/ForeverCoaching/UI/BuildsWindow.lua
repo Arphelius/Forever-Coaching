@@ -185,9 +185,9 @@ function FC:BuildPresetTalentPage(parent)
     local PAD,LEFT_W,GAP=14,168,18
     local RIGHT_X=PAD+LEFT_W+GAP
     local RIGHT_W=804-RIGHT_X-PAD
-    local TREE_W,TREE_STEP,NODE_X,NODE_Y=186,191,43,46
-    local TREE_H,ROUTE_TOP,SQUARE,PITCH=392,-440,28,32 -- trees get the room; progression squares stay small
-    local DETAIL_W=RIGHT_W-22 -- the scroll bar sits inside the column
+    local TREE_W,TREE_STEP,NODE_X=192,198,44
+    local TREE_H,ROUTE_TOP,SQUARE,PITCH=211,-245,20,21
+    local DETAIL_W=RIGHT_W
     local function button(owner,title,x,y,width,click)
         local b=CreateFrame("Button",nil,owner,"BackdropTemplate")
         b:SetSize(width,20);b:SetPoint("TOPLEFT",owner,"TOPLEFT",x,y)
@@ -254,9 +254,8 @@ function FC:BuildPresetTalentPage(parent)
     selectedBadge.text:SetPoint("CENTER");selectedBadge.text:SetJustifyH("CENTER")
     local meta=text(parent,"",10,RIGHT_W,MUTED);meta:SetPoint("TOPLEFT",RIGHT_X,-62);meta:SetMaxLines(1);meta:SetWordWrap(false)
     local status=text(parent,"",10,RIGHT_W,MUTED);status:SetPoint("TOPLEFT",RIGHT_X,-76);status:SetHeight(14);status:SetMaxLines(1);status:SetWordWrap(false)
-    local detailScroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
-    detailScroll:SetPoint("TOPLEFT",RIGHT_X,-94);detailScroll:SetPoint("BOTTOMLEFT",RIGHT_X,34);detailScroll:SetWidth(DETAIL_W)
-    local detail=CreateFrame("Frame",nil,detailScroll);detail:SetSize(DETAIL_W,480);detailScroll:SetScrollChild(detail)
+    local detail=CreateFrame("Frame",nil,parent)
+    detail:SetPoint("TOPLEFT",RIGHT_X,-91);detail:SetPoint("BOTTOMLEFT",RIGHT_X,32);detail:SetWidth(DETAIL_W)
     local liveLevel=text(detail,"",11,DETAIL_W,GOLD);liveLevel:SetPoint("TOPLEFT",0,-2);liveLevel:SetMaxLines(1)
     local liveHint=text(detail,"",11,DETAIL_W);liveHint:SetPoint("TOPLEFT",0,-18);liveHint:SetMaxLines(1)
     local activeStep
@@ -338,7 +337,7 @@ function FC:BuildPresetTalentPage(parent)
     end
     for treeIndex=1,3 do
         local p=CreateFrame("Frame",nil,detail,"BackdropTemplate")
-        p:SetPoint("TOPLEFT",(treeIndex-1)*TREE_STEP,-38);p:SetHeight(TREE_H)
+        p:SetPoint("TOPLEFT",(treeIndex-1)*TREE_STEP,-32);p:SetHeight(TREE_H)
         p:SetWidth(TREE_W);surface(p,.035,.043,.055)
         p.emblem=p:CreateTexture(nil,"BACKGROUND")
         p.emblem:SetPoint("CENTER",0,-12);p.emblem:SetSize(160,160)
@@ -375,7 +374,7 @@ function FC:BuildPresetTalentPage(parent)
     local routeTitle=text(routeWindow,"",11,(DETAIL_W-28)*.45,GOLD);routeTitle:SetPoint("TOPLEFT",14,-9);routeTitle:SetMaxLines(1);routeTitle:SetWordWrap(false)
     local routeNote=text(routeWindow,"Hover a square for the talent and rank.",10,(DETAIL_W-28)*.55,MUTED)
     routeNote:SetPoint("TOPRIGHT",-14,-10);routeNote:SetHeight(14);routeNote:SetMaxLines(1);routeNote:SetWordWrap(false);routeNote:SetJustifyH("RIGHT")
-    local routeList=CreateFrame("Frame",nil,routeWindow);routeList:SetPoint("TOPLEFT",14,-30);routeList:SetSize(DETAIL_W-28,1)
+    local routeList=CreateFrame("Frame",nil,routeWindow);routeList:SetPoint("TOPLEFT",14,-25);routeList:SetSize(DETAIL_W-28,1)
     local routeRows={}
     local function showRoute()
         local build=current();if not build then return end
@@ -386,7 +385,7 @@ function FC:BuildPresetTalentPage(parent)
         routeTitle:SetText("LEVEL "..(10-shift).."-"..endLevel.."  PROGRESSION")
         if not order then
             routeNote:SetText("Point order unavailable for this build.")
-            routeList:SetHeight(1);routeWindow:SetHeight(40);detail:SetHeight(-ROUTE_TOP+44)
+            routeList:SetHeight(1);routeWindow:SetHeight(40)
         else
             routeNote:SetText("Hover for the talent; gold is your next point.")
             for index,step in ipairs(order) do
@@ -419,7 +418,7 @@ function FC:BuildPresetTalentPage(parent)
                 row:SetScript("OnLeave",function() GameTooltip:Hide() end);row:Show()
             end
             local gridHeight=math.max(1,math.ceil(#order/math.max(1,math.floor((DETAIL_W-28+PITCH-SQUARE)/PITCH)))*PITCH-(PITCH-SQUARE))
-            routeList:SetHeight(gridHeight);routeWindow:SetHeight(40+gridHeight);detail:SetHeight(-ROUTE_TOP+44+gridHeight)
+            routeList:SetHeight(gridHeight);routeWindow:SetHeight(28+gridHeight)
         end
         routeWindow:Show()
     end
@@ -436,7 +435,6 @@ function FC:BuildPresetTalentPage(parent)
         end
     end)
     refresh=function()
-        detailScroll:SetVerticalScroll(0)
         popup.box:ClearFocus();popup:Hide()
         local color=RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         accent=color and {color.r,color.g,color.b} or GOLD
@@ -469,14 +467,18 @@ function FC:BuildPresetTalentPage(parent)
             local card=cards[index]
             if not card then
                 card=button(list,"",0,0,LEFT_W-24,function() end);card:SetHeight(50);card.caption:Hide()
-                card.title=text(card,"",12,LEFT_W-40);card.title:SetPoint("TOPLEFT",8,-5);card.title:SetHeight(14);card.title:SetMaxLines(1);card.title:SetWordWrap(false)
-                card.detail=text(card,"",10,LEFT_W-40,MUTED);card.detail:SetPoint("TOPLEFT",8,-21);card.detail:SetWordWrap(false)
-                card.badge=text(card,"",10,LEFT_W-40,GOLD);card.badge:SetPoint("TOPLEFT",8,-35)
+                card.icon=card:CreateTexture(nil,"ARTWORK");card.icon:SetPoint("LEFT",8,0);card.icon:SetSize(26,26);card.icon:SetTexCoord(.07,.93,.07,.93)
+                card.title=text(card,"",11,LEFT_W-64);card.title:SetPoint("TOPLEFT",40,-5);card.title:SetHeight(14);card.title:SetMaxLines(1);card.title:SetWordWrap(false)
+                card.detail=text(card,"",10,LEFT_W-64,MUTED);card.detail:SetPoint("TOPLEFT",40,-21);card.detail:SetWordWrap(false)
+                card.badge=text(card,"",10,LEFT_W-64,GOLD);card.badge:SetPoint("TOPLEFT",40,-35)
                 card.badge:SetHeight(12);card.badge:SetWordWrap(false);card.badge:SetMaxLines(1)
                 cards[index]=card
             end
             local build=choice.build
             card:ClearAllPoints();card:SetPoint("TOPLEFT",list,"TOPLEFT",0,-(visibleCount-1)*54)
+            local spec=((FC.TalentTrees or {})[class] or {})[choice.specIndex]
+            local signature=spec and spec.nodes[#spec.nodes]
+            card.icon:SetTexture(signature and (signature.icon or icon(signature.spellId)) or "Interface\\Icons\\"..ICONS[class])
             card.title:SetText(choice.displayName or choice.spec)
             card.detail:SetText(build and (build.role.." / Level "..build.maxLevel.." / "..build.points.." points") or "Source needed")
             card.badge:SetText(isRecommended(index,choice) and (choice.benchmarkUrl and "Recommended DPS" or "Recommended") or "")
@@ -501,13 +503,18 @@ function FC:BuildPresetTalentPage(parent)
                 end
                 refresh()
             end)
-            card:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(buildIndex==selectedSpec and accent or {.16,.18,.22})) end)
+            card:SetScript("OnEnter",function(self)
+                GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetText(choice.spec)
+                if build then GameTooltip:AddLine(build.title,1,.85,.58,true) end
+                GameTooltip:Show()
+            end)
+            card:SetScript("OnLeave",function(self) GameTooltip:Hide();self:SetBackdropBorderColor(unpack(buildIndex==selectedSpec and accent or {.16,.18,.22})) end)
             card:Show()
         end
         list:SetHeight(math.max(1,visibleCount*54))
         local choice=choices[selectedSpec]
         selected=choice and choice.index
-        if not selected then routeWindow:Hide();detail:SetHeight(TREE_H+42) end
+        if not selected then routeWindow:Hide() end
         local plan,err
         if selected then plan,err=planner:GetPlan(class,preview,selected) end
         for _,panel in ipairs(panels) do for _,node in ipairs(panel.nodes) do node:Hide() end end
@@ -543,14 +550,16 @@ function FC:BuildPresetTalentPage(parent)
             local panel=panels[treeIndex];panel.title:SetText(tree.name);panel.wash:SetVertexColor(accent[1],accent[2],accent[3],.12)
             panel.emblem:SetTexture("Interface\\Icons\\"..ICONS[class])
             if FC.ClassicTheme then FC.ClassicTheme:Talent(panel,class,treeIndex) end
-            local total=0
+            local total,lastTier=0,0
+            for _,talent in ipairs(tree.nodes) do lastTier=math.max(lastTier,talent.row) end
+            local tierPitch=math.floor((TREE_H-54)/math.max(6,lastTier))
             for index,talent in ipairs(tree.nodes) do
                 local node=panel.nodes[index]
                 if not node then
-                    node=CreateFrame("Button",nil,panel,"BackdropTemplate");node:SetSize(36,36);surface(node,.02,.02,.025)
+                    node=CreateFrame("Button",nil,panel,"BackdropTemplate");node:SetSize(21,21);surface(node,.02,.02,.025)
                     node.icon=node:CreateTexture(nil,"ARTWORK");node.icon:SetPoint("TOPLEFT",3,-3);node.icon:SetPoint("BOTTOMRIGHT",-3,3);node.icon:SetTexCoord(.08,.92,.08,.92)
-                    local badge=CreateFrame("Frame",nil,node,"BackdropTemplate");badge:SetSize(30,14);badge:SetPoint("BOTTOMRIGHT",4,-6);surface(badge,.018,.02,.026)
-                    node.rank=text(badge,"",10,28);node.rank:SetPoint("CENTER");node.rank:SetJustifyH("CENTER");panel.nodes[index]=node
+                    local badge=CreateFrame("Frame",nil,node,"BackdropTemplate");badge:SetSize(18,9);badge:SetPoint("BOTTOMRIGHT",2,-1);surface(badge,.018,.02,.026)
+                    node.rank=text(badge,"",8,18);node.rank:SetPoint("CENTER");node.rank:SetJustifyH("CENTER");panel.nodes[index]=node
                     node.pointer=CreateFrame("Frame",nil,node,"BackdropTemplate")
                     node.pointer:SetPoint("TOPLEFT",-5,5);node.pointer:SetPoint("BOTTOMRIGHT",5,-5)
                     node.pointer:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=3})
@@ -562,7 +571,9 @@ function FC:BuildPresetTalentPage(parent)
                     node.pointer:Hide()
                 end
                 local rank=ranks[treeIndex..":"..index] or 0;total=total+rank
-                node:ClearAllPoints();node:SetPoint("TOPLEFT",12+talent.col*NODE_X,-44-talent.row*NODE_Y)
+                local size=math.min(25,tierPitch-1)
+                node:SetSize(size,size)
+                node:ClearAllPoints();node:SetPoint("TOPLEFT",20+talent.col*NODE_X,-29-talent.row*tierPitch)
                 node.icon:SetTexture(talent.icon or icon(talent.spellId) or "Interface\\Icons\\INV_Misc_QuestionMark")
                 local highlighted=focusPoint and activeStep and activeStep.treeIndex==treeIndex and activeStep.talentIndex==index
                 local dimmed=focusPoint and not highlighted
@@ -583,7 +594,7 @@ function FC:BuildPresetTalentPage(parent)
             end
             panel.total:SetText(total)
         end
-        footnote:SetText("Talent progression is below the trees")
+        footnote:SetText("")
     end
     local events=CreateFrame("Frame",nil,parent)
     for _,event in ipairs({"PLAYER_LEVEL_UP","PLAYER_TALENT_UPDATE","CHARACTER_POINTS_CHANGED","PLAYER_ENTERING_WORLD","TRAIT_CONFIG_UPDATED","SPECIALIZATION_DATA_INITIALIZED","ACTIVE_TALENT_GROUP_CHANGED","TRAIT_TREE_CURRENCY_INFO_UPDATED","TRAIT_NODE_CHANGED"}) do
@@ -595,9 +606,7 @@ function FC:BuildPresetTalentPage(parent)
         levels={60};if level~=60 then levels[#levels+1]=level end
         previewIndex=math.min(previewIndex,#levels);preview=levels[previewIndex]
         if parent:IsShown() then
-            local savedScroll=detailScroll:GetVerticalScroll()
             refresh()
-            if event~="PLAYER_LEVEL_UP" then detailScroll:SetVerticalScroll(math.min(savedScroll,detailScroll:GetVerticalScrollRange())) end
         end
     end)
     parent:HookScript("OnShow",function() level=UnitLevel("player") or level;refresh() end)

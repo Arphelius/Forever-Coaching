@@ -262,43 +262,6 @@ local function AddCard(parent, heading, body, y, height)
 end
 
 -- External tool URLs are selectable in the addon so they can be copied without chat.
-local function AddResourceRow(parent, heading, description, url, y)
-    local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, y)
-    row:SetSize(CARD_W - 20, 62)
-    MakeBackdrop(row, {.105,.079,.05,.72}, {.32,.25,.15})
-    local marker=AddText(row, "!", 16, GOLD)
-    marker:SetPoint("TOPLEFT",row,"TOPLEFT",13,-9)
-
-    local rowTitle = AddText(row, heading, 12, GOLD)
-    rowTitle:SetPoint("TOPLEFT", row, "TOPLEFT", 33, -9)
-
-    local rowDescription = AddText(row, description, 10, MUTED)
-    rowDescription:SetPoint("TOPLEFT", rowTitle, "BOTTOMLEFT", 0, -4)
-    rowDescription:SetWidth(CARD_W - 66)
-    rowDescription:SetJustifyH("LEFT")
-    rowDescription:SetWordWrap(false)
-
-    local urlBox = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
-    urlBox:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 36, 7)
-    urlBox:SetWidth(math.floor(CARD_W * .7))
-    urlBox:SetHeight(18)
-    urlBox:SetFontObject("GameFontHighlightSmall")
-    local copyHint = AddText(row, "Ctrl+C to copy", 10, MUTED)
-    copyHint:SetPoint("LEFT", urlBox, "RIGHT", 10, 0)
-    urlBox:SetAutoFocus(false)
-    urlBox:SetText(url)
-    urlBox:SetScript("OnEditFocusGained", function(self)
-        self:HighlightText()
-    end)
-    urlBox:SetScript("OnEscapePressed", function(self)
-        self:ClearFocus()
-    end)
-
-    row.title=rowTitle;row.description=rowDescription;row.urlBox=urlBox
-    return row
-end
-
 local pages = {
     MyLogs = {
         heading = "My Logs",
@@ -512,33 +475,57 @@ local function ShowTab(tabName)
         local journal=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
         journal:SetPoint("TOPLEFT",14,M.documentTop);journal:SetPoint("BOTTOMRIGHT",-14,14)
         MakeBackdrop(journal,{.07,.055,.035,.68},{.56,.41,.21})
-        local scroll=CreateFrame("ScrollFrame",nil,journal,"UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT",0,-12);scroll:SetPoint("BOTTOMRIGHT",-22,12)
-        if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
-        local links=CreateFrame("Frame",nil,scroll);links:SetSize(CARD_W+12,392);scroll:SetScrollChild(links)
-        local function category(label,y)
-            local name=AddText(links,label,11,MUTED);name:SetPoint("TOPLEFT",18,y)
-            local rule=links:CreateTexture(nil,"ARTWORK")
-            rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.61,.43,.22,.48)
-            rule:SetPoint("LEFT",name,"RIGHT",10,0);rule:SetPoint("RIGHT",links,"RIGHT",-22,0);rule:SetHeight(1)
-        end
-        category("Build reference",0)
-        local guideRow=AddResourceRow(links,'Build guide','','',-18)
-        local function updateGuideSource()
-            local class,build=FC.GuideBrowser:GetContext()
-            guideRow.title:SetText(build and build.title or class)
-            guideRow.description:SetText('Wowhead Forever guide / '..class)
-            guideRow.urlBox:SetText(FC.BuildPlanner:GetBuildEvidenceUrl(build,class))
-        end
-        FC:BuildGuideSelectors(currentPage,updateGuideSource);updateGuideSource()
         local resources={
-            {"WARCRAFT LOGS - FOREVER","Logged damage, healing and tank references for matching specs and encounters.","https://forever.warcraftlogs.com/"},
-            {"FOREVER LOGS - STATISTICS SOURCE","Source of recorded class/spec aggregate statistics. Explore the original data and website.","https://foreverlogs.gg/"},
-            {"MYTHICSIM - BUILDS & SIMULATIONS","Build references and simulation research. See each build's own source for its assumptions.","https://mythicsim.com/"},
-            {"SIMGEARFOREVER - GEARING COMPANION","Companion addon for gear and stat optimization. Gear integration is planned separately.","https://www.curseforge.com/wow/addons/simgearforever"},
+            {"Consult your build guide"},
+            {"Scout Warcraft Logs","Find damage, healing and tank references for your specialization and encounter.","https://forever.warcraftlogs.com/"},
+            {"Survey Forever Logs","Explore recorded aggregate statistics for your class and specialization.","https://foreverlogs.gg/"},
+            {"Study MythicSim","Review talent builds and simulations. Check the assumptions for the build you choose.","https://mythicsim.com/"},
+            {"Compare gear with SimGear","Use the SimGearForever companion addon to compare items and stat priorities.","https://www.curseforge.com/wow/addons/simgearforever"},
         }
-        category("Source library",-93)
-        for index,resource in ipairs(resources) do AddResourceRow(links,resource[1],resource[2],resource[3],-111-(index-1)*68) end
+        AddText(journal,"Resource journal",14,GOLD):SetPoint("TOPLEFT",22,-22)
+        local page=CreateFrame("Frame",nil,journal,"BackdropTemplate")
+        page:SetPoint("TOPLEFT",234,-16);page:SetPoint("BOTTOMRIGHT",-16,16)
+        MakeBackdrop(page,{.21,.13,.07,.92},{.43,.30,.16})
+        local title=AddText(page,"",17,GOLD)
+        title:SetPoint("TOPLEFT",24,-26);title:SetWidth(466)
+        title:SetJustifyH("LEFT");title:SetWordWrap(true)
+        local objective=AddText(page,"Objective",11,GOLD)
+        objective:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-26)
+        local body=AddText(page,"",12,TEXT)
+        body:SetPoint("TOPLEFT",objective,"BOTTOMLEFT",0,-9);body:SetWidth(466)
+        body:SetJustifyH("LEFT");body:SetWordWrap(true)
+        local url=CreateFrame("EditBox",nil,page,"InputBoxTemplate")
+        url:SetPoint("TOPLEFT",body,"BOTTOMLEFT",3,-24);url:SetWidth(460)
+        url:SetHeight(22);url:SetAutoFocus(false);url:SetFontObject("GameFontHighlightSmall")
+        url:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
+        url:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+        AddText(page,"Ctrl+C to copy the link",10,MUTED):SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
+        local entries,selected={},1
+        local function drawResource()
+            local resource=resources[selected]
+            local heading,description,link=resource[1],resource[2],resource[3]
+            if selected==1 then
+                local class,build=FC.GuideBrowser:GetContext()
+                heading=build and build.title or class
+                description="Read the Wowhead Forever guide for this build."
+                link=FC.BuildPlanner:GetBuildEvidenceUrl(build,class)
+            end
+            title:SetText(heading);body:SetText(description);url:SetText(link)
+            for index,entry in ipairs(entries) do
+                entry.marker:SetText(index==selected and "?" or "!")
+                entry.label:SetTextColor(unpack(index==selected and GOLD or TEXT))
+            end
+        end
+        for index,resource in ipairs(resources) do
+            local entry=CreateFrame("Button",nil,journal)
+            entry:SetSize(204,32);entry:SetPoint("TOPLEFT",20,-53-(index-1)*36)
+            entry:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
+            entry.marker=AddText(entry,"!",18,GOLD);entry.marker:SetPoint("LEFT",3,0)
+            entry.label=AddText(entry,resource[1],11,TEXT);entry.label:SetPoint("LEFT",24,0)
+            entry:SetScript("OnClick",function() selected=index;url:ClearFocus();drawResource() end)
+            entries[index]=entry
+        end
+        FC:BuildGuideSelectors(currentPage,drawResource);drawResource()
     end
 
     UpdateCharacterInfo()
@@ -646,7 +633,7 @@ local function buildSetupTutorial(parent,popup)
     local window=CreateFrame("Frame",popup and "ForeverCoachingSetupTutorial" or nil,parent,"BackdropTemplate")
     window:SetSize(setupWidth,setupHeight)
     window:EnableMouse(true)
-    MakeBackdrop(window,{.047,.072,.086,.97},{.46,.58,.65})
+    MakeBackdrop(window,{.105,.075,.045,.97},{.62,.46,.25})
     if popup then
         window:SetPoint("CENTER")
         window:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -666,12 +653,13 @@ local function buildSetupTutorial(parent,popup)
     badge:SetSize(31,31)
     badge:SetPoint("TOPLEFT",titleBar,"TOPLEFT",10,-6)
     MakeBackdrop(badge,{.10,.19,.24,1},{.67,.53,.28})
-    local symbol=AddText(badge,"?",21,GOLD)
-    symbol:SetPoint("CENTER")
+    local symbol=badge:CreateTexture(nil,"ARTWORK")
+    symbol:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+    symbol:SetPoint("TOPLEFT",2,-2);symbol:SetPoint("BOTTOMRIGHT",-2,2)
     local title=AddText(titleBar,"Forever Coaching Setup",17,GOLD)
     title:SetPoint("LEFT",badge,"RIGHT",8,0)
     local rule=titleBar:CreateTexture(nil,"ARTWORK")
-    rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.46,.62,.69,.50)
+    rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.70,.49,.27,.65)
     rule:SetPoint("BOTTOMLEFT",titleBar,"BOTTOMLEFT",10,-6);rule:SetPoint("BOTTOMRIGHT",titleBar,"BOTTOMRIGHT",8,-6);rule:SetHeight(1)
     if popup then
         titleBar:EnableMouse(true)

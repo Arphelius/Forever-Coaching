@@ -28,7 +28,7 @@ local function showRecordedAbility(document,class,item,sample)
  local book=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
  local spell=book and book.spells[item.name]
  local levels,known=observedLevels(item.levels)
- local text='Observed player levels: '..levels..'\nRecorded in '..item.runs..' of '..sample.runs..' sampled runs for this spec.'
+ local text='Observed player levels: '..levels..'\n\nRecorded in '..item.runs..' of '..sample.runs..' sampled runs for this spec.'
  if known<item.runs then text=text..' Player level was unavailable in '..(item.runs-known)..' of those runs.' end
  if spell and type(spell.level)=='number' and spell.level>0 then text=text..'\nListed unlock level: '..spell.level..'.' end
  local rankLevels={}
@@ -63,7 +63,7 @@ local function showRecordedAbility(document,class,item,sample)
    if instance then
     local instanceLevels=observedLevels(instance.levels)
     details='Player levels: '..instanceLevels..'. Used in '..instance.runs..' runs.'
-    if instance.trash>0 or instance.boss>0 then details=details..' Recorded on trash in '..instance.trash..' runs and on bosses in '..instance.boss..' runs.' end
+    if instance.trash>0 or instance.boss>0 then details=details..'\n\nRecorded on trash in '..instance.trash..' runs and on bosses in '..instance.boss..' runs.' end
    end
    if changesHere then details=details..(instance and '\n\n' or '')..table.concat(changesHere,'\n') end
    document:Group(dungeon.name,details)

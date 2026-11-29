@@ -148,15 +148,22 @@ for index=1,8 do
    if #squares>0 then break end
   end
   assert(#squares==51,'A complete route must show one square for each of 51 points')
+  local route=squares[1].parent.parent
+  local detail=route.parent
+  local metrics=ForeverCoaching.ClassicTheme.METRICS
+  local buildHeight=metrics.height-2*metrics.gutter-metrics.headerHeight-6-32
+  assert(not detail.scrollChild and not detail.parent.scrollChild,'Published build detail must use a fixed frame')
+  assert(-detail.anchor[3]-route.anchor[3]+route.height<=buildHeight-28,'All 51 points must fit above the footer')
+  assert(choices[1].icon and choices[1].icon.texture,'Build choices display a specialization icon')
   local occupied={}
   for _,square in ipairs(squares)do
-   assert(square.width==28 and square.height==28 and not square.scripts.OnClick,'Progression tiles must be small non-clickable squares')
-   assert(square.anchor[2]+28<=square.parent.width,'Squares must remain inside the progression panel')
+   assert(square.width==20 and square.height==20 and not square.scripts.OnClick,'Progression tiles must be compact non-clickable squares')
+   assert(square.anchor[2]+square.width<=square.parent.width,'Squares must remain inside the progression panel')
    assert(tonumber(square.levelLabel.text) and #square.levelLabel.text<=2,'Only the level number belongs inside each square')
    local key=square.anchor[2]..':'..square.anchor[3];assert(not occupied[key],'Progression squares must not overlap');occupied[key]=true
   end
   local rowsUsed={};local rowCount=0;for _,square in ipairs(squares)do if not rowsUsed[square.anchor[3]] then rowsUsed[square.anchor[3]]=true;rowCount=rowCount+1 end end
-  assert(rowCount<=3,'The 51-point progression must take at most three rows so the trees get the room')
+  assert(rowCount==2,'The 51-point progression must fit in two rows')
   local tooltipLines={};GameTooltip={SetOwner=function()end,SetText=function(_,value)tooltipLines[#tooltipLines+1]=value end,AddLine=function(_,value)tooltipLines[#tooltipLines+1]=value end,Show=function()end,Hide=function()end}
   squares[1].scripts.OnEnter(squares[1]);assert(table.concat(tooltipLines,' '):find('Level 10'),'Hover must show the point level and talent rank')
  elseif button.text~='Tutorial' then assert(menus>=2,'Class-based dashboard sections need class/spec selection')end
@@ -187,7 +194,7 @@ local legacy=fc.ClassicTheme:Document(parent,-60,'legacy')
 legacy:Group('Dungeon totals','Recorded output')
 legacy:Finish()
 assert(legacy.panel.classicArtwork and legacy.panel.color[4]<1,'Legacy pages show background artwork beneath the report')
-local collection=fc.ClassicTheme:Document(parent,-60,'collection')
+local collection=fc.ClassicTheme:Document(parent,-60,'faction')
 collection.scroll:SetWidth(660)
 collection:Tiles({{name='First',why='One'},{name='Second',why='Two'},{name='Third',why='Three'}})
 collection:Finish()
