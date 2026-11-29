@@ -620,21 +620,34 @@ ShowTab("Talents")
 frame:Hide()
 
 local setupTutorial
+local setupWidth,setupHeight=440,272
 local function buildSetupTutorial()
     local window=CreateFrame("Frame","ForeverCoachingSetupTutorial",UIParent,"BackdropTemplate")
-    window:SetSize(440,248)
+    window:SetSize(setupWidth,setupHeight)
     window:SetPoint("CENTER")
-    window:SetFrameStrata("DIALOG")
+    window:SetFrameStrata("FULLSCREEN_DIALOG")
     window:SetClampedToScreen(true)
+    window:SetMovable(true)
     window:EnableMouse(true)
     MakeBackdrop(window,DARK,EDGE)
     window:Hide()
     table.insert(UISpecialFrames,"ForeverCoachingSetupTutorial")
 
-    local title=AddText(window,"Forever Coaching Setup",17,GOLD)
-    title:SetPoint("TOPLEFT",window,"TOPLEFT",18,-17)
+    local titleBar=CreateFrame("Frame",nil,window)
+    titleBar:SetPoint("TOPLEFT",window,"TOPLEFT",4,-4)
+    titleBar:SetPoint("TOPRIGHT",window,"TOPRIGHT",-34,-4)
+    titleBar:SetHeight(38)
+    titleBar:EnableMouse(true)
+    titleBar:RegisterForDrag("LeftButton")
+    titleBar:SetScript("OnDragStart",function() window:StartMoving() end)
+    titleBar:SetScript("OnDragStop",function() window:StopMovingOrSizing() end)
+    local title=AddText(titleBar,"Forever Coaching Setup",17,GOLD)
+    title:SetPoint("TOPLEFT",titleBar,"TOPLEFT",14,-13)
+    local close=CreateFrame("Button",nil,window,"UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT",window,"TOPRIGHT",-3,-3)
+    close:SetScript("OnClick",function() window:Hide() end)
     local progress=AddText(window,"",11,MUTED)
-    progress:SetPoint("TOPRIGHT",window,"TOPRIGHT",-18,-22)
+    progress:SetPoint("TOPRIGHT",window,"TOPRIGHT",-40,-21)
     local heading=AddText(window,"",14,GOLD)
     heading:SetPoint("TOPLEFT",window,"TOPLEFT",18,-54)
     local body=AddText(window,"",12,TEXT)
@@ -642,12 +655,22 @@ local function buildSetupTutorial()
     body:SetWidth(404)
     body:SetJustifyH("LEFT")
     body:SetWordWrap(true)
+    local download=CreateFrame("EditBox",nil,window,"InputBoxTemplate")
+    download:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",22,94)
+    download:SetWidth(392)
+    download:SetHeight(22)
+    download:SetAutoFocus(false)
+    local archonURL="https://www.archon.gg/download"
+    download:SetText(archonURL)
+    download:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
+    download:SetScript("OnTextChanged",function(self,userInput) if userInput then self:SetText(archonURL);self:HighlightText() end end)
+    download:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+    local action=NewButton(window,"Start logging manually",120)
+    action:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,50)
     local status=AddText(window,"",10,MUTED)
-    status:SetPoint("LEFT",window,"LEFT",18,-47)
+    status:SetPoint("BOTTOMLEFT",action,"TOPLEFT",0,5)
     status:SetWidth(404)
     status:SetJustifyH("LEFT")
-    local action=NewButton(window,"Start logging",120)
-    action:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,50)
     local skip=NewButton(window,"Skip tutorial",110)
     skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
     local nextButton=NewButton(window,"Next",64)
@@ -656,8 +679,8 @@ local function buildSetupTutorial()
     back:SetPoint("RIGHT",nextButton,"LEFT",-8,0)
 
     local steps={
+        {"Set up automatic logging","Install Archon using the link below. Sign in with your Warcraft Logs account, select WoW: Forever, and keep Auto Log and the dungeon upload rule enabled. Confirm ArchonLogger is enabled in WoW."},
         {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
-        {"Record your dungeons","If Archon already starts logging for your dungeons, keep using it. You can also start combat logging here before your first pull."},
         {"Review your run","My Logs combines trash and bosses into one dungeon review. On Windows, start Watch Forever Logs before playing, then click Load latest review after the helper prepares your run. My Logs has the one-time setup and report import options."},
     }
     local step=1
@@ -666,10 +689,12 @@ local function buildSetupTutorial()
         local format=FC.Text and FC:Text("Step %d of %d") or "Step %d of %d"
         progress:SetText(string.format(format,step,#steps))
         heading:SetText(page[1]);body:SetText(page[2])
-        local logging=step==2 and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
-        status:SetText(message or (logging and "Combat logging is active." or ""))
-        action:SetShown(step==3 or step==2 and FC.WarcraftLogs~=nil and not logging)
-        action:SetText(step==3 and "Open My Logs" or "Start logging");FitButton(action,120)
+        local logging=step==1 and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
+        download:SetShown(step==1)
+        if step~=1 then download:ClearFocus() end
+        status:SetText(message or (step==1 and (logging and "Combat logging is active. Select the link and press Ctrl+C." or "Select the link and press Ctrl+C.") or ""))
+        action:SetShown(step==3 or step==1 and FC.WarcraftLogs~=nil and not logging)
+        action:SetText(step==3 and "Open My Logs" or "Start logging manually");FitButton(action,120)
         back:SetShown(step>1)
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
@@ -684,7 +709,7 @@ local function buildSetupTutorial()
         if step==#steps then window:Hide() else step=step+1;render() end
     end)
     action:SetScript("OnClick",function()
-        if step==2 and FC.WarcraftLogs then
+        if step==1 and FC.WarcraftLogs then
             local ok,message=FC.WarcraftLogs:SetLogging(true)
             if ok then render() else render(message) end
         elseif step==3 then
@@ -701,7 +726,7 @@ function FC:OpenSetupTutorial()
     if not setupTutorial then setupTutorial=buildSetupTutorial() end
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if width and height and width>40 and height>40 then
-        setupTutorial:SetScale(math.min(1,(width-40)/440,(height-40)/248))
+        setupTutorial:SetScale(math.min(1,(width-40)/setupWidth,(height-40)/setupHeight))
     end
     setupTutorial:Show()
 end

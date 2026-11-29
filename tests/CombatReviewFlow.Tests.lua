@@ -137,15 +137,24 @@ locked=false
 tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_REGEN_ENABLED')
 local tutorial=ForeverCoachingSetupTutorial
 assert(tutorial:IsShown() and not logged and not tutorialStartup.events.PLAYER_LOGIN)
+ForeverCoachingFrame:Hide()
+assert(tutorial.parent==UIParent and tutorial:IsShown(),'Closing the dashboard leaves the separate tutorial open')
+local archonLink,dragHandle
+for _,candidate in ipairs(TestFrames)do
+    if candidate.parent==tutorial and candidate.frameType=='EditBox' and candidate.text=='https://www.archon.gg/download' then archonLink=candidate end
+    if candidate.parent==tutorial and candidate.scripts.OnDragStart then dragHandle=candidate end
+end
+assert(archonLink and archonLink:IsShown() and dragHandle,'Archon setup is visible first and the tutorial has its own drag handle')
 local function tutorialButton(label)
     for _,candidate in ipairs(TestFrames)do
         if candidate.parent==tutorial and candidate.frameType=='Button' and candidate.text==label and candidate:IsShown() then return candidate end
     end
     error('Missing tutorial button '..label)
 end
-tutorialButton('Next').scripts.OnClick()
-tutorialButton('Start logging').scripts.OnClick()
+tutorialButton('Start logging manually').scripts.OnClick()
 assert(logged,'Logging is enabled only by the explicit setup action')
+tutorialButton('Next').scripts.OnClick()
+assert(not archonLink:IsShown(),'Hide the Archon link when leaving the logging step')
 tutorialButton('Next').scripts.OnClick()
 tutorialButton('Back').scripts.OnClick()
 tutorialButton('Next').scripts.OnClick()
