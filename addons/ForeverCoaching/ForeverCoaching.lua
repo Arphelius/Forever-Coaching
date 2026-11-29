@@ -333,6 +333,10 @@ local pages = {
         description = "Sources, inspiration and companion tools. Select a URL and press Ctrl+C to copy.",
         cards = {},
     },
+    Tutorial = {
+        heading = "Tutorial",
+        cards = {},
+    },
 }
 
 local navButtons = {}
@@ -433,7 +437,7 @@ local function ShowTab(tabName)
     currentPage:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
 
     -- Talent Builds lays out its own title row; the tab names the page.
-    if tabName ~= "Talents" then AddSection(currentPage, pageData.heading, pageData.description) end
+    if tabName ~= "Talents" and tabName ~= "Tutorial" then AddSection(currentPage, pageData.heading, pageData.description) end
 
     for _, cardData in ipairs((tabName=="Scenarios" or tabName=="Learn") and {} or pageData.cards) do
         AddCard(
@@ -453,6 +457,7 @@ local function ShowTab(tabName)
     end
     if tabName=="Gear" and FC.BuildGearGuidePage then FC:BuildGearGuidePage(currentPage) end
     if tabName=="MyLogs" and FC.BuildMyLogsPage then FC:BuildMyLogsPage(currentPage) end
+    if tabName=="Tutorial" and FC.BuildSetupTutorialPage then FC:BuildSetupTutorialPage(currentPage) end
 
     if tabName == "Rotation" then
         if FC.BuildOptimizationPage and FC.WarcraftLogs and FC.WarcraftLogs.GetPublicReportModel then
@@ -520,9 +525,6 @@ local function ShowTab(tabName)
             {"SIMGEARFOREVER - GEARING COMPANION","Companion addon for gear and stat optimization. Gear integration is planned separately.","https://www.curseforge.com/wow/addons/simgearforever"},
         }
         for index,resource in ipairs(resources) do AddResourceRow(links,resource[1],resource[2],resource[3],-index*72) end
-        local setup=NewButton(links,"Setup tutorial",120)
-        setup:SetPoint("TOPLEFT",links,"TOPLEFT",12,-370)
-        setup:SetScript("OnClick",function() FC:OpenSetupTutorial() end)
     end
 
     UpdateCharacterInfo()
@@ -538,6 +540,7 @@ local tabs = {
     { name = "Scenarios", label = "Scenarios" },
     { name = "Gear", label = "Gear" },
     { name = "Resources", label = "Resources" },
+    { name = "Tutorial", label = "Tutorial" },
 }
 
 local function LayoutTabs()
@@ -621,31 +624,41 @@ frame:Hide()
 
 local setupTutorial
 local setupWidth,setupHeight=440,272
-local function buildSetupTutorial()
-    local window=CreateFrame("Frame","ForeverCoachingSetupTutorial",UIParent,"BackdropTemplate")
+local function markSetupSeen()
+    ForeverCoachingDB=ForeverCoachingDB or {}
+    ForeverCoachingDB.setupTutorialSeen=true
+end
+local function buildSetupTutorial(parent,popup)
+    local window=CreateFrame("Frame",popup and "ForeverCoachingSetupTutorial" or nil,parent,"BackdropTemplate")
     window:SetSize(setupWidth,setupHeight)
-    window:SetPoint("CENTER")
-    window:SetFrameStrata("FULLSCREEN_DIALOG")
-    window:SetClampedToScreen(true)
-    window:SetMovable(true)
     window:EnableMouse(true)
     MakeBackdrop(window,DARK,EDGE)
-    window:Hide()
-    table.insert(UISpecialFrames,"ForeverCoachingSetupTutorial")
+    if popup then
+        window:SetPoint("CENTER")
+        window:SetFrameStrata("FULLSCREEN_DIALOG")
+        window:SetClampedToScreen(true)
+        window:SetMovable(true)
+        window:Hide()
+        table.insert(UISpecialFrames,"ForeverCoachingSetupTutorial")
+    else
+        window:SetPoint("TOP",parent,"TOP",0,-44)
+    end
 
     local titleBar=CreateFrame("Frame",nil,window)
     titleBar:SetPoint("TOPLEFT",window,"TOPLEFT",4,-4)
     titleBar:SetPoint("TOPRIGHT",window,"TOPRIGHT",-34,-4)
     titleBar:SetHeight(38)
-    titleBar:EnableMouse(true)
-    titleBar:RegisterForDrag("LeftButton")
-    titleBar:SetScript("OnDragStart",function() window:StartMoving() end)
-    titleBar:SetScript("OnDragStop",function() window:StopMovingOrSizing() end)
     local title=AddText(titleBar,"Forever Coaching Setup",17,GOLD)
     title:SetPoint("TOPLEFT",titleBar,"TOPLEFT",14,-13)
-    local close=CreateFrame("Button",nil,window,"UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT",window,"TOPRIGHT",-3,-3)
-    close:SetScript("OnClick",function() window:Hide() end)
+    if popup then
+        titleBar:EnableMouse(true)
+        titleBar:RegisterForDrag("LeftButton")
+        titleBar:SetScript("OnDragStart",function() window:StartMoving() end)
+        titleBar:SetScript("OnDragStop",function() window:StopMovingOrSizing() end)
+        local close=CreateFrame("Button",nil,window,"UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT",window,"TOPRIGHT",-3,-3)
+        close:SetScript("OnClick",function() window:Hide() end)
+    end
     local progress=AddText(window,"",11,MUTED)
     progress:SetPoint("TOPRIGHT",window,"TOPRIGHT",-40,-21)
     local heading=AddText(window,"",14,GOLD)
@@ -671,8 +684,11 @@ local function buildSetupTutorial()
     status:SetPoint("BOTTOMLEFT",action,"TOPLEFT",0,5)
     status:SetWidth(404)
     status:SetJustifyH("LEFT")
-    local skip=NewButton(window,"Skip tutorial",110)
-    skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
+    if popup then
+        local skip=NewButton(window,"Skip tutorial",110)
+        skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
+        skip:SetScript("OnClick",function() window:Hide() end)
+    end
     local nextButton=NewButton(window,"Next",64)
     nextButton:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",-18,16)
     local back=NewButton(window,"Back",64)
@@ -698,22 +714,28 @@ local function buildSetupTutorial()
         back:SetShown(step>1)
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
-    window:SetScript("OnShow",function() step=1;render() end)
-    window:SetScript("OnHide",function()
-        ForeverCoachingDB=ForeverCoachingDB or {}
-        ForeverCoachingDB.setupTutorialSeen=true
-    end)
-    skip:SetScript("OnClick",function() window:Hide() end)
+    if popup then
+        window:SetScript("OnShow",function() step=1;render() end)
+        window:SetScript("OnHide",markSetupSeen)
+    else
+        render()
+    end
     back:SetScript("OnClick",function() if step>1 then step=step-1;render() end end)
     nextButton:SetScript("OnClick",function()
-        if step==#steps then window:Hide() else step=step+1;render() end
+        if step==#steps then
+            markSetupSeen()
+            if popup then window:Hide() else ShowTab("Talents") end
+        else
+            step=step+1;render()
+        end
     end)
     action:SetScript("OnClick",function()
         if step==1 and FC.WarcraftLogs then
             local ok,message=FC.WarcraftLogs:SetLogging(true)
             if ok then render() else render(message) end
         elseif step==3 then
-            window:Hide()
+            markSetupSeen()
+            if popup then window:Hide() end
             FC:OpenMyLogs()
             local view=FC.myLogsView
             if view then view.importGuide=true;view.localGuide=true;view.refresh() end
@@ -723,12 +745,17 @@ local function buildSetupTutorial()
 end
 
 function FC:OpenSetupTutorial()
-    if not setupTutorial then setupTutorial=buildSetupTutorial() end
+    if not setupTutorial then setupTutorial=buildSetupTutorial(UIParent,true) end
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if width and height and width>40 and height>40 then
         setupTutorial:SetScale(math.min(1,(width-40)/setupWidth,(height-40)/setupHeight))
     end
     setupTutorial:Show()
+end
+
+function FC:BuildSetupTutorialPage(parent)
+    if setupTutorial then setupTutorial:Hide() end
+    buildSetupTutorial(parent,false)
 end
 
 local setupStartup=CreateFrame("Frame")
@@ -747,6 +774,6 @@ setupStartup:SetScript("OnEvent",function(self)
 end)
 
 SLASH_FOREVERCOACHINGTUTORIAL1="/fctutorial"
-SlashCmdList.FOREVERCOACHINGTUTORIAL=function() FC:OpenSetupTutorial() end
+SlashCmdList.FOREVERCOACHINGTUTORIAL=function() ShowTab("Tutorial");frame:Show() end
 
 print("Forever Coaching: Dashboard ready")

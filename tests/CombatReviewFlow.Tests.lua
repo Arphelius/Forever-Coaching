@@ -162,14 +162,31 @@ tutorialButton('Done').scripts.OnClick()
 assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
 tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_LOGIN')
 assert(not tutorial:IsShown(),'Completed setup stays closed on later logins')
-SlashCmdList.FOREVERCOACHINGTUTORIAL()
-assert(tutorial:IsShown(),'Players can reopen the tutorial')
+FC:OpenSetupTutorial()
+assert(tutorial:IsShown(),'The first-login tutorial can open independently')
 tutorialButton('Skip tutorial').scripts.OnClick()
 assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
 local openedLogs=false
 FC.OpenMyLogs=function() openedLogs=true end
-SlashCmdList.FOREVERCOACHINGTUTORIAL()
+FC:OpenSetupTutorial()
 tutorialButton('Next').scripts.OnClick()
 tutorialButton('Next').scripts.OnClick()
 tutorialButton('Open My Logs').scripts.OnClick()
 assert(openedLogs and not tutorial:IsShown(),'The setup shortcut opens My Logs')
+local tutorialTab
+for _,candidate in ipairs(TestFrames)do
+    if candidate.navigationIndex and candidate.text=='Tutorial' then tutorialTab=candidate end
+end
+assert(tutorialTab,'Tutorial has its own dashboard tab')
+local function archonVisible()
+    for _,candidate in ipairs(TestFrames)do
+        if candidate.text=='https://www.archon.gg/download' and candidate:IsShown() then return true end
+    end
+    return false
+end
+SlashCmdList.FOREVERCOACHINGTUTORIAL()
+assert(archonVisible() and not tutorial:IsShown(),'The slash command opens the tutorial tab')
+resourcesButton.scripts.OnClick(resourcesButton)
+assert(not archonVisible(),'Resources does not show the tutorial')
+tutorialTab.scripts.OnClick(tutorialTab)
+assert(archonVisible() and not tutorial:IsShown(),'Clicking Tutorial opens the embedded setup')
