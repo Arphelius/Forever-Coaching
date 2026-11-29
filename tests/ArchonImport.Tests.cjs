@@ -44,8 +44,8 @@ async function main(){
  fc.WarcraftLogs={PublicExamples=function()return {ref}end,PublicRuns=function()return {ref}end,GetLiveSpecKey=function()return 'MAGE:fire'end,GetLogging=function()return false end}
  local view=fc:BuildMyLogsPage(UIParent)
  local code=${JSON.stringify(code)}
- view.codeInput:SetText(code)
- view.submitImport:GetScript('OnClick')()
+ assert(fc.MyLogs:ImportReport(code))
+ view.refresh()
  assert(view.model.ready and view.model.yourOutput:find('150 DPS',1,true))
  assert(view.model.reference==ref and view.model.referenceOutput:find('250 DPS',1,true))
  assert(not fc.MyLogs:ImportReport('https://forever.warcraftlogs.com/reports/PublicReport0001'))
@@ -56,6 +56,6 @@ async function main(){
  assert(not fc.MyLogs:GetModel().ready)
  `);
  f.lua.lua_close(L);
- console.log('PASS: report lookup, completed run and actor validation, encoded casts, in-game paste, instant comparison and character isolation.');
+ console.log('PASS: report lookup, completed run and actor validation, encoded casts, review decoding, comparison and character isolation.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

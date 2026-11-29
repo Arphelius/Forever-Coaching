@@ -300,7 +300,7 @@ end
 local pages = {
     MyLogs = {
         heading = "My Logs",
-        description = "Import your recorded fights and compare class ability use with the catalog.",
+        description = "Review whole-dungeon damage or healing and find a goal for your next run.",
         cards = {},
     },
     Rotation = {
@@ -737,8 +737,6 @@ local function buildSetupTutorial(parent,popup)
             markSetupSeen()
             if popup then window:Hide() end
             FC:OpenMyLogs()
-            local view=FC.myLogsView
-            if view then view.importGuide=true;view.localGuide=true;view.refresh() end
         end
     end)
     return window

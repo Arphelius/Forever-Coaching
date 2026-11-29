@@ -34,26 +34,16 @@ damage totals and DPS. Neither metric is inferred from the other.
 
 ## My Logs: import your own fights
 
-### Import a report from Archon
+### Developer report importer prototype
 
-Copy a public Forever Warcraft Logs report link from Archon. In the report
-importer, choose a completed dungeon run and your character, then copy the
-generated review code. Paste it into **My Logs → Import report**. The addon opens
-the review immediately and keeps up to ten imported runs per character.
-
-The importer reads the selected player's recorded DPS or HPS, spec, role, deaths,
-and combat ability counts. Next Run Review compares the uploaded run with the
-highest matching catalog example. Private reports require a separate
-authorization workflow.
+The repository includes a development tool that produces review codes from
+public Forever Warcraft Logs reports. The player workflow in My Logs uses
+the local combat log helper below.
 
 For local testing, set `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET` in the service's
 environment and run `node tools/archon-import.cjs`. Open
-`http://127.0.0.1:4320` and use a public report. The service accepts `HOST` and
-`PORT` for deployment. Keep the Warcraft Logs credentials on the server. For a
-public deployment, put the service behind an HTTPS proxy with request limits
-and add the same `## X-ForeverCoaching-Import-URL: https://your-importer-host/`
-metadata to all three addon manifests before packaging. This gives players a
-copyable browser address inside My Logs.
+`http://127.0.0.1:4320` and use a public report. Keep the Warcraft Logs credentials
+in the service's environment.
 
 ### Import a local combat log
 

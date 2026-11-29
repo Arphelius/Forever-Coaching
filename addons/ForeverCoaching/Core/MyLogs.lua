@@ -150,7 +150,7 @@ function M:GetModel()
  model.roles={{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
  model.selectedRole=(saved.role=='dps' or saved.role=='healer' or saved.role=='tank') and saved.role or role(class,model.specName)
  if not selected then
-  model.message=saved.dungeonReview and ('Import the report for your ' .. plain(saved.dungeonReview.name) .. ' run to review it here.') or 'Select Import report to add an overall dungeon run. For older local imports, re-import the original combat log.'
+  model.message=saved.dungeonReview and ('Once the helper prepares your ' .. plain(saved.dungeonReview.name) .. ' run, click Load latest review.') or 'No overall dungeon review is loaded. The Tutorial tab explains how to set up the log helper.'
   return model
  end
  model.fight=selected;model.ready=true;model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. Confirm the spec and role you played; the local log does not verify them.'
