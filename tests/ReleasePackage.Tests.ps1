@@ -29,7 +29,7 @@ try {
  if ((Read-Entry 'Data/ForeverLogsReview.lua') -notmatch 'ForeverLogsReview=nil') { throw 'Personal review was not excluded.' }
  if ((Read-Entry 'Data/CompanionReviews.lua') -notmatch 'CompanionReviews=\{\}') { throw 'Personal companion reviews were not excluded.' }
  if ((Read-Entry 'Data/PersonalCombatLog.lua') -notmatch 'PersonalCombatLog=\{\}') { throw 'Private combat logs were not excluded.' }
- foreach($helper in @('Helpers/Import-MyLogs.cmd','Helpers/Create-Import-Shortcut.cmd','Helpers/tools/Import-MyCombatLogs.ps1','Helpers/tools/Import-MyCombatLogs.cjs','Helpers/tools/local-combat-log.cjs','Helpers/tools/coaching-delivery.cjs','Helpers/tools/lua-data.cjs','Helpers/tools/forever-dungeons.cjs','Helpers/data/forever-dungeons.json')){Read-Entry $helper | Out-Null}
+ foreach($helper in @('Helpers/Import-MyLogs.cmd','Helpers/Create-Import-Shortcut.cmd','Helpers/Watch-MyLogs.cmd','Helpers/tools/Watch-MyLogs.cjs','Helpers/tools/Import-MyCombatLogs.ps1','Helpers/tools/Import-MyCombatLogs.cjs','Helpers/tools/local-combat-log.cjs','Helpers/tools/coaching-delivery.cjs','Helpers/tools/lua-data.cjs','Helpers/tools/forever-dungeons.cjs','Helpers/data/forever-dungeons.json')){Read-Entry $helper | Out-Null}
  if ((Read-Entry 'Helpers/Create-Import-Shortcut.cmd') -notmatch '-CreateShortcut') { throw 'The shortcut launcher must call the packaged setup mode.' }
  Write-Output 'PASS: release ZIP layout, three synchronized discovery manifests, every loaded file and private/retired-file exclusions.'
 } finally { $zip.Dispose() }

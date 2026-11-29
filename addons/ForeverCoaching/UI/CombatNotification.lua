@@ -73,7 +73,7 @@ function FC:NotifyCombatAnalysisReady(report,visit)
     reviewButton:SetText(visit and "Review dungeon" or "Review fight")
     local summary="Check Combat Review for what went well and what needs improving."
     if visit then
-        summary="Open My Logs to import your run and compare with the top matching dungeon reference."
+        summary="Open My Logs to load your dungeon review or import a Warcraft Logs report."
     elseif report then
         local format="%ds fight · %d casts recorded."
         if FC.Text then format=FC:Text(format) end

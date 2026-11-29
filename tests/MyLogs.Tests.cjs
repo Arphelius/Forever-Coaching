@@ -108,6 +108,10 @@ assert(overall.observation:find('3.0 in the example',1,true) and overall.next:fi
 run.startedLocal='2026-11-28T12:01:00'
 assert(not f:GetModel().ready,'Never open an earlier visit from a dungeon reminder')
 f:SetFight('run-1');assert(f:GetModel().ready,'Manual selection still works for earlier visits')
+local reloaded=false
+ReloadUI=function()reloaded=true end
+fc.myLogsView.loadLatestButton:GetScript('OnClick')()
+assert(reloaded and f:ConsumeReviewReload() and not f:ConsumeReviewReload(),'Click reload once and reopen My Logs on the next login event')
 `);
 run(fs.readFileSync('addons/ForeverCoaching/UI/CombatNotification.lua','utf8'));
 run(`

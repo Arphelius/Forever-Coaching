@@ -24,15 +24,17 @@ function FC:BuildMyLogsPage(parent)
  local code=copyBox('');code:SetMaxLetters(16000)
  local submit=Theme:NewButton(document.content,'Import review code',150)
  local localImport=Theme:NewButton(document.content,'Import a local file',150)
- view.codeInput=code;view.submitImport=submit
+ local loadLatest=Theme:NewButton(document.content,'Load latest review',150)
+ view.codeInput=code;view.submitImport=submit;view.loadLatestButton=loadLatest
  function view.refresh()
   local model=FC.MyLogs:GetModel();view.model=model;document:Reset()
-  for _,widget in ipairs({archon,helper,reference,service,code,submit,localImport})do widget:Hide()end
+  for _,widget in ipairs({archon,helper,reference,service,code,submit,localImport,loadLatest})do widget:Hide()end
   fight:SetOptions(model.fights,model.selectedFight,'Choose a dungeon run');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   role:SetOptions(model.roles,model.selectedRole,'Role')
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging');toolbar:Layout()
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
+  loadLatest:Show();document:AddWidget(loadLatest,28)
   if view.importGuide or not model.ready then
    document:Group('Import from Warcraft Logs','Copy a public report link from Archon. Open the report importer in your browser, choose your completed dungeon and character, then paste the generated review code here.')
    if importURL and importURL~='' then
@@ -45,8 +47,8 @@ function FC:BuildMyLogsPage(parent)
    localImport:Show();document:AddWidget(localImport,28)
   end
   if view.localGuide and (view.importGuide or not model.ready) then
-   document:Group('Import after a run','Select Start logging before your dungeon. After the run, open Import Forever Logs on your Windows desktop, then type /reload in WoW. Choose your run and confirm the spec you played.')
-   document:Group('Set up the desktop shortcut once','Open the ForeverCoaching addon folder in your addon manager or game folder. In Helpers, double-click Create-Import-Shortcut.cmd. You can also run Import-MyLogs.cmd directly from Helpers.')
+   document:Group('Automatic local import','Start Watch Forever Logs from your desktop before playing. Archon can log as usual. After leaving a dungeon, wait for the helper to prepare the run, then choose Load latest review.')
+   document:Group('Set up the desktop shortcuts once','Open the ForeverCoaching addon folder in your addon manager or game folder. In Helpers, double-click Create-Import-Shortcut.cmd. You can also use the Import Forever Logs shortcut for a manual import.')
    helper:Show();document:AddWidget(helper,28)
    document:Group('Archon recommended','Install Archon to upload or live-log your runs to Warcraft Logs. Configure combat logging and select the Forever service in Archon. Importing the local file here works separately and needs no Warcraft Logs API credentials. The local helper requires Node.js.')
    archon:Show();document:AddWidget(archon,28)
@@ -73,6 +75,10 @@ function FC:BuildMyLogsPage(parent)
  end
  import:SetScript('OnClick',function()view.importGuide=not view.importGuide;view.refresh()end)
  localImport:SetScript('OnClick',function()view.localGuide=not view.localGuide;view.refresh()end)
+ loadLatest:SetScript('OnClick',function()
+  local ok,message=FC.MyLogs:LoadLatestReview()
+  if not ok then view.notice=message;view.refresh()end
+ end)
  local function importCode()
   local ok,message=FC.MyLogs:ImportReport(code:GetText())
   view.notice=message

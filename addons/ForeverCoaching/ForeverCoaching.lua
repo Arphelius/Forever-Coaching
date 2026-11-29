@@ -591,11 +591,17 @@ function FC:OpenCombatReview()
 end
 
 function FC:OpenMyLogs(visit)
-    self.MyLogs:SelectDungeonReview(visit)
+    if visit then self.MyLogs:SelectDungeonReview(visit) end
     ShowTab("MyLogs")
     if self.myLogsView then self.myLogsView.refresh() end
     frame:Show()
 end
+
+local myLogsReload=CreateFrame("Frame")
+myLogsReload:RegisterEvent("PLAYER_ENTERING_WORLD")
+myLogsReload:SetScript("OnEvent",function()
+    if FC.MyLogs and FC.MyLogs:ConsumeReviewReload() then FC:OpenMyLogs() end
+end)
 
 frame:SetScript("OnShow", function()
     UpdateCharacterInfo()

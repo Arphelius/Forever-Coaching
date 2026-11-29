@@ -72,6 +72,23 @@ function M:SelectDungeonReview(visit)
  local saved=state();saved.dungeonReview=visit;saved.fight=nil
  if visit then saved.spec=visit.spec;saved.role=nil end
 end
+function M:LoadLatestReview()
+ local saved,guid=state()
+ if not guid or not ReloadUI then return false,'Reload is unavailable.' end
+ if UnitAffectingCombat then
+  local combat=UnitAffectingCombat('player')
+  if issecretvalue and issecretvalue(combat) or combat then return false,'Load your review after combat.' end
+ end
+ saved.openAfterReload=true;saved.fight=nil
+ ReloadUI()
+ return true
+end
+function M:ConsumeReviewReload()
+ local saved=state()
+ if not saved.openAfterReload then return false end
+ saved.openAfterReload=nil
+ return true
+end
 function M:TrackDungeon()
  if not GetInstanceInfo or not date then return end
  local name,kind,difficulty,_,_,_,_,id,_,_,_,server=GetInstanceInfo()
