@@ -7,7 +7,8 @@ function FC:BuildMyLogsPage(parent)
  local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end)
  local role=self:GuidePicker(parent,0,0,90,function(key)FC.MyLogs:SetRole(key)end)
  local logging=Theme:NewButton(parent,'Start logging',100)
- toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(role,8);toolbar:Add(logging,8);toolbar:SetFlexible(fight,180)
+ local import=Theme:NewButton(parent,'Import logs',100)
+ toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(role,8);toolbar:Add(logging,8);toolbar:Add(import,8);toolbar:SetFlexible(fight,180)
  local view={parent=parent,document=document,fightPicker=fight,specPicker=spec,rolePicker=role,loggingButton=logging};FC.myLogsView=view
  local function copyBox(value)
   local box=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');box:SetAutoFocus(false);box:SetHeight(24);box:SetText(value)
@@ -16,21 +17,19 @@ function FC:BuildMyLogsPage(parent)
   return box
  end
  local reference=copyBox('')
- local loadLatest=Theme:NewButton(document.content,'Load latest review',150)
- view.loadLatestButton=loadLatest
+ view.loadLatestButton=import
  local owner=parent:GetParent()
  local function indexReady()
   if FC.myLogsView==view and parent:GetParent()==owner then view.refresh() end
  end
  function view.refresh()
   local model=FC.MyLogs:GetModel(indexReady);view.model=model;document:Reset()
-  reference:Hide();loadLatest:Hide()
+  reference:Hide()
   fight:SetOptions(model.fights,model.selectedFight,'Choose a dungeon run');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   role:SetOptions(model.roles,model.selectedRole,'Role')
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging');toolbar:Layout()
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
-  loadLatest:Show();document:AddWidget(loadLatest,28)
   if not model.ready and not model.loading and #model.fights==0 then
    document:Group('Sample Next Run Review','Example only. You used a class cooldown once. The reference used it twice over a similar window. Next run, look for a safe opportunity for a second use.',true)
   end
@@ -50,7 +49,7 @@ function FC:BuildMyLogsPage(parent)
   end
   document:Finish()
  end
- loadLatest:SetScript('OnClick',function()
+ import:SetScript('OnClick',function()
   local ok,message=FC.MyLogs:LoadLatestReview()
   if not ok then view.notice=message;view.refresh()end
  end)

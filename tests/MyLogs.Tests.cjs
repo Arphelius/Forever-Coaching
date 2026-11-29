@@ -74,7 +74,7 @@ for _,case in ipairs(cases)do
  fight.casts[1].count=10;assert(fc.MyLogs:GetModel().good:find('similar or higher',1,true),'Report a measured positive habit')
  local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.loadLatestButton)
  for _,widget in ipairs(TestFrames)do assert(widget.text~='Class ability use','My Logs keeps ability-level comparisons in the practice suggestion')end
- assert(not view.importButton and not view.codeInput and not view.submitImport,'The review page uses the helper flow')
+ assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
 end
 fc.PersonalCombatLog={};assert(not fc.MyLogs:GetModel().ready,'Clear personal data on characters without a matching import')
 fc.myLogsView.refresh()

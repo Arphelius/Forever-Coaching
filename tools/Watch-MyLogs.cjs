@@ -49,7 +49,7 @@ function createWatcher(gameRoot,{publish=writePersonalLog,onReady=()=>{}}={}){
 async function main(){
  const [option,root]=process.argv.slice(2);
  if(option!=='--game-root'||!root||process.argv.length!==4)throw Error('Use --game-root GAME_FOLDER.');
- const poll=createWatcher(root,{onReady:()=>console.log('Dungeon review prepared. In WoW, choose Load latest review in My Logs.')});
+ const poll=createWatcher(root,{onReady:()=>console.log('Dungeon review prepared. In WoW, choose Import logs in My Logs.')});
  console.log('Watching the WoW combat log. Keep this window open while you play.');
  let lastError;
  for(;;){

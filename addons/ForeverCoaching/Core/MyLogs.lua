@@ -141,7 +141,7 @@ function M:GetModel(onIndexReady)
  model.selectedFight=selected and selected.id
  model.roles={{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
  if not selected then
-  model.message=saved.dungeonReview and ('Once the helper prepares your ' .. plain(saved.dungeonReview.name) .. ' run, click Load latest review.') or 'No overall dungeon review is loaded. The Tutorial tab explains how to set up the log helper.'
+  model.message=saved.dungeonReview and ('Once the helper prepares your ' .. plain(saved.dungeonReview.name) .. ' run, click Import logs.') or 'No overall dungeon review is loaded. The Tutorial tab explains how to set up the log helper.'
   return model
  end
  local source=FC.WarcraftLogs

@@ -20,7 +20,7 @@ if($CreateShortcut){
    $importLink.Save()
   }
  }
- Write-Output 'Start Watch Forever Logs from your desktop before playing. Open My Logs and choose Load latest review after each run.'
+ Write-Output 'Start Watch Forever Logs from your desktop before playing. Open My Logs and choose Import logs after each run.'
  return
 }
 if(-not $GameRoot){

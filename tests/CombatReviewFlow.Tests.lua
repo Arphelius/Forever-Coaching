@@ -181,7 +181,7 @@ tutorialButton('Next').scripts.OnClick()
 tutorialButton('Next').scripts.OnClick()
 local reviewInstructions=false
 for _,candidate in ipairs(TestFrames)do
-    if candidate.parent==tutorial and candidate.text and candidate.text:find('Dungeon review prepared',1,true) and candidate.text:find('Load latest review',1,true) then reviewInstructions=true end
+    if candidate.parent==tutorial and candidate.text and candidate.text:find('Dungeon review prepared',1,true) and candidate.text:find('Import logs',1,true) then reviewInstructions=true end
 end
 assert(reviewInstructions,'The tutorial explains when to load the prepared review')
 tutorialButton('Open My Logs').scripts.OnClick()

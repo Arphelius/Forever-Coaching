@@ -51,7 +51,7 @@ On Windows, run `Helpers/Create-Import-Shortcut.cmd` once. Start **Watch Forever
 Logs** from the desktop before playing and leave its window open. You can use
 Archon for automatic combat logging. The helper watches
 the newest combat log and saves a review when it sees a dungeon exit after a
-recorded boss kill. In **My Logs**, click **Load latest review** after the helper
+recorded boss kill. In **My Logs**, click **Import logs** after the helper
 reports that the review is ready. This reloads the WoW interface and returns to
 My Logs. Close the helper window to stop watching.
 
