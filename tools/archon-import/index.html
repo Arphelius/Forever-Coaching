@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forever Coaching · Report Import</title>
+  <link rel="stylesheet" href="/import.css">
+  <script src="/import.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Import a Forever run</h1>
+    <p>Paste the report link from Archon. Use a public Warcraft Logs report.</p>
+    <form id="lookup">
+      <label for="report">Report link</label>
+      <input id="report" type="url" maxlength="512" placeholder="https://forever.warcraftlogs.com/reports/…" required>
+      <button>Find runs</button>
+    </form>
+    <form id="prepare" hidden>
+      <label for="fight">Completed dungeon</label>
+      <select id="fight"></select>
+      <label for="player">Your character</label>
+      <select id="player"></select>
+      <button>Generate review code</button>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="result" hidden>
+      <label for="code">Review code</label>
+      <textarea id="code" readonly rows="4"></textarea>
+      <button id="copy" type="button">Copy review code</button>
+      <p>Paste the code into My Logs → Import report in WoW.</p>
+    </section>
+  </main>
+</body>
+</html>
