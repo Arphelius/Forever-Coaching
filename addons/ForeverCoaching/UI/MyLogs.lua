@@ -18,8 +18,12 @@ function FC:BuildMyLogsPage(parent)
  local reference=copyBox('')
  local loadLatest=Theme:NewButton(document.content,'Load latest review',150)
  view.loadLatestButton=loadLatest
+ local owner=parent:GetParent()
+ local function indexReady()
+  if FC.myLogsView==view and parent:GetParent()==owner then view.refresh() end
+ end
  function view.refresh()
-  local model=FC.MyLogs:GetModel();view.model=model;document:Reset()
+  local model=FC.MyLogs:GetModel(indexReady);view.model=model;document:Reset()
   reference:Hide();loadLatest:Hide()
   fight:SetOptions(model.fights,model.selectedFight,'Choose a dungeon run');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   role:SetOptions(model.roles,model.selectedRole,'Role')
@@ -27,7 +31,7 @@ function FC:BuildMyLogsPage(parent)
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
   loadLatest:Show();document:AddWidget(loadLatest,28)
-  if not model.ready and #model.fights==0 then
+  if not model.ready and not model.loading and #model.fights==0 then
    document:Group('Sample Next Run Review','Example only. You used a class cooldown once. The reference used it twice over a similar window. Next run, look for a safe opportunity for a second use.',true)
   end
   if model.ready then

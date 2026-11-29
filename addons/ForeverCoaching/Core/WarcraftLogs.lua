@@ -463,54 +463,171 @@ function W:PublicExamples()
  for _,raw in ipairs(source.additionalExamples or {})do local ok,entry=pcall(self.PreparePublicExample,self,raw);if ok and entry and not seen[entry.key]then seen[entry.key]=true;self.publicExamples[#self.publicExamples+1]=entry end end
  return self.publicExamples
 end
-function W:PublicRuns()
+local function publicRunKey(raw)
+ if type(raw)~='table' or type(raw.code)~='string' or #raw.code~=16 or not raw.code:match('^%w+$')
+  or not finite(raw.fightID) or raw.fightID<1 or raw.fightID%1~=0
+  or not finite(raw.actorID) or raw.actorID<1 or raw.actorID%1~=0 then return end
+ return raw.code..':'..raw.fightID..':'..raw.actorID
+end
+local function publicRunSummary(raw,key,dungeon)
+ if not dungeon or raw.dungeonKey and raw.dungeonKey~=dungeon.key
+  or type(raw.class)~='string' or not raw.class:match('^[A-Z]+$') or type(raw.spec)~='string' or raw.spec==''
+  or not finite(raw.duration) or raw.duration<=0 or raw.duration>86400 or not finite(raw.difficulty)
+  or not ({dps=true,healer=true,tank=true,unknown=true})[raw.role]
+  or type(raw.complete)~='boolean' or type(raw.kill)~='boolean' then return end
+ if raw.metric~=nil and (raw.role=='unknown' or raw.metric~=(raw.role=='healer' and 'hps' or 'dps'))then return end
+ if raw.performance~=nil and (not raw.metric or not finite(raw.performance) or raw.performance<0)then return end
+ if raw.gameVersion~=nil and not finite(raw.gameVersion) then return end
+ return {key=key,class=raw.class,spec=displayText(raw.spec,100),specKey=comparisonKey(raw.class,raw.spec),
+  dungeonKey=dungeon.key,instance=dungeon.name,player=displayText(raw.player,100),role=raw.role,metric=raw.metric,
+  performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,
+  totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,
+  difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope=raw.rankingScope or 'dungeon',complete=raw.complete,kill=raw.kill,
+  started=raw.started or 0,encounters=raw.encounters}
+end
+function W:PublicRunIndex(yieldWork)
  local source=FC.PublicReportCatalog
- if self.publicRunsSource==source then return self.publicRuns or {}end
- local runs,seen={},{}
- local details={};for _,entry in ipairs(self:PublicExamples())do details[entry.key]=entry end
- for _,raw in ipairs(source and source.runs or {})do
-  if type(raw)=='table' and type(raw.code)=='string' and raw.code:match('^%w+$') and #raw.code==16 and finite(raw.fightID) and raw.fightID>0 and raw.fightID%1==0 and finite(raw.actorID) and raw.actorID>0 and raw.actorID%1==0 and type(raw.class)=='string' and raw.class:match('^[A-Z]+$') and type(raw.spec)=='string' and raw.spec~='' and finite(raw.duration) and raw.duration>0 and finite(raw.performance) and raw.performance>=0 and finite(raw.difficulty) and finite(raw.gameVersion) and raw.complete==true and raw.kill==true and (raw.role=='dps' or raw.role=='healer' or raw.role=='tank') and raw.metric==(raw.role=='healer' and 'hps' or 'dps') then
-   local dungeon=self:ResolvePublicDungeon(raw.instance,'');local key=raw.code..':'..raw.fightID..':'..raw.actorID
-   if dungeon and dungeon.key==raw.dungeonKey and not seen[key]then
-    local entry=details[key] or {key=key,class=raw.class,spec=displayText(raw.spec,100),specKey=comparisonKey(raw.class,raw.spec),dungeonKey=dungeon.key,instance=dungeon.name,role=raw.role,metric=raw.metric,performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope='dungeon',complete=true,kill=true,started=raw.started or 0,rotations={},encounters=raw.encounters}
-    runs[#runs+1]=entry;seen[key]=true
+ if self.publicRunIndex and self.publicRunIndex.source==source then return self.publicRunIndex end
+ local index={source=source,runs={},byClass={},bySpec={},dungeons={},specs={},details={},prepared={},order={}}
+ if type(source)~='table' or source.schema~=1 or source.source~='Warcraft Logs' or type(source.examples)~='table' then
+  self.publicRunIndex=index;self.publicMeterCache=nil;return index
+ end
+ local count=0
+ local function checkpoint()
+  count=count+1
+  if yieldWork and count%500==0 then yieldWork() end
+ end
+ local resolved,seen={},{}
+ local function dungeonFor(raw,isExample)
+  local name=type(raw.instance)=='string' and raw.instance or ''
+  local encounter=isExample and type(raw.encounter)=='string' and raw.encounter or ''
+  local key=name..'\0'..encounter
+  if resolved[key]==nil then resolved[key]=self:ResolvePublicDungeon(name,encounter) or false end
+  return resolved[key]
+ end
+ local function add(entry)
+  seen[entry.key]=entry
+  index.runs[#index.runs+1]=entry
+  local classRows=index.byClass[entry.class]
+  if not classRows then classRows={};index.byClass[entry.class]=classRows end
+  classRows[#classRows+1]=entry
+  local groups=index.bySpec[entry.specKey]
+  if not groups then
+   groups={};index.bySpec[entry.specKey]=groups
+   index.specs[#index.specs+1]={value=entry.specKey,label=entry.class:sub(1,1)..entry.class:sub(2):lower()..' / '..entry.spec}
+  end
+  local group=groups[entry.dungeonKey]
+  if not group then group={};groups[entry.dungeonKey]=group end
+  group[#group+1]=entry;index.dungeons[entry.dungeonKey]=true
+ end
+ for _,raw in ipairs(type(source.runs)=='table' and source.runs or {})do
+  checkpoint()
+  local key=publicRunKey(raw)
+  if key and not seen[key] and raw.complete==true and raw.kill==true and raw.performance~=nil and raw.gameVersion~=nil then
+   local entry=publicRunSummary(raw,key,dungeonFor(raw,false))
+   if entry then add(entry) end
+  end
+ end
+ for _,examples in ipairs({source.examples,type(source.additionalExamples)=='table' and source.additionalExamples or {}})do
+  for _,raw in ipairs(examples)do
+   checkpoint()
+   local key=publicRunKey(raw)
+   if key and type(raw.scenario)=='table' and type(raw.player)=='string' then
+    local entry=publicRunSummary(raw,key,dungeonFor(raw,true))
+    if entry then
+     local details=index.details[key] or {};index.details[key]=details;details[#details+1]=raw
+     if seen[key] then seen[key].player=seen[key].player or entry.player
+     else add(entry) end
+    end
    end
   end
  end
- for key,entry in pairs(details)do if not seen[key]then runs[#runs+1]=entry end end
- self.publicRunsSource=source;self.publicRuns=runs;return runs
+ table.sort(index.specs,function(a,b)return a.label<b.label end)
+ self.publicRunIndex=index;self.publicMeterCache=nil
+ return index
+end
+function W:QueuePublicRunIndex(onReady)
+ local source=FC.PublicReportCatalog
+ if self.publicRunIndex and self.publicRunIndex.source==source then return false end
+ if not C_Timer or not C_Timer.After or not coroutine or type(source)~='table' then return false end
+ local count=0
+ for _,field in ipairs({'runs','examples','additionalExamples'})do if type(source[field])=='table' then count=count+#source[field] end end
+ if count<1000 then return false end
+ local job=self.publicRunJob
+ if job and job.source==source then job.callbacks[onReady]=true;return true end
+ job={source=source,callbacks={[onReady]=true},thread=coroutine.create(function() self:PublicRunIndex(coroutine.yield) end)}
+ self.publicRunJob=job
+ local function advance()
+  if self.publicRunJob~=job then return end
+  if FC.PublicReportCatalog~=job.source then
+   self.publicRunJob=nil
+  else
+   local ok,err=coroutine.resume(job.thread)
+   if not ok then
+    self.publicRunJob=nil
+    self.publicRunIndex={source=job.source,runs={},byClass={},bySpec={},dungeons={},specs={},details={},prepared={},order={}}
+    if geterrorhandler then geterrorhandler()(err) end
+   elseif coroutine.status(job.thread)~='dead' then
+    C_Timer.After(0,advance);return
+   else
+    self.publicRunJob=nil
+   end
+  end
+  for callback in pairs(job.callbacks)do callback() end
+ end
+ C_Timer.After(0,advance)
+ return true
+end
+function W:PublicRuns(class)
+ local index=self:PublicRunIndex()
+ if class then return index.byClass[class] or {} end
+ return index.runs
+end
+function W:GetPublicRunDetails(entry)
+ local index=self:PublicRunIndex()
+ local cached=index.prepared[entry.key]
+ if cached~=nil then return cached or entry end
+ local result
+ for _,raw in ipairs(index.details[entry.key] or {})do
+  local ok,detail=pcall(self.PreparePublicExample,self,raw)
+  if ok and detail then detail.encounters=entry.encounters;result=detail;break end
+ end
+ index.prepared[entry.key]=result or false
+ local order=index.order;order[#order+1]=entry.key
+ if #order>8 then index.prepared[table.remove(order,1)]=nil end
+ return result or entry
 end
 function W:SetPublicSpec(key)
- local model=self:GetPublicReportModel()
+ local model=self:GetPublicReportModel(true)
  for _,option in ipairs(model.specs)do if option.value==key then local selection=comparisonSelection();selection.publicSpec=key;selection.publicEncounter=nil;if FC.RefreshCombatReview then FC:RefreshCombatReview()end;return true end end
  return false
 end
 function W:SetPublicEncounter(key)
- for _,option in ipairs(self:GetPublicReportModel().encounters)do if option.value==key then local selection=comparisonSelection();selection.publicEncounter=key;selection.publicDungeon=option.dungeonKey;if FC.RefreshCombatReview then FC:RefreshCombatReview()end;return true end end
+ for _,option in ipairs(self:GetPublicReportModel(true).encounters)do if option.value==key then local selection=comparisonSelection();selection.publicEncounter=key;selection.publicDungeon=option.dungeonKey;if FC.RefreshCombatReview then FC:RefreshCombatReview()end;return true end end
  return false
 end
-function W:GetPublicReportModel()
- local examples=self:PublicRuns();local specs,seen={},{};local selection=comparisonSelection();local current,class=liveSpec()
- for _,entry in ipairs(examples)do if not seen[entry.specKey]then seen[entry.specKey]=true;specs[#specs+1]={value=entry.specKey,label=entry.class:sub(1,1)..entry.class:sub(2):lower()..' / '..entry.spec..(entry.specKey==current and ' (current)' or '')}end end
- table.sort(specs,function(a,b)return a.label<b.label end)
- if current and not seen[current]then table.insert(specs,1,{value=current,label=(class or 'Current')..' / Current spec (no public example yet)'})end
+function W:GetPublicReportModel(skipDetails)
+ local index=self:PublicRunIndex();local specs={};local selection=comparisonSelection();local current,class=liveSpec()
+ for _,option in ipairs(index.specs)do specs[#specs+1]={value=option.value,label=option.label..(option.value==current and ' (current)' or '')}end
+ if current and not index.bySpec[current]then table.insert(specs,1,{value=current,label=(class or 'Current')..' / Current spec (no public example yet)'})end
  if current and selection.publicLiveSpec~=current then selection.publicSpec=current;selection.publicEncounter=nil;selection.publicLiveSpec=current end
  local selected=selection.publicSpec or current or specs[1] and specs[1].value
- if selected~=current and not seen[selected]then selected=specs[1] and specs[1].value;selection.publicSpec=selected end
- local choices,encounters,groups,allDungeons={},{},{},{}
- for _,entry in ipairs(examples)do allDungeons[entry.dungeonKey or entry.instance]=true end
- for _,entry in ipairs(examples)do if entry.specKey==selected then
-  local groupKey=entry.dungeonKey or entry.instance;groups[groupKey]=groups[groupKey] or {};groups[groupKey][#groups[groupKey]+1]=entry
- end end
- local function rotationRows(entries)
+ if selected~=current and not index.bySpec[selected]then selected=specs[1] and specs[1].value;selection.publicSpec=selected end
+ local choices,encounters,groups,allDungeons={},{},index.bySpec[selected] or {},index.dungeons
+ local function winner(entries)
   local preferHealer=selected and (selected:match(':restoration$') or selected:match(':holy$') or selected=='PRIEST:discipline')
   local hasDPS,hasHPS=false,false;for _,entry in ipairs(entries or {})do if entry.metric=='dps'then hasDPS=true elseif entry.metric=='hps'then hasHPS=true end end
   preferHealer=preferHealer or hasHPS and not hasDPS
   local metric=preferHealer and 'hps' or 'dps'
-  local list={};for _,entry in ipairs(entries or {})do if entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.gameVersion and entry.performance and entry.metric==metric and entry.role~='unknown'then list[#list+1]=entry end end
-  table.sort(list,function(a,b)if a.performance~=b.performance then return a.performance>b.performance end;return a.key<b.key end)
-  local chosen=list[1]
-  list=chosen and {chosen} or {}
+  local chosen
+  for _,entry in ipairs(entries or {})do
+   if entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.gameVersion and entry.performance and entry.metric==metric and entry.role~='unknown'
+    and (not chosen or entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key<chosen.key)then chosen=entry end
+  end
+  return chosen
+ end
+ local function rotationRows(chosen)
+  local list={self:GetPublicRunDetails(chosen)}
   local rows,sections,sectionMap={},{},{}
   for _,entry in ipairs(list)do
    local healing=entry.role=='healer';local outputField=healing and 'healing' or 'damage';local rateLabel=healing and 'HPS' or 'DPS'
@@ -540,18 +657,19 @@ function W:GetPublicReportModel()
     return row
    end
    local overallSpells,overallMap,overallTotal={},{},0
-   for _,r in ipairs(entry.rotations)do for _,spell in ipairs(r[outputField] or {})do local old=overallMap[spell.spellID] or {spellID=spell.spellID,name=spell.name,amount=0};old.amount=old.amount+spell.amount;overallMap[spell.spellID]=old;overallTotal=overallTotal+spell.amount end end
+   local recordedRotations=entry.rotations or {}
+   for _,r in ipairs(recordedRotations)do for _,spell in ipairs(r[outputField] or {})do local old=overallMap[spell.spellID] or {spellID=spell.spellID,name=spell.name,amount=0};old.amount=old.amount+spell.amount;overallMap[spell.spellID]=old;overallTotal=overallTotal+spell.amount end end
    for _,spell in pairs(overallMap)do overallSpells[#overallSpells+1]=spell end
    local duration=entry.duration or entry.scenario and entry.scenario.duration or 0
    local overall=damageRow(overallSpells,overallTotal,duration)
    local total=healing and (entry.totalHealing or entry.performance*duration) or entry.totalDamage or entry.metric=='dps' and entry.performance*duration
    if total then if healing then overall.totalHealing=total;overall.totalHPS=duration>0 and total/duration or 0 else overall.totalDamage=total;overall.totalDPS=duration>0 and total/duration or 0 end end
-   if #entry.rotations==0 then overall.reference='Encounter details are not cached for this log. Overall output comes from the recorded dungeon totals.';overall.meter=nil end
-   if healing then for _,r in ipairs(entry.rotations)do if not r.healing then overall.meter=nil;overall.reference='Healing by ability is not cached for this log.';break end end end
-   if not total and #entry.rotations==0 then overall.totalDamage=nil;overall.totalDPS=nil;overall.reference='Damage totals are unavailable for this healer log; the recorded ranking metric is HPS.'end
+   if #recordedRotations==0 then overall.reference='Encounter details are not cached for this log. Overall output comes from the recorded dungeon totals.';overall.meter=nil end
+   if healing then for _,r in ipairs(recordedRotations)do if not r.healing then overall.meter=nil;overall.reference='Healing by ability is not cached for this log.';break end end end
+   if not total and #recordedRotations==0 then overall.totalDamage=nil;overall.totalDPS=nil;overall.reference='Damage totals are unavailable for this healer log; the recorded ranking metric is HPS.'end
    local overallSection={value='overall',label='Overall',rows={overall},sources={}}
    rows[#rows+1]=overall;sections[#sections+1]=overallSection;sectionMap.overall=overallSection
-   local rotations={};for _,r in ipairs(entry.rotations)do rotations[#rotations+1]=r end;table.sort(rotations,function(a,b)return a.start<b.start end)
+   local rotations={};for _,r in ipairs(recordedRotations)do rotations[#rotations+1]=r end;table.sort(rotations,function(a,b)return a.start<b.start end)
    local trashDamage,trashTotal,trashAvailable,trashDuration,trashEnd={},0,true,0,0
    for _,r in ipairs(rotations)do if r.kind=='trash' then
     trashDuration=trashDuration+math.max(0,r['end']-math.max(r.start,trashEnd));trashEnd=math.max(trashEnd,r['end'])
@@ -588,15 +706,15 @@ function W:GetPublicReportModel()
   end
   if #sections>0 and not sectionMap.trash then sections[#sections+1]={value='trash',label='Trash mobs',rows={{action='Trash mobs',reference='No trash-pull data is available for the selected run.'}}}end
   table.sort(sections,function(a,b)if a.value==b.value then return false end;if a.value=='overall' or b.value=='overall'then return a.value=='overall'end;if a.value=='trash' or b.value=='trash'then return a.value=='trash'end;return a.label<b.label end)
-  return rows,sections,nil,chosen and chosen.key
+  return rows,sections
  end
  local roster=FC.SupportedDungeons or {};if not FC.SupportedDungeons then for key,entries in pairs(groups)do roster[#roster+1]={key=key,name=entries[1].instance}end;table.sort(roster,function(a,b)return a.name<b.name end)end
  local firstAvailable,covered=nil,0
  for _,dungeon in ipairs(roster)do
-  local rows,sections,runs,run=rotationRows(groups[dungeon.key]);local key='dungeon:'..dungeon.key
-  choices[key]={instance=dungeon.name,rows=rows,sections=sections,runs=runs,selectedRun=run,hasReports=groups[dungeon.key]~=nil,otherSpecs=allDungeons[dungeon.key]}
-  if #rows>0 then covered=covered+1;firstAvailable=firstAvailable or key end
-  encounters[#encounters+1]={value=key,dungeonKey=dungeon.key,label=dungeon.name..(#rows>0 and '' or groups[dungeon.key] and ' / awaiting encounter rotations' or allDungeons[dungeon.key] and ' / other specs available' or ' / no reports loaded')}
+  local run=winner(groups[dungeon.key]);local key='dungeon:'..dungeon.key
+  choices[key]={instance=dungeon.name,run=run,hasReports=groups[dungeon.key]~=nil,otherSpecs=allDungeons[dungeon.key]}
+  if run then covered=covered+1;firstAvailable=firstAvailable or key end
+  encounters[#encounters+1]={value=key,dungeonKey=dungeon.key,label=dungeon.name..(run and '' or groups[dungeon.key] and ' / awaiting encounter rotations' or allDungeons[dungeon.key] and ' / other specs available' or ' / no reports loaded')}
  end
  local key=selection.publicEncounter
  if not key or not choices[key]then key=selection.publicDungeon and ('dungeon:'..selection.publicDungeon);if not key or not choices[key]then key=firstAvailable or encounters[1] and encounters[1].value end;selection.publicEncounter=key end
@@ -604,13 +722,18 @@ function W:GetPublicReportModel()
   rows={},sections={},ready=false,rotationView=true,supportedDungeonCount=#roster,coveredDungeonCount=covered,
   metrics='Recorded dungeon output',status='No public-report example is loaded for this spec yet. Coverage is still expanding.'}
  local entry=key and choices[key]
- if entry and #entry.rows==0 then
+ if entry and not entry.run then
   model.metrics=entry.instance..' / awaiting public reports'
   model.status=entry.hasReports and 'Public logs are loaded, but complete ranked dungeon rotations are not available yet. Refresh the public catalog to collect full sequences and output scores.' or
    entry.otherSpecs and (entry.instance..' has public reports for other specs. Choose another spec to see its recorded examples. No example is loaded for the selected spec.') or
    entry.instance..' is supported. No public-report example is loaded for this dungeon yet. The current scan did not retrieve usable runs; public reports may still exist on the website.'
- elseif entry then
-  model.ready=true;model.rows=entry.rows;model.sections=entry.sections;model.runs=entry.runs;model.selectedRun=entry.selectedRun;model.metrics=entry.instance..(entry.rows[1] and entry.rows[1].totalHealing~=nil and ' / healing overview' or ' / damage overview')
+ elseif entry and not skipDetails then
+  local cached=self.publicMeterCache
+  if not cached or cached.run~=entry.run or cached.spells~=FC.ForeverSpellCatalog then
+   local rows,sections=rotationRows(entry.run)
+   cached={run=entry.run,spells=FC.ForeverSpellCatalog,rows=rows,sections=sections};self.publicMeterCache=cached
+  end
+  model.ready=true;model.rows=cached.rows;model.sections=cached.sections;model.selectedRun=entry.run.key;model.metrics=entry.instance..(entry.run.metric=='hps' and ' / healing overview' or ' / damage overview')
   model.status='This is not a verified ranking across every log on Warcraft Logs.'
  end
  return model

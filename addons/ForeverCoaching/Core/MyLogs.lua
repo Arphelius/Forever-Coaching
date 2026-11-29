@@ -118,7 +118,7 @@ local function matchesVisit(fight,visit)
   and type(fight.startedLocal)=='string' and type(fight.endedLocal)=='string'
   and fight.startedLocal>=visit.entered and fight.endedLocal<=visit.exited
 end
-function M:GetModel()
+function M:GetModel(onIndexReady)
  local saved,guid=state();local _,class=UnitClass('player');local model={fights={},specs={},ready=false}
  local catalog=FC.PersonalCombatLog;local available={}
  for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then available[#available+1]=run end end
@@ -139,20 +139,23 @@ function M:GetModel()
  end
  if not saved.dungeonReview then selected=selected or available[1] end
  model.selectedFight=selected and selected.id
+ model.roles={{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
+ if not selected then
+  model.message=saved.dungeonReview and ('Once the helper prepares your ' .. plain(saved.dungeonReview.name) .. ' run, click Load latest review.') or 'No overall dungeon review is loaded. The Tutorial tab explains how to set up the log helper.'
+  return model
+ end
  local source=FC.WarcraftLogs
- local examples=source.PublicRuns and source:PublicRuns() or source:PublicExamples();local specs={}
+ if onIndexReady and source.QueuePublicRunIndex and source:QueuePublicRunIndex(onIndexReady) then
+  model.loading=true;model.message='Preparing dungeon references...';return model
+ end
+ local examples=source.PublicRuns and source:PublicRuns(class) or source:PublicExamples();local specs={}
  for _,entry in ipairs(examples)do if entry.class==class and not specs[entry.specKey]then specs[entry.specKey]=entry.spec;model.specs[#model.specs+1]={value=entry.specKey,label=entry.spec}end end
  table.sort(model.specs,function(a,b)return a.label<b.label end)
  local live
  if FC.WarcraftLogs.GetLiveSpecKey then live=FC.WarcraftLogs:GetLiveSpecKey()else live=FC.WarcraftLogs:GetPublicReportModel().selectedSpec end
  model.selectedSpec=specs[saved.spec] and saved.spec or specs[live] and live or model.specs[1] and model.specs[1].value
  model.specName=specs[model.selectedSpec]
- model.roles={{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
  model.selectedRole=(saved.role=='dps' or saved.role=='healer' or saved.role=='tank') and saved.role or role(class,model.specName)
- if not selected then
-  model.message=saved.dungeonReview and ('Once the helper prepares your ' .. plain(saved.dungeonReview.name) .. ' run, click Load latest review.') or 'No overall dungeon review is loaded. The Tutorial tab explains how to set up the log helper.'
-  return model
- end
  model.fight=selected;model.ready=true;model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. Confirm the spec and role you played; the local log does not verify them.'
  if selected.reportRole then
   model.selectedSpec=class..':'..normal(selected.reportSpec);model.specName=selected.reportSpec
@@ -174,6 +177,7 @@ function M:GetModel()
  model.outputHeading=healing and 'Dungeon healing and HPS' or 'Dungeon damage and DPS'
  model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'
  if not chosen then model.missing='No overall dungeon reference matches this spec, role, dungeon and difficulty in the current catalog.';return model end
+ if source.GetPublicRunDetails then chosen=source:GetPublicRunDetails(chosen) end
  model.difficultyNotice='The catalog uses a general dungeon category; the reference\'s exact client difficulty cannot be verified.'
  model.reference=chosen
  local code,fightID,actorID=(chosen.key or ''):match('^(%w+):(%d+):(%d+)$')

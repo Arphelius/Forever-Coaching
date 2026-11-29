@@ -10,7 +10,17 @@ function FC:BuildOptimizationPage(parent)
  local encounter=self:GuidePicker(parent,0,0,235,function(key)W:SetPublicSection(key)end)
  toolbar:Add(spec,0);toolbar:Add(dungeon,8);toolbar:Add(encounter,8);toolbar:SetFlexible(encounter,150)
  local view={parent=parent,document=document,specPicker=spec,dungeonPicker=dungeon,sectionPicker=encounter,toolbar=toolbar}
+ local owner=parent:GetParent()
+ local function indexReady()
+  if FC.optimizationView==view and parent:GetParent()==owner then view.refresh() end
+ end
  function view.refresh()
+  if W.QueuePublicRunIndex and W:QueuePublicRunIndex(indexReady) then
+   view.model=nil;document:Reset()
+   spec:SetOptions({},nil,'Choose spec');dungeon:SetOptions({},nil,'Choose dungeon');encounter:SetOptions({},nil,'Choose encounter')
+   document:Line('Preparing dungeon references...',false,'muted');document:Finish()
+   return
+  end
   local model=W:GetOptimizationModel();view.model=model;document:Reset()
   spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
   dungeon:SetOptions(model.encounters,model.selectedEncounter,'Choose dungeon')

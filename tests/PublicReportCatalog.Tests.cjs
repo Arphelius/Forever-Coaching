@@ -76,8 +76,7 @@ assert(#c.additionalExamples==1 and c.additionalExamples[1].actorID==2)
 assert(c.scan.incomplete)`);
  }finally{fs.rmSync(updateDir,{recursive:true,force:true});}
  run('unpack=unpack or table.unpack');
- for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/SupportedDungeons.lua','addons/ForeverCoaching/Data/PublicReportCatalog.lua','addons/ForeverCoaching/Core/WarcraftLogs.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/WarcraftLogs.lua','addons/ForeverCoaching/UI/EncounterLearning.lua'])run(fs.readFileSync(file,'utf8'));
- run(`assert(#ForeverCoaching.WarcraftLogs:PublicExamples()>0,'Bundled real public excerpt must validate')`);
+ for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/SupportedDungeons.lua','addons/ForeverCoaching/Core/WarcraftLogs.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/WarcraftLogs.lua','addons/ForeverCoaching/UI/EncounterLearning.lua'])run(fs.readFileSync(file,'utf8'));
  for(const dungeonKey of ['stratholme-living','shapers-terrace']){
   const example=aliased.examples.find(e=>e.dungeonKey===dungeonKey);
   run(`assert(ForeverCoaching.WarcraftLogs:PreparePublicExample(${toLua(example)}))`);
@@ -190,6 +189,32 @@ fc:RefreshCombatReview()
 assert(not fc.testPanel.model.ready and #fc.testPanel.model.rows==0)
 assert(fc.testPanel.status.text:find(w.publicNotice,1,true),'Disclaimer persists for empty data')
 assert(not visible('ENCOUNTER'),'Clear stale rotations when catalog becomes empty')
+
+-- A large catalog must leave the page responsive and prepare a single
+-- selected run. Opening a picker or changing encounter within it is cheap.
+local many={}
+for i=1,2500 do
+ local row={}
+ for k,v in pairs(LongCatalog.runs[1])do row[k]=v end
+ row.actorID=10000+i
+ many[i]=row
+end
+fc.PublicReportCatalog={schema=1,source='Warcraft Logs',examples=LongCatalog.examples,runs=many}
+ForeverCoachingDB.warcraftLogs.comparisonSelections={}
+local callbacks={}
+C_Timer={After=function(_,callback)callbacks[#callbacks+1]=callback end}
+local prepared=0
+local prepare=w.PreparePublicExample
+w.PreparePublicExample=function(self,raw)prepared=prepared+1;return prepare(self,raw)end
+w.PublicExamples=function()error('Opening report views must not validate the entire catalog')end
+local asyncPage=fc:BuildOptimizationPage(parent)
+assert(not asyncPage.model and #callbacks==1 and prepared==0,'Show the page before indexing')
+table.remove(callbacks,1)()
+assert(not asyncPage.model and #callbacks==1 and prepared==0,'Yield after one batch')
+while #callbacks>0 do table.remove(callbacks,1)() end
+assert(asyncPage.model.ready and asyncPage.model.selectedRun==winnerKey and prepared==1)
+assert(w:SetPublicSection('trash') and prepared==1,'Changing encounter reuses the selected run')
+assert(w:SetPublicEncounter('dungeon:shapers-terrace') and prepared==1,'An uncovered dungeon does not load a different sample')
 `);
  lua.lua_close(L);
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'fc-public-test-'));
