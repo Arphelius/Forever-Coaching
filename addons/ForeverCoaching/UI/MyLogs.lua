@@ -7,8 +7,7 @@ function FC:BuildMyLogsPage(parent)
  local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end)
  local role=self:GuidePicker(parent,0,0,90,function(key)FC.MyLogs:SetRole(key)end)
  local logging=Theme:NewButton(parent,'Start logging',100)
- local import=Theme:NewButton(parent,'Import logs',100)
- toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(role,8);toolbar:Add(logging,8);toolbar:Add(import,8);toolbar:SetFlexible(fight,180)
+ toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(role,8);toolbar:Add(logging,8);toolbar:SetFlexible(fight,180)
  local view={parent=parent,document=document,fightPicker=fight,specPicker=spec,rolePicker=role,loggingButton=logging};FC.myLogsView=view
  local function copyBox(value)
   local box=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');box:SetAutoFocus(false);box:SetHeight(24);box:SetText(value)
@@ -17,6 +16,11 @@ function FC:BuildMyLogsPage(parent)
   return box
  end
  local reference=copyBox('')
+ local importRow=CreateFrame('Frame',nil,document.content)
+ local import=Theme:NewButton(importRow,'Import logs',200)
+ import:SetHeight(36);import:SetNormalFontObject('GameFontHighlightLarge')
+ import:SetPoint('TOPLEFT',importRow,'TOPLEFT',0,0)
+ Theme:SetSelected(import,true)
  view.loadLatestButton=import
  local owner=parent:GetParent()
  local function indexReady()
@@ -29,6 +33,8 @@ function FC:BuildMyLogsPage(parent)
   role:SetOptions(model.roles,model.selectedRole,'Role')
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging');toolbar:Layout()
   if view.notice then document:Line(view.notice,false,'caution')end
+  document:Group('Load your dungeon review','After you leave the dungeon, wait for “Dungeon review prepared” in the Watch My Logs window. Then click Import logs. WoW briefly reloads the interface and opens your review.')
+  document:AddWidget(importRow,36)
   document:Line(model.message,false,'muted')
   if not model.ready and not model.loading and #model.fights==0 then
    document:Group('Sample Next Run Review','Example only. You used a class cooldown once. The reference used it twice over a similar window. Next run, look for a safe opportunity for a second use.',true)
