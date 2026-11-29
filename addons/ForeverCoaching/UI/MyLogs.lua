@@ -19,6 +19,7 @@ function FC:BuildMyLogsPage(parent)
  local importRow=CreateFrame('Frame',nil,document.content)
  local import=Theme:NewButton(importRow,'Import logs',200)
  import:SetHeight(36);import:SetNormalFontObject('GameFontHighlightLarge')
+ importRow:SetHeight(import:GetHeight())
  import:SetPoint('TOPLEFT',importRow,'TOPLEFT',0,0)
  Theme:SetSelected(import,true)
  view.loadLatestButton=import
@@ -34,7 +35,7 @@ function FC:BuildMyLogsPage(parent)
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging');toolbar:Layout()
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Group('Load your dungeon review','After you leave the dungeon, wait for “Dungeon review prepared” in the Watch My Logs window. Then click Import logs. WoW briefly reloads the interface and opens your review.')
-  document:AddWidget(importRow,36)
+  document:AddWidget(importRow,importRow:GetHeight())
   document:Line(model.message,false,'muted')
   if not model.ready and not model.loading and #model.fights==0 then
    document:Group('Sample Next Run Review','Example only. You used a class cooldown once. The reference used it twice over a similar window. Next run, look for a safe opportunity for a second use.',true)

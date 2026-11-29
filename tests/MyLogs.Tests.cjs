@@ -76,6 +76,7 @@ for _,case in ipairs(cases)do
  for _,widget in ipairs(TestFrames)do assert(widget.text~='Class ability use','My Logs keeps ability-level comparisons in the practice suggestion')end
  assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
+ assert(view.loadLatestButton:GetParent():GetHeight()>=view.loadLatestButton:GetHeight(),'The scroll frame can display the full button inside its row')
  assert(view.document.groups[1].body:GetText():find('reloads the interface',1,true),'Explain the reload beside the import button')
 end
 fc.PersonalCombatLog={};assert(not fc.MyLogs:GetModel().ready,'Clear personal data on characters without a matching import')
