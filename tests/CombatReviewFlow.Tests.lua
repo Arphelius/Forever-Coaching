@@ -118,3 +118,49 @@ latest.character=UnitName('player')..'-'..GetRealmName()
 latest.characterGUID='different-player'
 ForeverCoachingDB.reviews={latest}
 assert(review:GetLatestSummary().metrics=='Local observations / No fight recorded yet','A different GUID must not match by character name')
+
+local tutorialStartup
+for _,candidate in ipairs(TestFrames)do
+    if candidate.events.PLAYER_LOGIN then tutorialStartup=candidate end
+end
+assert(tutorialStartup and not ForeverCoachingSetupTutorial,'The tutorial opens at login')
+local locked=true
+InCombatLockdown=function() return locked end
+local logged=false
+FC.WarcraftLogs={
+    GetLogging=function() return logged end,
+    SetLogging=function(_,enabled) logged=enabled;return true end,
+}
+tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_LOGIN')
+assert(tutorialStartup.events.PLAYER_REGEN_ENABLED and not ForeverCoachingSetupTutorial)
+locked=false
+tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_REGEN_ENABLED')
+local tutorial=ForeverCoachingSetupTutorial
+assert(tutorial:IsShown() and not logged and not tutorialStartup.events.PLAYER_LOGIN)
+local function tutorialButton(label)
+    for _,candidate in ipairs(TestFrames)do
+        if candidate.parent==tutorial and candidate.frameType=='Button' and candidate.text==label and candidate:IsShown() then return candidate end
+    end
+    error('Missing tutorial button '..label)
+end
+tutorialButton('Next').scripts.OnClick()
+tutorialButton('Start logging').scripts.OnClick()
+assert(logged,'Logging is enabled only by the explicit setup action')
+tutorialButton('Next').scripts.OnClick()
+tutorialButton('Back').scripts.OnClick()
+tutorialButton('Next').scripts.OnClick()
+tutorialButton('Done').scripts.OnClick()
+assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
+tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_LOGIN')
+assert(not tutorial:IsShown(),'Completed setup stays closed on later logins')
+SlashCmdList.FOREVERCOACHINGTUTORIAL()
+assert(tutorial:IsShown(),'Players can reopen the tutorial')
+tutorialButton('Skip tutorial').scripts.OnClick()
+assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
+local openedLogs=false
+FC.OpenMyLogs=function() openedLogs=true end
+SlashCmdList.FOREVERCOACHINGTUTORIAL()
+tutorialButton('Next').scripts.OnClick()
+tutorialButton('Next').scripts.OnClick()
+tutorialButton('Open My Logs').scripts.OnClick()
+assert(openedLogs and not tutorial:IsShown(),'The setup shortcut opens My Logs')

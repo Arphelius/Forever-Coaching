@@ -520,6 +520,9 @@ local function ShowTab(tabName)
             {"SIMGEARFOREVER - GEARING COMPANION","Companion addon for gear and stat optimization. Gear integration is planned separately.","https://www.curseforge.com/wow/addons/simgearforever"},
         }
         for index,resource in ipairs(resources) do AddResourceRow(links,resource[1],resource[2],resource[3],-index*72) end
+        local setup=NewButton(links,"Setup tutorial",120)
+        setup:SetPoint("TOPLEFT",links,"TOPLEFT",12,-370)
+        setup:SetScript("OnClick",function() FC:OpenSetupTutorial() end)
     end
 
     UpdateCharacterInfo()
@@ -615,5 +618,110 @@ end)
 UpdateCharacterInfo()
 ShowTab("Talents")
 frame:Hide()
+
+local setupTutorial
+local function buildSetupTutorial()
+    local window=CreateFrame("Frame","ForeverCoachingSetupTutorial",UIParent,"BackdropTemplate")
+    window:SetSize(440,248)
+    window:SetPoint("CENTER")
+    window:SetFrameStrata("DIALOG")
+    window:SetClampedToScreen(true)
+    window:EnableMouse(true)
+    MakeBackdrop(window,DARK,EDGE)
+    window:Hide()
+    table.insert(UISpecialFrames,"ForeverCoachingSetupTutorial")
+
+    local title=AddText(window,"Forever Coaching Setup",17,GOLD)
+    title:SetPoint("TOPLEFT",window,"TOPLEFT",18,-17)
+    local progress=AddText(window,"",11,MUTED)
+    progress:SetPoint("TOPRIGHT",window,"TOPRIGHT",-18,-22)
+    local heading=AddText(window,"",14,GOLD)
+    heading:SetPoint("TOPLEFT",window,"TOPLEFT",18,-54)
+    local body=AddText(window,"",12,TEXT)
+    body:SetPoint("TOPLEFT",heading,"BOTTOMLEFT",0,-8)
+    body:SetWidth(404)
+    body:SetJustifyH("LEFT")
+    body:SetWordWrap(true)
+    local status=AddText(window,"",10,MUTED)
+    status:SetPoint("LEFT",window,"LEFT",18,-47)
+    status:SetWidth(404)
+    status:SetJustifyH("LEFT")
+    local action=NewButton(window,"Start logging",120)
+    action:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,50)
+    local skip=NewButton(window,"Skip tutorial",110)
+    skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
+    local nextButton=NewButton(window,"Next",64)
+    nextButton:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",-18,16)
+    local back=NewButton(window,"Back",64)
+    back:SetPoint("RIGHT",nextButton,"LEFT",-8,0)
+
+    local steps={
+        {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
+        {"Record your dungeons","If Archon already starts logging for your dungeons, keep using it. You can also start combat logging here before your first pull."},
+        {"Review your run","My Logs combines trash and bosses into one dungeon review. On Windows, start Watch Forever Logs before playing, then click Load latest review after the helper prepares your run. My Logs has the one-time setup and report import options."},
+    }
+    local step=1
+    local function render(message)
+        local page=steps[step]
+        local format=FC.Text and FC:Text("Step %d of %d") or "Step %d of %d"
+        progress:SetText(string.format(format,step,#steps))
+        heading:SetText(page[1]);body:SetText(page[2])
+        local logging=step==2 and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
+        status:SetText(message or (logging and "Combat logging is active." or ""))
+        action:SetShown(step==3 or step==2 and FC.WarcraftLogs~=nil and not logging)
+        action:SetText(step==3 and "Open My Logs" or "Start logging");FitButton(action,120)
+        back:SetShown(step>1)
+        nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
+    end
+    window:SetScript("OnShow",function() step=1;render() end)
+    window:SetScript("OnHide",function()
+        ForeverCoachingDB=ForeverCoachingDB or {}
+        ForeverCoachingDB.setupTutorialSeen=true
+    end)
+    skip:SetScript("OnClick",function() window:Hide() end)
+    back:SetScript("OnClick",function() if step>1 then step=step-1;render() end end)
+    nextButton:SetScript("OnClick",function()
+        if step==#steps then window:Hide() else step=step+1;render() end
+    end)
+    action:SetScript("OnClick",function()
+        if step==2 and FC.WarcraftLogs then
+            local ok,message=FC.WarcraftLogs:SetLogging(true)
+            if ok then render() else render(message) end
+        elseif step==3 then
+            window:Hide()
+            FC:OpenMyLogs()
+            local view=FC.myLogsView
+            if view then view.importGuide=true;view.localGuide=true;view.refresh() end
+        end
+    end)
+    return window
+end
+
+function FC:OpenSetupTutorial()
+    if not setupTutorial then setupTutorial=buildSetupTutorial() end
+    local width,height=UIParent:GetWidth(),UIParent:GetHeight()
+    if width and height and width>40 and height>40 then
+        setupTutorial:SetScale(math.min(1,(width-40)/440,(height-40)/248))
+    end
+    setupTutorial:Show()
+end
+
+local setupStartup=CreateFrame("Frame")
+setupStartup:RegisterEvent("PLAYER_LOGIN")
+setupStartup:SetScript("OnEvent",function(self)
+    if ForeverCoachingDB and ForeverCoachingDB.setupTutorialSeen then
+        self:UnregisterEvent("PLAYER_LOGIN")
+        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    elseif InCombatLockdown and InCombatLockdown() then
+        self:RegisterEvent("PLAYER_REGEN_ENABLED")
+    else
+        self:UnregisterEvent("PLAYER_LOGIN")
+        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        FC:OpenSetupTutorial()
+    end
+end)
+
+SLASH_FOREVERCOACHINGTUTORIAL1="/fctutorial"
+SlashCmdList.FOREVERCOACHINGTUTORIAL=function() FC:OpenSetupTutorial() end
 
 print("Forever Coaching: Dashboard ready")

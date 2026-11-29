@@ -28,7 +28,10 @@ function methods:Show()
     local wasShown=self:IsShown(); self.hidden=false
     if not wasShown and self.scripts.OnShow then self.scripts.OnShow(self) end
 end
-function methods:Hide() self.hidden=true end
+function methods:Hide()
+    local wasShown=self:IsShown();self.hidden=true
+    if wasShown and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
 function methods:SetShown(value) if value then self:Show() else self:Hide() end end
 function methods:CreateFontString() return CreateFrame('FontString',nil,self) end
 function methods:CreateTexture() return CreateFrame('Texture',nil,self) end

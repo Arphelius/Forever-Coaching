@@ -1,5 +1,9 @@
 # Forever-Coaching
 
+On your first login with the addon, a short setup tutorial walks you through
+talent builds, combat logging and dungeon reviews. Reopen it from **Resources →
+Setup tutorial** or with `/fctutorial`.
+
 Forever Coaching combines talent builds, class guides, combat recording and fight
 reviews for World of Warcraft: Forever. The live rotation engine, icon strip,
 swing prompts and `/fcrotation` settings have been removed.
