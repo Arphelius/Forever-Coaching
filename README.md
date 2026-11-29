@@ -45,6 +45,12 @@ a reminder that leads to that visit in My Logs. Import the recorded file and
 reload to see the comparison. Overall dungeon reviews use the highest observed
 DPS or HPS for the matching spec, role, and dungeon in the bundled catalog.
 
+**Learn** shows combat abilities observed for the selected spec in the available
+dungeon report streams. It lists sampled dungeons, recorded effects, and player
+levels when the report exposes them. Listed spell unlock levels come from the
+ability catalog. When comparable samples support a change in usage, Learn shows
+the dungeon and both level groups.
+
 Class-guide references use **Wowhead Forever**, matched to the selected class,
 specialization and role. Practical summaries are checked against current tuning;
 see [the guide source review](docs/research/wowhead-guides.md).

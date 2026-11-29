@@ -1,6 +1,75 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
 local positions={Learn=1,Scenarios=1,Talents=1}
+local effects={{'damage','damage'},{'heal','healing'},{'interrupt','interrupts'},{'dispel','dispels'},{'applydebuff','debuffs'},{'applybuff','buffs'}}
+local function recordedLessons(class,build)
+ local source=FC.RecordedAbilityEvidence
+ local guide=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
+ local specs=guide and FC.GuideSources.specs and FC.GuideSources.specs[class]
+ local entry=specs and specs[guide.tree]
+ if not entry or not source or source.schema~=1 then return {} end
+ local spec=entry[1]:gsub('[^%w]','')
+ if class=='DRUID' and spec=='feral' and build.role=='tank' then spec='guardian' end
+ local sample=source.specs[class..':'..spec]
+ if not sample then return {} end
+ local items={}
+ for _,item in pairs(sample.abilities)do items[#items+1]=item end
+ table.sort(items,function(a,b)return a.name<b.name end)
+ return items,sample
+end
+local function observedLevels(levels)
+ local values,count={},0
+ for level,n in pairs(levels or {})do values[#values+1]=tonumber(level);count=count+n end
+ table.sort(values)
+ for i,level in ipairs(values)do values[i]=tostring(level) end
+ return #values>0 and table.concat(values,', ') or 'unavailable',count
+end
+local function showRecordedAbility(document,class,item,sample)
+ local book=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+ local spell=book and book.spells[item.name]
+ local levels,known=observedLevels(item.levels)
+ local text='Observed player levels: '..levels..'\nRecorded in '..item.runs..' of '..sample.runs..' sampled runs for this spec.'
+ if known<item.runs then text=text..' Player level was unavailable in '..(item.runs-known)..' of those runs.' end
+ if spell and type(spell.level)=='number' and spell.level>0 then text=text..'\nListed unlock level: '..spell.level..'.' end
+ local rankLevels={}
+ for _,rank in ipairs(spell and spell.rankEffects or {})do
+  if item.spellIDs and item.spellIDs[tostring(rank.id)] and type(rank.level)=='number' and rank.level>0 then rankLevels[rank.level]=1 end
+ end
+ if next(rankLevels) then text=text..'\nListed unlock levels for recorded ranks: '..observedLevels(rankLevels)..'.' end
+ if spell and spell.description and spell.description~='' then text=text..'\n\nAbility effect: '..spell.description:gsub('|','||') end
+ document:Group(item.name:gsub('|','||'),text)
+ local observed={}
+ for _,effect in ipairs(effects)do
+  local count=item.effects[effect[1]]
+  if count then observed[#observed+1]=effect[2]..' in '..count..' runs' end
+ end
+ if #observed>0 then document:Group('Recorded effects',table.concat(observed,', ')..'. These are effects attributed to the recorded ability.') end
+ local changes={}
+ for _,change in ipairs(item.changes or {})do
+  changes[change.dungeon]=changes[change.dungeon] or {}
+  local list=changes[change.dungeon]
+  list[#list+1]=string.format('Level %d (%d sampled runs) → level %d (%d runs): %s dropped out and %s appeared.',change.low,change.before,change.high,change.after,change.old,change.new):gsub('|','||')
+ end
+ if not next(changes) then
+  document:Line('The samples do not establish a usual level to stop using this ability or switch to another one.',false,'muted')
+ else
+  document:Line('The changes below compare runs at different levels within the same dungeon. The reports do not establish why a player switched.',false,'muted')
+ end
+ for _,dungeon in ipairs(FC.SupportedDungeons or {})do
+  local instance=item.instances[dungeon.key]
+  local changesHere=changes[dungeon.key]
+  if instance or changesHere then
+   local details=''
+   if instance then
+    local instanceLevels=observedLevels(instance.levels)
+    details='Player levels: '..instanceLevels..'. Used in '..instance.runs..' runs.'
+    if instance.trash>0 or instance.boss>0 then details=details..' Recorded on trash in '..instance.trash..' runs and on bosses in '..instance.boss..' runs.' end
+   end
+   if changesHere then details=details..(instance and '\n\n' or '')..table.concat(changesHere,'\n') end
+   document:Group(dungeon.name,details)
+  end
+ end
+end
 function FC:BuildEncounterLearningPage(parent,mode)
  local coach=self.EncounterCoach;if not coach then return end
  local Theme=FC.ClassicTheme
@@ -19,14 +88,16 @@ function FC:BuildEncounterLearningPage(parent,mode)
   if mode=='Scenarios' and FC.SpecScenarios then
    scenarios=build and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build) or FC.SpecScenarios:ForCurrent(live)
   end
-  local items=mode=='Scenarios' and scenarios and scenarios.scenarios or mode=='Talents' and build and build.talents or mode=='Learn' and FC.GuideBrowser:LessonsFor(class,build) or {}
+  local items,sample
+  if mode=='Learn' then items,sample=recordedLessons(class,build)
+  else items=mode=='Scenarios' and scenarios and scenarios.scenarios or mode=='Talents' and build and build.talents or {} end
   positions[mode]=math.max(1,math.min(positions[mode],math.max(1,#items)))
   local index=positions[mode];local item=items[index]
   local options={}
   for i,value in ipairs(items) do options[#options+1]={value=i,label=value.title or value.name} end
   picker:SetOptions(options,index,mode=='Scenarios' and 'Choose a scenario' or 'Choose a lesson')
-  counter:SetText(index..' / '..#items);previous:SetEnabled(index>1);nextButton:SetEnabled(index<#items)
-  if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or 'No lessons available for this selection.')
+  counter:SetText((item and index or 0)..' / '..#items);previous:SetEnabled(index>1);nextButton:SetEnabled(index<#items)
+  if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or mode=='Learn' and 'No recorded dungeon abilities are available for this specialization yet.' or 'No lessons available for this selection.')
   elseif mode=='Scenarios' then
    document:Line((scenarios.spec or class)..' / '..item.title,true)
    paragraph('When',item.trigger)
@@ -42,10 +113,10 @@ function FC:BuildEncounterLearningPage(parent,mode)
    local lesson=FC.TalentLessons and FC.TalentLessons:GetLesson(class,build,item)
    if lesson then document:Group(item.name..' / rank '..item.rank,'|cffffcc66What it does:|r '..lesson.effect..'\n\n|cffffcc66Why it is used:|r '..lesson.why..'\n\n|cffffcc66Good for this build:|r '..(lesson.buildBenefit or lesson.why)) end
   else
-   document:Group(item.name,'|cffffcc66What it does:|r '..(item.description or 'Effect unavailable for this ability.')..'\n\n|cffffcc66Why it is used:|r '..item.why..'\n\n|cffffcc66When to use it:|r '..item.when..'\n\n|cffffcc66How to use it:|r '..item.how)
+   showRecordedAbility(document,class,item,sample)
   end
   local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
-  if reference then document:Line('Wowhead Forever guide',true);guideLink:SetText(reference.url);guideLink:Show();document:AddWidget(guideLink,32)end
+  if reference and mode~='Learn' then document:Line('Wowhead Forever guide',true);guideLink:SetText(reference.url);guideLink:Show();document:AddWidget(guideLink,32)end
   document:Finish()
  end
  local _,toolbar=self:BuildGuideSelectors(parent,function()positions[mode]=1;draw()end)
@@ -65,11 +136,6 @@ function FC:BuildEncounterLearningPage(parent,mode)
  toolbar:Add(previous,12);toolbar:Add(counter,2);toolbar:Add(nextButton,2);toolbar:Add(picker,8);toolbar:SetFlexible(picker,110)
  previous:SetScript('OnClick',function()positions[mode]=math.max(1,positions[mode]-1);draw()end)
  nextButton:SetScript('OnClick',function()positions[mode]=positions[mode]+1;draw()end)
- if mode=='Learn' then
-  local toggle=Theme:NewButton(parent,'Talent lessons',80)
-  toolbar:Add(toggle,8)
-  toggle:SetScript('OnClick',function()mode=mode=='Talents' and 'Learn' or 'Talents';toggle:SetText(mode=='Talents' and 'Ability lessons' or 'Talent lessons');Theme:FitButton(toggle,80,18);toolbar:Layout();draw()end)
- end
  draw()
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end

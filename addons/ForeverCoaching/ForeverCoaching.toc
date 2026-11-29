@@ -19,6 +19,7 @@ Data\CompanionReviews.lua
 Data\PublicReportCatalog.lua
 Data\PersonalCombatLog.lua
 Data\SupportedDungeons.lua
+Data\RecordedAbilityEvidence.lua
 Data\ForeverLogsStatistics.lua
 Core\BuildPlanner.lua
 Core\GuideSources.lua

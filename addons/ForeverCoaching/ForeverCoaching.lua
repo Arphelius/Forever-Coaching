@@ -320,7 +320,7 @@ local pages = {
     },
     Learn = {
         heading = "Learn Your Class",
-        description = "Choose an ability or talent: when, how and why to use it.",
+        description = "Explore abilities recorded for your spec in dungeon runs.",
         cards = {},
     },
     Gear = {
