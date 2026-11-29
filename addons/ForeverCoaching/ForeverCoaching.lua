@@ -668,16 +668,15 @@ local function buildSetupTutorial(parent,popup)
     body:SetWidth(404)
     body:SetJustifyH("LEFT")
     body:SetWordWrap(true)
-    local download=CreateFrame("EditBox",nil,window,"InputBoxTemplate")
-    download:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",22,94)
-    download:SetWidth(392)
-    download:SetHeight(22)
-    download:SetAutoFocus(false)
-    local archonURL="https://www.archon.gg/download"
-    download:SetText(archonURL)
-    download:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
-    download:SetScript("OnTextChanged",function(self,userInput) if userInput then self:SetText(archonURL);self:HighlightText() end end)
-    download:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+    local copyField=CreateFrame("EditBox",nil,window,"InputBoxTemplate")
+    copyField:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",22,94)
+    copyField:SetWidth(392)
+    copyField:SetHeight(22)
+    copyField:SetAutoFocus(false)
+    local copyValue=""
+    copyField:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
+    copyField:SetScript("OnTextChanged",function(self,userInput) if userInput then self:SetText(copyValue);self:HighlightText() end end)
+    copyField:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     local action=NewButton(window,"Start logging manually",120)
     action:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,50)
     local status=AddText(window,"",10,MUTED)
@@ -695,9 +694,10 @@ local function buildSetupTutorial(parent,popup)
     back:SetPoint("RIGHT",nextButton,"LEFT",-8,0)
 
     local steps={
-        {"Set up automatic logging","Install Archon using the link below. Sign in with your Warcraft Logs account, select WoW: Forever, and keep Auto Log and the dungeon upload rule enabled. Confirm ArchonLogger is enabled in WoW."},
+        {"Record dungeon runs","Install Archon, sign in to Warcraft Logs, and select WoW: Forever. Keep Auto Log and the dungeon upload rule enabled. Confirm ArchonLogger is enabled in WoW.","https://www.archon.gg/download"},
+        {"Set up the log helper","On Windows, install Node.js if needed. In your ForeverCoaching addon folder, run the setup file below once. Then open Watch Forever Logs from your desktop and leave it running while you play.","Helpers\\Create-Import-Shortcut.cmd"},
         {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
-        {"Review your run","My Logs combines trash and bosses into one dungeon review. On Windows, start Watch Forever Logs before playing, then click Load latest review after the helper prepares your run. My Logs has the one-time setup and report import options."},
+        {"Review your run","After leaving a dungeon, wait for Dungeon review prepared in the helper window. Open My Logs and click Load latest review to see your combined trash and boss results."},
     }
     local step=1
     local function render(message)
@@ -706,11 +706,11 @@ local function buildSetupTutorial(parent,popup)
         progress:SetText(string.format(format,step,#steps))
         heading:SetText(page[1]);body:SetText(page[2])
         local logging=step==1 and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
-        download:SetShown(step==1)
-        if step~=1 then download:ClearFocus() end
-        status:SetText(message or (step==1 and (logging and "Combat logging is active. Select the link and press Ctrl+C." or "Select the link and press Ctrl+C.") or ""))
-        action:SetShown(step==3 or step==1 and FC.WarcraftLogs~=nil and not logging)
-        action:SetText(step==3 and "Open My Logs" or "Start logging manually");FitButton(action,120)
+        copyField:ClearFocus()
+        copyValue=page[3] or "";copyField:SetText(copyValue);copyField:SetShown(page[3]~=nil)
+        status:SetText(message or (logging and "Combat logging is active." or page[3] and "Select the field and press Ctrl+C to copy." or ""))
+        action:SetShown(step==#steps or step==1 and FC.WarcraftLogs~=nil and not logging)
+        action:SetText(step==#steps and "Open My Logs" or "Start logging manually");FitButton(action,120)
         back:SetShown(step>1)
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
@@ -733,7 +733,7 @@ local function buildSetupTutorial(parent,popup)
         if step==1 and FC.WarcraftLogs then
             local ok,message=FC.WarcraftLogs:SetLogging(true)
             if ok then render() else render(message) end
-        elseif step==3 then
+        elseif step==#steps then
             markSetupSeen()
             if popup then window:Hide() end
             FC:OpenMyLogs()

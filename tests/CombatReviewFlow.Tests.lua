@@ -154,9 +154,16 @@ end
 tutorialButton('Start logging manually').scripts.OnClick()
 assert(logged,'Logging is enabled only by the explicit setup action')
 tutorialButton('Next').scripts.OnClick()
-assert(not archonLink:IsShown(),'Hide the Archon link when leaving the logging step')
+assert(archonLink:IsShown() and archonLink.text=='Helpers\\Create-Import-Shortcut.cmd','Helper setup shows the packaged one-time launcher')
+local watcherInstructions=false
+for _,candidate in ipairs(TestFrames)do
+    if candidate.parent==tutorial and candidate.text and candidate.text:find('Watch Forever Logs',1,true) then watcherInstructions=true end
+end
+assert(watcherInstructions,'Helper setup names the desktop watcher')
 tutorialButton('Next').scripts.OnClick()
+assert(not archonLink:IsShown(),'Hide the setup field on the build step')
 tutorialButton('Back').scripts.OnClick()
+tutorialButton('Next').scripts.OnClick()
 tutorialButton('Next').scripts.OnClick()
 tutorialButton('Done').scripts.OnClick()
 assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
@@ -171,6 +178,12 @@ FC.OpenMyLogs=function() openedLogs=true end
 FC:OpenSetupTutorial()
 tutorialButton('Next').scripts.OnClick()
 tutorialButton('Next').scripts.OnClick()
+tutorialButton('Next').scripts.OnClick()
+local reviewInstructions=false
+for _,candidate in ipairs(TestFrames)do
+    if candidate.parent==tutorial and candidate.text and candidate.text:find('Dungeon review prepared',1,true) and candidate.text:find('Load latest review',1,true) then reviewInstructions=true end
+end
+assert(reviewInstructions,'The tutorial explains when to load the prepared review')
 tutorialButton('Open My Logs').scripts.OnClick()
 assert(openedLogs and not tutorial:IsShown(),'The setup shortcut opens My Logs')
 local tutorialTab
