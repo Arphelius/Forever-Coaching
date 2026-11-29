@@ -1,6 +1,25 @@
 [CmdletBinding()]
-param([string]$GameRoot,[string]$File)
+param([string]$GameRoot,[string]$File,[switch]$CreateShortcut)
 $ErrorActionPreference='Stop'
+if($CreateShortcut){
+ $importHelper=Join-Path (Split-Path $PSScriptRoot -Parent) 'Import-MyLogs.cmd'
+ $importHelper=(Resolve-Path -LiteralPath $importHelper).Path
+ $importDesktop=[Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
+ if(-not $importDesktop -or -not (Test-Path -LiteralPath $importDesktop -PathType Container)){throw 'Windows desktop folder could not be found.'}
+ $importShortcut=Join-Path $importDesktop 'Import Forever Logs.lnk'
+ $importShell=New-Object -ComObject WScript.Shell
+ $importLink=$importShell.CreateShortcut($importShortcut)
+ if(Test-Path -LiteralPath $importShortcut){
+  if($importLink.TargetPath -ne $importHelper -or $importLink.Arguments){throw 'A different shortcut already uses the name Import Forever Logs. Rename it and run setup again.'}
+ }else{
+  $importLink.TargetPath=$importHelper
+  $importLink.Description='Import your latest WoW Forever combat log into Forever Coaching.'
+  $importLink.WorkingDirectory=Split-Path $importHelper -Parent
+  $importLink.Save()
+ }
+ Write-Output 'Use Import Forever Logs on your desktop after each run, then type /reload in WoW.'
+ return
+}
 if(-not $GameRoot){
  $importCandidate=$PSScriptRoot
  for($importDepth=0;$importDepth -lt 7;$importDepth++){

@@ -27,8 +27,9 @@ coverage. Raids are excluded from the current public-report collector.
 See [public report data and limitations](docs/warcraftlogs.md).
 
 **My Logs** imports your own recorded fights and compares class ability use with a
-matching catalog example. Start logging, then run `Helpers/Import-MyLogs.cmd` from
-the installed addon folder and `/reload`. The helper needs Node.js but no API
+matching catalog example. On Windows, run `Helpers/Create-Import-Shortcut.cmd`
+once from the installed addon folder. Start logging before a run, then use
+**Import Forever Logs** on the desktop and type `/reload`. The helper needs Node.js but no API
 credentials. Choose the spec you played; the raw log does not verify that choice.
 Private imports are excluded from release ZIPs. The tab recommends the
 [Archon App](https://www.archon.gg/download) for Warcraft Logs uploads and live

@@ -34,8 +34,10 @@ damage totals and DPS. Neither metric is inferred from the other.
 
 ## My Logs: import your own fights
 
-**My Logs** is the personal comparison tab. Enable file logging before a dungeon,
-then open the installed addon's `Helpers` folder and run `Import-MyLogs.cmd`.
+**My Logs** is the personal comparison tab. On Windows, open the installed addon's
+`Helpers` folder once and run `Create-Import-Shortcut.cmd`. Enable file logging before
+a dungeon, then open **Import Forever Logs** on the desktop after the run.
+`Import-MyLogs.cmd` in the Helpers folder also runs the importer directly.
 The helper imports the most recently modified `WoWCombatLog*.txt` from that game's
 `Logs` folder. It requires Node.js, but no API credentials, browser login or API
 requests. Alternatively run `tools/Import-MyCombatLogs.ps1 -GameRoot GAME_FOLDER

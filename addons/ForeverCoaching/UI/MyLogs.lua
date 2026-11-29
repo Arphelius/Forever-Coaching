@@ -16,7 +16,7 @@ function FC:BuildMyLogsPage(parent)
   return box
  end
  local archon=copyBox('https://www.archon.gg/download')
- local helper=copyBox('Interface\\AddOns\\ForeverCoaching\\Helpers\\Import-MyLogs.cmd')
+ local helper=copyBox('Interface\\AddOns\\ForeverCoaching\\Helpers\\Create-Import-Shortcut.cmd')
  local reference=copyBox('')
  function view.refresh()
   local model=FC.MyLogs:GetModel();view.model=model;document:Reset();archon:Hide();helper:Hide();reference:Hide()
@@ -26,7 +26,8 @@ function FC:BuildMyLogsPage(parent)
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
   if view.importGuide or not model.ready then
-   document:Group('Record and import','1. Select Start logging before your dungeon.\n2. After the run, open your game folder, then Interface > AddOns > ForeverCoaching > Helpers. Double-click Import-MyLogs.cmd.\n3. Type /reload in WoW, then choose your fight and the spec you played here.')
+   document:Group('Import after a run','Select Start logging before your dungeon. After the run, open Import Forever Logs on your Windows desktop, then type /reload in WoW. Choose your run and confirm the spec you played.')
+   document:Group('Set up the desktop shortcut once','Open the ForeverCoaching addon folder in your addon manager or game folder. In Helpers, double-click Create-Import-Shortcut.cmd. You can also run Import-MyLogs.cmd directly from Helpers.')
    helper:Show();document:AddWidget(helper,28)
    document:Group('Archon recommended','Install Archon to upload or live-log your runs to Warcraft Logs. Configure combat logging and select the Forever service in Archon. Importing the local file here works separately and needs no Warcraft Logs API credentials. The local helper requires Node.js.')
    archon:Show();document:AddWidget(archon,28)
