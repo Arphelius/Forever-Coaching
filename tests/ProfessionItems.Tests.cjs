@@ -39,5 +39,5 @@ s.skill=260;assert(item().itemID==15993);s.moving=true;assert(not item());s.movi
 ForeverCoachingDB.liveRotation.mode='single';assert(not item(),'Grenades require permitted area damage')
 s.combat=false;assert(not item());s.combat=true;s.health=100;s.owned={[13446]=1};s.noSpec=true;assert(item().itemID==13446,'Survival item does not require a guessed spec');s.noSpec=false
 ForeverCoachingDB.liveRotation.excludedCraftedItems={[13446]=true};assert(not item(),'Explicitly removed items stay suppressed')
-for _,class in ipairs({'WARRIOR','PALADIN','HUNTER','ROGUE','PRIEST','SHAMAN','MAGE','WARLOCK','DRUID'})do for _,goal in ipairs(fc.ProfessionGuide.goals)do local g=fc.ProfessionGuide:ForBuild(class,{role='damage'},goal.value);assert(g.available and g.pair and g.use and #g.sources>=3)end end
+for _,class in ipairs({'WARRIOR','PALADIN','HUNTER','ROGUE','PRIEST','SHAMAN','MAGE','WARLOCK','DRUID'})do for _,goal in ipairs(fc.ProfessionGuide.goals)do local g=fc.ProfessionGuide:ForBuild(class,{role='damage'},goal.value);assert(g.available and g.pair and #g.preparation>=4 and #g.sources>=3)end end
 print('PASS: owned/usable/ready/level requirements, same shared cooldown, correct class/spec power, healer separation, Cat Tea, skill-gated grenades, burst/AoE opt-ins, actual identity, disable and nine-class guides.')`);

@@ -71,10 +71,9 @@ function FC:BuildProfessionGuidePage(parent)
     links[i]:SetText(urls[i]);links[i]:Show();document:AddWidget(links[i],28)
    end
   elseif views.selected==3 then
-   document:Group('Secondary professions',guide.secondary)
-   document:Group('Using crafted items',guide.use)
-   document:Group('Before combat',guide.preparation)
-   document:Group('Automatic crafted items',guide.items)
+   for _,pick in ipairs(guide.preparation) do document:Group(pick.title,pick.body) end
+   document:Line('Wowhead Forever consumables guide (Ctrl+C to copy)',true)
+   links[1]:SetText(guide.preparationSource);links[1]:Show();document:AddWidget(links[1],28)
   else
    document:Line('Choose up to two primary professions.')
    document:Line('Recommended pairs',true):SetFont('Fonts\\FRIZQT__.TTF',23,'OUTLINE')

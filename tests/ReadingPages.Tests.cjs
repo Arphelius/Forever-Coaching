@@ -220,6 +220,8 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   for _,goal in ipairs(fc.ProfessionGuide.goals) do
    local professions=fc.ProfessionGuide:ForBuild(class,build,goal.value)
    assert(#professions.rankings==9 and #professions.pairs==3,class..' / '..build.title..' needs full profession comparisons')
+   assert(#professions.preparation>=4 and professions.preparation[1].title=='Priority for '..professions.spec and professions.preparationSource,
+    class..' / '..build.title..' needs spec-specific consumable preparation')
    local seen={}
    for _,entry in ipairs(professions.rankings) do
     assert(not seen[entry.value] and entry.benefit and entry.wowhead and entry.leveling)
@@ -513,8 +515,8 @@ assert(find('Recommended pairs') and not find('Wowhead Forever'),'Rankings resto
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
 assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')
 local preparation=assert(find('Preparation'));preparation.scripts.OnClick(preparation)
-assert(find('Secondary professions') and find('Using crafted items') and find('Before combat') and find('Automatic crafted items'))
-assert(not find('Recommended pairs'),'Preparation is separate from the rankings')
+assert(find('Priority for Arcane') and find('Before the pull') and find('Combat potions') and find('While leveling'))
+assert(not find('Recommended pairs') and not find('Automatic crafted items'),'Preparation shows consumable recommendations')
 local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
 print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);
 run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and f.text=='Optimization' then reviewButton=f end end

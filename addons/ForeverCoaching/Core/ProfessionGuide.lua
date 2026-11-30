@@ -263,31 +263,119 @@ local function rankProfessions(out,tree)
  end
  out.pair,out.why=out.pairs[1].name,out.pairs[1].why
 end
+local consumables={
+ caster={
+  'Flask of Supreme Power for important bosses, Greater Arcane Elixir, Baked Salmon or Lobster Stew, and Wizard Oil.',
+  'Major Spellblasting Potion for a planned damage window. Choose Major Mana Potion when running dry would cost more casts than the damage potion adds.',
+  'Briny Seafood Stew and a level-appropriate Wizard Oil are useful mid-level picks. Buy Mana and healing potions before spending on burst potions.',
+ },
+ healer={
+  'Flask of Distilled Wisdom for long fights, Greater Mageblood Elixir, Lesser Mana Oil and Sagefish Delight for Mana sustain.',
+  'Major Mana Potion for long pulls. Use it once you have enough missing Mana to benefit. Choose Major Mender’s Potion for planned healing pressure when Mana is comfortable.',
+  'Use an eligible Mana potion, a First Aid healing potion and Smoked Sagefish. Upgrade to Lesser Mana Oil when available.',
+ },
+ melee={
+  'Elixir of the Mongoose and Grilled Squid for Agility. Add Juju Power for Strength or Juju Might for Attack Power where it fills a gap in your buffs.',
+  'Major Frenzy Potion during sustained melee uptime. Bring Major Healing Potion for emergencies.',
+  'Use the highest healing potion you can drink. Pick Agility or Strength food and reserve Frenzy Potions for difficult pulls.',
+ },
+ hunter={
+  'Swiftstrike Steak, Elixir of the Mongoose and Elixir of Ferocity. Use Brilliant Mana Oil for sustain if you have room for a temporary weapon buff.',
+  'Major Frenzy Potion for an attack window. Use Major Mana Potion when running dry would stop your attacks or prevent required utility.',
+  'Bring an eligible Mana potion, Agility food and enough ammunition and pet food for your build.',
+ },
+ tank={
+  'Flask of the Titans for a health buffer, Elixir of the Phalanx for armor and health, and Plated Armorfish for a physical fight.',
+  'Greater Stoneshield Potion before sustained physical damage. Use Major Healing Potion for emergencies or the matching Greater Protection Potion for a dangerous magic mechanic.',
+  'Keep an eligible healing potion and Stamina food such as Monster Omelet. Save armor consumables for dangerous physical pulls.',
+ },
+}
+local preparationSpecs={
+ WARRIOR={
+  {'arms','melee','Choose Mighty Rage Potion when you need Rage immediately, or Frenzy when Rage is already covered and you can stay on target.'},
+  {'fury','melee','Use Frenzy when your attack cooldowns overlap and you can stay in melee. Use Mighty Rage Potion instead if immediate Rage is the limiting factor.'},
+  {'protection','tank','Use Mighty Rage Potion when opening threat is the main problem. If the boss hits hard early, reserve the potion cooldown for Stoneshield.'},
+ },
+ ROGUE={
+  {'assassination','melee','Keep an eligible poison applied. Instant Poison is a proven leveling choice. Use Thistle Tea at low Energy with room for the refill.'},
+  {'combat','melee','Use Frenzy with Blade Flurry when both enemies may be hit. Use Thistle Tea at low Energy while both targets will remain in range.'},
+  {'subtlety','melee','Use Frenzy for the opener or a coordinated kill window when you can stay in melee. Keep Thistle Tea for a low-Energy follow-up.'},
+ },
+ HUNTER={
+  {'beast-mastery','hunter','Bring pet food and ammunition. Time Frenzy for Bestial Wrath with your pet already attacking the priority target.'},
+  {'marksmanship','hunter','Use Frenzy when you can fire uninterrupted. Choose Mana instead when it will keep your shot rotation going on a long boss.'},
+  {'survival','hunter','Use Frenzy during safe melee uptime on a melee build. Keep Mana Potion available for fights where traps and utility drain you.'},
+ },
+ DRUID={
+  {'balance','caster','Choose Mana over Spellblasting when it buys more Starfire or Wrath casts. Use Spellblasting for a short fight with uninterrupted casting.'},
+  {'feral','melee','Use Frenzy during Cat melee uptime and Thistle Tea at low Energy. Use Grilled Squid when you want Agility.'},
+  {'restoration','healer','Add Greater Cleric’s Elixir for healing. Prefer Lesser Mana Oil for sustained healing, and time Mender’s before predictable group damage if Mana is covered.'},
+ },
+ SHAMAN={
+  {'elemental','caster','Use Major Mana Potion first when Lightning Bolt and Chain Lightning are draining Mana. Pick Spellblasting for short fights where you can sustain casting.'},
+  {'enhancement','melee','Use Grilled Squid and Elixir of Greater Agility for physical attacks. Add Greater Arcane Elixir for spell damage. Prioritize Mana Potion if you would lose shocks, Lightning Bolt casts or totems. Use Shadow Oil only where it will not replace your chosen imbue.'},
+  {'restoration','healer','Use Mana Potion if sustained Chain Heal or assigned healing will drain Mana. Use Mender’s before predictable group damage if Mana is secure.'},
+ },
+ PALADIN={
+  {'holy','healer','Use Mana Potion to sustain assigned healing through a long boss. Save Mender’s for a heavy direct-healing window when Mana is covered.'},
+  {'protection','tank','For threat, use Baked Salmon, Greater Arcane Elixir and Brilliant Wizard Oil. Pick Major Mana Potion for repeated Consecration or Spellblasting for an opening threat window. Use mitigation when incoming damage is the bigger issue.'},
+  {'retribution','caster','Add Elixir of Holy Power and pick Spellblasting for damage. Use Shadow Oil for single target or Wizard Oil for AoE. Keep Mana Potion for long fights where you need to maintain seals and utility.'},
+ },
+ PRIEST={
+  {'discipline','healer','Use Mana Potion for sustained shields and assigned support. Pick Mender’s when direct healing is your priority and Mana is comfortable.'},
+  {'holy','healer','Use Mender’s before predictable group damage when you have Mana to spare. Use Mana Potion on fights that demand sustained casting.'},
+  {'shadow','caster','Add Elixir of Shadow Power. Time Spellblasting for a Shadow damage window. Keep Mana Potion for fights where you would otherwise lose casts.'},
+ },
+ MAGE={
+  {'arcane','caster','Use Mana Potion to extend an Arcane burn. Use Spellblasting instead when your current Mana and Mana Gem already cover the burn.'},
+  {'fire','caster','Add Elixir of Fire Power. Time Spellblasting with a planned Fire burst window when you can cast freely.'},
+  {'frost','caster','Use Spellblasting when you can cast through a full Frost cooldown window. Choose Mana when it buys more casting time in a long fight.'},
+ },
+ WARLOCK={
+  {'affliction','caster','Add Elixir of Shadow Power and use a Spellstone. Align Spellblasting with a window where you can keep your damage-over-time spells active.'},
+  {'demonology','caster','Match Elixir of Shadow Power or Fire Power and your Spellstone or Firestone to the damage school your build actually uses.'},
+  {'destruction','caster','Use Elixir of Fire Power and a Firestone for Fire. Pick Elixir of Shadow Power if Shadow is your primary damage. Time Spellblasting for uninterrupted casts.'},
+ },
+}
+
+local function buildPreparation(out,tree)
+ local spec=preparationSpecs[out.class][tree]
+ local slug,profile,priority=spec[1],spec[2],spec[3]
+ local sourceRole=profile=='healer' and 'healer' or profile=='tank' and 'tank' or 'dps'
+ if out.class=='DRUID' and out.role=='tank' then
+  slug,profile,sourceRole='feral','tank','tank'
+  priority='Use Stoneshield for sustained physical damage in Bear. Use Mighty Rage Potion for opening threat when mitigation is already covered.'
+ elseif out.class=='PRIEST' and out.role=='damage' and tree==1 then
+  profile='caster'
+  priority='For a Smite build, use Spellblasting when you can cast freely. Prefer Mana if damage casts compete with shields, dispels or emergency healing.'
+ elseif out.class=='PALADIN' and out.role=='damage' and tree~=3 then
+  profile='caster'
+  priority='For a Holy damage build, add Elixir of Holy Power and use Spellblasting for planned burst. Keep Mana Potion for longer pulls.'
+ elseif out.class=='SHAMAN' and out.spec:lower():find('elehance',1,true) then
+  profile='caster'
+  priority='Use Greater Arcane Elixir for spell-heavy pulls and Agility food when melee uptime is strong. Prioritize Major Mana Potion when shocks and totems would otherwise run you dry.'
+ end
+ local picks=consumables[profile]
+ out.preparation={
+  {title='Priority for '..out.spec,body=priority},
+  {title='Before the pull',body=picks[1]},
+  {title='Combat potions',body=picks[2]..' Potions share a cooldown. Pick one for the next danger or burst window.'},
+  {title='While leveling',body=picks[3]},
+ }
+ if out.goal=='pvp' then
+  out.preparation[#out.preparation+1]={title='PvP utility',body='Where consumables are allowed, use Free Action Potion before expected stuns or slows, or Living Action Potion to break an existing effect.'}
+ end
+ out.preparationSource=root..'classes/'..out.class:lower()..'/'..slug..'/enchants-consumables-pve-'..sourceRole
+end
+
 function G:ForBuild(class,build,goal)
  if not armor[class] then return {available=false,notice='Choose a class and specialization.'}end
  local spec=build and FC.SpecScenarios and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build)
  local tree=spec and spec.treeIndex or 1;local role=build and build.role or 'damage';goal=goal or 'leveling'
  local out={available=true,class=class,spec=spec and spec.spec or build and build.title or class,role=role,goal=goal,sources={G.sources.overview},
-  approach='Ranked for the selected goal by useful crafts, material supply and build fit. Recipe access, gear already owned and realm prices can change the order.',
-  secondary='Learn First Aid, Cooking and Fishing alongside your two primary professions. In Forever, First Aid crafts standard healing potions. Food and bandages support recovery between fights.'}
+  approach='Ranked for the selected goal by useful crafts, material supply and build fit. Recipe access, gear already owned and realm prices can change the order.'}
  rankProfessions(out,tree)
- if role=='healer' then
-  out.use='Carry Mana potions for low Mana and healing potions for your own emergency. Mender\'s Potions support a planned healing window; keep direct heals and assigned dispels ahead of optional items.'
- elseif class=='WARRIOR' then
-  out.use='Healing potions cover emergencies. Rage potions help when Rage is low. Frenzy Potions support melee burst; grenades can add permitted area pressure without replacing threat or defensive duties.'
- elseif class=='ROGUE' then
-  out.use='Thistle Tea restores Energy, so leave room for its return. Frenzy Potions support attack-power windows. Use grenades without breaking Sap, Gouge or other assigned control.'
- elseif class=='HUNTER' then
-  out.use=tree==3 and 'Survival uses its melee attack plan: Frenzy Potions support attack power, Mana potions preserve utility, and grenades add permitted area damage.' or 'Engineering can supply guns, ammunition and scopes as equipment. Frenzy Potions support ranged attack power; Mana potions preserve shot and utility uptime.'
- elseif class=='DRUID' and tree==2 then
-  out.use=role=='tank' and 'Bear can use healing potions for survival and suitable Rage potions for low Rage. Keep the correct form and required defenses ahead of optional damage items.' or 'Cat can use Thistle Tea when Energy is low and Frenzy Potions during burst. Choose form-specific equipment; ordinary weapon DPS is not the whole comparison.'
- elseif class=='PALADIN' and tree==2 then
-  out.use='Mana potions sustain threat tools. Spellblasting Potions support Holy damage during a planned window. Crafted shields and armor are equipment upgrades, rather than buttons in the combat sequence.'
- elseif (class=='PALADIN' and tree==3) or (class=='SHAMAN' and tree==2) then
-  out.use='Frenzy Potions support your physical attack window; Mana potions preserve spells and utility. Compare the whole hybrid setup before replacing gear with purely physical or caster items.'
- else out.use='Spellblasting Potions support a planned spell-damage window. Mana potions preserve casting and utility. Apply oils, long-duration elixirs, food and equipment upgrades before combat.' end
- out.preparation='Crafted armor, weapons, enchants, oils and food belong in preparation. Combat suggestions cover verified usable consumables in your bags; owning a recipe or having an item in the bank is insufficient.'
- out.items='Automatic crafted items: healing below 30% Health; Mana below 20%; Thistle Tea at low Energy; Rage potions at low Rage. Damage/healing buffs require your burst window, and grenades require area damage allowed.'
+ buildPreparation(out,tree)
  out.sources[#out.sources+1]=G.sources.firstAid;out.sources[#out.sources+1]=G.sources.alchemy;out.sources[#out.sources+1]=G.sources.engineering
  return out
 end
