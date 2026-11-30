@@ -514,7 +514,7 @@ function W:PublicRunIndex(yieldWork)
   local groups=index.bySpec[entry.specKey]
   if not groups then
    groups={};index.bySpec[entry.specKey]=groups
-   index.specs[#index.specs+1]={value=entry.specKey,label=entry.class:sub(1,1)..entry.class:sub(2):lower()..' / '..entry.spec}
+   index.specs[#index.specs+1]={value=entry.specKey,class=entry.class,label=entry.class:sub(1,1)..entry.class:sub(2):lower()..' / '..entry.spec}
   end
   local group=groups[entry.dungeonKey]
   if not group then group={};groups[entry.dungeonKey]=group end
@@ -608,8 +608,8 @@ function W:SetPublicEncounter(key)
 end
 function W:GetPublicReportModel(skipDetails)
  local index=self:PublicRunIndex();local specs={};local selection=comparisonSelection();local current,class=liveSpec()
- for _,option in ipairs(index.specs)do specs[#specs+1]={value=option.value,label=option.label..(option.value==current and ' (current)' or '')}end
- if current and not index.bySpec[current]then table.insert(specs,1,{value=current,label=(class or 'Current')..' / Current spec (no public example yet)'})end
+ for _,option in ipairs(index.specs)do specs[#specs+1]={value=option.value,class=option.class,label=option.label..(option.value==current and ' (current)' or '')}end
+ if current and not index.bySpec[current]then table.insert(specs,1,{value=current,class=class,label=(class or 'Current')..' / Current spec (no public example yet)'})end
  if current and selection.publicLiveSpec~=current then selection.publicSpec=current;selection.publicEncounter=nil;selection.publicLiveSpec=current end
  local selected=selection.publicSpec or current or specs[1] and specs[1].value
  if selected~=current and not index.bySpec[selected]then selected=specs[1] and specs[1].value;selection.publicSpec=selected end

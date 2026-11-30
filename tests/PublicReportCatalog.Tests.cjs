@@ -110,6 +110,9 @@ w.GetComparisonModel=function()error('Personal comparisons must not be queried b
 assert(w:LoadCompanionReviews()==0,'Automatic personal comparisons are paused')
 local model=w:GetPublicReportModel()
 assert(model.referenceOnly and model.ready and #model.specs==27 and #model.encounters==35)
+for _,option in ipairs(model.specs)do
+ assert(option.class==option.value:match('^([A-Z]+):'),'Optimization spec options carry the class for the shared picker icon')
+end
 assert(model.supportedDungeonCount==35 and model.coveredDungeonCount==2,'Supported scope is separate from supplied report coverage')
 assert(model.status=='This is not a verified ranking across every log on Warcraft Logs.','Ready view shows only the ranking disclaimer, without scan statistics or technical status')
 assert(model.selectedSpec=='SHAMAN:enhancement')
