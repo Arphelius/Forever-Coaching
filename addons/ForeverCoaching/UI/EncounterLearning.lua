@@ -147,10 +147,12 @@ local function buildLearnSpellbook(owner,parent)
  local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
  local alternatives={}
  for i=1,2 do
-  local title=outlined(19,520)
-  title:SetPoint('TOPLEFT',47,-104-(i-1)*93)
-  local body=label(14,520);body:SetPoint('TOPLEFT',title,'BOTTOMLEFT',0,-8);body:SetMaxLines(4)
-  alternatives[i]={title=title,body=body}
+  local spellIcon=book:CreateTexture(nil,'ARTWORK')
+  spellIcon:SetSize(25,25);spellIcon:SetTexCoord(.06,.94,.06,.94)
+  spellIcon:SetPoint('TOPLEFT',47,-104-(i-1)*93)
+  local title=outlined(19,485);title:SetPoint('LEFT',spellIcon,'RIGHT',10,0)
+  local body=label(14,485);body:SetPoint('TOPLEFT',title,'BOTTOMLEFT',0,-8);body:SetMaxLines(4)
+  alternatives[i]={icon=spellIcon,title=title,body=body}
  end
  local counter=label(12,112);counter:SetJustifyH('CENTER');counter:SetPoint('BOTTOM',book,'BOTTOM',0,22)
  local category,pages,index='rotation',{},1
@@ -161,6 +163,13 @@ local function buildLearnSpellbook(owner,parent)
  fold:SetColorTexture(.44,.25,.12,.88);fold:Hide()
  local labels={rotation='Rotation',utility='Helpful & utility'}
  local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing'}
+ local function setSpellIcon(texture,item,catalog)
+  local spell=catalog and catalog.spells[item.name]
+  local spellID=tonumber((next(item.spellIDs or {}))) or spell and spell.ids and spell.ids[1]
+  local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
+  texture:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
+  return spell
+ end
  local function draw()
   local page=pages[index]
   local item=page and page.item
@@ -172,12 +181,14 @@ local function buildLearnSpellbook(owner,parent)
   previous:SetEnabled(index>1);nextPage:SetEnabled(index<#pages)
   for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil and not paired) end
   when:SetShown(not paired)
-  for _,row in ipairs(alternatives) do row.title:SetShown(paired);row.body:SetShown(paired) end
+  for _,row in ipairs(alternatives) do row.icon:SetShown(paired);row.title:SetShown(paired);row.body:SetShown(paired) end
+  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
   name:ClearAllPoints()
   if paired then
    name:SetPoint('TOPLEFT',47,-49);name:SetText(page.title)
    for i,row in ipairs(alternatives) do
     local choice=page.choices[i]
+    setSpellIcon(row.icon,choice.item,catalog)
     row.title:SetText(timings[choice.phase]..' / '..choice.item.name)
     row.body:SetText(choice.step.when..'\n'..choice.step.action)
    end
@@ -189,11 +200,7 @@ local function buildLearnSpellbook(owner,parent)
    when:SetText(category=='rotation' and 'No normal-pull spells were verified in the highest-output examples for this spec.' or 'No utility spells with situational guidance were found in the highest-output examples for this spec.')
    return
   end
-  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
-  local spell=catalog and catalog.spells[item.name]
-  local spellID=tonumber((next(item.spellIDs or {}))) or spell and spell.ids and spell.ids[1]
-  local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
-  icon:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
+  local spell=setSpellIcon(icon,item,catalog)
   when:SetText(step and step.when or healing and 'An ally needs recovery and this heal fits the incoming damage.' or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
   action:SetText(step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
   local detail=step and step.why or spell and spell.description
