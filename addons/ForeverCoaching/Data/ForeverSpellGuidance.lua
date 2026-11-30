@@ -136,7 +136,7 @@ set('MAGE',3,'burst',{'Cold Snap','Frostbolt'})
 set('DRUID',1,'burst',{'Wrath','Starfire'})
 set('DRUID',2,'burst',{'Shifting Power','Claw'})
 set('PRIEST',2,'group',{'Prayer of Mending','Prayer of Healing'})
-set('PRIEST',3,'group',{'Devouring Plague','Mind Flay'})
+set('PRIEST',3,'group',{'Shadow Word: Pain','Mind Blast','Mind Flay'})
 set('WARLOCK',1,'single',{'Corruption','Bane of Agony','Wrack','Shadow Bolt'})
 set('WARLOCK',1,'group',{'Rain of Fire'})
 set('WARLOCK',1,'burst',{'Wrack','Shadow Bolt'})
@@ -145,13 +145,27 @@ set('WARLOCK',2,'burst',{'Searing Pain','Soul Fire'})
 set('WARLOCK',3,'single',{'Immolate','Conflagrate','Incinerate'})
 set('WARLOCK',3,'burst',{'Immolate','Conflagrate','Shadowburn'})
 set('PALADIN',3,'single',{'Holy Strike','Judgement','Hammer of Wrath'})
-set('PALADIN',3,'group',{'Consecration','Holy Strike'})
+set('PALADIN',3,'group',{'Consecration'})
 set('PALADIN',3,'burst',{'Holy Strike','Judgement'})
-set('ROGUE',1,'group',{'Rupture','Eviscerate'})
-set('ROGUE',3,'group',{'Rupture','Hemorrhage'})
 set('ROGUE',3,'burst',{'Premeditation','Ambush'})
 -- Explicit proc conditions replace imported expansion-era assumptions.
 local function prepend(class,index,kind,step)table.insert(A.profiles[class][index][kind].steps,1,step)end
+local function focusPack(class,index,steps)
+ A.profiles[class][index].group=A.recipe('Focus the priority enemy and switch targets as each one dies.',steps,
+  'This build has no dedicated pack attack. Keep crowd-controlled enemies untouched.')
+end
+focusPack('DRUID',2,{
+ action('DRUID','Rake','The priority enemy will survive enough ticks and does not have your bleed.'),
+ action('DRUID','Shred','You are behind the priority enemy and have room for combo points.'),
+})
+focusPack('ROGUE',1,{
+ action('ROGUE','Rupture',conditions.Rupture),
+ action('ROGUE','Eviscerate',conditions.Eviscerate),
+})
+focusPack('ROGUE',3,{
+ action('ROGUE','Rupture',conditions.Rupture),
+ action('ROGUE','Hemorrhage','You have Energy and will not waste a combo point on the priority enemy.','Hemorrhage'),
+})
 prepend('MAGE',1,'single',action('MAGE','Arcane Wrath','Missile Barrage is absent and a safe cast fits the Mana budget.','Arcane Wrath'))
 A.profiles.MAGE[2].prepare='Watch Heating Up stacks and the actual Pyroblast cast time; reserve Counterspell.'
 A.profiles.MAGE[2].single.steps[1]=action('MAGE','Pyroblast','Heating Up has reduced its cast time enough for the safe cast window.','Heating Up')

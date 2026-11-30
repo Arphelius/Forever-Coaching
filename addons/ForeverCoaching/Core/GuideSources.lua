@@ -18,6 +18,8 @@ local specs={
 Sources.specs=specs
 local mobGuideOverrides={
  ['priest/discipline']='discipline-priest-guide-progress',
+ ['paladin/holy']='holy-paladin-guide-progress',
+ ['druid/restoration']='restoration-druid-guide-progress',
  ['warrior/protection']='protection-warrior-guide-kalltorak',
  ['druid/feral/tank']='feral-druid-tank-guide',
 }

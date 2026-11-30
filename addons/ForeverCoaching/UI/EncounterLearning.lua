@@ -186,9 +186,11 @@ local pullTiming={
  Bloodthirst='Your tank build has learned Bloodthirst, the priority target is in reach, and you can spare Rage for the attack.',
 }
 local pullPhase={
- Hurricane='aoe', ['Swipe (Bear)']='aoe', Lacerate='single', ['Multi-Shot']='cleave', ['Explosive Trap']='aoe',
- ['Arcane Explosion']='aoe', Flamestrike='aoe', Blizzard='aoe', Consecration='aoe',
- ['Prayer of Healing']='healing', ['Wild Growth']='healing', ["Light's Vigil"]='healing', ['Greater Heal']='single',
+ Hurricane='aoe', ['Swipe (Bear)']='aoe', Lacerate='single', ['Multi-Shot']='cleave', ['Explosive Trap']='aoe', Volley='aoe',
+ ['Arcane Explosion']='aoe', Flamestrike='aoe', Blizzard='aoe', ['Cone of Cold']='aoe', ['Blast Wave']='aoe',
+ Consecration='aoe', ['Holy Wrath']='aoe', ['Bane of Havoc']='cleave',
+ ['Prayer of Healing']='healing', ['Prayer of Mending']='healing', ['Wild Growth']='healing', Tranquility='healing',
+ ["Light's Vigil"]='healing', ['Greater Heal']='single',
  ['Blade Flurry']='cleave', ['Rain of Fire']='aoe', Hellfire='aoe', Cleave='cleave', Whirlwind='aoe', ['Thunder Clap']='aoe',
 }
 local smitePreview={

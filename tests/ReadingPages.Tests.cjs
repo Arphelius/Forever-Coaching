@@ -226,6 +226,17 @@ for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/Level
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0
+local packActions={
+ DRUID={'Hurricane','Rake','Tranquility'},
+ HUNTER={'Volley','Volley','Volley'},
+ MAGE={'Arcane Explosion','Flamestrike','Cone of Cold'},
+ PALADIN={'Holy Light','Consecration','Consecration'},
+ PRIEST={'Prayer of Healing','Prayer of Healing','Shadow Word: Pain'},
+ ROGUE={'Rupture','Sinister Strike','Rupture'},
+ SHAMAN={'Chain Lightning','Fire Nova','Chain Heal'},
+ WARLOCK={'Rain of Fire','Hellfire','Hellfire'},
+ WARRIOR={'Whirlwind','Whirlwind','Thunder Clap'},
+}
 for _,class in ipairs(fc.BuildPlanner.classes) do
  for _,build in ipairs(fc.BuildPlanner:GetBuilds(class))do if build.maxLevel==60 then
   local rotation,note=fc:GetLearnSpellbookPages(class,build,'rotation')
@@ -243,15 +254,23 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   assert(#guideRotation>0 and #guideUtility>0,class..' / '..build.title..' needs guidance without a combat report')
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
-  if class=='HUNTER' then
+  local expected=packActions[class][scenarios.treeIndex]
+  if class=='PALADIN' and build.role=='healer' then
+   for _,talent in ipairs(build.talents) do
+    if talent.name=="Light's Vigil" and talent.rank>0 then expected=talent.name end
+   end
+  end
+  if class=='DRUID' and build.role=='tank' then expected='Swipe' end
+  if not scenarios.variant or class=='HUNTER' then
    local lesson,aoe
-   for _,page in ipairs(guideRotation) do if page.item.name=='Volley' then lesson=page end end
+   local function matches(name)return name==expected or expected=='Swipe' and name=='Swipe (Bear)' end
+   for _,page in ipairs(guideRotation) do if matches(page.item.name) then lesson=page end end
    for _,scenario in ipairs(scenarios.scenarios) do
     if scenario.id=='aoe' then
-     for _,step in ipairs(scenario.steps) do if step.spell=='Volley' then aoe=step end end
+     for _,step in ipairs(scenario.steps) do if matches(step.spell) then aoe=step end end
     end
    end
-   assert(lesson and aoe,build.title..' needs Volley in Learn and AoE Scenarios')
+   assert(lesson and aoe,build.title..' needs '..expected..' in Learn and AoE Scenarios')
   end
   for _,goal in ipairs(fc.ProfessionGuide.goals) do
    local professions=fc.ProfessionGuide:ForBuild(class,build,goal.value)
