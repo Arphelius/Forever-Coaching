@@ -260,9 +260,6 @@ function Theme:Document(parent,top,kind)
    if i%2==0 then speck:SetPoint('TOPLEFT',8+(i*113)%725,-6-(i*17)%18)
    else speck:SetPoint('BOTTOMLEFT',8+(i*113)%725,6+(i*17)%18) end
   end
-  local rail=panel:CreateTexture(nil,'BORDER')
-  rail:SetTexture(WHITE);rail:SetVertexColor(.7,.46,.25,.43)
-  rail:SetPoint('TOPLEFT',22,-16);rail:SetPoint('BOTTOMLEFT',22,16);rail:SetWidth(1)
  end
  local doc={panel=panel,scroll=scroll,content=content,rows={},pool={},used=0,dividers={},groups={},groupCount=0,style=kind}
  function doc:Layout()
