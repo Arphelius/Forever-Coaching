@@ -92,7 +92,9 @@ fc.RecordedAbilityEvidence.specs['SHAMAN:enhancement:dps']=evidence
 for _,spell in ipairs(enhancementSpells) do
  if spell~='Lightning Bolt' then evidence.abilities[spell:lower():gsub('[^%w]','')]={name=spell} end
 end
-evidence.abilities.healingwave={name='Healing Wave'}
+for _,spell in ipairs({'Healing Wave','Lesser Healing Wave','Chain Heal','Healing Surge','Purge','Poison Cleansing Totem','Totemic Recall'}) do
+ evidence.abilities[spell:lower():gsub('[^%w]','')]={name=spell}
+end
 local shamanBook=CreateFrame('Frame');shamanBook:SetSize(730,580)
 fc:BuildEncounterLearningPage(shamanBook,'Learn')
 local function findInSpellbook(text)
@@ -115,7 +117,11 @@ for index,spell in ipairs(expected) do
 end
 assert(findInSpellbook('Page 8 / 8') and not pages.scripts.OnUpdate,'Enhancement groups alternatives, skips unrecorded spells and omits Chain Lightning')
 local utilityTab=findInSpellbook('Helpful & utility');utilityTab.scripts.OnClick(utilityTab)
-assert(findInSpellbook('Healing Wave') and findInSpellbook('Page 1 / 1'))
+for index,spell in ipairs({'Healing Wave','Lesser Healing Wave','Purge','Poison Cleansing Totem','Totemic Recall'}) do
+ assert(findInSpellbook(spell),'Missing recorded Enhancement utility page: '..spell)
+ if index<5 then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
+end
+assert(findInSpellbook('Page 5 / 5'),'Utility includes recorded support spells and keeps off-healing to two choices')
 fc.GuideBrowser.GetContext=getContext
 fc.SpecScenarios.ForPreview=nil
 fc.GuideSources,fc.SupportedDungeons=oldGuideSources,oldDungeons
