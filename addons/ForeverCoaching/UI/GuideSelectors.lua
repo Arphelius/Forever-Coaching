@@ -93,7 +93,7 @@ end
 -- A dropdown: the field shows the choice (cut with "..."), the list opens under it and
 -- above every panel. Up to ten rows show at once; longer lists scroll. Entries with a
 -- class token or an explicit icon use the taller rows.
-local ROW_H,ICON_ROW_H,VISIBLE=20,24,10
+local ROW_H,ICON_ROW_H,VISIBLE=24,28,10
 local function rowHeight(entry) return (entry.class or entry.icon) and ICON_ROW_H or ROW_H end
 function FC:GuidePicker(parent,x,y,width,choose)
  local Theme=FC.ClassicTheme
@@ -105,11 +105,14 @@ function FC:GuidePicker(parent,x,y,width,choose)
   return true
  end
  local button=Theme:Dropdown(parent,width);button:SetPoint('TOPLEFT',x,y)
- local fieldIcon=button:CreateTexture(nil,'OVERLAY');fieldIcon:SetSize(16,16);fieldIcon:SetPoint('LEFT',button,'LEFT',5,0);fieldIcon:Hide();fieldIcon.pickerIcon=true
+ button:SetHeight(26)
+ button:GetFontString():SetFont('Fonts\\FRIZQT__.TTF',13,'')
+ button.arrow:SetSize(19,19)
+ local fieldIcon=button:CreateTexture(nil,'OVERLAY');fieldIcon:SetSize(20,20);fieldIcon:SetPoint('LEFT',button,'LEFT',5,0);fieldIcon:Hide();fieldIcon.pickerIcon=true
  local function placeFieldLabel(withIcon)
   local label=button:GetFontString()
   if label and label.ClearAllPoints then
-   label:ClearAllPoints();label:SetPoint('LEFT',button,'LEFT',withIcon and 25 or 8,0);label:SetPoint('RIGHT',button,'RIGHT',-22,0)
+   label:ClearAllPoints();label:SetPoint('LEFT',button,'LEFT',withIcon and 29 or 9,0);label:SetPoint('RIGHT',button,'RIGHT',-25,0)
   end
  end
  local menu=Theme:Menu(button,width)
@@ -146,7 +149,8 @@ function FC:GuidePicker(parent,x,y,width,choose)
     row=CreateFrame('Button',nil,list)
     row:SetNormalFontObject('GameFontHighlightSmall');row:SetHighlightFontObject('GameFontNormalSmall')
     row:SetText(' ')
-    row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(18,18);row.icon:SetPoint('LEFT',row,'LEFT',5,0);row.icon:Hide();row.icon.pickerIcon=true
+    row:GetFontString():SetFont('Fonts\\FRIZQT__.TTF',12,'')
+    row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(20,20);row.icon:SetPoint('LEFT',row,'LEFT',5,0);row.icon:Hide();row.icon.pickerIcon=true
     local glow=row:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(row);glow:SetTexture('Interface\\Buttons\\WHITE8X8');glow:SetVertexColor((unpack or table.unpack)(Theme:Palette({1,.85,.5,.10},{.70,.85,1,.16})))
     rows[i]=row
    end

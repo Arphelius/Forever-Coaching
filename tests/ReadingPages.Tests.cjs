@@ -153,6 +153,9 @@ fc.SpecScenarios.ForPreview=function(_,class,build)return {available=true,scenar
 local page=CreateFrame('Frame');page:SetSize(730,580);fc:BuildEncounterLearningPage(page,'Scenarios')
 local pickers={};for _,frame in ipairs(TestFrames)do if frame.parent==page and frame.guideMenu then pickers[#pickers+1]=frame end end
 assert(#pickers==3,'Class, specialization and scenario menus are required')
+for _,picker in ipairs(pickers) do
+ assert(picker.height==26 and picker:GetFontString().fontSize==13,'Guide selectors use the larger field and label')
+end
 pickers[1].scripts.OnClick(pickers[1]);local selected
 for _,frame in ipairs(TestFrames)do
  if frame.parent==pickers[1].guideMenu and frame.scripts.OnValueChanged then
@@ -160,13 +163,13 @@ for _,frame in ipairs(TestFrames)do
  end
 end
 for _,frame in ipairs(TestFrames)do if frame.text=='Mage' and frame.scripts.OnClick and frame:IsShown() then
- assert(frame.icon and frame.icon.pickerIcon and frame.icon.texture:find('UI%-CHARACTERCREATE%-CLASSES') and frame.height==24,'Class menu rows show the class icon beside the name')
+ assert(frame.icon and frame.icon.pickerIcon and frame.icon.texture:find('UI%-CHARACTERCREATE%-CLASSES') and frame.height==28,'Class menu rows show the class icon beside the name')
  frame.scripts.OnClick(frame);selected=true;break end end
 assert(selected and fc.GuideBrowser.class=='MAGE' and pickers[1].text=='Mage','Class menu must browse the requested class without a v suffix')
 assert(pickers[2].text:find('MAGE specialization') and pickers[3].text:find('First scenario'),'Class changes must refresh spec and scenario selections')
 pickers[3].scripts.OnClick(pickers[3]);selected=false
 for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.scripts.OnClick and frame:IsShown() then
- assert(frame.icon:IsShown() and frame.icon.texture:find('Spell_Fire_Fireball',1,true) and frame.height==24,'Scenario rows share the icon picker style')
+ assert(frame.icon:IsShown() and frame.icon.texture:find('Spell_Fire_Fireball',1,true) and frame.height==28,'Scenario rows share the icon picker style')
  frame.scripts.OnClick(frame);selected=true;break
 end end
 assert(selected and pickers[3].text:find('Second scenario'),'Scenario menu must jump directly to its selected scenario')
