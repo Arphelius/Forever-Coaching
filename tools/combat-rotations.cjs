@@ -91,4 +91,7 @@ function encounterDamageSummaries(p){
   return {combatOnly:true,summaryOnly:true,kind:s.encounterID===0?'trash':'boss',name:s.encounterID===0?'Trash mobs':s.name,start:(s.startTime-p.fight.startTime)/1000,end:(s.endTime-p.fight.startTime)/1000,opener:[],repeated:[],repeats:0,combatCasts:combatCasts(own,s.startTime,s.endTime).length,complete:p.complete,kill:s.kill===true,damage:[...damage.values()],healing:healingBySegment(p,s)};
  });
 }
-module.exports={encounterRotations,encounterDamageSummaries,combatCasts,nonCombat,isDungeonRun};
+function isClassSpell(className,id){
+ return knownSpells().get(className.toUpperCase())?.has(id)===true;
+}
+module.exports={encounterRotations,encounterDamageSummaries,combatCasts,nonCombat,isDungeonRun,isClassSpell};

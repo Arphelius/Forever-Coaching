@@ -1,15 +1,17 @@
 const fs=require('node:fs'),path=require('node:path');
 const {createClient,profile,specFor}=require('./warcraftlogs-client.cjs');
-const {combatCasts}=require('./combat-rotations.cjs');
+const {combatCasts,isClassSpell}=require('./combat-rotations.cjs');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
 const {toLua}=require('./lua-data.cjs');
 const {writeCatalogText}=require('./Build-PublicReportCatalog.cjs');
 const normalize=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+const exampleHeader=/\["code"\]="([A-Za-z0-9]{16})",\["fightID"\]=(\d+),\["actorID"\]=(\d+),(?:\["player"\]="(?:[^"\\]|\\.)*",)?\["class"\]="([A-Z]+)",\["spec"\]="([^"]+)",\["dungeonKey"\]="([a-z0-9-]+)"/g;
+const situational=/^(kick|pummel|shield bash|counterspell|spell lock|purge|dispel magic|abolish .*|cleanse|purify|remove .*|taunt|growl|challenging .*|mocking blow|ghost wolf|sprint|dash|blink|vanish|feign death|evocation|innervate)$/i;
+const rotationSpell=(className,id,name)=>isClassSpell(className,id)&&!situational.test(name);
 function catalogFights(text){
  const byDungeon=new Map();
- const header=/\["code"\]="([A-Za-z0-9]{16})",\["fightID"\]=(\d+),\["actorID"\]=(\d+),(?:\["player"\]="(?:[^"\\]|\\.)*",)?\["class"\]="[A-Z]+",\["spec"\]="[^"]+",\["dungeonKey"\]="([a-z0-9-]+)"/g;
  function add(chunk,scope){
-  for(const [,code,fight,actor,dungeon] of chunk.matchAll(header)){
+  for(const [,code,fight,actor,,,dungeon] of chunk.matchAll(exampleHeader)){
    if(scope&&scope!==dungeon)continue;
    if(!byDungeon.has(dungeon))byDungeon.set(dungeon,new Map());
    byDungeon.get(dungeon).set(code+':'+fight+':'+actor,[code,Number(fight),Number(actor)]);
@@ -91,20 +93,48 @@ function observedAbilities(report,fight,actor,stream){
   if(!name)continue;
   const key=normalize(name);
   if(!key)continue;
-  if(!abilities.has(key))abilities.set(key,{name,boss:false,trash:false,effects:new Set(),spellIDs:new Set()});
-  const row=abilities.get(key);
-  row.spellIDs.add(cast.abilityGameID);
   while(pulls[pullIndex]&&cast.timestamp>=pulls[pullIndex].endTime)pullIndex++;
   const pull=pulls[pullIndex];
+  const spellEffects=effects.get(cast.abilityGameID);
+  if((pulls.length&&(!pull||cast.timestamp<pull.startTime))||!rotationSpell(actor.subType,cast.abilityGameID,name))continue;
+  if(!abilities.has(key))abilities.set(key,{name,boss:false,trash:false,effects:new Set(),spellIDs:new Set(),casts:0});
+  const row=abilities.get(key);
+  row.spellIDs.add(cast.abilityGameID);row.casts++;
   if(pull&&cast.timestamp>=pull.startTime){
    if(pull.encounterID===0)row.trash=true;else row.boss=true;
   }
-  for(const type of effects.get(cast.abilityGameID)||[])row.effects.add(type);
+  for(const type of spellEffects||[])row.effects.add(type);
  }
- return {level:target.level,abilities};
+ return {level:target.level,abilities:new Map([...abilities].filter(([,row])=>row.casts>=2))};
+}
+function catalogSequences(text,candidates){
+ const headers=[...text.matchAll(exampleHeader)],samples=new Map();
+ for(let i=0;i<headers.length;i++){
+  const header=headers[i], [,code,fight,actor,className,spec,dungeon]=header;
+  if(!candidates.get(code)?.get(Number(fight))?.has(Number(actor)))continue;
+  const source=text.slice(header.index+header[0].length,headers[i+1]?.index);
+  const rotation=source.indexOf('["rotations"]='),end=source.indexOf('["spells"]=',rotation);
+  if(rotation<0||end<0)continue;
+  const abilities=new Map();
+  let hasSequence=false;
+  for(const [,kind,body] of source.slice(rotation,end).matchAll(/\["combatOnly"\]=true,\["kind"\]="(boss|trash)"([\s\S]*?)(?=\["combatOnly"\]|$)/g)){
+   const sequence=body.match(/\["steps"\]=\{([\s\S]*?)\},\["fullSequence"\]=true,\["combatCasts"\]=\d+,\["complete"\]=true/);
+   if(!sequence)continue;
+   hasSequence=true;
+   for(const [,spell,quoted,count] of sequence[1].matchAll(/\["spellID"\]=(\d+),\["name"\]="([^"\\]*(?:\\.[^"\\]*)*)",\["at"\]=[\d.e+-]+,\["end"\]=[\d.e+-]+,\["count"\]=(\d+)/g)){
+    const id=Number(spell),name=quoted.replace(/\\(["\\])/g,'$1');
+    if(!rotationSpell(className,id,name))continue;
+    const key=normalize(name);
+    if(!abilities.has(key))abilities.set(key,{name,boss:false,trash:false,effects:new Set(),spellIDs:new Set(),casts:0});
+    const item=abilities.get(key);item[kind]=true;item.spellIDs.add(id);item.casts+=Number(count);
+   }
+  }
+  if(hasSequence)samples.set(code+':'+fight+':'+actor,{className,spec,dungeon,abilities:new Map([...abilities].filter(([,item])=>item.casts>=2))});
+ }
+ return samples;
 }
 async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
- const candidates=catalogFights(fs.readFileSync(catalogFile,'utf8')),specs={};
+ const text=fs.readFileSync(catalogFile,'utf8'),candidates=catalogFights(text),specs={},seen=new Set();
  const client=createClient({cacheDirectory,fetcher:async()=>{throw Error('No cached response');}});
  let total=0,observed=0,leveled=0;
  for(const [code,fights] of candidates){
@@ -130,13 +160,27 @@ async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
     const sample=observedAbilities(report,fight,actor,stream);
     const level=levelKnown(sample.level)?sample.level:playerLevels.get(actor.id);
     sampleSet(specs,actor.subType.toUpperCase()+':'+normalize(spec),dungeon.key,level,sample.abilities);
+    seen.add(code+':'+id+':'+actor.id);
     observed++;if(levelKnown(level))leveled++;
    }
   }
  }
- if(!observed)throw Error('No complete cached report streams were available for Learn.');
+ for(const [id,sample] of catalogSequences(text,candidates)){
+  if(seen.has(id))continue;
+  sampleSet(specs,sample.className+':'+normalize(sample.spec),sample.dungeon,undefined,sample.abilities);
+  observed++;
+ }
+ if(!observed)throw Error('No complete report streams or recorded cast sequences were available for Learn.');
+ for(const spec of Object.values(specs)){
+  // A one-run spec can still surface repeated casts from the one available example.
+  const minimum=Math.min(2,spec.runs);
+  for(const [key,item] of Object.entries(spec.abilities))if(item.runs<minimum)delete spec.abilities[key];
+  for(const dungeon of Object.values(spec.samples))for(const sample of Object.values(dungeon)){
+   for(const key of Object.keys(sample.uses))if(!spec.abilities[key])delete sample.uses[key];
+  }
+ }
  for(const spec of Object.values(specs))findChanges(spec);
- const data={schema:1,observed,total,leveled,specs};
+ const data={schema:2,observed,total,leveled,specs};
  const lua='-- Recorded dungeon ability evidence. Regenerate from the public report cache.\nForeverCoaching=ForeverCoaching or {}\nForeverCoaching.RecordedAbilityEvidence='+toLua(data)+'\n';
  for(const destination of destinations)writeCatalogText(destination,lua);
  return data;
@@ -149,4 +193,4 @@ if(require.main===module){
   cacheDirectory:path.join(root,'.local/warcraftlogs/api-cache')
  }).then(({observed,total,leveled,specs})=>console.log({observed,total,leveled,specs:Object.keys(specs).length})).catch(e=>{console.error(e.message);process.exitCode=1;});
 }
-module.exports={buildRecordedLessons,catalogFights,sampleSet,findChanges,observedAbilities};
+module.exports={buildRecordedLessons,catalogFights,catalogSequences,sampleSet,findChanges,observedAbilities};

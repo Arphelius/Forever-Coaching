@@ -24,6 +24,7 @@ CreateFrame=function(...)
  frame.SetScrollChild=function(self,child)self.child=child end
  frame.SetVerticalScroll=function(self,value)self.scrollOffset=value end
  frame.GetVerticalScroll=function(self)return self.scrollOffset or 0 end
+ frame.GetVerticalScrollRange=function(self)return math.max(0,(self.child and self.child.height or 0)-(self.height or 0)) end
  frame.SetWordWrap=function(self,value)self.wrap=value end
  frame.SetClipsChildren=function(self,value)self.clipped=value end
  frame.SetBackdropColor=function(self,...)self.color={...}end
@@ -58,7 +59,7 @@ fc.AbilityLessons={ROGUE={{name='Unrecorded spell',ids={1},description='Test eff
 local oldGuideSources,oldDungeons=fc.GuideSources,fc.SupportedDungeons
 fc.GuideSources={specs={ROGUE={{'combat'}}},ForBuild=function()return {tree=1,url='https://example.com'}end}
 fc.SupportedDungeons={{key='fixture',name='Fixture Dungeon'}}
-fc.RecordedAbilityEvidence={schema=1,specs={['ROGUE:combat']={runs=4,abilities={testspell={
+fc.RecordedAbilityEvidence={schema=2,specs={['ROGUE:combat']={runs=4,abilities={testspell={
  name='Test spell',runs=3,levels={['20']=3},effects={interrupt=2},instances={fixture={runs=3,levels={['20']=3},boss=1,trash=2}},
  changes={{dungeon='fixture',low=20,high=25,before=3,after=3,old='Test spell',new='New spell'}}
 }}}}}
@@ -152,8 +153,17 @@ for index=1,8 do
   local detail=route.parent
   local metrics=ForeverCoaching.ClassicTheme.METRICS
   local buildHeight=metrics.height-2*metrics.gutter-metrics.headerHeight-6-32
-  assert(not detail.scrollChild and not detail.parent.scrollChild,'Published build detail must use a fixed frame')
-  assert(-detail.anchor[3]-route.anchor[3]+route.height<=buildHeight-28,'All 51 points must fit above the footer')
+  local scroll=detail.parent
+  local viewport=buildHeight+scroll.anchor[3]-32
+  assert(scroll.child==detail and scroll.clipped and -route.anchor[3]>=viewport,'Progression begins below the clipped build viewport')
+  for _,tree in ipairs(TestFrames)do if tree.parent==detail and tree.nodes then
+   assert(-tree.anchor[3]+tree.height<=viewport,'Each entire talent tree fits above the fold')
+  end end
+  scroll:SetHeight(viewport)
+  local jump
+  for _,widget in ipairs(TestFrames)do if widget.parent==scroll.parent and widget.caption and widget.caption.text=='Scroll for talent progression' then jump=widget end end
+  assert(jump and jump:IsShown(),'Progression has a visible scroll prompt')
+  jump.scripts.OnClick(jump);assert(scroll:GetVerticalScroll()==scroll:GetVerticalScrollRange() and scroll:GetVerticalScroll()>0)
   assert(choices[1].icon and choices[1].icon.texture,'Build choices display a specialization icon')
   local occupied={}
   for _,square in ipairs(squares)do
@@ -163,7 +173,7 @@ for index=1,8 do
    local key=square.anchor[2]..':'..square.anchor[3];assert(not occupied[key],'Progression squares must not overlap');occupied[key]=true
   end
   local rowsUsed={};local rowCount=0;for _,square in ipairs(squares)do if not rowsUsed[square.anchor[3]] then rowsUsed[square.anchor[3]]=true;rowCount=rowCount+1 end end
-  assert(rowCount==2,'The 51-point progression must fit in two rows')
+  assert(rowCount<=3,'The 51-point progression stays compact below the trees')
   local tooltipLines={};GameTooltip={SetOwner=function()end,SetText=function(_,value)tooltipLines[#tooltipLines+1]=value end,AddLine=function(_,value)tooltipLines[#tooltipLines+1]=value end,Show=function()end,Hide=function()end}
   squares[1].scripts.OnEnter(squares[1]);assert(table.concat(tooltipLines,' '):find('Level 10'),'Hover must show the point level and talent rank')
  elseif button.text~='Tutorial' then assert(menus>=2,'Class-based dashboard sections need class/spec selection')end

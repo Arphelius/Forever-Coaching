@@ -285,7 +285,7 @@ local pages = {
     },
     Learn = {
         heading = "Learn Your Class",
-        description = "Explore abilities recorded for your spec in dungeon runs.",
+        description = "Explore abilities repeatedly cast by your spec in recorded dungeon runs.",
         cards = {},
     },
     Gear = {

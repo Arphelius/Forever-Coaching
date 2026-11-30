@@ -185,9 +185,9 @@ function FC:BuildPresetTalentPage(parent)
     local PAD,LEFT_W,GAP=14,168,18
     local RIGHT_X=PAD+LEFT_W+GAP
     local RIGHT_W=804-RIGHT_X-PAD
-    local TREE_W,TREE_STEP,NODE_X=192,198,44
-    local TREE_H,ROUTE_TOP,SQUARE,PITCH=211,-245,20,21
-    local DETAIL_W=RIGHT_W
+    local TREE_W,TREE_STEP,NODE_X=185,191,42
+    local TREE_H,ROUTE_TOP,SQUARE,PITCH=274,-326,20,21
+    local DETAIL_W=RIGHT_W-18
     local function button(owner,title,x,y,width,click)
         local b=CreateFrame("Button",nil,owner,"BackdropTemplate")
         b:SetSize(width,20);b:SetPoint("TOPLEFT",owner,"TOPLEFT",x,y)
@@ -254,8 +254,15 @@ function FC:BuildPresetTalentPage(parent)
     selectedBadge.text:SetPoint("CENTER");selectedBadge.text:SetJustifyH("CENTER")
     local meta=text(parent,"",10,RIGHT_W,MUTED);meta:SetPoint("TOPLEFT",RIGHT_X,-62);meta:SetMaxLines(1);meta:SetWordWrap(false)
     local status=text(parent,"",10,RIGHT_W,MUTED);status:SetPoint("TOPLEFT",RIGHT_X,-76);status:SetHeight(14);status:SetMaxLines(1);status:SetWordWrap(false)
-    local detail=CreateFrame("Frame",nil,parent)
-    detail:SetPoint("TOPLEFT",RIGHT_X,-91);detail:SetPoint("BOTTOMLEFT",RIGHT_X,32);detail:SetWidth(DETAIL_W)
+    local buildScroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
+    buildScroll:SetPoint("BOTTOMRIGHT",-PAD-18,32);buildScroll:SetPoint("TOPLEFT",RIGHT_X,-91)
+    if buildScroll.SetClipsChildren then buildScroll:SetClipsChildren(true) end
+    local detail=CreateFrame("Frame",nil,buildScroll)
+    detail:SetSize(DETAIL_W,327);buildScroll:SetScrollChild(detail)
+    buildScroll:EnableMouseWheel(true)
+    buildScroll:SetScript("OnMouseWheel",function(self,delta)
+        self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*44)))
+    end)
     local liveLevel=text(detail,"",11,DETAIL_W,GOLD);liveLevel:SetPoint("TOPLEFT",0,-2);liveLevel:SetMaxLines(1)
     local liveHint=text(detail,"",11,DETAIL_W);liveHint:SetPoint("TOPLEFT",0,-18);liveHint:SetMaxLines(1)
     local activeStep
@@ -376,6 +383,10 @@ function FC:BuildPresetTalentPage(parent)
     routeNote:SetPoint("TOPRIGHT",-14,-10);routeNote:SetHeight(14);routeNote:SetMaxLines(1);routeNote:SetWordWrap(false);routeNote:SetJustifyH("RIGHT")
     local routeList=CreateFrame("Frame",nil,routeWindow);routeList:SetPoint("TOPLEFT",14,-25);routeList:SetSize(DETAIL_W-28,1)
     local routeRows={}
+    local routeLink=button(parent,"Scroll for talent progression",0,0,190,function()
+        buildScroll:SetVerticalScroll(buildScroll:GetVerticalScrollRange())
+    end)
+    routeLink:ClearAllPoints();routeLink:SetPoint("BOTTOMLEFT",RIGHT_X,8)
     local function showRoute()
         local build=current();if not build then return end
         for _,row in ipairs(routeRows) do row:Hide() end
@@ -421,6 +432,7 @@ function FC:BuildPresetTalentPage(parent)
             routeList:SetHeight(gridHeight);routeWindow:SetHeight(28+gridHeight)
         end
         routeWindow:Show()
+        detail:SetHeight(-ROUTE_TOP+routeWindow:GetHeight()+6)
     end
     local levelButton=button(parent,"",0,0,LEFT_W-20,function() previewIndex=previewIndex % #levels+1;preview=levels[previewIndex];refresh() end)
     levelButton:ClearAllPoints();levelButton:SetPoint("BOTTOMLEFT",PAD,8)
@@ -435,6 +447,7 @@ function FC:BuildPresetTalentPage(parent)
         end
     end)
     refresh=function()
+        routeLink:Hide();detail:SetHeight(327);buildScroll:SetVerticalScroll(0)
         popup.box:ClearFocus();popup:Hide()
         local color=RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         accent=color and {color.r,color.g,color.b} or GOLD
@@ -478,7 +491,8 @@ function FC:BuildPresetTalentPage(parent)
             card:ClearAllPoints();card:SetPoint("TOPLEFT",list,"TOPLEFT",0,-(visibleCount-1)*54)
             local spec=((FC.TalentTrees or {})[class] or {})[choice.specIndex]
             local signature=spec and spec.nodes[#spec.nodes]
-            card.icon:SetTexture(signature and (signature.icon or icon(signature.spellId)) or "Interface\\Icons\\"..ICONS[class])
+            local specIcon=class=="WARRIOR" and choice.specIndex==2 and "Interface\\Icons\\Spell_Nature_BloodLust"
+            card.icon:SetTexture(specIcon or signature and (signature.icon or icon(signature.spellId)) or "Interface\\Icons\\"..ICONS[class])
             card.title:SetText(choice.displayName or choice.spec)
             card.detail:SetText(build and (build.role.." / Level "..build.maxLevel.." / "..build.points.." points") or "Source needed")
             card.badge:SetText(isRecommended(index,choice) and (choice.benchmarkUrl and "Recommended DPS" or "Recommended") or "")
@@ -571,9 +585,9 @@ function FC:BuildPresetTalentPage(parent)
                     node.pointer:Hide()
                 end
                 local rank=ranks[treeIndex..":"..index] or 0;total=total+rank
-                local size=math.min(25,tierPitch-1)
+                local size=math.min(31,tierPitch-2)
                 node:SetSize(size,size)
-                node:ClearAllPoints();node:SetPoint("TOPLEFT",20+talent.col*NODE_X,-29-talent.row*tierPitch)
+                node:ClearAllPoints();node:SetPoint("TOPLEFT",16+talent.col*NODE_X,-29-talent.row*tierPitch)
                 node.icon:SetTexture(talent.icon or icon(talent.spellId) or "Interface\\Icons\\INV_Misc_QuestionMark")
                 local highlighted=focusPoint and activeStep and activeStep.treeIndex==treeIndex and activeStep.talentIndex==index
                 local dimmed=focusPoint and not highlighted
@@ -595,6 +609,7 @@ function FC:BuildPresetTalentPage(parent)
             panel.total:SetText(total)
         end
         footnote:SetText("")
+        routeLink:Show()
     end
     local events=CreateFrame("Frame",nil,parent)
     for _,event in ipairs({"PLAYER_LEVEL_UP","PLAYER_TALENT_UPDATE","CHARACTER_POINTS_CHANGED","PLAYER_ENTERING_WORLD","TRAIT_CONFIG_UPDATED","SPECIALIZATION_DATA_INITIALIZED","ACTIVE_TALENT_GROUP_CHANGED","TRAIT_TREE_CURRENCY_INFO_UPDATED","TRAIT_NODE_CHANGED"}) do

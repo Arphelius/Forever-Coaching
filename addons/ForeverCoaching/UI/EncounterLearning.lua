@@ -7,7 +7,7 @@ local function recordedLessons(class,build)
  local guide=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
  local specs=guide and FC.GuideSources.specs and FC.GuideSources.specs[class]
  local entry=specs and specs[guide.tree]
- if not entry or not source or source.schema~=1 then return {} end
+ if not entry or not source or source.schema~=2 then return {} end
  local spec=entry[1]:gsub('[^%w]','')
  if class=='DRUID' and spec=='feral' and build.role=='tank' then spec='guardian' end
  local sample=source.specs[class..':'..spec]
@@ -28,7 +28,7 @@ local function showRecordedAbility(document,class,item,sample)
  local book=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
  local spell=book and book.spells[item.name]
  local levels,known=observedLevels(item.levels)
- local text='Observed player levels: '..levels..'\n\nRecorded in '..item.runs..' of '..sample.runs..' sampled runs for this spec.'
+ local text='Observed player levels: '..levels..'\n\nCast repeatedly in '..item.runs..' of '..sample.runs..' sampled runs for this spec.'
  if known<item.runs then text=text..' Player level was unavailable in '..(item.runs-known)..' of those runs.' end
  if spell and type(spell.level)=='number' and spell.level>0 then text=text..'\nListed unlock level: '..spell.level..'.' end
  local rankLevels={}
@@ -97,7 +97,7 @@ function FC:BuildEncounterLearningPage(parent,mode)
   for i,value in ipairs(items) do options[#options+1]={value=i,label=value.title or value.name} end
   picker:SetOptions(options,index,mode=='Scenarios' and 'Choose a scenario' or 'Choose a lesson')
   counter:SetText((item and index or 0)..' / '..#items);previous:SetEnabled(index>1);nextButton:SetEnabled(index<#items)
-  if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or mode=='Learn' and 'No recorded dungeon abilities are available for this specialization yet.' or 'No lessons available for this selection.')
+  if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or mode=='Learn' and 'No repeated rotation casts are available for this specialization yet.' or 'No lessons available for this selection.')
   elseif mode=='Scenarios' then
    document:Line((scenarios.spec or class)..' / '..item.title,true)
    paragraph('When',item.trigger)
