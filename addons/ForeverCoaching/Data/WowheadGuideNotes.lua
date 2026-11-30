@@ -41,6 +41,7 @@ end
 local revisions={
  WARRIOR={
   {1,'single','Mortal Strike','Mortal Strike is ready, you are in melee and have Rage. Reserve enough Rage for the next important attack or stop.','Keep your main attack available between Rend refreshes and conditional Overpower casts.','Mortal Strike'},
+  {1,'single','Slam','Your main attacks are unavailable and Slam fits without costing an important weapon swing.','Use it to fill the gap between Mortal Strike and available Overpower casts.'},
   {1,'group','Whirlwind','You are in Berserker Stance and several permitted enemies are within melee range.','Hit the pack after setting up Sweeping Strikes when it is available.'},
   {1,'group','Sweeping Strikes','A second permitted enemy is in reach and you can follow with damaging melee attacks.','Use the cleave window while both enemies can be hit.','Sweeping Strikes'},
   {2,'single','Bloodthirst','Bloodthirst is ready, you have Rage, and no execute opportunity or mechanic takes priority.','It is a core Fury attack outside execute opportunities.','Bloodthirst'},
@@ -51,8 +52,10 @@ local revisions={
   {1,'group',"Light's Vigil",'You expect several members of the same party to take damage soon.','Mark a member of that party, then Holy Shock that ally after the damage lands.',"Light's Vigil"},
   {1,'single','Holy Shock','An ally needs immediate healing, or your setup calls for Holy Shock as follow-up to Light’s Vigil.','Use the instant heal when a hard cast is too slow.','Holy Shock'},
   {2,'single','Judgement','Your tank seal is active and the priority enemy is in range.','Apply the seal’s threat effect while maintaining a shield and preparing for blockable hits.'},
+  {2,'single','Holy Strike','The assigned enemy is in melee range and you need focused threat.','Use the instant Holy hit while keeping the enemy positioned for the party.'},
   {2,'group','Consecration','The pack will stay in its area and controlled enemies are outside it.','Use it to establish sustained pack threat. Use Judgement to pick up a loose enemy or Holy Shield if several enemies are attacking you.'},
   {3,'single','Judgement','Your damage seal is active and the priority enemy is in range.','Use your seal’s effect on the target you intend to kill.'},
+  {3,'single','Holy Strike','You are in melee range and the strike is ready.','Keep this weapon-based Holy hit working between Judgements.'},
   {3,'group','Holy Wrath','Several nearby Undead or Demons can safely be hit and you have time to cast.','Use this situational attack on eligible packs; use Consecration on ordinary packs.'},
  },
  HUNTER={
@@ -67,10 +70,12 @@ local revisions={
   {1,'single','Slice and Dice','You have combo points and the attack speed buff is missing or about to expire.','Secure swing and poison uptime before committing spare points to damage.'},
   {2,'group','Blade Flurry','A second enemy may be damaged and both targets will remain reachable.','Use the cleave window on useful attacks. Keep Energy for your assigned Kick.','Blade Flurry'},
   {3,'single','Hemorrhage','You have Energy and room for combo points, and the target can be attacked safely.','Use it between useful Garrote or Rupture refreshes and keep Slice and Dice active.','Hemorrhage'},
+  {3,'single','Slice and Dice','You have combo points and the buff is missing or about to expire.','Keep swings and poison applications flowing before spending points on Rupture or Death Mark.'},
  },
  DRUID={
   {1,'single','Insect Swarm','You have learned the spell and the target will survive useful periodic ticks.','Apply it on durable targets before returning to the appropriate Eclipse cast.','Insect Swarm'},
   {2,'single','Rake','Your bleed is missing and the enemy will last long enough for it to tick.','Maintain useful bleeds and spend Energy on Shred or an appropriate finisher between applications.'},
+  {2,'single','Rip','You have five combo points and the target can survive most of the bleed.','Keep Rip ticking on long targets. Spend spare time building points for its next application.'},
   {3,'single','Swiftmend','An injured ally has an eligible heal over time and needs immediate recovery.','Use it before the incoming hit if it will land in time.','Swiftmend'},
   {3,'group','Tranquility','Several members of your own party are taking sustained damage, are nearby, and you can channel safely.','Save the channel for sustained party damage. Use Wild Growth on the party that needs it when you do not need the longer channel.'},
  },
@@ -79,9 +84,10 @@ local revisions={
   {2,'group','Magma Totem','Several permitted enemies will stay within range of your fire totem.','Use this fire slot for pack damage and position it so Fire Nova can hit safely.'},
   {1,'single','Chain Lightning','Clearcasting is active, Lightning Mastery is inactive, and a cast will hit only permitted enemies.','Use the discounted cast when safe. Lightning Bolt remains your regular filler.'},
   {2,'single','Flame Shock','The target will survive enough ticks and an assigned Earth Shock interrupt is not due.','Maintain the damage effect on durable enemies without losing a needed stop.'},
-  {3,'group','Chain Heal','Multiple injured allies are close enough for useful jumps.','Start on an injured ally near the other injured targets. Use a focused heal if only one ally needs help.'},
+  {3,'group','Chain Heal','Multiple injured allies are close enough for useful jumps.','Start on an injured ally with Riptide when the jumps can still reach the group. Switch to a direct heal when damage is isolated.'},
  },
  PRIEST={
+  {1,'single','Penance','The tank needs a quick recovery and you can stay still for the channel.','Use the healing ticks to stabilize the tank and shorten Weakened Soul so you can shield them again sooner.','Penance'},
   {1,'single','Power Word: Shield','The ally can receive your shield and is about to take damage.','Absorb damage before it lands. Use Penance or a direct heal for missing Health.'},
   {2,'group','Prayer of Mending','A target will take another hit and the bounce can reach allies who benefit.','Set it up before predictable group damage instead of assuming it gives an immediate direct heal.'},
   {2,'group','Holy Nova','Several injured party members are already close and need immediate healing while you move.','Use it when the short radius covers your party. Use Prayer of Healing when you can cast and need larger party recovery.','Holy Nova'},
@@ -90,6 +96,8 @@ local revisions={
  MAGE={
   {1,'group','Flamestrike','The tank can hold the pack in one place and you have time to finish the cast.','Lay down area damage before moving in for Arcane Explosion if melee range is safe.'},
   {2,'group','Blast Wave','You have learned the talent, several permitted enemies are nearby, and stepping in is safe.','Use the instant area hit between Flamestrike casts. Keep controlled enemies outside the blast.','Blast Wave'},
+  {2,'single','Fire Blast','You can hit safely and have room for another Heating Up stack.','Build toward a faster Pyroblast. At three stacks, look for a safe opening to spend them.','Heating Up'},
+  {3,'group','Ice Lance','Your Blizzard has triggered Fingers of Frost and a priority enemy needs damage.','Spend a qualifying charge for a stronger instant hit between your pack casts.','Ice Lance'},
   {3,'group','Cone of Cold','Several permitted enemies are in front of you and you can safely get into range.','Hit and slow the pack. Use Blizzard when you need to stay at range or can safely sustain its channel.'},
   {1,'single','Arcane Missiles','Missile Barrage is active and you can complete the channel safely.','Spend the proc before adding more expensive Arcane Blast stacks.','Missile Barrage'},
   {2,'single','Pyroblast','Heating Up has reduced the cast time enough for the safe window.','Use the shortened Pyroblast before the proc is wasted.','Heating Up'},
@@ -97,7 +105,9 @@ local revisions={
  },
  WARLOCK={
   {1,'group','Corruption','Secondary targets can safely be damaged and will survive several ticks.','Spread the DoT on durable targets; use a channel when the pack is stacked and the channel can deliver useful ticks.'},
+  {1,'group','Hellfire','Three or more enemies are stacked near you and you can safely sustain its self-damage.','Channel early on short-lived trash. On durable packs, apply worthwhile DoTs as enemies come in, then channel. Use Rain of Fire if you need to stay back.'},
   {2,'group','Rain of Fire','The pack will stay stacked but Hellfire range or self-damage would be unsafe.','Channel from range and keep controlled enemies outside the area.'},
+  {2,'group','Hellfire','Three or more targets are close, the tank has control, and your Health can support the channel.','Deal damage across the pack from inside it. Use Rain of Fire from range when moving in is risky.'},
   {3,'group','Bane of Havoc','A second permitted enemy will live long enough to benefit from the damage transfer.','Mark the secondary target and focus the priority enemy. Use Hellfire when the pack is stacked and melee range is safe.','Bane of Havoc'},
   {3,'group','Hellfire','A large pack is close, its enemies can all be hit, and you can safely sustain the channel and its self-damage.','Channel in place while the tank holds the pack. Use Rain of Fire from range when stepping in is unsafe.'},
   {1,'single','Wrack','Corruption and Bane of Agony are active and you have a safe channel window. Add Siphon Life if learned and useful.','Wrack accelerates those periodic ticks while you channel. Keep the effects active before committing to the channel.','Wrack'},
@@ -109,6 +119,15 @@ for class,entries in pairs(revisions) do
  for _,entry in ipairs(entries) do
   local index,kind,name,when,why,talent=(unpack or table.unpack)(entry)
   promote(class,A.profiles[class][index],kind,name,when,why,talent)
+ end
+end
+local warlockSpecs={'affliction','demonology','destruction'}
+for index,profile in ipairs(A.profiles.WARLOCK) do
+ for _,action in ipairs(profile.group.steps) do
+  if action.spell=='Hellfire' then
+   action.learnEffect='Channels Fire damage around you, hitting nearby enemies and damaging you as well.'
+   action.guideUrl=root..'warlock/'..warlockSpecs[index]..'/rotation-cooldowns-pve-dps'
+  end
  end
 end
 promote('DRUID',A.bear,'group','Swipe','The assigned pack is in Bear Swipe range and no controlled enemy will be hit.','Establish threat across useful targets, then use Primal Bite on the priority enemy.')

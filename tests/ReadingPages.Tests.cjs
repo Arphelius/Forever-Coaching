@@ -234,7 +234,7 @@ local packActions={
  PRIEST={'Prayer of Healing','Prayer of Healing','Shadow Word: Pain'},
  ROGUE={'Rupture','Sinister Strike','Rupture'},
  SHAMAN={'Chain Lightning','Fire Nova','Chain Heal'},
- WARLOCK={'Rain of Fire','Hellfire','Hellfire'},
+ WARLOCK={'Hellfire','Hellfire','Hellfire'},
  WARRIOR={'Whirlwind','Whirlwind','Thunder Clap'},
 }
 for _,class in ipairs(fc.BuildPlanner.classes) do
@@ -271,6 +271,11 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
     end
    end
    assert(lesson and aoe,build.title..' needs '..expected..' in Learn and AoE Scenarios')
+   if class=='WARLOCK' then
+    assert(lesson.step.learnEffect:find('damaging you',1,true) and aoe.why:find('Rain of Fire',1,true)
+     and aoe.guideUrl:find('wowhead.com/forever/',1,true),
+     build.title..' needs a Hellfire effect summary and a sourced, situational reason to use it')
+   end
   end
   for _,goal in ipairs(fc.ProfessionGuide.goals) do
    local professions=fc.ProfessionGuide:ForBuild(class,build,goal.value)

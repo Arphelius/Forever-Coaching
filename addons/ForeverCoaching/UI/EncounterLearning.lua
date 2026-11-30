@@ -544,7 +544,7 @@ local function buildLessonBook(owner,parent,mode)
  local icon=book:CreateTexture(nil,'ARTWORK')
  icon:SetSize(30,30);icon:SetPoint('TOPLEFT',47,-48);icon:SetTexCoord(.06,.94,.06,.94)
  local name=label(23,490);name:SetPoint('LEFT',icon,'RIGHT',10,0);name:SetMaxLines(1)
- local whenTitle=label(15,520);whenTitle:SetPoint('TOPLEFT',47,-104);whenTitle:SetText('When')
+ local whenTitle=label(15,520);whenTitle:SetPoint('TOPLEFT',47,-104);whenTitle:SetText('When to use it')
  local when=label(14,520);when:SetPoint('TOPLEFT',whenTitle,'BOTTOMLEFT',0,-7);when:SetMaxLines(4)
  local actionTitle=label(15,520);actionTitle:SetPoint('TOPLEFT',when,'BOTTOMLEFT',0,-17);actionTitle:SetText('What to press')
  local action=label(14,520);action:SetPoint('TOPLEFT',actionTitle,'BOTTOMLEFT',0,-7);action:SetMaxLines(isScenario and 5 or 3)
@@ -637,7 +637,7 @@ local function buildLessonBook(owner,parent,mode)
     local choice=page.choices[i]
     setSpellIcon(row.icon,choice.item,catalog)
     row.title:SetText(timings[choice.phase]..' / '..choice.item.name)
-    row.body:SetText(choice.step.when..'\n'..choice.step.action)
+    row.body:SetText(choice.step.when..'\n'..(isScenario and choice.step.why or choice.step.action))
    end
    return
   end
@@ -648,20 +648,22 @@ local function buildLessonBook(owner,parent,mode)
    return
   end
   local spell=setSpellIcon(icon,item,catalog)
+  local reason=step and step.why
+  local explanation=isScenario and reason and reason~='' and 'Why here\n'..reason or reason
   if page.url or isScenario and not rotationPage then
    whenTitle:SetShown(not page.url)
    when:SetText(step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
    actionTitle:SetShown(step.action~=nil);action:SetShown(step.action~=nil)
    action:SetText(step.action or '')
-   effect:SetText(step.why or '')
+   effect:SetText(explanation or '')
    return
   end
-  actionTitle:SetText('What to press')
+  local spellEffect=not isScenario and (step and step.learnEffect or spell and spell.description)
+  actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
   when:SetText(step and step.when or healing and 'An ally needs recovery and this heal fits the incoming damage.' or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
-  action:SetText(step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
-  local detail=step and step.why or spell and spell.description
-  effect:SetText(detail or '')
+  action:SetText(spellEffect or step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
+  effect:SetText(explanation or isScenario and spell and spell.description or '')
  end
  local function cancelTurn()
   turning=false
