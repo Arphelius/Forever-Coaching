@@ -567,6 +567,15 @@ end
 
 for i, tab in ipairs(tabs) do
     local button = Theme:Tab(header, tab.label)
+    if tab.name == "Tutorial" then
+        local icon = button:CreateTexture(nil, "ARTWORK")
+        icon:SetTexture("Interface\\TutorialFrame\\UI-TUTORIAL-FRAME")
+        -- Normal artwork from Blizzard's TutorialFrameAlertButton.
+        icon:SetTexCoord(.7167969, .9414063, .0019531, .1386719)
+        icon:SetSize(33, 20)
+        icon:SetPoint("BOTTOM", button, "TOP", 0, -1)
+        button:SetHitRectInsets(0, 0, -19, 0)
+    end
     button:SetScript("OnClick", function()
         ShowTab(tab.name)
     end)
