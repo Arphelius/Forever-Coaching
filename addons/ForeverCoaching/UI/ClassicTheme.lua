@@ -229,12 +229,82 @@ local function dressPapyrus(panel,style)
   sheet:SetVertexColor(.80,.90,1)
  end
  -- Break up the interior with silt flecks. Keep their opacity below the ink.
+ local flecks={}
  for i=1,82 do
   local dust=panel:CreateTexture(nil,'BORDER')
   dust:SetColorTexture(style.ink[1],style.ink[2],style.ink[3],.09+(i%5)*.045)
   dust:SetSize(i%3+1,i%7==0 and 2 or 1)
-  dust:SetPoint('TOPLEFT',43+(i*137)%640,-33-(i*61)%286)
+  local depth=33+(i*61)%286
+  dust:SetPoint('TOPLEFT',43+(i*137)%640,-depth)
+  flecks[i]={texture=dust,depth=depth}
  end
+ return sheet,flecks
+end
+
+local function addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style)
+ local panel,scroll=doc.panel,doc.scroll
+ local opening,closedHeight=.77,24
+ local current,desired=opening,opening
+ local closing=false
+ local roll={}
+ for i=1,5 do
+  local edge=panel:CreateTexture(nil,'OVERLAY')
+  edge:SetPoint('BOTTOMLEFT',panel,'BOTTOMLEFT',24,2+(i-1)*3)
+  edge:SetPoint('BOTTOMRIGHT',panel,'BOTTOMRIGHT',-24,2+(i-1)*3)
+  edge:SetHeight(3)
+  local color=i==3 and style.panel or style.accent
+  edge:SetColorTexture(color[1],color[2],color[3],i==3 and .86 or .32+i*.08)
+  roll[i]=edge
+ end
+ local function setOpening(value)
+  current=value
+  local height=math.max(190,parent:GetHeight()+top-14)
+  local visible=closedHeight+(height-closedHeight)*value
+  panel:SetPoint('BOTTOMRIGHT',-inset,14+height-visible)
+  sheet:SetTexCoord(0,1,0,visible/height)
+  scroll:SetShown(visible>104)
+  for _,fleck in ipairs(flecks) do fleck.texture:SetShown(fleck.depth<visible-18) end
+  for _,edge in ipairs(roll) do edge:SetShown(value<.995) end
+ end
+ local function animate(target,duration,after)
+  local from,elapsed=current,0
+  panel:SetScript('OnUpdate',function(_,delta)
+   elapsed=elapsed+delta
+   local t=math.min(1,elapsed/duration)
+   setOpening(from+(target-from)*t*t*(3-2*t))
+   if t==1 then
+    panel:SetScript('OnUpdate',nil)
+    if after then after() end
+   end
+  end)
+ end
+ function doc:TurnPapyrus(draw)
+  closing=true
+  desired=opening
+  animate(0,.15,function()
+   draw()
+   closing=false
+   animate(desired,.24)
+  end)
+ end
+ function doc:ExtendPapyrus(delta)
+  if closing then return true end
+  if delta>=0 or desired>=1 then return false end
+  desired=math.min(1,desired-delta*.10)
+  animate(desired,.16)
+  return true
+ end
+ -- Dragging the existing scrollbar should also expose the rest of the sheet.
+ scroll:HookScript('OnVerticalScroll',function(_,offset)
+  if not closing and offset>0 and desired<1 then
+   desired=1
+   animate(desired,.16)
+  end
+ end)
+ panel:HookScript('OnHide',function()
+  panel:SetScript('OnUpdate',nil)
+ end)
+ setOpening(opening)
 end
 
 function Theme:SetPapyrusTitle(label,size)
@@ -284,8 +354,9 @@ function Theme:Document(parent,top,kind)
  if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
  local content=CreateFrame('Frame',nil,scroll);content:SetSize(480,1);scroll:SetScrollChild(content)
  if useBronzeScroll then self:ScrollBar(panel,scroll) end
+ local sheet,flecks
  if kind=='papyrus' then
-  dressPapyrus(panel,style)
+  sheet,flecks=dressPapyrus(panel,style)
  elseif kind=='book' then
   self:AlliancePaper(panel)
   local shade=panel:CreateTexture(nil,'BORDER')
@@ -328,6 +399,7 @@ function Theme:Document(parent,top,kind)
  local doc={panel=panel,scroll=scroll,content=content,rows={},pool={},used=0,dividers={},groups={},groupCount=0,style=kind}
  function doc:Layout()
   local width=math.max(180,(self.scroll:GetWidth() or 0)>0 and self.scroll:GetWidth() or (parent:GetWidth() or 560)-76)
+  self.layoutWidth=width
   self.content:SetWidth(width)
   local offset,dividerCount=0,0
   for _,row in ipairs(self.rows) do
@@ -487,12 +559,16 @@ function Theme:Document(parent,top,kind)
   end
   self:Layout();self.scroll:SetVerticalScroll(0)
  end
- scroll:SetScript('OnSizeChanged',function()doc:Layout()end)
+ scroll:SetScript('OnSizeChanged',function(_,width)
+  if kind~='papyrus' or doc.layoutWidth~=width then doc:Layout() end
+ end)
  scroll:EnableMouseWheel(true)
  scroll:SetScript('OnMouseWheel',function(_,delta)
+  if doc.ExtendPapyrus and doc:ExtendPapyrus(delta) then return end
   local maximum=math.max(0,content:GetHeight()-(scroll:GetHeight() or 0))
   scroll:SetVerticalScroll(math.max(0,math.min(maximum,(scroll:GetVerticalScroll() or 0)-delta*40)))
  end)
+ if kind=='papyrus' then addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style) end
  return doc
 end
 function Theme:Talent(panel,class,index)

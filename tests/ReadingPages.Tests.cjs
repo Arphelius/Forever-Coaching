@@ -537,8 +537,27 @@ chooseBracket(2)
 assert(find('Intellect and Stamina') and not find('Level 60 stat priorities'),'Gear previews the selected leveling bracket')
 assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
+local function papyrus()
+ for _,f in ipairs(TestFrames) do
+  if (f.texture or ''):find('ProfessionsPapyrus.tga',1,true) and f:IsShown() then return f.parent end
+ end
+end
+local function finishTurn()
+ local panel=assert(papyrus())
+ assert(panel.scripts.OnUpdate,'A Professions selection starts a roll transition')
+ panel.scripts.OnUpdate(panel,.16)
+ assert(panel.scripts.OnUpdate,'The new view starts unrolling after the sheet closes')
+ panel.scripts.OnUpdate(panel,.25)
+ assert(not panel.scripts.OnUpdate)
+end
 assert(find('1. Tailoring + Enchanting') and not find('Secondary professions'),'Rankings show the comparison')
 assert(not find('Wowhead Forever'),'Rankings keep the individual profession links in the guide view')
+local paper=assert(papyrus())
+local scroller
+for _,f in ipairs(TestFrames) do if f.parent==paper and f.frameType=='ScrollFrame' then scroller=f end end
+local rolledBottom=paper.anchor[3]
+scroller.scripts.OnMouseWheel(scroller,-1);paper.scripts.OnUpdate(paper,.17)
+assert(paper.anchor[3]<rolledBottom,'Downward scrolling progressively unrolls the sheet')
 local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
 profession.scripts.OnClick(profession)
 local leatherworking
@@ -547,6 +566,7 @@ for _,f in ipairs(TestFrames) do
 end
 assert(leatherworking and leatherworking.icon:IsShown() and leatherworking.icon.texture:find('Trade_LeatherWorking',1,true))
 leatherworking.scripts.OnClick(leatherworking)
+finishTurn()
 local fieldIcon=false
 for _,f in ipairs(TestFrames) do
  if f.parent==profession and f.pickerIcon and f:IsShown() and f.texture==leatherworking.icon.texture then fieldIcon=true end
@@ -559,12 +579,15 @@ assert(find('What to craft for Arcane') and find('Profession specialization') an
 assert(find('https://www.wowhead.com/forever/profession-leveling-guides/leatherworking'),'Wowhead link matches the chosen profession')
 assert(find('https://www.wow-professions.com/forever/leatherworking-leveling-guide'),'Profession selection opens the exact Forever leveling guide')
 local rankings=assert(find('Rankings'));rankings.scripts.OnClick(rankings)
+finishTurn()
 assert(find('Recommended pairs') and not find('Wowhead Forever'),'Rankings restores the comparison and hides the guide links')
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
+finishTurn()
 assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')
 assert(find('Top pick for Gold: Herbalism') and profession.text:find('Leatherworking',1,true),
  'Changing goals updates the top recommendation while keeping the viewed profession')
 local preparation=assert(find('Preparation'));preparation.scripts.OnClick(preparation)
+finishTurn()
 assert(find('Low-cost farming supplies') and not find('While leveling'))
 assert(find('Leatherworking preparation') and not find('Professions for this route'),'Gold preparation follows the viewed profession instead of the top pair')
 local goldGuide=fc.ProfessionGuide:ForBuild('MAGE',select(2,fc.GuideBrowser:GetContext()),'gold')
@@ -581,6 +604,7 @@ for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon suppl
  local option=assert(find(choice[1]))
  assert(option.icon and option.icon:IsShown() and option.icon.texture,'Each goal menu row displays its icon')
  option.scripts.OnClick(option)
+ finishTurn()
  local selectedIcon=false
  for _,f in ipairs(TestFrames) do
   if f.parent==picker and f.pickerIcon and f:IsShown() and f.texture==option.icon.texture then selectedIcon=true end
@@ -601,6 +625,7 @@ for _,widget in ipairs(TestFrames) do
 end
 assert(learned,'The guide initially selects the player’s learned profession')
 local leveling=assert(find('Leveling'));leveling.scripts.OnClick(leveling);local raids=assert(find('Raids'));raids.scripts.OnClick(raids)
+finishTurn()
 assert(learned.text:find('Skinning',1,true) and find('Top pick for Raids: Alchemy'),'An automatic learned selection also survives goal changes')
 GetProfessions,GetProfessionInfo=oldProfessions,oldProfessionInfo
 print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);
