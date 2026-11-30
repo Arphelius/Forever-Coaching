@@ -284,7 +284,7 @@ variant('PRIEST','holysmite',A.disciplineDamage,'Keep the priority enemy in rang
 })
 variant('PALADIN','shockadin',A.profiles.PALADIN[3],'Check your damage seal, Mana, and the priority enemy before starting.',{
  basic('Holy Shock','The priority enemy is in range and your offensive Holy Shock is ready.','Spend this cast on your damage assignment while the target is available.','Holy Shock'),
- basic('Judgment','The intended seal is active and the enemy is in range.','Apply the selected seal’s Judgment.')
+ basic('Judgement','The intended seal is active and the enemy is in range.','Apply the selected seal’s Judgement.')
 },{
  basic('Consecration','Enemies will stay in the area and Mana permits it.','Take the useful area damage without spreading beyond the assigned pack.'),
  basic('Holy Shock','A priority enemy remains in range.','Keep your targeted damage on the enemy that needs to die first.','Holy Shock')
@@ -307,7 +307,7 @@ variant('PALADIN','holyprot',paladinTank,'Use Righteous Fury, equip a shield and
 })
 variant('PALADIN','retprot',paladinTank,'Use Righteous Fury and an appropriate tank seal before taking the pull.',{
  basic('Holy Strike','The priority enemy is in safe melee range and the attack is ready.','Build threat with the hybrid’s melee toolkit.'),
- basic('Judgment','Your tank seal is active and the enemy is in range.','Apply the chosen seal’s Judgment.')
+ basic('Judgement','Your tank seal is active and the enemy is in range.','Apply the chosen seal’s Judgement.')
 },{
  basic('Consecration','The assigned pack will stay in your area.','Use area Holy damage to keep the pack on you.'),
  basic('Holy Strike','The highest-priority enemy needs more threat.','Focus the enemy most likely to turn toward an ally.')

@@ -199,7 +199,7 @@ local smitePreview={
 }
 local shockadinPreview={
  {'Holy Shock','The priority enemy is in range and your damage window is open.'},
- {'Judgment','Your damage seal is active and the priority target is in range.'},
+ {'Judgement','Your damage seal is active and the priority target is in range.'},
  {'Consecration','The enemy pack will stay in the area and you can afford the Mana.','aoe'},
 }
 -- Shared class tools still need a cast in the selected role’s ranked examples.
@@ -481,7 +481,8 @@ local function buildLessonBook(owner,parent,mode)
  local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing',
   protection='Physical Protection',melee='Melee Support',dot='Damage Over Time',instant='Instant Damage'}
  local function setSpellIcon(texture,item,catalog)
-  local spell=catalog and catalog.spells[item.name]
+  local spellName=activeClass=='PALADIN' and item.name=='Judgment' and 'Judgement' or item.name
+  local spell=catalog and catalog.spells[spellName]
   local spellID=tonumber((next(item.spellIDs or {}))) or spell and spell.ids and spell.ids[1]
   local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
   texture:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')

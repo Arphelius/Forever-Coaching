@@ -190,6 +190,10 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
    assert(hasStep(2,'Swipe') and not hasStep(2,'Rake'),'Bear cleave uses tank actions')
   end
   if build.title=='Enhancement' then assert(not hasStep(2,'Chain Lightning'),'Enhancement cleave must never recommend Chain Lightning') end
+  if build.title=='Shockadin' then
+   local spell=fc.ForeverSpellCatalog.classes.PALADIN.spells[rotation[2].item.name]
+   assert(spell and spell.ids[1]==20271 and hasStep(1,'Judgement'),'Shockadin resolves the client Judgement spell and icon')
+  end
   if build.title=='Holy-Smite' then
    assert(note and note:find('preview',1,true) and rotation[2].item.name=='Smite')
    assert(scenarios.variant and hasStep(1,'Smite'),'Holy-Smite scenarios use their own offensive actions')
