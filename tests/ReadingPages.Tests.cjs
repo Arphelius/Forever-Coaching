@@ -176,14 +176,14 @@ for _,widget in ipairs(TestFrames) do
  end
 end
 local scenarioBook=assert(turn).parent;scenarioBook:SetWidth(586)
-assert(turn:IsShown() and not back:IsShown() and not turn.arrow:IsShown(),'The first page has a right-edge hover target and no visible arrows')
+assert(turn:IsShown() and not back:IsShown() and turn.arrow:IsShown(),'The first page shows the right arrow before hover')
 turn.scripts.OnEnter(turn);assert(turn.arrow:IsShown())
-turn.scripts.OnLeave(turn);assert(not turn.arrow:IsShown())
+turn.scripts.OnLeave(turn);assert(turn.arrow:IsShown(),'Leaving the edge keeps the arrow visible')
 turn.scripts.OnClick(turn);assert(scenarioBook.scripts.OnUpdate,'Scenarios use Learn’s animated page turns')
 scenarioBook.scripts.OnUpdate(scenarioBook,.18)
 turn.scripts.OnClick(turn)
 scenarioBook.scripts.OnUpdate(scenarioBook,.35)
-assert(back:IsShown() and not scenarioBook.scripts.OnUpdate,'The animation finishes and enables the previous edge')
+assert(back:IsShown() and back.arrow:IsShown() and not scenarioBook.scripts.OnUpdate,'The animation finishes and shows the previous arrow')
 local actionVisible=false
 for _,widget in ipairs(TestFrames)do
  if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Second action' then actionVisible=true;break end
@@ -431,15 +431,17 @@ rawset(_G,'C_Map',{
  GetPlayerMapPosition=function()return {GetXY=function()return x,.627 end} end,
 })
 navigation[8].scripts.OnClick(navigation[8])
-local lineCount,compass,resourceEntry,coordinates=0
+local resourceEntry,coordinates
 for _,widget in ipairs(TestFrames) do
- if widget.frameType=='Line' and widget:IsShown() then
-  lineCount=lineCount+1;compass=widget.parent
- end
  if widget.text=='34.5, 62.7' and widget:IsShown() then coordinates=widget end
  if widget.text=='Scout Warcraft Logs' and widget:IsShown() then resourceEntry=widget.parent end
 end
-assert(lineCount==5 and compass.anchor[1]=='TOPRIGHT' and coordinates.parent==compass,
+local compass=assert(coordinates).parent
+local lineCount=0
+for _,widget in ipairs(TestFrames) do
+ if widget.frameType=='Line' and widget.parent==compass and widget:IsShown() then lineCount=lineCount+1 end
+end
+assert(lineCount==5 and compass.anchor[1]=='TOPRIGHT',
  'Resources displays only a compass and player coordinates in the card corner')
 x=.5;compass.scripts.OnUpdate(compass,.5)
 assert(coordinates.text=='50.0, 62.7','Coordinates refresh as the player moves')

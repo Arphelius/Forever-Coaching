@@ -582,9 +582,10 @@ local function buildLessonBook(owner,parent,mode)
    stroke:SetEndPoint('CENTER',arrow,direction*6,0)
    stroke:SetThickness(4);stroke:SetColorTexture(1,.78,.20,1)
   end
-  button.arrow=arrow;arrow:Hide()
-  button:SetScript('OnEnter',function(self) if not turning then self.arrow:Show() end end)
-  button:SetScript('OnLeave',function(self)self.arrow:Hide()end)
+  button.arrow=arrow
+  arrow:SetAlpha(.85)
+  button:SetScript('OnEnter',function(self)self.arrow:SetAlpha(1)end)
+  button:SetScript('OnLeave',function(self)self.arrow:SetAlpha(.85)end)
   return button
  end
  local previous,nextPage=edgeButton(-1),edgeButton(1)
@@ -665,6 +666,7 @@ local function buildLessonBook(owner,parent,mode)
  local function cancelTurn()
   turning=false
   book:SetScript('OnUpdate',nil);shutter:Hide()
+  previous.arrow:Show();nextPage.arrow:Show()
  end
  local function turn(target)
   if turning or target<1 or target>#pages or target==index then return end
@@ -703,12 +705,7 @@ local function buildLessonBook(owner,parent,mode)
    local fraction=math.min(1,elapsed/.52)
    animate(fraction)
    if fraction>=.5 and not changed then index=target;changed=true;draw() end
-   if fraction>=1 then
-    cancelTurn()
-    for _,button in ipairs({previous,nextPage}) do
-     if button:IsShown() and button.IsMouseOver and button:IsMouseOver() then button.arrow:Show() end
-    end
-   end
+   if fraction>=1 then cancelTurn() end
   end)
  end
  book:HookScript('OnHide',cancelTurn)
