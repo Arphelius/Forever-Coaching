@@ -14,9 +14,9 @@ local professionIcons={
 
 function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme,self.ProfessionGuide
- local document=theme:Document(parent,theme.METRICS.documentTop,'faction')
+ local document=theme:Document(parent,theme.METRICS.documentTop-26,'faction')
  local goal,profession='leveling'
- local goalPicker,professionPicker
+ local goalPicker,professionPicker,views
  local links={}
  for i=1,2 do
   local box=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate')
@@ -54,34 +54,42 @@ function FC:BuildProfessionGuidePage(parent)
   selected=selected or guide.rankings[1]
   professionPicker:SetOptions(options,selected.value)
   document:Line(guide.spec..' / '..guide.role,true)
-  document:Line('Choose up to two primary professions.')
-  document:Line('Recommended pairs',true)
-  for i,pair in ipairs(guide.pairs) do document:Group(i..'. '..pair.name,pair.why) end
-  document:Group(selected.label,selected.benefit)
-  local urls={selected.wowhead,selected.leveling}
-  document:Line('Select a guide link and press Ctrl+C to copy it.')
-  for i,label in ipairs({'Wowhead Forever','WoW-Professions Forever'}) do
-   document:Line(label,true)
-   links[i]:SetText(urls[i]);links[i]:Show();document:AddWidget(links[i],28)
+  if views.selected==2 then
+   document:Group(selected.label,selected.benefit)
+   local urls={selected.wowhead,selected.leveling}
+   document:Line('Select a guide link and press Ctrl+C to copy it.')
+   for i,label in ipairs({'Wowhead Forever','WoW-Professions Forever'}) do
+    document:Line(label,true)
+    links[i]:SetText(urls[i]);links[i]:Show();document:AddWidget(links[i],28)
+   end
+  else
+   document:Line('Choose up to two primary professions.')
+   document:Line('Recommended pairs',true)
+   for i,pair in ipairs(guide.pairs) do document:Group(i..'. '..pair.name,pair.why) end
+   document:Line('Primary professions, ranked for this goal',true)
+   document:Line(guide.approach,false,'muted')
+   for rank,entry in ipairs(guide.rankings) do
+    document:Group(rank..'. '..entry.label,entry.benefit)
+   end
+   document:Group('Secondary professions',guide.secondary)
+   document:Group('Using crafted items',guide.use)
+   document:Group('Before combat',guide.preparation)
+   document:Group('Automatic crafted items',guide.items)
   end
-  document:Line('Primary professions, ranked for this goal',true)
-  document:Line(guide.approach,false,'muted')
-  for rank,entry in ipairs(guide.rankings) do
-   document:Group(rank..'. '..entry.label,entry.benefit)
-  end
-  document:Group('Secondary professions',guide.secondary)
-  document:Group('Using crafted items',guide.use)
-  document:Group('Before combat',guide.preparation)
-  document:Group('Automatic crafted items',guide.items)
   document:Finish()
  end
 
  local _,toolbar=self:BuildGuideSelectors(parent,draw,175)
  goalPicker=self:GuidePicker(parent,0,0,100,function(value)
-  goal=value;profession=nil;goalPicker:SetOptions(provider.goals,goal);draw()
+  goal=value;goalPicker:SetOptions(provider.goals,goal);draw()
  end)
  goalPicker:SetOptions(provider.goals,goal)
- professionPicker=self:GuidePicker(parent,0,0,146,function(value)profession=value;draw()end)
+ professionPicker=self:GuidePicker(parent,0,0,146,function(value)
+  profession=value;views:Select(2);draw()
+ end)
  toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
+ views=theme:Segmented(parent,{'Rankings','Profession guide'},draw,true)
+ views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
+ views:Select(1)
  draw()
 end

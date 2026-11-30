@@ -475,7 +475,7 @@ local function find(label)for _,f in ipairs(TestFrames)do if f:IsShown() and f.t
 assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
 assert(find('Secondary professions') and find('1. Tailoring + Enchanting'),'Profession cards render in the dedicated tab')
-assert(find('https://www.wowhead.com/forever/profession-leveling-guides/tailoring'),'Wowhead link matches the chosen profession')
+assert(not find('Wowhead Forever'),'Rankings keep the individual profession links in the guide view')
 local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
 profession.scripts.OnClick(profession)
 local leatherworking
@@ -489,7 +489,11 @@ for _,f in ipairs(TestFrames) do
  if f.parent==profession and f.pickerIcon and f:IsShown() and f.texture==leatherworking.icon.texture then fieldIcon=true end
 end
 assert(fieldIcon,'The closed profession picker uses the selected profession icon')
+assert(find('Leatherworking') and not find('Recommended pairs'),'Selecting a profession opens its own guide view')
+assert(find('https://www.wowhead.com/forever/profession-leveling-guides/leatherworking'),'Wowhead link matches the chosen profession')
 assert(find('https://www.wow-professions.com/forever/leatherworking-leveling-guide'),'Profession selection opens the exact Forever leveling guide')
+local rankings=assert(find('Rankings'));rankings.scripts.OnClick(rankings)
+assert(find('Recommended pairs') and not find('Wowhead Forever'),'Rankings restores the comparison and hides the guide links')
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
 assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')
 local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
