@@ -335,6 +335,28 @@ for index=1,8 do
  previousRight=previousRight+tab.width+2
 end
 assert(previousRight<=820-130,'All eight tabs fit on one header row with room for Language')
+local originalMap=rawget(_G,'C_Map')
+rawset(_G,'C_Map',{
+ GetMapArtLayers=function()return {{layerWidth=400,layerHeight=250,tileWidth=256,tileHeight=256}} end,
+ GetMapArtLayerTextures=function()return {101,102} end,
+})
+navigation[7].scripts.OnClick(navigation[7])
+local tileCount,mapCard,resourceEntry
+tileCount=0
+for _,widget in ipairs(TestFrames) do
+ if (widget.texture==101 or widget.texture==102) and widget:IsShown() then
+  tileCount=tileCount+1;mapCard=widget.parent
+ end
+ if widget.text=='Scout Warcraft Logs' and widget:IsShown() then resourceEntry=widget.parent end
+end
+assert(tileCount==2 and mapCard.width==432 and mapCard.height==236,'Resources display a compact map built from the client tiles')
+resourceEntry.scripts.OnClick(resourceEntry)
+local linkVisible=false
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==mapCard and widget.text=='https://forever.warcraftlogs.com/' and widget:IsShown() then linkVisible=true end
+end
+assert(linkVisible,'Selecting a resource updates the copyable link on the map')
+rawset(_G,'C_Map',originalMap)
 -- The Language list belongs to the dashboard (it opened behind it as a separate window).
 local languageRow
 for _,frame in ipairs(TestFrames)do if frame.text=='Romana' then languageRow=frame end end

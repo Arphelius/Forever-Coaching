@@ -72,6 +72,35 @@ local function AddText(parent, text, size, color)
     return fs
 end
 
+local function DrawScoutingMap(page, width, height)
+    local mapID=Theme:Palette(1,37) -- Durotar or Elwynn Forest
+    local layers=C_Map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(mapID)
+    local layer=layers and layers[1]
+    local tiles=layer and C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(mapID,1)
+    if not tiles or #tiles==0 or layer.tileWidth<=0 or layer.tileHeight<=0 or layer.layerWidth<=0 or layer.layerHeight<=0 then
+        Theme:Artwork(page,.25)
+        return
+    end
+
+    local columns=math.ceil(layer.layerWidth/layer.tileWidth)
+    local rows=math.ceil(layer.layerHeight/layer.tileHeight)
+    local scaleX,scaleY=width/layer.layerWidth,height/layer.layerHeight
+    local tint=Theme:Palette({.92,.76,.55,.40},{.70,.84,1,.40})
+    for index,file in ipairs(tiles) do
+        local column,row=(index-1)%columns,math.floor((index-1)/columns)
+        if row>=rows then break end
+        local x,y=column*layer.tileWidth,row*layer.tileHeight
+        local tileWidth=math.min(layer.tileWidth,layer.layerWidth-x)
+        local tileHeight=math.min(layer.tileHeight,layer.layerHeight-y)
+        local tile=page:CreateTexture(nil,"BORDER")
+        tile:SetTexture(file)
+        tile:SetTexCoord(0,tileWidth/layer.tileWidth,0,tileHeight/layer.tileHeight)
+        tile:SetPoint("TOPLEFT",6+x*scaleX,-6-y*scaleY)
+        tile:SetSize(tileWidth*scaleX,tileHeight*scaleY)
+        tile:SetVertexColor(unpack(tint))
+    end
+end
+
 local function FitButton(button, minimum)
     return Theme:FitButton(button, minimum, 18)
 end
@@ -480,9 +509,8 @@ local function ShowTab(tabName)
     end
 
     if tabName == "Resources" then
-        local journal=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
+        local journal=CreateFrame("Frame",nil,currentPage)
         journal:SetPoint("TOPLEFT",14,M.documentTop);journal:SetPoint("BOTTOMRIGHT",-14,14)
-        MakeBackdrop(journal,{.07,.055,.035,.68},{.56,.41,.21})
         local resources={
             {"Consult your build guide"},
             {"Scout Warcraft Logs","Find damage, healing and tank references for your specialization and encounter.","https://forever.warcraftlogs.com/"},
@@ -492,23 +520,26 @@ local function ShowTab(tabName)
         }
         AddText(journal,"Resource journal",14,GOLD):SetPoint("TOPLEFT",22,-22)
         local page=CreateFrame("Frame",nil,journal,"BackdropTemplate")
-        page:SetPoint("TOPLEFT",234,-16);page:SetPoint("BOTTOMRIGHT",-16,16)
-        MakeBackdrop(page,{.21,.13,.07,.92},{.43,.30,.16})
-        Theme:AlliancePaper(page)
-        local title=AddText(page,"",17,GOLD)
-        title:SetPoint("TOPLEFT",24,-26);title:SetWidth(466)
+        local mapWidth,mapHeight=432,236
+        local paper=Theme:ReadingStyle("book")
+        page:SetPoint("TOPLEFT",234,-16);page:SetSize(mapWidth,mapHeight)
+        MakeBackdrop(page,paper.panel,paper.border)
+        page:SetBackdropColor(unpack(paper.panel))
+        DrawScoutingMap(page,mapWidth-12,mapHeight-12)
+        local title=AddText(page,"",17,paper.title)
+        title:SetPoint("TOPLEFT",24,-24);title:SetWidth(mapWidth-48)
         title:SetJustifyH("LEFT");title:SetWordWrap(true)
-        local objective=AddText(page,"Objective",11,GOLD)
-        objective:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-26)
-        local body=AddText(page,"",12,TEXT)
-        body:SetPoint("TOPLEFT",objective,"BOTTOMLEFT",0,-9);body:SetWidth(466)
+        local objective=AddText(page,"Objective",11,paper.title)
+        objective:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-16)
+        local body=AddText(page,"",12,paper.ink)
+        body:SetPoint("TOPLEFT",objective,"BOTTOMLEFT",0,-7);body:SetWidth(mapWidth-48)
         body:SetJustifyH("LEFT");body:SetWordWrap(true)
         local url=CreateFrame("EditBox",nil,page,"InputBoxTemplate")
-        url:SetPoint("TOPLEFT",body,"BOTTOMLEFT",3,-24);url:SetWidth(460)
+        url:SetPoint("TOPLEFT",body,"BOTTOMLEFT",3,-15);url:SetWidth(mapWidth-54)
         url:SetHeight(22);url:SetAutoFocus(false);url:SetFontObject("GameFontHighlightSmall")
         url:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
         url:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-        AddText(page,"Ctrl+C to copy the link",10,MUTED):SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
+        AddText(page,"Ctrl+C to copy the link",10,paper.ink):SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
         local entries,selected={},1
         local function drawResource()
             local resource=resources[selected]
