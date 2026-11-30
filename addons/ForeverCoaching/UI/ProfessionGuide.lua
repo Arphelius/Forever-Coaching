@@ -62,6 +62,11 @@ function FC:BuildProfessionGuidePage(parent)
     document:Line(label,true)
     links[i]:SetText(urls[i]);links[i]:Show();document:AddWidget(links[i],28)
    end
+  elseif views.selected==3 then
+   document:Group('Secondary professions',guide.secondary)
+   document:Group('Using crafted items',guide.use)
+   document:Group('Before combat',guide.preparation)
+   document:Group('Automatic crafted items',guide.items)
   else
    document:Line('Choose up to two primary professions.')
    document:Line('Recommended pairs',true):SetFont('Fonts\\FRIZQT__.TTF',23,'OUTLINE')
@@ -71,10 +76,6 @@ function FC:BuildProfessionGuidePage(parent)
    for rank,entry in ipairs(guide.rankings) do
     document:Group(rank..'. '..entry.label,entry.benefit)
    end
-   document:Group('Secondary professions',guide.secondary)
-   document:Group('Using crafted items',guide.use)
-   document:Group('Before combat',guide.preparation)
-   document:Group('Automatic crafted items',guide.items)
   end
   document:Finish()
  end
@@ -88,7 +89,7 @@ function FC:BuildProfessionGuidePage(parent)
   profession=value;views:Select(2);draw()
  end)
  toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
- views=theme:Segmented(parent,{'Rankings','Profession guide'},draw,true)
+ views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation'},draw,true)
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
  views:Select(1)
  draw()

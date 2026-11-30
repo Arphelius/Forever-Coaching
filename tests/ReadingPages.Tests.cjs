@@ -485,7 +485,7 @@ local gear;for _,f in ipairs(TestFrames)do if f.text=='Gear' and f.navigationInd
 local function find(label)for _,f in ipairs(TestFrames)do if f:IsShown() and f.text==label then return f end end end
 assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
-assert(find('Secondary professions') and find('1. Tailoring + Enchanting'),'Profession cards render in the dedicated tab')
+assert(find('1. Tailoring + Enchanting') and not find('Secondary professions'),'Rankings show the comparison')
 assert(not find('Wowhead Forever'),'Rankings keep the individual profession links in the guide view')
 local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
 profession.scripts.OnClick(profession)
@@ -507,6 +507,9 @@ local rankings=assert(find('Rankings'));rankings.scripts.OnClick(rankings)
 assert(find('Recommended pairs') and not find('Wowhead Forever'),'Rankings restores the comparison and hides the guide links')
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
 assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')
+local preparation=assert(find('Preparation'));preparation.scripts.OnClick(preparation)
+assert(find('Secondary professions') and find('Using crafted items') and find('Before combat') and find('Automatic crafted items'))
+assert(not find('Recommended pairs'),'Preparation is separate from the rankings')
 local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
 print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);
 run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and f.text=='Optimization' then reviewButton=f end end
