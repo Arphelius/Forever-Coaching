@@ -338,6 +338,28 @@ local preparationSpecs={
  },
 }
 
+local dungeonKits={
+ caster={'Baked Salmon or Lobster Stew and Wizard Oil. Use Greater Arcane Elixir on longer runs.','Use Spellblasting on a boss or packed pull you can cast through. Use a Mana Potion when you need the Mana to finish the pull or chain into the next one.'},
+ healer={'Sagefish Delight, Lesser Mana Oil and water for between pulls. Bring Greater Mageblood Elixir for fast runs with little time to drink.','Use a Mana Potion early enough to keep healing through the next pack. Pick a Mender’s Potion for a known damage spike if you have Mana to spare.'},
+ melee={'Grilled Squid and Elixir of the Mongoose are practical for a full run. Bring a healing potion for mistakes or unavoidable damage.','Use Frenzy on a boss or a dangerous pack with safe melee uptime. Keep the cooldown for healing when you are likely to take heavy damage.'},
+ hunter={'Bring Swiftstrike Steak, sufficient ammo and pet food. Brilliant Mana Oil can help when the group chain-pulls.','Use Frenzy for a boss with safe attack uptime. Choose a Mana Potion if you need it to keep shots, traps or other utility available.'},
+ tank={'Bring Stamina food and Elixir of the Phalanx for hard-hitting packs. Choose damage food instead only if survival is comfortable and threat is the limiting factor.','Bring Stoneshield for sustained physical damage and a healing potion for emergencies. Hold the potion cooldown for the pull that needs it.'},
+}
+local pvpKits={
+ caster='Keep a Mana Potion for long fights or Spellblasting for a coordinated kill when you can cast freely.',
+ healer='Carry Mana Potion for long fights and a healing potion for when enemies switch to you. Save your potion cooldown for the more likely threat.',
+ melee='Save Frenzy for a coordinated kill with reliable melee uptime. Keep a healing potion for survival when you are the target.',
+ hunter='Choose Frenzy for a clear damage window or Mana Potion if traps, kiting and shots are draining you.',
+ tank='If you are carrying an objective, prioritize survival. Bring a healing potion and save movement or control protection for the enemy’s next stop.',
+}
+local farmingKits={
+ caster='Test whether cheap Mana potions or Spell Power food buy an extra kill per route. Use vendor drinks between packs if they cost less.',
+ healer='Buy inexpensive Mana recovery for group farming. If you farm solo, track Mana spent per pack and favor low-cost food and drinks.',
+ melee='Bring inexpensive healing potions and food if they cut recovery time between pulls. Check whether a low-rank Frenzy potion saves enough time to pay for itself.',
+ hunter='Count ammo and pet food in your route cost. Bring a cheap Mana potion only when it reduces downtime enough to beat drinking.',
+ tank='Use inexpensive healing potions and Stamina food where they let you clear larger pulls safely. Compare the result with smaller pulls and no buff cost.',
+}
+
 local function buildPreparation(out,tree)
  local spec=preparationSpecs[out.class][tree]
  local slug,profile,priority=spec[1],spec[2],spec[3]
@@ -356,16 +378,41 @@ local function buildPreparation(out,tree)
   priority='Use Greater Arcane Elixir for spell-heavy pulls and Agility food when melee uptime is strong. Prioritize Major Mana Potion when shocks and totems would otherwise run you dry.'
  end
  local picks=consumables[profile]
- out.preparation={
-  {title='Priority for '..out.spec,body=priority},
-  {title='Before the pull',body=picks[1]},
-  {title='Combat potions',body=picks[2]..' Potions share a cooldown. Pick one for the next danger or burst window.'},
-  {title='While leveling',body=picks[3]},
- }
- if out.goal=='pvp' then
-  out.preparation[#out.preparation+1]={title='PvP utility',body='Where consumables are allowed, use Free Action Potion before expected stuns or slows, or Living Action Potion to break an existing effect.'}
- end
  out.preparationSource=root..'classes/'..out.class:lower()..'/'..slug..'/enchants-consumables-pve-'..sourceRole
+ if out.goal=='dungeons' then
+  local kit=dungeonKits[profile]
+  out.preparation={
+   {title='Dungeon supplies',body=kit[1]},
+   {title='Potions for packs and bosses',body=kit[2]},
+   {title='Dungeon priority for '..out.spec,body=priority},
+  }
+ elseif out.goal=='raids' then
+  out.preparation={
+   {title='Raid priority for '..out.spec,body=priority},
+   {title='Raid buffs',body=picks[1]},
+   {title='Raid potion plan',body=picks[2]..' Potions share a cooldown. Reserve it for assigned protection or a key damage or healing phase.'},
+  }
+ elseif out.goal=='pvp' then
+  out.preparation={
+   {title='PvP potion choice',body=pvpKits[profile]},
+   {title='Control and mobility',body='Where consumables are allowed, use Free Action Potion before expected stuns or slows, or Living Action Potion to break an existing effect. Swiftness Potion is an alternative when reaching or escaping a target is the priority.'},
+   {title='Check the match rules',body='Check item restrictions for the activity and keep the potion cooldown available for the most important threat or kill window.'},
+  }
+  out.preparationSource='https://www.wowhead.com/forever/items/consumables/potions'
+ elseif out.goal=='gold' then
+  out.preparation={
+   {title='Low-cost farming supplies',body=farmingKits[profile]},
+   {title='Professions for this route',body=out.pair..' — '..out.why},
+   {title='Check your profit',body='Compare material sale prices with finished crafts after auction fees. Subtract consumables, travel, and repair costs before judging gold per hour.'},
+  }
+  out.preparationSource=G.sources.overview
+ else
+  out.preparation={
+   {title='While leveling',body=picks[3]},
+   {title='Spend on difficult pulls',body='Pick the highest affordable rank you can use. Save combat potions for elites, quest bosses or a pull that might kill you.'},
+   {title='Stock up before leaving town',body='Refill affordable food and recovery consumables. Cooking supplies food buffs and First Aid supplies bandages and standard healing potions.'},
+  }
+ end
 end
 
 function G:ForBuild(class,build,goal)

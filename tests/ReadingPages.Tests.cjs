@@ -220,8 +220,13 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   for _,goal in ipairs(fc.ProfessionGuide.goals) do
    local professions=fc.ProfessionGuide:ForBuild(class,build,goal.value)
    assert(#professions.rankings==9 and #professions.pairs==3,class..' / '..build.title..' needs full profession comparisons')
-   assert(#professions.preparation>=4 and professions.preparation[1].title=='Priority for '..professions.spec and professions.preparationSource,
-    class..' / '..build.title..' needs spec-specific consumable preparation')
+   local headings={leveling='While leveling',dungeons='Dungeon supplies',raids='Raid priority for '..professions.spec,
+    pvp='PvP potion choice',gold='Low-cost farming supplies'}
+   assert(#professions.preparation==3 and professions.preparation[1].title==headings[goal.value] and professions.preparationSource,
+    class..' / '..build.title..' needs preparation for the selected goal')
+   for _,card in ipairs(professions.preparation) do
+    assert(goal.value=='leveling' or card.title~='While leveling','Leveling guidance stays in the Leveling view')
+   end
    local seen={}
    for _,entry in ipairs(professions.rankings) do
     assert(not seen[entry.value] and entry.benefit and entry.wowhead and entry.leveling)
@@ -515,7 +520,15 @@ assert(find('Recommended pairs') and not find('Wowhead Forever'),'Rankings resto
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
 assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')
 local preparation=assert(find('Preparation'));preparation.scripts.OnClick(preparation)
-assert(find('Priority for Arcane') and find('Before the pull') and find('Combat potions') and find('While leveling'))
+assert(find('Low-cost farming supplies') and not find('While leveling'))
+local previous='Gold'
+for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon supplies'},
+ {'Raids','Raid priority for Arcane'},{'PvP','PvP potion choice'}}) do
+ local picker=assert(find(previous));picker.scripts.OnClick(picker)
+ local option=assert(find(choice[1]));option.scripts.OnClick(option)
+ assert(find(choice[2]) and (choice[1]=='Leveling' or not find('While leveling')))
+ previous=choice[1]
+end
 assert(not find('Recommended pairs') and not find('Automatic crafted items'),'Preparation shows consumable recommendations')
 local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
 print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);

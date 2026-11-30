@@ -72,7 +72,7 @@ function FC:BuildProfessionGuidePage(parent)
    end
   elseif views.selected==3 then
    for _,pick in ipairs(guide.preparation) do document:Group(pick.title,pick.body) end
-   document:Line('Wowhead Forever consumables guide (Ctrl+C to copy)',true)
+   document:Line('Wowhead Forever reference (Ctrl+C to copy)',true)
    links[1]:SetText(guide.preparationSource);links[1]:Show();document:AddWidget(links[1],28)
   else
    document:Line('Choose up to two primary professions.')
