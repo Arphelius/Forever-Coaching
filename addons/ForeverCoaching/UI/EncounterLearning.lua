@@ -38,7 +38,6 @@ local enhancementPages={
   {'Call of the Elements','You need to place the totem set you prepared for the next pull.','Press Call of the Elements after checking your Totem Bar.','Places the configured set together. Check the fire and water choices before you press it.'},
   {'Totemic Call','The party has moved away from your active totems and still needs them.','Press Totemic Call from the new position.','Moves active totems to you without choosing a new set.'},
   {'Totemic Recall','The pull is over and the group is leaving its current totem position.','Press Totemic Recall before moving on if the old totems are no longer needed.','Removes the old totems and returns some of their Mana cost.'},
-  {'Water Shield','You need Mana recovery and can give up your current elemental shield.','Apply or refresh Water Shield before the next pull.','Choose this when recovery is worth more than the effect of your other shield.'},
   {'Water Walking','The group’s route crosses water and a party member needs to stay on the surface.','Cast Water Walking before that player enters the water.','Use it to help with the crossing, then resume normal pull preparation.'},
  },
 }
@@ -77,6 +76,7 @@ local function spellbookPages(class,build,category)
  local items,added={},{}
  local function add(spell,step,phase)
   local id=key(spell)
+  if id=='watershield' and spec~='restoration' then return end
   local item=sample.abilities[id]
   if item and item.category==category and not added[id] then
    added[id]=true
@@ -94,6 +94,13 @@ local function spellbookPages(class,build,category)
  end
  if category=='utility' then
   for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do add(lesson.name,lesson) end
+  if class=='SHAMAN' and spec=='restoration' then
+   add('Water Shield',{
+    when='Before a pull, check whether Water Shield is missing or its charges are spent.',
+    action='Apply or refresh Water Shield when you have a safe moment.',
+    why='Helps sustain your Mana for healing. Handle urgent heals before refreshing it.',
+   })
+  end
  elseif #items==0 then
   for _,item in pairs(sample.abilities) do
    if item.category=='rotation' then items[#items+1]={item=item} end

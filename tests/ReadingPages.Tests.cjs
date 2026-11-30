@@ -92,7 +92,7 @@ fc.RecordedAbilityEvidence.specs['SHAMAN:enhancement:dps']=evidence
 for _,spell in ipairs(enhancementSpells) do
  if spell~='Lightning Bolt' then evidence.abilities[spell:lower():gsub('[^%w]','')]={name=spell} end
 end
-for _,spell in ipairs({'Healing Wave','Lesser Healing Wave','Chain Heal','Healing Surge','Purge','Poison Cleansing Totem','Totemic Recall'}) do
+for _,spell in ipairs({'Healing Wave','Lesser Healing Wave','Chain Heal','Healing Surge','Purge','Poison Cleansing Totem','Totemic Recall','Water Shield'}) do
  evidence.abilities[spell:lower():gsub('[^%w]','')]={name=spell}
 end
 local shamanBook=CreateFrame('Frame');shamanBook:SetSize(730,580)
