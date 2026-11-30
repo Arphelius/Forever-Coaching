@@ -5,6 +5,7 @@ local CreateFrame = ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or 
 
 ForeverCoaching = ForeverCoaching or {}
 local FC = ForeverCoaching
+local unpack = unpack or table.unpack
 
 -- Register before dashboard setup so preview load failures remain diagnosable.
 SLASH_FOREVERCOACHINGARTPREVIEW1 = "/fcpreview"
@@ -22,7 +23,8 @@ end
 print("Forever Coaching: Main UI loaded")
 
 -- Theme
-local GOLD  = { 1.00, 0.72, 0.20 }
+local Theme = FC.ClassicTheme
+local GOLD = Theme:Palette({1,.72,.20},{.68,.84,1})
 local TEXT  = { 0.88, 0.92, 1.00 }
 local MUTED = FC.ClassicTheme and FC.ClassicTheme.MUTED or { 0.85, 0.83, 0.78 }
 local DARK  = { 0.045, 0.035, 0.025, 0.96 }
@@ -31,7 +33,6 @@ local EDGE  = { 0.34, 0.27, 0.17 }
 
 -- Layout: SimGear-style slim header (title row, then a row of tabs sized to their text),
 -- no sidebar, one window size for every tab (UI/ClassicTheme.lua METRICS).
-local Theme = FC.ClassicTheme
 local M = Theme.METRICS
 local CONTENT_W = M.width - 2 * M.gutter
 local CARD_W = CONTENT_W - 2 * 18 - 26 -- inside a scroll frame: margins and the scroll bar
@@ -49,6 +50,11 @@ local function MakeBackdrop(frame, color, edgeColor)
         insets = { left = 4, right = 4, top = 4, bottom = 4 },
     })
 
+    if Theme:IsAlliance() and color[1]>color[3] then
+        local r,g,b,a=unpack(color)
+        color={b*.72,g*1.12,r*1.32,a}
+    end
+    edgeColor=Theme:Palette(edgeColor,Theme:Colors().edge)
     frame:SetBackdropColor(
         color[1], color[2], color[3], color[4] or 1
     )
@@ -109,6 +115,7 @@ header:SetPoint("TOPLEFT", frame, "TOPLEFT", M.gutter, -M.gutter)
 header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -M.gutter, -M.gutter)
 header:SetHeight(M.headerHeight)
 MakeBackdrop(header, { PANEL[1], PANEL[2], PANEL[3], .66 }, GOLD)
+Theme:AlliancePaper(header)
 
 local logo = header:CreateTexture(nil, "ARTWORK")
 logo:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
@@ -487,6 +494,7 @@ local function ShowTab(tabName)
         local page=CreateFrame("Frame",nil,journal,"BackdropTemplate")
         page:SetPoint("TOPLEFT",234,-16);page:SetPoint("BOTTOMRIGHT",-16,16)
         MakeBackdrop(page,{.21,.13,.07,.92},{.43,.30,.16})
+        Theme:AlliancePaper(page)
         local title=AddText(page,"",17,GOLD)
         title:SetPoint("TOPLEFT",24,-26);title:SetWidth(466)
         title:SetJustifyH("LEFT");title:SetWordWrap(true)
@@ -643,6 +651,7 @@ local function buildSetupTutorial(parent,popup)
     window:SetSize(setupWidth,setupHeight)
     window:EnableMouse(true)
     MakeBackdrop(window,{.105,.075,.045,.97},{.62,.46,.25})
+    Theme:AlliancePaper(window)
     if popup then
         window:SetPoint("CENTER")
         window:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -668,7 +677,7 @@ local function buildSetupTutorial(parent,popup)
     local title=AddText(titleBar,"Forever Coaching Setup",17,GOLD)
     title:SetPoint("LEFT",badge,"RIGHT",8,0)
     local rule=titleBar:CreateTexture(nil,"ARTWORK")
-    rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.70,.49,.27,.65)
+    rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(unpack(Theme:Palette({.70,.49,.27,.65},{.46,.64,.86,.65})))
     rule:SetPoint("BOTTOMLEFT",titleBar,"BOTTOMLEFT",10,-6);rule:SetPoint("BOTTOMRIGHT",titleBar,"BOTTOMRIGHT",8,-6);rule:SetHeight(1)
     if popup then
         titleBar:EnableMouse(true)

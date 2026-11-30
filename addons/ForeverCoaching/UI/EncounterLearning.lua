@@ -455,20 +455,24 @@ end
 local function buildLessonBook(owner,parent,mode)
  local theme=FC.ClassicTheme
  local isScenario=mode=='Scenarios'
- local ink={.25,.13,.07}
+ local paper=theme:ReadingStyle('book')
+ local ink=theme:Palette({.25,.13,.07},paper.ink)
  local book=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  book:SetPoint('TOPLEFT',72,theme.METRICS.documentTop)
  book:SetPoint('BOTTOMRIGHT',-72,28)
  book:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=2})
- book:SetBackdropColor(.82,.67,.45,1);book:SetBackdropBorderColor(.37,.20,.095,1)
+ book:SetBackdropColor(unpack(theme:Palette({.82,.67,.45,1},paper.panel)))
+ book:SetBackdropBorderColor(unpack(theme:Palette({.37,.20,.095,1},paper.border)))
+ theme:AlliancePaper(book)
  local function stripe(left,width,color)
   local texture=book:CreateTexture(nil,'ARTWORK')
   texture:SetColorTexture(color[1],color[2],color[3],1)
   texture:SetPoint('TOPLEFT',left,-3);texture:SetPoint('BOTTOMLEFT',left,3);texture:SetWidth(width)
  end
- stripe(3,16,{.48,.29,.15});stripe(19,2,{.69,.49,.29})
+ stripe(3,16,theme:Palette({.48,.29,.15},{.21,.35,.56}))
+ stripe(19,2,theme:Palette({.69,.49,.29},{.49,.64,.82}))
  local rule=book:CreateTexture(nil,'ARTWORK')
- rule:SetColorTexture(.51,.32,.16,.6);rule:SetPoint('TOPLEFT',47,-87);rule:SetPoint('TOPRIGHT',-39,-87);rule:SetHeight(1)
+ rule:SetColorTexture(unpack(theme:Palette({.51,.32,.16,.6},paper.accent)));rule:SetPoint('TOPLEFT',47,-87);rule:SetPoint('TOPRIGHT',-39,-87);rule:SetHeight(1)
  local function label(size,width)
   local fs=book:CreateFontString(nil,'OVERLAY','GameFontNormal')
   fs:SetFont('Fonts\\FRIZQT__.TTF',size,'');fs:SetShadowColor(0,0,0,0)
@@ -478,7 +482,7 @@ local function buildLessonBook(owner,parent,mode)
  local chapter=label(13,500);chapter:SetPoint('TOPLEFT',47,-29)
  local function outlined(size,width)
   local fs=label(size,width)
-  fs:SetFont('Fonts\\FRIZQT__.TTF',size,'OUTLINE');fs:SetTextColor(1,.85,.56)
+  fs:SetFont('Fonts\\FRIZQT__.TTF',size,'OUTLINE');fs:SetTextColor(unpack(theme:Palette({1,.85,.56},{.83,.92,1})))
   return fs
  end
  local situation=outlined(18,222)
@@ -515,7 +519,7 @@ local function buildLessonBook(owner,parent,mode)
  local previous=theme:NewButton(book,'<',34);previous:SetPoint('BOTTOMRIGHT',counter,'BOTTOMLEFT',-8,-3)
  local nextPage=theme:NewButton(book,'>',34);nextPage:SetPoint('BOTTOMLEFT',counter,'BOTTOMRIGHT',8,-3)
  local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
- fold:SetColorTexture(.44,.25,.12,.88);fold:Hide()
+ fold:SetColorTexture(unpack(theme:Palette({.44,.25,.12,.88},{.18,.31,.52,.88})));fold:Hide()
  local labels={rotation='Rotation',utility='Helpful & utility'}
  local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing',
   protection='Physical Protection',melee='Melee Support',dot='Damage Over Time',instant='Instant Damage'}
@@ -592,9 +596,9 @@ local function buildLessonBook(owner,parent,mode)
   fold:ClearAllPoints()
   fold:SetPoint('TOP'..edge,offset,-3);fold:SetPoint('BOTTOM'..edge,offset,3)
   if fold.SetGradient and CreateColor then
-   local paper=CreateColor(.85,.70,.49,1)
-   local crease=CreateColor(.35,.18,.08,.98)
-   fold:SetGradient('HORIZONTAL',forward and crease or paper,forward and paper or crease)
+   local leaf=CreateColor(unpack(theme:Palette({.85,.70,.49,1},paper.panel)))
+   local crease=CreateColor(unpack(theme:Palette({.35,.18,.08,.98},{.13,.24,.43,.98})))
+   fold:SetGradient('HORIZONTAL',forward and crease or leaf,forward and leaf or crease)
   end
   fold:SetWidth(1);fold:Show()
   book:SetScript('OnUpdate',function(_,delta)

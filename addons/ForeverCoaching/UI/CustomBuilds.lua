@@ -1,12 +1,14 @@
 local FC=ForeverCoaching
 local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
-local GOLD={1,.76,.32}
+local Theme=FC.ClassicTheme
+local GOLD=Theme and Theme:Colors().gold or {1,.76,.32}
 local function text(parent,value,width,size)
  local label=parent:CreateFontString(nil,'OVERLAY','GameFontHighlight');label:SetWidth(width);label:SetJustifyH('LEFT');label:SetWordWrap(true);label:SetText(value);if size then label:SetFont('Fonts\\FRIZQT__.TTF',size,'')end;return label
 end
 local function surface(frame,active)
  frame:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=1})
- frame:SetBackdropColor(.035,.043,.055,.98);frame:SetBackdropBorderColor(active and 1 or .22,active and .76 or .24,active and .32 or .27,1)
+ local edge=active and GOLD or (Theme and Theme:Palette({.22,.24,.27},Theme:Colors().edge) or {.22,.24,.27})
+ frame:SetBackdropColor(.035,.043,.055,.98);frame:SetBackdropBorderColor(edge[1],edge[2],edge[3],1)
 end
 local function button(parent,title,width,click)
  local Theme=FC.ClassicTheme

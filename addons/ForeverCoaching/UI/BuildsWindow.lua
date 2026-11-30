@@ -1,7 +1,7 @@
 local CreateFrame = ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 ForeverCoaching = ForeverCoaching or {}
 local FC=ForeverCoaching
-local GOLD={1,.76,.32}
+local GOLD=FC.ClassicTheme and FC.ClassicTheme:Colors().gold or {1,.76,.32}
 local MUTED={.56,.62,.70}
 local ICONS={DRUID="Ability_Druid_Maul",HUNTER="INV_Weapon_Bow_07",MAGE="INV_Staff_13",PALADIN="INV_Hammer_01",PRIEST="INV_Staff_30",ROGUE="INV_ThrowingKnife_04",SHAMAN="Spell_Nature_BloodLust",WARLOCK="Spell_Nature_Drowsy",WARRIOR="INV_Sword_27"}
 local CLASS_COORDS={WARRIOR={0,.25,0,.25},MAGE={.25,.5,0,.25},ROGUE={.5,.75,0,.25},DRUID={.75,1,0,.25},HUNTER={0,.25,.25,.5},SHAMAN={.25,.5,.25,.5},PRIEST={.5,.75,.25,.5},WARLOCK={.75,1,.25,.5},PALADIN={0,.25,.5,.75}}
@@ -13,6 +13,7 @@ local function text(owner,value,size,width,color)
 end
 local function surface(f,r,g,b,edge)
     f:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
+    if FC.ClassicTheme and FC.ClassicTheme:IsAlliance() and r>b then r,g,b=b*.72,g*1.12,r*1.32 end
     f:SetBackdropColor(r,g,b,1);f:SetBackdropBorderColor(unpack(edge or {.18,.20,.24}))
 end
 local function icon(id)
@@ -266,9 +267,9 @@ function FC:BuildPresetTalentPage(parent)
     routeBar:SetPoint("TOPLEFT",buildScroll,"TOPRIGHT",5,-2)
     routeBar:SetPoint("BOTTOMLEFT",buildScroll,"BOTTOMRIGHT",5,2)
     routeBar:SetWidth(10);routeBar:SetOrientation("VERTICAL")
-    surface(routeBar,.09,.06,.035,{.52,.36,.18})
+    surface(routeBar,.09,.06,.035,Theme:Palette({.52,.36,.18},{.32,.49,.72}))
     local thumb=routeBar:CreateTexture(nil,"OVERLAY")
-    thumb:SetSize(10,27);thumb:SetColorTexture(.78,.56,.25,1)
+    thumb:SetSize(10,27);thumb:SetColorTexture(unpack(Theme:Palette({.78,.56,.25,1},{.49,.68,.91,1})))
     routeBar:SetThumbTexture(thumb)
     routeBar:SetScript("OnValueChanged",function(_,value)
         if buildScroll:GetVerticalScroll()~=value then buildScroll:SetVerticalScroll(value) end
@@ -608,7 +609,7 @@ function FC:BuildPresetTalentPage(parent)
                     node.pointer=CreateFrame("Frame",nil,node,"BackdropTemplate")
                     node.pointer:SetPoint("TOPLEFT",-5,5);node.pointer:SetPoint("BOTTOMRIGHT",5,-5)
                     node.pointer:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=3})
-                    node.pointer:SetBackdropBorderColor(1,.8,.15,1);node.pointer:EnableMouse(false)
+                    node.pointer:SetBackdropBorderColor(unpack(Theme:Palette({1,.8,.15,1},{.66,.84,1,1})));node.pointer:EnableMouse(false)
                     node.pointer:SetScript("OnUpdate",function(self,elapsed)
                         self.elapsed=(self.elapsed or 0)+elapsed
                         self:SetAlpha(.55+.45*(.5+.5*math.sin(self.elapsed*5)))

@@ -348,7 +348,19 @@ local factionProvider=rawget(_G,'UnitFactionGroup')
 rawset(_G,'UnitFactionGroup',function(unit) assert(unit=='player');return 'Alliance' end)
 local alliance=fc.ClassicTheme:Dropdown(parent,140)
 assert(alliance.copperSurface.texture:find('AlliancePatina.tga',1,true))
-assert(not fc.ClassicTheme:Dropdown(parent,112,false).copperSurface,'The header selector stays black for Alliance')
+assert(alliance.color[3]>alliance.color[1],'Alliance control chrome uses the cool palette')
+assert(not fc.ClassicTheme:Dropdown(parent,112,false).copperSurface,'The header selector has a plain fill')
+for _,kind in ipairs({'book','legacy','faction'}) do
+ local document=fc.ClassicTheme:Document(parent,-60,kind)
+ local group=document:Group('Heading','Body')
+ local heading=fc.ClassicTheme:ReadingStyle(kind).title
+ assert(heading[3]>heading[1],'Alliance documents use blue headings')
+ if kind~='faction' then
+  assert(document.panel.color[3]>document.panel.color[1] and document.panel.copperSurface,'Alliance book and report panels use textured blue surfaces')
+ else
+  assert(document.panel.color[4]==0 and group.copperSurface,'Alliance gear keeps the background visible behind its textured cards')
+ end
+end
 rawset(_G,'UnitFactionGroup',function() return 'Horde' end)
 local horde=fc.ClassicTheme:Dropdown(parent,140)
 assert(horde.copperSurface.texture:find('CopperPatina.tga',1,true))

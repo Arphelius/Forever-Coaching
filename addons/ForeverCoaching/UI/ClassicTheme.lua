@@ -11,7 +11,14 @@ Theme.METRICS={
  pageTop=-10,toolbarTop=-32,documentTop=-60,pagePadding=14,
  contentAlpha=.43,readingAlpha=.82,
 }
-Theme.MUTED={.85,.83,.78}
+function Theme:IsAlliance()
+ return UnitFactionGroup and UnitFactionGroup('player')=='Alliance'
+end
+function Theme:Palette(copper,alliance)
+ if self:IsAlliance() then return alliance end
+ return copper
+end
+Theme.MUTED=Theme:Palette({.85,.83,.78},{.76,.83,.92})
 -- Widen a button to its label. GetStringWidth can be 0 before the font is ready
 -- (and is absent in tests), so fall back to an estimate from the text length.
 function Theme:FitButton(button,minimum,padding)
@@ -71,7 +78,7 @@ function Theme:CopperSurface(frame,alpha,height)
   texture:SetPoint('TOPLEFT',1,-1)
   if height then texture:SetPoint('TOPRIGHT',-1,-1);texture:SetHeight(height)
   else texture:SetPoint('BOTTOMRIGHT',-1,1) end
-  frame.alliancePatina=UnitFactionGroup and UnitFactionGroup('player')=='Alliance'
+  frame.alliancePatina=self:IsAlliance()
   texture:SetTexture(root..(frame.alliancePatina and 'AlliancePatina.tga' or 'CopperPatina.tga'))
   frame.copperSurface=texture
  end
@@ -81,16 +88,20 @@ end
 -- dropdowns as dropdowns (field + arrow), buttons as flat bordered buttons. No red
 -- panel-button template, so the controls stay small next to the background art.
 local WHITE='Interface\\Buttons\\WHITE8X8'
-Theme.COLORS={fill={.06,.05,.035,.88},edge={.42,.33,.20},hover={1,.76,.32},gold={1,.76,.32},text={.9,.89,.85}}
+local copperColors={fill={.06,.05,.035,.88},edge={.42,.33,.20},hover={1,.76,.32},gold={1,.76,.32},text={.9,.89,.85}}
+local allianceColors={fill={.035,.060,.115,.92},edge={.34,.46,.65},hover={.75,.89,1},gold={.66,.84,1},text={.89,.94,1}}
+function Theme:Colors()
+ return self:Palette(copperColors,allianceColors)
+end
 local function flat(frame)
  if not frame.SetBackdrop then return end
  frame:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
- local c=Theme.COLORS;frame:SetBackdropColor(c.fill[1],c.fill[2],c.fill[3],c.fill[4]);frame:SetBackdropBorderColor(c.edge[1],c.edge[2],c.edge[3],1)
+ local c=Theme:Colors();frame:SetBackdropColor(unpack(c.fill));frame:SetBackdropBorderColor(c.edge[1],c.edge[2],c.edge[3],1)
 end
 local function edge(frame)
  if not frame.SetBackdropBorderColor then return end
- local c=frame.themeHover and Theme.COLORS.hover or ((frame.themeSelected or frame.themeArrow and frame.themeOpen) and Theme.COLORS.gold or Theme.COLORS.edge)
- if frame.alliancePatina and c==Theme.COLORS.edge then c={.34,.46,.65} end
+ local colors=Theme:Colors()
+ local c=frame.themeHover and colors.hover or ((frame.themeSelected or frame.themeArrow and frame.themeOpen) and colors.gold or colors.edge)
  frame:SetBackdropBorderColor(c[1],c[2],c[3],1)
 end
 local function hover(frame)
@@ -115,15 +126,15 @@ end
 function Theme:SetSelected(button,selected)
  button.themeSelected=selected and true or false;edge(button)
  local label=button.GetFontString and button:GetFontString()
- if label and label.SetTextColor then local c=selected and self.COLORS.gold or self.COLORS.text;label:SetTextColor(c[1],c[2],c[3]) end
+ if label and label.SetTextColor then local c=self:Colors();label:SetTextColor(unpack(selected and c.gold or c.text)) end
 end
 function Theme:Tab(parent,label)
  local b=CreateFrame('Button',nil,parent)
  b:SetHeight(self.METRICS.tabHeight)
  b:SetNormalFontObject('GameFontHighlightSmall');b:SetHighlightFontObject('GameFontHighlightSmall')
  b:SetText(label or '')
- local glow=b:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(b);glow:SetTexture(WHITE);glow:SetVertexColor(1,.85,.5,.07)
- b.underline=b:CreateTexture(nil,'ARTWORK');b.underline:SetTexture(WHITE);b.underline:SetVertexColor(1,.76,.32,1)
+ local glow=b:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(b);glow:SetTexture(WHITE);glow:SetVertexColor(unpack(self:Palette({1,.85,.5,.07},{.72,.87,1,.12})))
+ b.underline=b:CreateTexture(nil,'ARTWORK');b.underline:SetTexture(WHITE);b.underline:SetVertexColor(unpack(self:Colors().gold))
  b.underline:SetPoint('BOTTOMLEFT',6,0);b.underline:SetPoint('BOTTOMRIGHT',-6,0);b.underline:SetHeight(2);b.underline:Hide()
  self:FitButton(b,32,12)
  return b
@@ -131,7 +142,7 @@ end
 function Theme:SelectTab(tab,selected)
  if selected then tab.underline:Show() else tab.underline:Hide() end
  local label=tab.GetFontString and tab:GetFontString()
- if label and label.SetTextColor then local c=selected and self.COLORS.gold or self.COLORS.text;label:SetTextColor(c[1],c[2],c[3]) end
+ if label and label.SetTextColor then local c=self:Colors();label:SetTextColor(unpack(selected and c.gold or c.text)) end
 end
 -- A dropdown field: value left-aligned and cut with "...", arrow at the right.
 function Theme:Dropdown(parent,width,copper)
@@ -153,7 +164,7 @@ function Theme:Menu(owner,width)
  local menu=CreateFrame('Frame',nil,owner,'BackdropTemplate')
  menu:SetPoint('TOPLEFT',owner,'BOTTOMLEFT',0,-2);menu:SetSize(width or owner:GetWidth() or 160,10)
  menu:SetFrameStrata('FULLSCREEN_DIALOG');menu:EnableMouse(true)
- flat(menu);if menu.SetBackdropColor then menu:SetBackdropColor(.035,.03,.02,.98) end
+ flat(menu);if menu.SetBackdropColor then menu:SetBackdropColor(unpack(self:Palette({.035,.03,.02,.98},{.025,.044,.085,.98}))) end
  menu:Hide()
  return menu
 end
@@ -190,14 +201,29 @@ local readingStyles={
  faction={panel={0,0,0,0},border={.53,.36,.20,1},fill={.18,.115,.067,.91},accent={.75,.52,.26,.86},
   title={1,.83,.57},ink={.94,.88,.79},muted={.83,.76,.65},warning={1,.69,.47}},
 }
+local allianceReadingStyles={
+ book={panel={.67,.77,.88,1},border={.28,.42,.63,1},fill={.17,.30,.49,.10},accent={.23,.40,.63,.56},
+  title={.075,.16,.32},ink={.06,.12,.24},muted={.13,.24,.41},warning={.28,.16,.43}},
+ legacy={panel={.10,.17,.29,.91},border={.34,.50,.72,1},fill={.06,.11,.21,.82},accent={.50,.70,.92,.78},
+  title={.75,.88,1},ink={.90,.95,1},muted={.72,.81,.93},warning={.91,.77,1}},
+ faction={panel={0,0,0,0},border={.31,.46,.67,1},fill={.08,.15,.27,.91},accent={.46,.65,.88,.86},
+  title={.75,.88,1},ink={.90,.95,1},muted={.72,.81,.93},warning={.91,.77,1}},
+}
+function Theme:ReadingStyle(kind)
+ return self:Palette(readingStyles,allianceReadingStyles)[kind]
+end
+function Theme:AlliancePaper(frame)
+ if self:IsAlliance() then self:CopperSurface(frame,.23) end
+end
 function Theme:ScrollBar(parent,scroll)
  local bar=CreateFrame('Slider',nil,parent,'BackdropTemplate')
  bar:SetPoint('TOPLEFT',scroll,'TOPRIGHT',5,-2);bar:SetPoint('BOTTOMLEFT',scroll,'BOTTOMRIGHT',5,2)
  bar:SetWidth(10);bar:SetOrientation('VERTICAL')
  bar:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
- bar:SetBackdropColor(.09,.06,.035,1);bar:SetBackdropBorderColor(.52,.36,.18,1)
+ bar:SetBackdropColor(unpack(self:Palette({.09,.06,.035,1},{.04,.08,.16,1})))
+ bar:SetBackdropBorderColor(unpack(self:Palette({.52,.36,.18,1},{.32,.49,.72,1})))
  local thumb=bar:CreateTexture(nil,'OVERLAY')
- thumb:SetSize(10,27);thumb:SetColorTexture(.78,.56,.25,1);bar:SetThumbTexture(thumb)
+ thumb:SetSize(10,27);thumb:SetColorTexture(unpack(self:Palette({.78,.56,.25,1},{.49,.68,.91,1})));bar:SetThumbTexture(thumb)
  bar:SetMinMaxValues(0,0)
  bar:SetScript('OnValueChanged',function(_,value)
   if scroll:GetVerticalScroll()~=value then scroll:SetVerticalScroll(value) end
@@ -210,12 +236,13 @@ function Theme:ScrollBar(parent,scroll)
  return bar
 end
 function Theme:Document(parent,top,kind)
- local style=readingStyles[kind]
+ local style=self:ReadingStyle(kind)
  local panel=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  local inset=kind=='book' and 72 or 14
  panel:SetPoint('TOPLEFT',inset,top);panel:SetPoint('BOTTOMRIGHT',-inset,kind=='book' and 34 or 14)
  panel:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=1})
- panel:SetBackdropColor(.035,.028,.02,self.METRICS.readingAlpha);panel:SetBackdropBorderColor(.24,.19,.12,1)
+ panel:SetBackdropColor(unpack(self:Palette({.035,.028,.02,self.METRICS.readingAlpha},{.025,.048,.093,self.METRICS.readingAlpha})))
+ panel:SetBackdropBorderColor(unpack(self:Palette({.24,.19,.12,1},{.23,.35,.53,1})))
  if style then
   panel:SetBackdropColor(unpack(style.panel));panel:SetBackdropBorderColor(unpack(style.border))
  end
@@ -228,36 +255,39 @@ function Theme:Document(parent,top,kind)
  local content=CreateFrame('Frame',nil,scroll);content:SetSize(480,1);scroll:SetScrollChild(content)
  if useBronzeScroll then self:ScrollBar(panel,scroll) end
  if kind=='book' then
+  self:AlliancePaper(panel)
   local shade=panel:CreateTexture(nil,'BORDER')
   shade:SetPoint('TOPLEFT',11,-2);shade:SetPoint('BOTTOMRIGHT',-2,2)
   shade:SetTexture(WHITE)
   if shade.SetGradient and CreateColor then
-   shade:SetGradient('HORIZONTAL',CreateColor(.56,.32,.13,.16),CreateColor(1,.91,.70,.21))
-  else shade:SetVertexColor(1,.91,.70,.12) end
+   shade:SetGradient('HORIZONTAL',CreateColor(unpack(self:Palette({.56,.32,.13,.16},{.18,.32,.52,.16}))),CreateColor(unpack(self:Palette({1,.91,.70,.21},{.86,.94,1,.21}))))
+  else shade:SetVertexColor(unpack(self:Palette({1,.91,.70,.12},{.86,.94,1,.12}))) end
   local spine=panel:CreateTexture(nil,'BORDER')
-  spine:SetTexture(WHITE);spine:SetVertexColor(.44,.24,.12,.34)
+  spine:SetTexture(WHITE);spine:SetVertexColor(unpack(self:Palette({.44,.24,.12,.34},{.16,.30,.51,.34})))
   spine:SetPoint('TOPLEFT',2,-2);spine:SetPoint('BOTTOMLEFT',2,2);spine:SetWidth(8)
   local edge=panel:CreateTexture(nil,'BORDER')
-  edge:SetTexture(WHITE);edge:SetVertexColor(.98,.87,.64,.45)
+  edge:SetTexture(WHITE);edge:SetVertexColor(unpack(self:Palette({.98,.87,.64,.45},{.85,.93,1,.45})))
   edge:SetPoint('TOPLEFT',10,-2);edge:SetPoint('BOTTOMLEFT',10,2);edge:SetWidth(1)
   local binding=panel:CreateTexture(nil,'BORDER')
-  binding:SetTexture(WHITE);binding:SetVertexColor(.31,.16,.08,.28)
+  binding:SetTexture(WHITE);binding:SetVertexColor(unpack(self:Palette({.31,.16,.08,.28},{.10,.22,.41,.28})))
   binding:SetPoint('TOPLEFT',33,-2);binding:SetPoint('BOTTOMLEFT',33,2);binding:SetWidth(3)
   for i=1,3 do
    local leaf=panel:CreateTexture(nil,'BORDER')
-   leaf:SetTexture(WHITE);leaf:SetVertexColor(.38,.22,.11,.26)
+   leaf:SetTexture(WHITE);leaf:SetVertexColor(unpack(self:Palette({.38,.22,.11,.26},{.16,.29,.47,.26})))
    leaf:SetPoint('TOPRIGHT',-i*3,-2);leaf:SetPoint('BOTTOMRIGHT',-i*3,2);leaf:SetWidth(1)
   end
  elseif kind=='legacy' then
   local patina=panel:CreateTexture(nil,'BORDER',nil,-3)
   patina:SetPoint('TOPLEFT',2,-2);patina:SetPoint('BOTTOMRIGHT',-2,2);patina:SetTexture(WHITE)
   if patina.SetGradient and CreateColor then
-   patina:SetGradient('VERTICAL',CreateColor(.075,.038,.019,.8),CreateColor(.71,.46,.23,.30))
-  else patina:SetVertexColor(.43,.25,.12,.18) end
+   patina:SetGradient('VERTICAL',CreateColor(unpack(self:Palette({.075,.038,.019,.8},{.025,.055,.12,.8}))),CreateColor(unpack(self:Palette({.71,.46,.23,.30},{.36,.55,.82,.30}))))
+  else patina:SetVertexColor(unpack(self:Palette({.43,.25,.12,.18},{.26,.44,.70,.18}))) end
   self:Artwork(panel,.14)
+  if self:IsAlliance() then self:CopperSurface(panel,.24) end
   for i=1,52 do
    local speck=panel:CreateTexture(nil,'BORDER')
-   speck:SetTexture(WHITE);speck:SetVertexColor(.88,.66,.38,.12+(i%4)*.032)
+   local tint=self:Palette({.88,.66,.38},{.66,.84,1})
+   speck:SetTexture(WHITE);speck:SetVertexColor(tint[1],tint[2],tint[3],.12+(i%4)*.032)
    speck:SetSize(i%5==0 and 2 or 1,1)
    if i%2==0 then speck:SetPoint('TOPLEFT',8+(i*113)%725,-6-(i*17)%18)
    else speck:SetPoint('BOTTOMLEFT',8+(i*113)%725,6+(i*17)%18) end
@@ -272,7 +302,7 @@ function Theme:Document(parent,top,kind)
    if row.title and offset>0 then
     offset=offset+10;dividerCount=dividerCount+1
     local divider=self.dividers[dividerCount]
-    if not divider then divider=self.content:CreateTexture(nil,'BACKGROUND');divider:SetTexture('Interface\\Buttons\\WHITE8X8');divider:SetVertexColor(.55,.43,.24,.3);self.dividers[dividerCount]=divider end
+    if not divider then divider=self.content:CreateTexture(nil,'BACKGROUND');divider:SetTexture(WHITE);divider:SetVertexColor(unpack(Theme:Palette({.55,.43,.24,.3},{.46,.63,.85,.3})));self.dividers[dividerCount]=divider end
     divider:ClearAllPoints();divider:SetPoint('TOPLEFT',0,-offset+6);divider:SetSize(width,1);divider:Show()
    end
    local widget=row.widget;widget:ClearAllPoints();widget:SetPoint('TOPLEFT',0,-offset);widget:SetWidth(width)
@@ -325,10 +355,10 @@ function Theme:Document(parent,top,kind)
   if not group then
    -- Plain frames and textures avoid extra templates and button states.
    group=CreateFrame('Frame',nil,self.content)
-   local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture('Interface\\Buttons\\WHITE8X8');fill:SetVertexColor(.065,.052,.035,1)
+   local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture(WHITE);fill:SetVertexColor(unpack(Theme:Palette({.065,.052,.035,1},{.043,.075,.14,1})))
    if kind~='book' and kind~='legacy' then Theme:CopperSurface(group,.74,38) end
-   local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture('Interface\\Buttons\\WHITE8X8');edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(.65,.49,.24,1)
-   group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(1,.79,.4)
+   local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture(WHITE);edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(unpack(Theme:Palette({.65,.49,.24,1},{.35,.53,.77,1})))
+   group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(unpack(Theme:Palette({1,.79,.4},Theme:Colors().gold)))
    group.body=group:CreateFontString(nil,'OVERLAY','GameFontHighlight');group.body:SetTextColor(.82,.84,.86)
    if style then
     fill:SetVertexColor(unpack(style.fill));edge:SetVertexColor(unpack(style.accent))
@@ -351,7 +381,7 @@ function Theme:Document(parent,top,kind)
   for _,bar in ipairs(group.meterRows or {})do bar:Hide()end
   group.body:Show();group.body:SetFontObject(large and 'GameFontHighlightLarge' or 'GameFontHighlight')
   if group.body.SetSpacing then group.body:SetSpacing(large and 1 or 2)end
-  if kind=='book' and body then body=body:gsub('|cffffcc66','|cff694124') end
+  if kind=='book' and body then body=body:gsub('|cffffcc66',Theme:Palette('|cff694124','|cff233f6d')) end
   group.heading:SetText(title or '');group.body:SetText(body or '');group:Show()
   self.rows[#self.rows+1]={widget=group,group=true}
   return group
@@ -385,7 +415,7 @@ function Theme:Document(parent,top,kind)
    local bar=group.meterRows[i]
    if not bar then
     bar=CreateFrame('Frame',nil,group)
-    bar.fill=bar:CreateTexture(nil,'BACKGROUND');bar.fill:SetPoint('TOPLEFT');bar.fill:SetPoint('BOTTOMLEFT');bar.fill:SetTexture('Interface\\Buttons\\WHITE8X8');bar.fill:SetVertexColor(.48,.35,.12,.65)
+    bar.fill=bar:CreateTexture(nil,'BACKGROUND');bar.fill:SetPoint('TOPLEFT');bar.fill:SetPoint('BOTTOMLEFT');bar.fill:SetTexture(WHITE);bar.fill:SetVertexColor(unpack(Theme:Palette({.48,.35,.12,.65},{.24,.42,.68,.65})))
     bar.name=bar:CreateFontString(nil,'OVERLAY','GameFontHighlightLarge');bar.name:SetPoint('LEFT',5,0);bar.name:SetJustifyH('LEFT');bar.name:SetWordWrap(false)
     bar.value=bar:CreateFontString(nil,'OVERLAY','GameFontHighlightLarge');bar.value:SetPoint('RIGHT',-5,0);bar.value:SetJustifyH('RIGHT');bar.value:SetWordWrap(false)
     group.meterRows[i]=bar
@@ -400,7 +430,7 @@ function Theme:Document(parent,top,kind)
   self.pool[self.used]=fs;fs:Show();fs:SetFontObject(title and 'GameFontNormal' or 'GameFontHighlight')
   if fs.SetSpacing then fs:SetSpacing(2) end
   if style then fs:SetTextColor(unpack(tone=='caution' and style.warning or tone=='muted' and style.muted or title and style.title or style.ink))
-  elseif tone=='caution' then fs:SetTextColor(1,.55,.3) elseif tone=='muted' then fs:SetTextColor(Theme.MUTED[1],Theme.MUTED[2],Theme.MUTED[3]) elseif title then fs:SetTextColor(1,.76,.32) else fs:SetTextColor(.88,.91,.94) end
+  elseif tone=='caution' then fs:SetTextColor(unpack(Theme:Palette({1,.55,.3},{.91,.77,1}))) elseif tone=='muted' then fs:SetTextColor(unpack(Theme.MUTED)) elseif title then fs:SetTextColor(unpack(Theme:Colors().gold)) else fs:SetTextColor(.88,.91,.94) end
   fs:SetWordWrap(true);if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(true) end
   fs:SetJustifyH('LEFT');fs:SetJustifyV('TOP');fs:SetText(value or '')
   self.rows[#self.rows+1]={widget=fs,title=title}

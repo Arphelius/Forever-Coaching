@@ -147,7 +147,7 @@ function FC:GuidePicker(parent,x,y,width,choose)
     row:SetNormalFontObject('GameFontHighlightSmall');row:SetHighlightFontObject('GameFontNormalSmall')
     row:SetText(' ')
     row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(18,18);row.icon:SetPoint('LEFT',row,'LEFT',5,0);row.icon:Hide();row.icon.pickerIcon=true
-    local glow=row:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(row);glow:SetTexture('Interface\\Buttons\\WHITE8X8');glow:SetVertexColor(1,.85,.5,.10)
+    local glow=row:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(row);glow:SetTexture('Interface\\Buttons\\WHITE8X8');glow:SetVertexColor((unpack or table.unpack)(Theme:Palette({1,.85,.5,.10},{.70,.85,1,.16})))
     rows[i]=row
    end
    local h=rowHeight(entry)
@@ -159,7 +159,8 @@ function FC:GuidePicker(parent,x,y,width,choose)
    if label and label.ClearAllPoints then label:ClearAllPoints();label:SetPoint('LEFT',withIcon and 29 or 6,0);label:SetPoint('RIGHT',-6,0);label:SetJustifyH('LEFT');label:SetWordWrap(false) end
    if label and label.SetTextColor then
     local color=entry.color or entry.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.class]
-    if value==current then label:SetTextColor(1,.76,.32) elseif color then label:SetTextColor(color.r,color.g,color.b) else label:SetTextColor(.9,.89,.85) end
+    local colors=Theme:Colors()
+    if value==current then label:SetTextColor(colors.gold[1],colors.gold[2],colors.gold[3]) elseif color then label:SetTextColor(color.r,color.g,color.b) else label:SetTextColor(colors.text[1],colors.text[2],colors.text[3]) end
    end
    row:SetScript('OnClick',function()menu:Hide();Theme:SetOpen(button,false);choose(value)end);row:Show()
    top=top+h;if i<=VISIBLE then visibleHeight=top end
