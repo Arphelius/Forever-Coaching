@@ -6,8 +6,22 @@ const {toLua}=require('./lua-data.cjs');
 const {writeCatalogText}=require('./Build-PublicReportCatalog.cjs');
 const normalize=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
 const exampleHeader=/\["code"\]="([A-Za-z0-9]{16})",\["fightID"\]=(\d+),\["actorID"\]=(\d+),(?:\["player"\]="(?:[^"\\]|\\.)*",)?\["class"\]="([A-Z]+)",\["spec"\]="([^"]+)",\["dungeonKey"\]="([a-z0-9-]+)"/g;
-const situational=/^(kick|pummel|shield bash|counterspell|spell lock|purge|dispel magic|abolish .*|cleanse|purify|remove .*|taunt|growl|challenging .*|mocking blow|ghost wolf|sprint|dash|blink|vanish|feign death|evocation|innervate)$/i;
-const rotationSpell=(className,id,name)=>isClassSpell(className,id)&&!situational.test(name);
+const situational=/^(kick|pummel|shield bash|counterspell|spell lock|purge|dispel magic|abolish .*|cleanse|purify|remove .*|taunt|growl|challenging .*|mocking blow|ghost wolf|sprint|dash|blink|vanish|feign death|evocation|innervate|gouge|kidney shot|cheap shot|sap|blind|disarm|concussive shot|scatter shot|wing clip|hamstring|fear|psychic scream|intimidating shout|shackle undead|banish|polymorph.*)$/i;
+const offensiveSetup=/^(sunder armor|expose armor|curse of (agony|doom|elements|shadow|recklessness)|faerie fire(?: \(feral\))?|hunter's mark|shadow word: pain)$/i;
+function recordCast(abilities,name,id,count,pull,effects){
+ const key=normalize(name);
+ const row=abilities.get(key)??{name,boss:false,trash:false,effects:new Set(),spellIDs:new Set(),trashCasts:0,encounters:new Map()};
+ abilities.set(key,row);
+ row.spellIDs.add(id);
+ if(pull){
+  const kind=pull.encounterID===0?'trash':'boss';
+  row[kind]=true;
+  if(kind==='trash')row.trashCasts+=count;
+  const encounter=kind==='trash'?'Trash pulls':pull.name;
+  if(encounter)row.encounters.set(encounter,(row.encounters.get(encounter)||0)+count);
+ }
+ for(const type of effects||[])row.effects.add(type);
+}
 function catalogFights(text){
  const byDungeon=new Map();
  function add(chunk,scope){
@@ -40,7 +54,7 @@ function catalogFights(text){
 }
 const levelKnown=level=>Number.isInteger(level)&&level>=1&&level<=60;
 function countLevel(map,level){if(levelKnown(level))map[level]=(map[level]||0)+1;}
-function sampleSet(specs,key,dungeon,level,abilities){
+function sampleSet(specs,key,dungeon,level,abilities,reference){
  const spec=specs[key]??={runs:0,levels:{},abilities:{},samples:{}};
  spec.runs++;countLevel(spec.levels,level);
  if(levelKnown(level)){
@@ -58,6 +72,18 @@ function sampleSet(specs,key,dungeon,level,abilities){
   if(observed.trash)instance.trash++;
   for(const type of observed.effects)row.effects[type]=(row.effects[type]||0)+1;
   for(const id of observed.spellIDs)row.spellIDs[id]=true;
+  const harmful=observed.effects.has('damage')||offensiveSetup.test(observed.name);
+  if(harmful)row.harmful=true;
+  if(situational.test(observed.name)||!harmful&&(observed.effects.has('interrupt')||observed.effects.has('dispel')))row.utility=true;
+  if(harmful&&!situational.test(observed.name)&&observed.trashCasts>=2)row.rotationRuns=(row.rotationRuns||0)+1;
+  if(reference&&observed.encounters){
+   instance.examples??={};
+   for(const [encounter,count] of observed.encounters){
+    const previous=instance.examples[encounter];
+    if(!previous&&Object.keys(instance.examples).length>=6)continue;
+    if(!previous||count>previous.casts)instance.examples[encounter]={...reference,casts:count};
+   }
+  }
  }
 }
 function findChanges(spec){
@@ -84,8 +110,9 @@ function observedAbilities(report,fight,actor,stream){
  const effects=new Map(),abilities=new Map();
  for(const event of target.events){
   if(event.sourceID!==actor.id||!['damage','heal','interrupt','dispel','applydebuff','applybuff'].includes(event.type))continue;
-  const list=effects.get(event.abilityGameID)??new Set();
-  list.add(event.type);effects.set(event.abilityGameID,list);
+  const key=normalize(target.abilities.get(event.abilityGameID)||'');
+  const list=effects.get(key)??new Set();
+  list.add(event.type);effects.set(key,list);
  }
  let pullIndex=0;
  for(const cast of combatCasts(target,fight.startTime,fight.endTime)){
@@ -95,17 +122,10 @@ function observedAbilities(report,fight,actor,stream){
   if(!key)continue;
   while(pulls[pullIndex]&&cast.timestamp>=pulls[pullIndex].endTime)pullIndex++;
   const pull=pulls[pullIndex];
-  const spellEffects=effects.get(cast.abilityGameID);
-  if((pulls.length&&(!pull||cast.timestamp<pull.startTime))||!rotationSpell(actor.subType,cast.abilityGameID,name))continue;
-  if(!abilities.has(key))abilities.set(key,{name,boss:false,trash:false,effects:new Set(),spellIDs:new Set(),casts:0});
-  const row=abilities.get(key);
-  row.spellIDs.add(cast.abilityGameID);row.casts++;
-  if(pull&&cast.timestamp>=pull.startTime){
-   if(pull.encounterID===0)row.trash=true;else row.boss=true;
-  }
-  for(const type of spellEffects||[])row.effects.add(type);
+  if((pulls.length&&(!pull||cast.timestamp<pull.startTime))||!isClassSpell(actor.subType,cast.abilityGameID))continue;
+  recordCast(abilities,name,cast.abilityGameID,1,pull,effects.get(key));
  }
- return {level:target.level,abilities:new Map([...abilities].filter(([,row])=>row.casts>=2))};
+ return {level:target.level,abilities};
 }
 function catalogSequences(text,candidates){
  const headers=[...text.matchAll(exampleHeader)],samples=new Map();
@@ -121,15 +141,21 @@ function catalogSequences(text,candidates){
    const sequence=body.match(/\["steps"\]=\{([\s\S]*?)\},\["fullSequence"\]=true,\["combatCasts"\]=\d+,\["complete"\]=true/);
    if(!sequence)continue;
    hasSequence=true;
+   const name=body.match(/^,\["name"\]="((?:[^"\\]|\\.)*)"/)?.[1];
+   const pull={encounterID:kind==='trash'?0:1,name:name?.replace(/\\(["\\])/g,'$1')};
+   const effects=new Map();
+   for(const [field,type] of [['damage','damage'],['healing','heal']]){
+    const rows=body.match(new RegExp('\\["'+field+'"\\]=\\{([\\s\\S]*?)\\},\\["'))?.[1]||'';
+    for(const [,spell] of rows.matchAll(/\["name"\]="((?:[^"\\]|\\.)*)",\["amount"\]=[\d.e+-]+/g)){
+     const key=normalize(spell),set=effects.get(key)??new Set();set.add(type);effects.set(key,set);
+    }
+   }
    for(const [,spell,quoted,count] of sequence[1].matchAll(/\["spellID"\]=(\d+),\["name"\]="([^"\\]*(?:\\.[^"\\]*)*)",\["at"\]=[\d.e+-]+,\["end"\]=[\d.e+-]+,\["count"\]=(\d+)/g)){
     const id=Number(spell),name=quoted.replace(/\\(["\\])/g,'$1');
-    if(!rotationSpell(className,id,name))continue;
-    const key=normalize(name);
-    if(!abilities.has(key))abilities.set(key,{name,boss:false,trash:false,effects:new Set(),spellIDs:new Set(),casts:0});
-    const item=abilities.get(key);item[kind]=true;item.spellIDs.add(id);item.casts+=Number(count);
+    if(isClassSpell(className,id))recordCast(abilities,name,id,Number(count),pull,effects.get(normalize(name)));
    }
   }
-  if(hasSequence)samples.set(code+':'+fight+':'+actor,{className,spec,dungeon,abilities:new Map([...abilities].filter(([,item])=>item.casts>=2))});
+  if(hasSequence&&abilities.size)samples.set(code+':'+fight+':'+actor,{className,spec,dungeon,abilities,reference:{code,fight,actor}});
  }
  return samples;
 }
@@ -159,7 +185,8 @@ async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
     if(typeof spec!=='string'||!spec||/^(unknown|none)$/i.test(spec))continue;
     const sample=observedAbilities(report,fight,actor,stream);
     const level=levelKnown(sample.level)?sample.level:playerLevels.get(actor.id);
-    sampleSet(specs,actor.subType.toUpperCase()+':'+normalize(spec),dungeon.key,level,sample.abilities);
+    if(!sample.abilities.size)continue;
+    sampleSet(specs,actor.subType.toUpperCase()+':'+normalize(spec),dungeon.key,level,sample.abilities,{code,fight:id,actor:actor.id});
     seen.add(code+':'+id+':'+actor.id);
     observed++;if(levelKnown(level))leveled++;
    }
@@ -167,20 +194,23 @@ async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
  }
  for(const [id,sample] of catalogSequences(text,candidates)){
   if(seen.has(id))continue;
-  sampleSet(specs,sample.className+':'+normalize(sample.spec),sample.dungeon,undefined,sample.abilities);
+  sampleSet(specs,sample.className+':'+normalize(sample.spec),sample.dungeon,undefined,sample.abilities,sample.reference);
   observed++;
  }
  if(!observed)throw Error('No complete report streams or recorded cast sequences were available for Learn.');
  for(const spec of Object.values(specs)){
-  // A one-run spec can still surface repeated casts from the one available example.
   const minimum=Math.min(2,spec.runs);
-  for(const [key,item] of Object.entries(spec.abilities))if(item.runs<minimum)delete spec.abilities[key];
+  for(const [key,item] of Object.entries(spec.abilities)){
+   if((item.rotationRuns||0)>=minimum)item.category='rotation';
+   else if(item.utility||!item.harmful)item.category='utility';
+   else delete spec.abilities[key];
+  }
   for(const dungeon of Object.values(spec.samples))for(const sample of Object.values(dungeon)){
    for(const key of Object.keys(sample.uses))if(!spec.abilities[key])delete sample.uses[key];
   }
  }
  for(const spec of Object.values(specs))findChanges(spec);
- const data={schema:2,observed,total,leveled,specs};
+ const data={schema:3,observed,total,leveled,specs};
  const lua='-- Recorded dungeon ability evidence. Regenerate from the public report cache.\nForeverCoaching=ForeverCoaching or {}\nForeverCoaching.RecordedAbilityEvidence='+toLua(data)+'\n';
  for(const destination of destinations)writeCatalogText(destination,lua);
  return data;

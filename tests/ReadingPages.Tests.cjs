@@ -59,8 +59,8 @@ fc.AbilityLessons={ROGUE={{name='Unrecorded spell',ids={1},description='Test eff
 local oldGuideSources,oldDungeons=fc.GuideSources,fc.SupportedDungeons
 fc.GuideSources={specs={ROGUE={{'combat'}}},ForBuild=function()return {tree=1,url='https://example.com'}end}
 fc.SupportedDungeons={{key='fixture',name='Fixture Dungeon'}}
-fc.RecordedAbilityEvidence={schema=2,specs={['ROGUE:combat']={runs=4,abilities={testspell={
- name='Test spell',runs=3,levels={['20']=3},effects={interrupt=2},instances={fixture={runs=3,levels={['20']=3},boss=1,trash=2}},
+fc.RecordedAbilityEvidence={schema=3,specs={['ROGUE:combat']={runs=4,abilities={testspell={
+ name='Test spell',category='rotation',rotationRuns=2,runs=3,levels={['20']=3},effects={damage=2},instances={fixture={runs=3,levels={['20']=3},boss=1,trash=2}},
  changes={{dungeon='fixture',low=20,high=25,before=3,after=3,old='Test spell',new='New spell'}}
 }}}}}
 fc:BuildEncounterLearningPage(parent,'Learn')
@@ -68,7 +68,7 @@ local learnVisible=false
 local effectVisible,switchVisible=false,false
 for _,frame in ipairs(TestFrames)do if frame:IsShown() and frame.text then
  if frame.text:find('Observed player levels: 20',1,true) then learnVisible=true end
- if frame.text:find('interrupts in 2 runs',1,true) then effectVisible=true end
+ if frame.text:find('damage in 2 runs',1,true) then effectVisible=true end
  if frame.text:find('New spell appeared',1,true) and frame.text:find('Recorded on trash in 2 runs',1,true) then switchVisible=true end
  assert(frame.text~='Unrecorded spell' and frame.text~='Talent lessons','Only recorded abilities appear in Learn')
 end end

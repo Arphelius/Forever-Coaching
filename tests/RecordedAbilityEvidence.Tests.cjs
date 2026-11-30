@@ -31,9 +31,14 @@ run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','u
 run(`local data=ForeverCoaching.RecordedAbilityEvidence
 local shaman=data.specs['SHAMAN:enhancement']
 assert(data.observed>0 and data.observed<=data.total and shaman.abilities.stormstrike)
-assert(data.schema==2)
+assert(data.schema==3 and shaman.abilities.stormstrike.category=='rotation')
 assert(not shaman.abilities.farsight,'Far Sight does not appear in the recorded combat choices')
-assert(not shaman.abilities.behemothbone and not shaman.abilities.purge,'Items and situational utility must stay out of rotation lessons')
+assert(not shaman.abilities.behemothbone,'Item casts must stay out of Learn')
+assert(shaman.abilities.purge and shaman.abilities.purge.category=='utility','Purge belongs to helpful and utility lessons')
+local examples=0;for _,instance in pairs(shaman.abilities.purge.instances)do
+ for encounter,example in pairs(instance.examples or {})do assert(#encounter>0 and #example.code==16 and tonumber(example.fight) and example.casts>0);examples=examples+1 end
+end
+assert(examples>0,'Utility spells retain encounter-specific report examples')
 assert(next(shaman.abilities.stormstrike.spellIDs),'An actual recorded ability preserves the logged rank IDs')
 `);
 f.lua.lua_close(L);
