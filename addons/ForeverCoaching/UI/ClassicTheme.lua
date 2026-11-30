@@ -324,11 +324,11 @@ local function addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style)
  end
  local function reveal(offset)
   if turning then return end
-  travel=math.max(travel,offset)
+  travel=math.max(0,offset)
   -- Scale the remaining roll to the distance through this document.
   local distance=math.max(100,doc.content:GetHeight()-(fullHeight()-79))
   local target=opening+(1-opening)*math.min(1,travel/distance)
-  if target>desired then
+  if target~=desired then
    desired=target
    animate(target,.16)
   end
@@ -340,12 +340,14 @@ local function addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style)
   local maximum=math.max(0,doc.content:GetHeight()-scroll:GetHeight())
   scroll:SetVerticalScroll(math.max(0,math.min(maximum,moved)))
   if delta>0 then
-   reveal(travel+delta*40)
+   reveal(moved<=0 and 0 or travel-delta*40)
   elseif delta<0 then
    reveal(offset>=maximum and math.max(moved,travel-delta*40) or moved)
   end
  end
- scroll:HookScript('OnVerticalScroll',function(_,offset)reveal(offset)end)
+ scroll:HookScript('OnVerticalScroll',function(_,offset)
+  if offset>travel then reveal(offset) end
+ end)
  panel:HookScript('OnHide',function()panel:SetScript('OnUpdate',nil)end)
  setOpening(0)
 end

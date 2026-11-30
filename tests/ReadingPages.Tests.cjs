@@ -571,10 +571,9 @@ local rolledBottom=paper.anchor[3]
 scroller.scripts.OnMouseWheel(scroller,-1);paper.scripts.OnUpdate(paper,.17)
 assert(paper.anchor[3]<rolledBottom and paper.anchor[3]>14 and scroller:GetVerticalScroll()>0,
  'Downward scrolling moves the content and progressively unrolls the sheet')
-local partiallyUnrolled=paper.anchor[3]
 scroller.scripts.OnMouseWheel(scroller,1);paper.scripts.OnUpdate(paper,.17)
-assert(paper.anchor[3]<partiallyUnrolled and scroller:GetVerticalScroll()==0,
- 'Upward scrolling returns to the top and continues unrolling the sheet')
+assert(math.abs(paper.anchor[3]-rolledBottom)<.01 and scroller:GetVerticalScroll()==0,
+ 'Upward scrolling returns the sheet to its original open position at the top')
 local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
 profession.scripts.OnClick(profession)
 local leatherworking
