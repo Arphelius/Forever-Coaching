@@ -34,17 +34,18 @@ local function spellbookPages(class,build,category)
  local function key(name)return (name or ''):lower():gsub('[^%w]','') end
  local spec=key(entry[1])
  if class=='DRUID' and spec=='feral' and build and build.role=='tank' then spec='guardian' end
- local sample=source and source.schema==3 and source.specs[class..':'..spec]
+ local metric=build and build.role=='healer' and 'hps' or 'dps'
+ local sample=source and source.schema==4 and source.specs[class..':'..spec..':'..metric]
+ if not sample then return {} end
  if class=='SHAMAN' and spec=='enhancement' then
   local pages={}
-  for index,lesson in ipairs(enhancementPages[category]) do
+  for _,lesson in ipairs(enhancementPages[category]) do
    local name,when,action,effect,phase=lesson[1],lesson[2],lesson[3],lesson[4],lesson[5]
-   local item=sample and sample.abilities[key(name)] or {name=name}
-   pages[index]={item=item,step={when=when,action=action,why=effect},phase=phase}
+   local item=sample.abilities[key(name)]
+   if item then pages[#pages+1]={item=item,step={when=when,action=action,why=effect},phase=phase} end
   end
   return pages
  end
- if not sample then return {} end
 
  local items,added={},{}
  local function add(spell,step,phase)
@@ -112,7 +113,7 @@ local function buildLearnSpellbook(owner,parent)
  local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
  local counter=label(12,112);counter:SetJustifyH('CENTER');counter:SetPoint('BOTTOM',book,'BOTTOM',0,22)
  local category,pages,index='rotation',{},1
- local activeClass
+ local activeClass,healing,tabs
  local previous=theme:NewButton(book,'<',34);previous:SetPoint('BOTTOMRIGHT',counter,'BOTTOMLEFT',-8,-3)
  local nextPage=theme:NewButton(book,'>',34);nextPage:SetPoint('BOTTOMLEFT',counter,'BOTTOMRIGHT',8,-3)
  local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
@@ -129,7 +130,7 @@ local function buildLearnSpellbook(owner,parent)
   for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil) end
   name:SetText(item and item.name or 'No lesson available')
   if not item then
-   when:SetText(category=='rotation' and 'No harmful normal-pull spells were verified for this spec.' or 'No recorded utility spells have situational guidance for this spec.')
+   when:SetText(category=='rotation' and 'No normal-pull spells were verified in the highest-output examples for this spec.' or 'No utility spells with situational guidance were found in the highest-output examples for this spec.')
    return
   end
   local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
@@ -137,8 +138,8 @@ local function buildLearnSpellbook(owner,parent)
   local spellID=tonumber((next(item.spellIDs or {}))) or spell and spell.ids and spell.ids[1]
   local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
   icon:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
-  when:SetText(step and step.when or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
-  action:SetText(step and (step.action or step.how) or 'Press '..item.name..' on your attackable target.')
+  when:SetText(step and step.when or healing and 'An ally needs recovery and this heal fits the incoming damage.' or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
+  action:SetText(step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
   local detail=step and step.why or spell and spell.description
   effect:SetText(detail or '')
  end
@@ -174,12 +175,15 @@ local function buildLearnSpellbook(owner,parent)
   cancelTurn()
   local class,build=FC.GuideBrowser:GetContext()
   activeClass=class
+  healing=build and build.role=='healer'
+  labels.rotation=healing and 'Healing rotation' or 'Harmful rotation'
+  if tabs then tabs.buttons[1]:SetText(labels.rotation) end
   pages=spellbookPages(class,build,category)
   index=reset and 1 or math.max(1,math.min(index,#pages))
   draw()
  end
  local _,toolbar=owner:BuildGuideSelectors(parent,function()refresh(true)end)
- local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
+ tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
   category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
  end)
  toolbar:Add(tabs,10);tabs:Select(1)

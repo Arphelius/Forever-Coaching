@@ -54,7 +54,7 @@ function catalogFights(text){
 }
 const levelKnown=level=>Number.isInteger(level)&&level>=1&&level<=60;
 function countLevel(map,level){if(levelKnown(level))map[level]=(map[level]||0)+1;}
-function sampleSet(specs,key,dungeon,level,abilities,reference){
+function sampleSet(specs,key,dungeon,level,abilities,reference,metric){
  const spec=specs[key]??={runs:0,levels:{},abilities:{},samples:{}};
  spec.runs++;countLevel(spec.levels,level);
  if(levelKnown(level)){
@@ -75,7 +75,8 @@ function sampleSet(specs,key,dungeon,level,abilities,reference){
   const harmful=observed.effects.has('damage')||offensiveSetup.test(observed.name);
   if(harmful)row.harmful=true;
   if(situational.test(observed.name)||!harmful&&(observed.effects.has('interrupt')||observed.effects.has('dispel')))row.utility=true;
-  if(harmful&&!situational.test(observed.name)&&observed.trashCasts>=2)row.rotationRuns=(row.rotationRuns||0)+1;
+  const rotationEffect=metric==='hps'?observed.effects.has('heal'):harmful;
+  if(rotationEffect&&!situational.test(observed.name)&&observed.trashCasts>=2)row.rotationRuns=(row.rotationRuns||0)+1;
   if(reference&&observed.encounters){
    instance.examples??={};
    for(const [encounter,count] of observed.encounters){
@@ -85,6 +86,28 @@ function sampleSet(specs,key,dungeon,level,abilities,reference){
    }
   }
  }
+}
+function rankedRuns(text,candidates){
+ const groups=new Map();
+ for(const header of text.matchAll(exampleHeader)){
+  const [,code,fight,actor,className,spec,dungeon]=header;
+  if(!candidates.get(code)?.get(Number(fight))?.has(Number(actor)))continue;
+  // Output fields precede the first nested event table in generated report rows.
+  const summary=text.slice(header.index+header[0].length,header.index+header[0].length+960).split(/,\["\w+"\]=\{|\}/,1)[0];
+  const metric=summary.match(/\["metric"\]="(dps|hps)"/)?.[1];
+  const score=Number(summary.match(/\["performance"\]=([\d.eE+-]+)/)?.[1]);
+  const role=summary.match(/\["role"\]="(healer|dps|tank)"/)?.[1];
+  if(!metric||!role||metric!==(role==='healer'?'hps':'dps')||!Number.isFinite(score)||score<0||
+     !/\["complete"\]=true/.test(summary)||!/\["kill"\]=true/.test(summary)||!/\["gameVersion"\]=\d+/.test(summary)||
+     /\["rankingScope"\]="(?!dungeon")/.test(summary))continue;
+  const specKey=className+':'+normalize(spec)+':'+metric;
+  const group=specKey+':'+dungeon,id=code+':'+fight+':'+actor;
+  if(!groups.has(group))groups.set(group,new Map());
+  const candidatesInGroup=groups.get(group);
+  const previous=candidatesInGroup.get(id);
+  if(!previous||score>previous.score)candidatesInGroup.set(id,{id,code,fight:Number(fight),actor:Number(actor),specKey,dungeon,metric,score});
+ }
+ return [...groups.values()].map(group=>[...group.values()].sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)));
 }
 function findChanges(spec){
  for(const [dungeon,levels] of Object.entries(spec.samples)){
@@ -160,57 +183,46 @@ function catalogSequences(text,candidates){
  return samples;
 }
 async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
- const text=fs.readFileSync(catalogFile,'utf8'),candidates=catalogFights(text),specs={},seen=new Set();
+ const text=fs.readFileSync(catalogFile,'utf8'),candidates=catalogFights(text),specs={};
+ const groups=rankedRuns(text,candidates),sequences=catalogSequences(text,candidates);
  const client=createClient({cacheDirectory,fetcher:async()=>{throw Error('No cached response');}});
- let total=0,observed=0,leveled=0;
- for(const [code,fights] of candidates){
-  for(const actors of fights.values())total+=actors.size;
+ const missedReports=new Set();
+ let observed=0,leveled=0,withoutTopSequence=0;
+ async function cachedSample(run){
+  if(missedReports.has(run.code))return;
   let report;
-  try{report=await client.report(code);}catch{continue;}
-  for(const [id,players] of fights){
-   const fight=report.fights.find(row=>row.id===id);
-   if(!fight?.kill||fight.inProgress)continue;
-   const dungeon=resolveDungeon(fight.gameZone?.name,fight.name,fight.dungeonPulls);
-   if(!dungeon)continue;
-   let stream;
-   try{stream=await client.events(code,fight);}catch{continue;}
-   if(!stream.complete)continue;
-   const playerLevels=new Map();
-   for(const metric of ['dps','hps']){
-    try{for(const player of await client.observedPlayers(code,fight,metric))if(levelKnown(player.level))playerLevels.set(player.id,player.level);}catch{}
-   }
-   for(const actor of report.masterData.actors){
-    if(actor.type!=='Player'||!players.has(actor.id)||!actor.subType)continue;
-    const spec=specFor(report,fight,actor);
-    if(typeof spec!=='string'||!spec||/^(unknown|none)$/i.test(spec))continue;
-    const sample=observedAbilities(report,fight,actor,stream);
-    const level=levelKnown(sample.level)?sample.level:playerLevels.get(actor.id);
-    if(!sample.abilities.size)continue;
-    sampleSet(specs,actor.subType.toUpperCase()+':'+normalize(spec),dungeon.key,level,sample.abilities,{code,fight:id,actor:actor.id});
-    seen.add(code+':'+id+':'+actor.id);
-    observed++;if(levelKnown(level))leveled++;
-   }
-  }
+  try{report=await client.report(run.code);}catch{missedReports.add(run.code);return;}
+  const fight=report.fights.find(row=>row.id===run.fight);
+  const actor=report.masterData.actors.find(row=>row.id===run.actor&&row.type==='Player');
+  if(!fight?.kill||fight.inProgress||!actor||resolveDungeon(fight.gameZone?.name,fight.name,fight.dungeonPulls)?.key!==run.dungeon)return;
+  const spec=specFor(report,fight,actor);
+  if(!spec||actor.subType.toUpperCase()+':'+normalize(spec)+':'+run.metric!==run.specKey)return;
+  let stream;
+  try{stream=await client.events(run.code,fight);}catch{return;}
+  if(stream.complete)return observedAbilities(report,fight,actor,stream);
  }
- for(const [id,sample] of catalogSequences(text,candidates)){
-  if(seen.has(id))continue;
-  sampleSet(specs,sample.className+':'+normalize(sample.spec),sample.dungeon,undefined,sample.abilities,sample.reference);
-  observed++;
+ for(const rows of groups){
+  for(const run of rows){
+   const embedded=sequences.get(run.id);
+   const sample=embedded||await cachedSample(run);
+   if(!sample?.abilities.size)continue;
+   if(run!==rows[0])withoutTopSequence++;
+   sampleSet(specs,run.specKey,run.dungeon,sample.level,sample.abilities,{code:run.code,fight:run.fight,actor:run.actor},run.metric);
+   observed++;if(levelKnown(sample.level))leveled++;
+   break;
+  }
  }
  if(!observed)throw Error('No complete report streams or recorded cast sequences were available for Learn.');
- for(const spec of Object.values(specs)){
+ for(const [specKey,spec] of Object.entries(specs)){
   const minimum=Math.min(2,spec.runs);
-  for(const [key,item] of Object.entries(spec.abilities)){
+  for(const item of Object.values(spec.abilities)){
    if((item.rotationRuns||0)>=minimum)item.category='rotation';
    else if(item.utility||!item.harmful)item.category='utility';
-   else delete spec.abilities[key];
-  }
-  for(const dungeon of Object.values(spec.samples))for(const sample of Object.values(dungeon)){
-   for(const key of Object.keys(sample.uses))if(!spec.abilities[key])delete sample.uses[key];
+   if(specKey.endsWith(':hps')&&item.effects.heal&&item.category!=='rotation')item.category='utility';
   }
  }
  for(const spec of Object.values(specs))findChanges(spec);
- const data={schema:3,observed,total,leveled,specs};
+ const data={schema:4,observed,total:groups.length,leveled,withoutTopSequence,specs};
  const lua='-- Recorded dungeon ability evidence. Regenerate from the public report cache.\nForeverCoaching=ForeverCoaching or {}\nForeverCoaching.RecordedAbilityEvidence='+toLua(data)+'\n';
  for(const destination of destinations)writeCatalogText(destination,lua);
  return data;
@@ -221,6 +233,6 @@ if(require.main===module){
   catalogFile:path.join(root,'addons/ForeverCoaching/Data/PublicReportCatalog.lua'),
   destinations:[path.join(root,'addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua')],
   cacheDirectory:path.join(root,'.local/warcraftlogs/api-cache')
- }).then(({observed,total,leveled,specs})=>console.log({observed,total,leveled,specs:Object.keys(specs).length})).catch(e=>{console.error(e.message);process.exitCode=1;});
+ }).then(({observed,total,leveled,withoutTopSequence,specs})=>console.log({observed,total,leveled,withoutTopSequence,specs:Object.keys(specs).length})).catch(e=>{console.error(e.message);process.exitCode=1;});
 }
-module.exports={buildRecordedLessons,catalogFights,catalogSequences,sampleSet,findChanges,observedAbilities};
+module.exports={buildRecordedLessons,catalogFights,catalogSequences,rankedRuns,sampleSet,findChanges,observedAbilities};

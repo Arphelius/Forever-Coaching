@@ -60,7 +60,7 @@ fc.AbilityLessons={ROGUE={{name='Unrecorded spell',ids={1},description='Test eff
 local oldGuideSources,oldDungeons=fc.GuideSources,fc.SupportedDungeons
 fc.GuideSources={specs={ROGUE={{'combat'}}},ForBuild=function()return {tree=1,url='https://example.com'}end}
 fc.SupportedDungeons={{key='fixture',name='Fixture Dungeon'}}
-fc.RecordedAbilityEvidence={schema=3,specs={['ROGUE:combat']={runs=4,abilities={testspell={
+fc.RecordedAbilityEvidence={schema=4,specs={['ROGUE:combat:dps']={runs=4,abilities={testspell={
  name='Test spell',category='rotation',rotationRuns=2,runs=3,levels={['20']=3},effects={damage=2},instances={fixture={runs=3,levels={['20']=3},boss=1,trash=2}},
  changes={{dungeon='fixture',low=20,high=25,before=3,after=3,old='Test spell',new='New spell'}}
 },secondspell={name='Second spell',category='rotation',rotationRuns=3},
@@ -86,6 +86,13 @@ assert(utility.parent.selected==2,'The utility chapter visibly becomes active')
 local getContext=fc.GuideBrowser.GetContext
 fc.GuideBrowser.GetContext=function()return 'SHAMAN',{id='enhance',role='damage'} end
 fc.GuideSources={specs={SHAMAN={{'elemental'},{'enhancement'}}},ForBuild=function()return {tree=2}end}
+local enhancementSpells={'Strength of Earth Totem','Windfury Totem','Magma Totem','Searing Totem','Mana Spring Totem','Healing Stream Totem','Rage of the Farseer','Stormstrike','Fire Nova','Lightning Bolt','Earth Shock'}
+local evidence={abilities={chainlightning={name='Chain Lightning',category='rotation'}}}
+fc.RecordedAbilityEvidence.specs['SHAMAN:enhancement:dps']=evidence
+for _,spell in ipairs(enhancementSpells) do
+ if spell~='Searing Totem' then evidence.abilities[spell:lower():gsub('[^%w]','')]={name=spell} end
+end
+evidence.abilities.healingwave={name='Healing Wave'}
 local shamanBook=CreateFrame('Frame');shamanBook:SetSize(730,580)
 fc:BuildEncounterLearningPage(shamanBook,'Learn')
 local function findInSpellbook(text)
@@ -96,13 +103,14 @@ local function findInSpellbook(text)
  end
 end
 local nextSpell=assert(findInSpellbook('>'));local pages=nextSpell.parent;pages:SetWidth(586)
-for index,spell in ipairs({'Strength of Earth Totem','Windfury Totem','Magma Totem','Searing Totem','Mana Spring Totem','Healing Stream Totem','Rage of the Farseer','Stormstrike','Fire Nova','Lightning Bolt','Earth Shock'}) do
+table.remove(enhancementSpells,4)
+for index,spell in ipairs(enhancementSpells) do
  assert(findInSpellbook(spell),'Missing Enhancement rotation page: '..spell)
- if index<11 then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
+ if index<#enhancementSpells then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
 end
-assert(findInSpellbook('Page 11 / 11') and not pages.scripts.OnUpdate)
+assert(findInSpellbook('Page 10 / 10') and not pages.scripts.OnUpdate,'Enhancement skips spells absent from best examples and still omits Chain Lightning')
 local utilityTab=findInSpellbook('Helpful & utility');utilityTab.scripts.OnClick(utilityTab)
-assert(findInSpellbook('Healing Wave') and findInSpellbook('Page 1 / 7'))
+assert(findInSpellbook('Healing Wave') and findInSpellbook('Page 1 / 1'))
 fc.GuideBrowser.GetContext=getContext
 fc.SpecScenarios.ForPreview=nil
 fc.GuideSources,fc.SupportedDungeons=oldGuideSources,oldDungeons
