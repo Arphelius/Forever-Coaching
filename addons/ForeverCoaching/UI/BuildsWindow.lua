@@ -186,7 +186,7 @@ function FC:BuildPresetTalentPage(parent)
     local RIGHT_X=PAD+LEFT_W+GAP
     local RIGHT_W=804-RIGHT_X-PAD
     local TREE_W,TREE_STEP,NODE_X=185,191,42
-    local TREE_H,ROUTE_TOP,SQUARE,PITCH=274,-326,20,21
+    local TREE_H,ROUTE_TOP,SQUARE,PITCH=274,-326,26,30
     local DETAIL_W=RIGHT_W-18
     local function button(owner,title,x,y,width,click)
         local b=CreateFrame("Button",nil,owner,"BackdropTemplate")
@@ -424,8 +424,8 @@ function FC:BuildPresetTalentPage(parent)
                 if not row then
                     row=CreateFrame('Frame',nil,routeList,'BackdropTemplate');row:SetSize(SQUARE,SQUARE);row:EnableMouse(true)
                     row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetPoint('TOPLEFT',2,-2);row.icon:SetPoint('BOTTOMRIGHT',-2,2);row.icon:SetTexCoord(.08,.92,.08,.92)
-                    local badge=CreateFrame('Frame',nil,row,'BackdropTemplate');badge:SetSize(16,11);badge:SetPoint('BOTTOMRIGHT',-1,1);surface(badge,.015,.015,.02)
-                    row.levelLabel=text(badge,'',8,16);row.levelLabel:SetPoint('CENTER');row.levelLabel:SetJustifyH('CENTER');row.levelLabel:SetWordWrap(false);row.levelLabel:SetMaxLines(1)
+                    local badge=CreateFrame('Frame',nil,row,'BackdropTemplate');badge:SetSize(18,13);badge:SetPoint('BOTTOMRIGHT',-1,1);surface(badge,.015,.015,.02)
+                    row.levelLabel=text(badge,'',10,18);row.levelLabel:SetPoint('CENTER');row.levelLabel:SetJustifyH('CENTER');row.levelLabel:SetWordWrap(false);row.levelLabel:SetMaxLines(1)
                     routeRows[index]=row
                 end
                 local perRow=math.max(1,math.floor((DETAIL_W-28+PITCH-SQUARE)/PITCH))

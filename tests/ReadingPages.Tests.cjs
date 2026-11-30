@@ -175,7 +175,7 @@ for index=1,8 do
   assert(choices[1].icon and choices[1].icon.texture,'Build choices display a specialization icon')
   local occupied={}
   for _,square in ipairs(squares)do
-   assert(square.width==20 and square.height==20 and not square.scripts.OnClick,'Progression tiles must be compact non-clickable squares')
+   assert(square.width==26 and square.height==26 and not square.scripts.OnClick,'Progression tiles use larger non-clickable squares')
    assert(square.anchor[2]+square.width<=square.parent.width,'Squares must remain inside the progression panel')
    assert(tonumber(square.levelLabel.text) and #square.levelLabel.text<=2,'Only the level number belongs inside each square')
    local key=square.anchor[2]..':'..square.anchor[3];assert(not occupied[key],'Progression squares must not overlap');occupied[key]=true
