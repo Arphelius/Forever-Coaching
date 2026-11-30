@@ -103,6 +103,31 @@ for class,data in pairs(catalog.classes) do
  FC.AbilityLessons[class]=lessons
 end
 local conditions={
+ ['Aimed Shot']='You can finish the ranged cast before the next mechanic forces you to move.',
+ ['Sniper Shot']='You have a clear firing window on the priority enemy and no immediate movement is due.',
+ ['Serpent Sting']='The target is missing your Sting and will survive several ticks.',
+ ['Multi-Shot']='Two or more enemies will be hit and the extra shots will miss any trapped targets.',
+ ['Frostbolt']='No higher-priority proc is due and you can finish a stationary cast.',
+ Wrath='Your current Eclipse favors Nature damage and you have time to finish the cast.',
+ Starfire='Your current Eclipse favors Arcane damage and you have time to finish the cast.',
+ ['Shifting Power']='You are low enough on Energy to benefit from the gain and can spare the Mana.',
+ Claw='You cannot get behind the target for Shred and have room for another combo point.',
+ ['Prayer of Mending']='Group damage is imminent and the first recipient is likely to take a hit.',
+ ['Prayer of Healing']='Several members of your party are injured and can wait for the cast to land.',
+ ['Shadow Word: Pain']='An additional permitted target will live long enough for several ticks.',
+ ['Mind Blast']='Your DoTs are handled and the priority enemy is in range for the cast.',
+ ['Mind Flay']='Your DoTs are handled and Mind Blast is unavailable. Check that you can channel safely.',
+ Corruption='A target worth keeping a DoT on is missing your Corruption.',
+ ['Bane of Agony']='The target is missing your damage Bane and will live long enough for the later ticks.',
+ ['Shadow Bolt']='Your DoTs are handled and you have time for a filler cast or an instant Shadow Trance proc.',
+ ['Rain of Fire']='Several enemies will stay stacked, but moving in for Hellfire would be unsafe.',
+ ['Searing Pain']='Apply or refresh Demonic Brand on the priority target if talented, or use it as Fire filler.',
+ Immolate='The priority target is missing Immolate and will live long enough for the burn or a follow-up Conflagrate.',
+ Incinerate='Immolate is active and you have time to cast between higher-priority spells.',
+ Shadowburn='A Soul Shard is available and the instant hit fits before your next Fire cast.',
+ ['Holy Strike']='The priority enemy is in melee range and you can use the weapon attack between Judgements.',
+ Judgement='Your intended Seal is active and the priority target is in range.',
+ Consecration='Several permitted enemies will stay in the area and you can spare the Mana.',
  ['Summon Hawk']='Fewer than two hawks are active, the assigned target is attackable, and the shared Arcane Shot cooldown is ready.',
  ['Arcane Shot']='The shot is ready; account for the shared Summon Hawk cooldown and your build before spending it.',
  ['Mongoose Bite']='A dodge or Expose Prey has actually enabled Mongoose Bite and you have safe melee access.',
@@ -125,7 +150,7 @@ local function action(class,name,when,talent)
 end
 local function set(class,index,kind,names)
  local p=A.profiles[class][index];local steps={}
- for _,name in ipairs(names) do steps[#steps+1]=action(class,name,conditions[name] or 'The ability is learned and ready, its target conditions are met, and no assigned urgent action takes priority.') end
+ for _,name in ipairs(names) do steps[#steps+1]=action(class,name,conditions[name]) end
  p[kind]=A.recipe('Check your current Forever toolkit, resources, range and encounter assignment.',steps,'Do not continue through required movement, control or an assigned interrupt.')
 end
 set('HUNTER',1,'single',{'Summon Hawk','Arcane Shot','Aimed Shot'})

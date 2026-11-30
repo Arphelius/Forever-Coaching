@@ -465,13 +465,14 @@ local function scenarioRotationPages(rotation,id,healing)
  end
  return pages
 end
+local priorityPageSize=6
 local function scenarioBookPages(scenario,rotation,contextFirst)
  if not scenario then return {} end
  local pages={{item={name=scenario.title},heading='Before the pull',step={
   when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid,
  }}}
  if contextFirst then
-  local used={}
+  local used,priority={},{}
   local function key(name)return name:lower():gsub('[^%w]',''):gsub('judgement','judgment'):gsub('swipebear','swipe') end
   local choices={}
   for _,entry in ipairs(rotation or {}) do
@@ -484,15 +485,35 @@ local function scenarioBookPages(scenario,rotation,contextFirst)
    used[id]=true
    for _,choice in ipairs(page.choices or {}) do used[key(choice.item.name)]=true end
    pages[#pages+1]=entry
+   return #pages
   end
   for index,step in ipairs(scenario.steps or {}) do
    if step.spell then
-    add(choices[key(step.spell)] or {rotationPage={item={name=step.spell},step=step}})
+    local entry=choices[key(step.spell)] or {rotationPage={item={name=step.spell},step=step}}
+    local target=add(entry)
+    if target then
+     local page=entry.rotationPage
+     priority[#priority+1]={item=page.choices and page.choices[1].item or page.item,
+      label=page.title or page.item.name,target=target,when=step.when}
+    end
    else
     pages[#pages+1]={item={name='Step '..index},step=step}
    end
   end
   for _,entry in ipairs(rotation or {}) do add(entry) end
+  if #priority>1 then
+   local overviewCount=math.ceil(#priority/priorityPageSize)
+   for first=#priority-(#priority-1)%priorityPageSize,1,-priorityPageSize do
+    local entries={}
+    for i=first,math.min(first+priorityPageSize-1,#priority) do
+     local entry=priority[i]
+     entry.target=entry.target+overviewCount
+     entry.number=i
+     entries[#entries+1]=entry
+    end
+    table.insert(pages,1,{item={name=scenario.title},priority=entries})
+   end
+  end
  elseif rotation and #rotation>0 then
   for _,page in ipairs(rotation) do pages[#pages+1]=page end
  elseif #(scenario.steps or {})==0 and scenario.prepare and scenario.react then
@@ -611,6 +632,37 @@ local function buildLessonBook(owner,parent,mode)
   texture:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
   return spell
  end
+ local turn
+ local priorityRows={}
+ if isScenario then
+  for i=1,priorityPageSize do
+   local button=CreateFrame('Button',nil,book)
+   button.prioritySlot=i
+   local left=i%2==1
+   local y=-145-math.floor((i-1)/2)*47
+   button:SetPoint('TOPLEFT',book,left and 'TOPLEFT' or 'TOP',left and 49 or 6,y)
+   button:SetPoint('TOPRIGHT',book,left and 'TOP' or 'TOPRIGHT',left and -6 or -42,y)
+   button:SetHeight(39)
+   local image=button:CreateTexture(nil,'ARTWORK')
+   image:SetSize(28,28);image:SetPoint('LEFT',4,0)
+   local caption=button:CreateFontString(nil,'OVERLAY','GameFontNormal')
+   caption:SetPoint('LEFT',image,'RIGHT',8,0);caption:SetPoint('RIGHT',button,'RIGHT',-5,0)
+   caption:SetTextColor(ink[1],ink[2],ink[3]);caption:SetJustifyH('LEFT');caption:SetMaxLines(2)
+   button:SetHighlightTexture('Interface\\Buttons\\UI-Listbox-Highlight2','ADD')
+   button:SetScript('OnClick',function(self) if self.entry then turn(self.entry.target) end end)
+   button:SetScript('OnEnter',function(self)
+    local entry=self.entry
+    if GameTooltip and entry and entry.when then
+     GameTooltip:SetOwner(self,'ANCHOR_RIGHT')
+     GameTooltip:SetText(entry.when,nil,nil,nil,nil,true)
+     GameTooltip:Show()
+    end
+   end)
+   button:SetScript('OnLeave',function()if GameTooltip then GameTooltip:Hide() end end)
+   button:SetScript('OnHide',function()if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(button) then GameTooltip:Hide() end end)
+   priorityRows[i]={button=button,image=image,caption=caption}
+  end
+ end
  local function draw()
   local entry=pages[index]
   local rotationPage=entry and entry.rotationPage
@@ -618,6 +670,7 @@ local function buildLessonBook(owner,parent,mode)
   local item=page and page.item
   local step=page and page.step
   local paired=page~=nil and page.choices~=nil
+  local priority=page and page.priority
   chapter:SetText(sourcesOpen and 'WoW: Forever references' or (isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))
   situation:SetText(paired and 'Choose one' or page and (page.situation or timings[page.phase]) or '')
   counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
@@ -630,6 +683,23 @@ local function buildLessonBook(owner,parent,mode)
   end
   for _,row in ipairs(alternatives) do row.icon:SetShown(paired);row.title:SetShown(paired);row.body:SetShown(paired) end
   local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
+  for i,row in ipairs(priorityRows) do
+   local choice=priority and priority[i]
+   row.button.entry=choice
+   row.button:SetShown(choice~=nil)
+   if choice then
+    setSpellIcon(row.image,choice.item,catalog)
+    row.caption:SetText(choice.number..'. '..choice.label)
+   end
+  end
+  if priority then
+   name:ClearAllPoints();name:SetPoint('TOPLEFT',47,-49);name:SetText(item.name)
+   for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:Hide() end
+   when:ClearAllPoints();when:SetPoint('TOPLEFT',47,-103)
+   when:SetText('Start with the first action whose condition fits. Select a spell for details.')
+   return
+  end
+  when:ClearAllPoints();when:SetPoint('TOPLEFT',whenTitle,'BOTTOMLEFT',0,-7)
   name:ClearAllPoints()
   if paired then
    name:SetPoint('TOPLEFT',47,-49);name:SetText(page.title)
@@ -661,7 +731,9 @@ local function buildLessonBook(owner,parent,mode)
   end
   local spellEffect=not isScenario and (step and step.learnEffect or spell and spell.description)
   actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
-  when:SetText(step and step.when or healing and 'An ally needs recovery and this heal fits the incoming damage.' or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
+  local condition=step and step.when
+  whenTitle:SetShown(condition~=nil and condition~='')
+  when:SetText(condition or '')
   action:SetText(spellEffect or step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
   effect:SetText(explanation or isScenario and spell and spell.description or '')
  end
@@ -670,7 +742,7 @@ local function buildLessonBook(owner,parent,mode)
   book:SetScript('OnUpdate',nil);shutter:Hide()
   previous.arrow:Show();nextPage.arrow:Show()
  end
- local function turn(target)
+ turn=function(target)
   if turning or target<1 or target>#pages or target==index then return end
   turning=true
   previous.arrow:Hide();nextPage.arrow:Hide()

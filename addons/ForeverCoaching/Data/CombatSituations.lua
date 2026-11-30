@@ -67,7 +67,10 @@ function A:Situations(class,index,role,base)
    PALADIN=basic('Divine Storm','Both assigned enemies are within its area and no controlled enemy will be hit.','Apply the named melee area attack to the two useful targets.','Divine Storm'),
    PRIEST=basic('Shadow Word: Pain','The secondary enemy will live for useful ticks and needs your periodic effect.','Add sustained damage without repeatedly changing targets for no gain.')
   }
-  if extra[class] then table.insert(cleave,1,extra[class]) end
+  local affliction=class=='WARLOCK' and index==1 and A.afflictionCleave
+  if affliction then
+   for i=#affliction,1,-1 do table.insert(cleave,1,affliction[i]) end
+  elseif extra[class] then table.insert(cleave,1,extra[class]) end
   result.cleave=recipe('Keep one primary kill target. Only add damage to the second enemy when that enemy may be hit.',cleave,'Do not abandon priority-target damage or break control just because two enemies are present.')
  end
  local pvp=copySteps(pvpControl[class]);for _,s in ipairs(base.single.steps) do pvp[#pvp+1]=s end

@@ -15,6 +15,7 @@ local function basic(spell,when,why,talent)
  elseif spell=='Freezing Trap' then action='Place Freezing Trap on the assigned target\'s approach; keep pet and area damage off that target.'
  elseif spell=='Fire Nova' then action='Cast Fire Nova while your active fire totem is beside the intended enemies.'
  elseif spell=='Volley' then action='Aim Volley at the ground under the pack and channel while the enemies stay inside.'
+ elseif spell=='Hellfire' then action='Channel Hellfire while you are close enough to hit the pack.'
  elseif spell=='Blizzard' or spell=='Flamestrike' or spell=='Hurricane' or spell=='Rain of Fire' then action='Place '..spell..' over the intended group of enemies.'
  elseif spell=='Dispel Magic' and when:find('friendly or hostile',1,true) then action='Cast Dispel Magic on the player carrying the agreed removable Magic effect.'
  elseif selfActions[spell] or spell=='Holy Nova' or spell=='Swipe' or spell=='Demoralizing Roar' then action='Use '..spell..'.'

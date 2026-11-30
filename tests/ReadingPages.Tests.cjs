@@ -547,6 +547,30 @@ for _,class in ipairs(fc.BuildPlanner.classes)do for _,option in ipairs(browser:
  if guide.available then assert(#browser:LessonsFor(class,build)>0,class..' / '..option.label..': missing spec lessons')end
 end end
 print('PASS: real Arcane/Fire/Frost content differs; scenario and gear identity, allocation-specific interactions and all nine class lesson sets remain tied to selection.')`);
+run(`local fc=ForeverCoaching
+local browser=fc.GuideBrowser
+browser.class='WARLOCK'
+for _,option in ipairs(browser:BuildOptions('WARLOCK')) do
+ if option.label=='Affliction' then browser.buildID=option.value;break end
+end
+local parent=CreateFrame('Frame',nil,UIParent)
+fc:BuildEncounterLearningPage(parent,'Scenarios')
+local first
+for _,widget in ipairs(TestFrames) do
+ if widget.prioritySlot==1 and widget.parent.parent==parent and widget:IsShown() then first=widget;break end
+end
+assert(first and first.entry.number==1,'Scenarios start with clickable spell priorities')
+local name=first.entry.item.name
+first.scripts.OnClick(first)
+local book=first.parent
+assert(book.scripts.OnUpdate,'Priority shortcuts use the book animation')
+book.scripts.OnUpdate(book,.53)
+local lesson
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==book and widget.text==name and widget:IsShown() then lesson=widget;break end
+end
+assert(lesson and not first:IsShown(),'Selecting a priority opens its own spell page')
+print('PASS: the Scenario overview links to its spell pages.')`);
 const assert=require('assert'),coaching=require('../tools/talent-preview/encounter-coaching.js');
 function el(tag,text){return {tag,text,children:[],append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},setAttribute(){}};}
 const panel=el('main'),state={build:{id:'guide',title:'Elemental',role:'damage'},level:60,specScenarios:{available:true,spec:'Elemental',contribution:'REMOVE CONTRIBUTION',basis:'REMOVE BASIS',scenarios:[{title:'Single target',trigger:'One target',prepare:'Ready',steps:[{action:'Cast spell',when:'Safe',why:'Damage'}],avoid:'Unsafe casts'}]}};

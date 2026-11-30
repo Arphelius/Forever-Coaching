@@ -105,7 +105,7 @@ local revisions={
  },
  WARLOCK={
   {1,'group','Corruption','Secondary targets can safely be damaged and will survive several ticks.','Spread the DoT on durable targets; use a channel when the pack is stacked and the channel can deliver useful ticks.'},
-  {1,'group','Hellfire','Three or more enemies are stacked near you and you can safely sustain its self-damage.','Channel early on short-lived trash. On durable packs, apply worthwhile DoTs as enemies come in, then channel. Use Rain of Fire if you need to stay back.'},
+  {1,'group','Hellfire','Three or more enemies are stacked near you, the tank has control, and you can handle the self-damage.','Channel as soon as a short-lived pack is in range. If it will last, apply useful DoTs during the approach first. Use Rain of Fire if you need to stay back.'},
   {2,'group','Rain of Fire','The pack will stay stacked but Hellfire range or self-damage would be unsafe.','Channel from range and keep controlled enemies outside the area.'},
   {2,'group','Hellfire','Three or more targets are close, the tank has control, and your Health can support the channel.','Deal damage across the pack from inside it. Use Rain of Fire from range when moving in is risky.'},
   {3,'group','Bane of Havoc','A second permitted enemy will live long enough to benefit from the damage transfer.','Mark the secondary target and focus the priority enemy. Use Hellfire when the pack is stacked and melee range is safe.','Bane of Havoc'},
@@ -122,6 +122,44 @@ for class,entries in pairs(revisions) do
  end
 end
 local warlockSpecs={'affliction','demonology','destruction'}
+local affliction=A.profiles.WARLOCK[1]
+local agony=A.basic('Bane of Agony','A target without your Bane will live long enough for the burn to ramp up.',
+ 'Pair it with Amplify Curse when available. Choose this Bane for Wrack or when Doom would expire after the fight.')
+local corruption=A.basic('Corruption','The target will survive useful ticks and is missing your Corruption.',
+ 'Keep it on targets that will live long enough for the damage to add up.')
+local siphon=A.basic('Siphon Life','The enemy will survive several ticks and your Siphon Life is missing.',
+ 'Adds steady damage and recovery. Skip it on enemies about to die.','Siphon Life')
+local elements=A.basic('Curse of the Elements','You are assigned this curse and it needs applying.',
+ 'Keep your assigned raid debuff up. A group built around physical damage may assign Curse of Recklessness instead.')
+local trance=A.basic('Shadow Bolt','Shadow Trance is active.',
+ 'Use the instant cast between DoT refreshes, then return to your main channel or cast.')
+local tap=A.basic('Life Tap','You need Mana for upcoming casts and have enough Health to spare.',
+ 'Fit it between damage casts or while moving. Tap only for Mana you expect to spend.')
+local wrack=A.basic('Wrack','Your periodic effects are active on the priority target and no refresh is due.',
+ 'Channel to accelerate your Corruption, Bane of Agony and Siphon Life on that target. Break the channel for a refresh or an assigned mechanic.','Wrack')
+affliction.single=A.recipe('Start Shadow Bolt so it lands after the tank engages. Keep your periodic effects active on the priority target.',
+ {agony,elements,corruption,siphon,trance,tap,wrack},'Keep Wrack on the priority target when fighting two enemies.')
+affliction.withoutWrack={}
+for key,value in pairs(affliction) do
+ if key~='withoutWrack' then affliction.withoutWrack[key]=value end
+end
+affliction.withoutWrack.single=A.recipe('Time your opening Shadow Bolt to land after the tank engages and send your demon in with it.',{
+ A.basic('Bane of Doom','The enemy will survive at least another minute and is missing your Bane.','Doom needs time to deliver its delayed hit. Use Bane of Agony when the fight will end sooner.'),
+ agony,elements,corruption,siphon,
+ A.basic('Immolate','The priority target will survive useful ticks and your burn needs applying.','Let an instant Shadow Trance bolt or a needed Improved Shadow Bolt refresh go first.'),
+ tap,A.basic('Shadow Bolt','No DoT refresh is due, or Shadow Trance gives you an instant cast.','Fill gaps between refreshes with Shadow Bolt and use instant procs as they come up.'),
+},'Use one damage Bane per enemy and keep your pet away from controlled targets.')
+A.afflictionCleave={
+ A.basic('Corruption','Both enemies will live long enough for Corruption to tick.','Keep it on the primary target and spread it to the second. Return to the priority target for your filler.'),
+ A.basic('Bane of Agony','The secondary target will remain alive for roughly 30 seconds.','Use it on a durable second target while keeping your main-target rotation going.'),
+ A.basic('Siphon Life','The secondary enemy can be damaged safely and is expected to last roughly 30 seconds.','Spread the damage and self-healing effect while keeping your focus on the kill target.','Siphon Life'),
+}
+local group=affliction.group.steps
+table.insert(group,1,A.basic('Bane of Agony','The pack will last long enough for the Bane to ramp up, and the enemies are still approaching.',
+ 'Apply it to enemies likely to survive the longest before you start your area channel.'))
+table.insert(group,1,A.basic('Siphon Life','A large pack will live through several ticks and you can apply it as the enemies approach.',
+ 'Layer it on durable targets alongside Corruption. Skip these applications on short packs.','Siphon Life'))
+group[#group+1]=trance
 for index,profile in ipairs(A.profiles.WARLOCK) do
  for _,action in ipairs(profile.group.steps) do
   if action.spell=='Hellfire' then

@@ -73,8 +73,9 @@ function S:ApplyActions(result,talents,current,buildTitle)
   profile=variants[variantKey];result.spec=buildTitle;result.variant=true
  end
  if not profile then result.available=false;result.notice='An exact action checklist has not been authored for this specialization.';return result end
- if actionData.Situations then profile=actionData:Situations(result.class,result.treeIndex,result.role,profile) end
  local ranks={};for _,talent in pairs(talents or {}) do if (talent.rank or 0)>0 then ranks[talent.name]=true end end
+ if profile.withoutWrack and not ranks.Wrack then profile=profile.withoutWrack end
+ if actionData.Situations then profile=actionData:Situations(result.class,result.treeIndex,result.role,profile) end
  local known={};for _,lesson in ipairs(FC.EncounterCoach and FC.EncounterCoach.lessons or {}) do known[lesson.name]=true;if lesson.canonicalName then known[lesson.canonicalName]=true end end
  local function isKnown(name,pet)
   if known[name] then return true end
