@@ -519,6 +519,8 @@ local rankings=assert(find('Rankings'));rankings.scripts.OnClick(rankings)
 assert(find('Recommended pairs') and not find('Wowhead Forever'),'Rankings restores the comparison and hides the guide links')
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
 assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')
+assert(find('Top pick for Gold: Herbalism') and profession.text:find('Leatherworking',1,true),
+ 'Changing goals updates the top recommendation while keeping the viewed profession')
 local preparation=assert(find('Preparation'));preparation.scripts.OnClick(preparation)
 assert(find('Low-cost farming supplies') and not find('While leveling'))
 local previous='Gold'
@@ -538,6 +540,18 @@ for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon suppl
 end
 assert(not find('Recommended pairs') and not find('Automatic crafted items'),'Preparation shows consumable recommendations')
 local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
+local oldProfessions,oldProfessionInfo=GetProfessions,GetProfessionInfo
+GetProfessions=function()return 1,2 end
+GetProfessionInfo=function(index)if index==1 then return 'Skinning',nil,300,nil,nil,nil,393 end;return 'Mining',nil,175,nil,nil,nil,186 end
+gear.scripts.OnClick(gear);tab.scripts.OnClick(tab)
+local learned
+for _,widget in ipairs(TestFrames) do
+ if widget.guideMenu and widget:IsShown() and (widget.text or ''):find('Skinning',1,true) then learned=widget;break end
+end
+assert(learned,'The guide initially selects the player’s learned profession')
+local leveling=assert(find('Leveling'));leveling.scripts.OnClick(leveling);local raids=assert(find('Raids'));raids.scripts.OnClick(raids)
+assert(learned.text:find('Skinning',1,true) and find('Top pick for Raids: Alchemy'),'An automatic learned selection also survives goal changes')
+GetProfessions,GetProfessionInfo=oldProfessions,oldProfessionInfo
 print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);
 run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and f.text=='Optimization' then reviewButton=f end end
 assert(reviewButton);reviewButton.scripts.OnClick(reviewButton)

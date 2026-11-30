@@ -9,7 +9,7 @@ end
 local function settings()ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.liveRotation=ForeverCoachingDB.liveRotation or {};return ForeverCoachingDB.liveRotation end
 function Items:IsEnabled()return settings().craftedItems~=false end
 function Items:SetEnabled(value)settings().craftedItems=value==true;self.nextScan=0 end
-local function professionRank(id)
+function Items:GetProfessionRank(id,spellID)
  if GetProfessions and GetProfessionInfo then
   local indices={read(GetProfessions)}
   for _,index in pairs(indices)do
@@ -18,7 +18,7 @@ local function professionRank(id)
   end
  end
  -- Classic clients expose localized skill names rather than profession indices.
- local info=C_Spell and read(C_Spell.GetSpellInfo,4036);local name=info and read(function()return info.name end) or read(GetSpellInfo,4036)
+ local info=C_Spell and read(C_Spell.GetSpellInfo,spellID);local name=info and read(function()return info.name end) or read(GetSpellInfo,spellID)
  local count=read(GetNumSkillLines)
  if name and type(count)=='number' then for i=1,count do local skill,header,_,rank=read(GetSkillLineInfo,i);if skill==name and not header and type(rank)=='number'then return rank end end end
 end
@@ -56,7 +56,7 @@ function Items:GetRecommendation()
  local hostile=read(UnitExists,'target')==true and read(UnitIsDeadOrGhost,'target')==false and read(UnitCanAttack,'player','target')==true
  local casting=read(UnitCastingInfo,'player') or read(UnitChannelInfo,'player')
  local moving=read(GetUnitSpeed,'player');moving=type(moving)=='number' and moving>0
- local engineering=professionRank(202);local candidates={}
+ local engineering=self:GetProfessionRank(202,4036);local candidates={}
  for _,item in ipairs(FC.ProfessionItems and FC.ProfessionItems.items or {})do
   if level>=item.minLevel and (not item.classes or item.classes[class]) and not (s.excludedCraftedItems and s.excludedCraftedItems[item.id]) and not (s.items and s.items[item.id]) then
    local kind=item.kind;local priority,missing

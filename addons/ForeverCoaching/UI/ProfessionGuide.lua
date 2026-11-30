@@ -11,6 +11,23 @@ local professionIcons={
  Skinning='INV_Misc_Pelt_Wolf_01',
  Tailoring='Trade_Tailoring',
 }
+local professionSkills={
+ Alchemy={171,2259}, Blacksmithing={164,2018}, Enchanting={333,7411},
+ Engineering={202,4036}, Herbalism={182,2366}, Leatherworking={165,2108},
+ Mining={186,2575}, Skinning={393,8613}, Tailoring={197,3908},
+}
+
+local function learnedProfession(rankings)
+ local crafted=FC.CraftedItems
+ if not crafted or not crafted.GetProfessionRank then return end
+ local learned,bestRank=nil,0
+ for _,entry in ipairs(rankings) do
+  local skill=professionSkills[entry.value]
+  local rank=crafted:GetProfessionRank(skill[1],skill[2])
+  if rank and rank>bestRank then learned,bestRank=entry.value,rank end
+ end
+ return learned
+end
 
 function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme,self.ProfessionGuide
@@ -46,14 +63,15 @@ function FC:BuildProfessionGuidePage(parent)
    document:Finish()
    return
   end
+  profession=profession or learnedProfession(guide.rankings) or guide.rankings[1].value
   local options,selected={},nil
   for rank,entry in ipairs(guide.rankings) do
    options[rank]={value=entry.value,label=rank..'. '..entry.label,icon='Interface\\Icons\\'..professionIcons[entry.value]}
    if entry.value==profession then selected=entry end
   end
-  selected=selected or guide.rankings[1]
   professionPicker:SetOptions(options,selected.value)
   document:Line(guide.spec..' / '..guide.role,true)
+  document:Line('Top pick for '..goalPicker:GetText()..': '..guide.rankings[1].label,true)
   if views.selected==2 then
    document:Group(selected.label,selected.benefit)
    document:Group('What to craft for '..guide.spec,selected.buildCraft)
