@@ -515,21 +515,11 @@ local function buildLessonBook(owner,parent,mode)
  local theme=FC.ClassicTheme
  local isScenario=mode=='Scenarios'
  local paper=theme:ReadingStyle('book')
- local ink=theme:Palette({.25,.13,.07},paper.ink)
- local book=CreateFrame('Frame',nil,parent,'BackdropTemplate')
+ local ink={.21,.105,.05}
+ local book=CreateFrame('Frame',nil,parent)
  book:SetPoint('TOPLEFT',72,theme.METRICS.documentTop)
  book:SetPoint('BOTTOMRIGHT',-72,28)
- book:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=2})
- book:SetBackdropColor(unpack(theme:Palette({.82,.67,.45,1},paper.panel)))
- book:SetBackdropBorderColor(unpack(theme:Palette({.37,.20,.095,1},paper.border)))
- theme:AlliancePaper(book)
- local function stripe(left,width,color)
-  local texture=book:CreateTexture(nil,'ARTWORK')
-  texture:SetColorTexture(color[1],color[2],color[3],1)
-  texture:SetPoint('TOPLEFT',left,-3);texture:SetPoint('BOTTOMLEFT',left,3);texture:SetWidth(width)
- end
- stripe(3,16,theme:Palette({.48,.29,.15},{.21,.35,.56}))
- stripe(19,2,theme:Palette({.69,.49,.29},{.49,.64,.82}))
+ theme:DressLessonBook(book)
  local rule=book:CreateTexture(nil,'ARTWORK')
  rule:SetColorTexture(unpack(theme:Palette({.51,.32,.16,.6},paper.accent)));rule:SetPoint('TOPLEFT',47,-87);rule:SetPoint('TOPRIGHT',-39,-87);rule:SetHeight(1)
  local function label(size,width)
@@ -594,7 +584,7 @@ local function buildLessonBook(owner,parent,mode)
   return button
  end
  local previous,nextPage=edgeButton(-1),edgeButton(1)
- local leafColor=theme:Palette({.87,.72,.48},{.72,.81,.91})
+ local leafColor={.88,.66,.39}
  local shutter=CreateFrame('Frame',nil,book)
  shutter:SetAllPoints(book)
  shutter:SetFrameLevel(book:GetFrameLevel()+5)

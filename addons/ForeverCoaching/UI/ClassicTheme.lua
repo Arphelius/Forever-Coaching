@@ -220,6 +220,29 @@ end
 function Theme:AlliancePaper(frame)
  if self:IsAlliance() then self:CopperSurface(frame,.23) end
 end
+function Theme:DressLessonBook(book)
+ local function sheet(layer,left,top,right,bottom,r,g,b)
+  local texture=book:CreateTexture(nil,'BACKGROUND',nil,layer)
+  texture:SetTexture(root..'ProfessionsPapyrus.tga')
+  texture:SetPoint('TOPLEFT',book,'TOPLEFT',left,top)
+  texture:SetPoint('BOTTOMRIGHT',book,'BOTTOMRIGHT',right,bottom)
+  texture:SetVertexColor(r,g,b)
+ end
+ -- Offset the lower leaves so the fore-edge and foot of the book show.
+ sheet(-5,0,1,1,-2,unpack(self:Palette({.28,.21,.17},{.23,.27,.39})))
+ sheet(-4,3,-2,-2,1,.75,.73,.60)
+ sheet(-3,4,-3,-5,4,.93,.91,.76)
+ sheet(-2,5,-4,-8,7,.80,.76,.61)
+ sheet(-1,6,0,-12,11,1,1,1)
+ local gutter=book:CreateTexture(nil,'BACKGROUND')
+ gutter:SetPoint('TOPLEFT',book,'TOPLEFT',14,-17)
+ gutter:SetPoint('BOTTOMLEFT',book,'BOTTOMLEFT',14,25)
+ gutter:SetWidth(22)
+ gutter:SetColorTexture(.28,.11,.035,.16)
+ if gutter.SetGradient and CreateColor then
+  gutter:SetGradient('HORIZONTAL',CreateColor(.28,.11,.035,.40),CreateColor(.28,.11,.035,0))
+ end
+end
 local function dressPapyrus(panel,style)
  panel:SetBackdrop(nil)
  local sheet=panel:CreateTexture(nil,'BACKGROUND')

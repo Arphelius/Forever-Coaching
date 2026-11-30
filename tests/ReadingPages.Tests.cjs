@@ -578,6 +578,13 @@ for _,widget in ipairs(TestFrames) do
  if widget.pageTurnDirection==1 and widget.parent.parent==parent then nextPage=widget;break end
 end
 local book=assert(nextPage).parent
+local leaves=0
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==book and widget.texture and widget.texture:find('ProfessionsPapyrus.tga',1,true) then
+  leaves=leaves+1
+ end
+end
+assert(leaves==5,'The book has an irregular parchment surface and visible leaves underneath')
 local function shows(text)
  for _,widget in ipairs(TestFrames) do
   if widget.parent==book and widget.text==text and widget:IsShown() then return true end
@@ -628,8 +635,12 @@ assert(find('Intellect and Stamina') and not find('Level 60 stat priorities'),'G
 assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
 local function papyrus()
+ local scrollParents={}
  for _,f in ipairs(TestFrames) do
-  if (f.texture or ''):find('ProfessionsPapyrus.tga',1,true) and f.parent:IsShown() then return f.parent end
+  if f.frameType=='ScrollFrame' and f.parent then scrollParents[f.parent]=true end
+ end
+ for _,f in ipairs(TestFrames) do
+  if scrollParents[f.parent] and (f.texture or ''):find('ProfessionsPapyrus.tga',1,true) and f.parent:IsShown() then return f.parent end
  end
 end
 local function finishTurn()
