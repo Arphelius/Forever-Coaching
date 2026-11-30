@@ -14,6 +14,7 @@ local function basic(spell,when,why,talent)
  elseif spell:match(' Totem$') then action='Place '..spell..' where it can cover the intended group.'
  elseif spell=='Freezing Trap' then action='Place Freezing Trap on the assigned target\'s approach; keep pet and area damage off that target.'
  elseif spell=='Fire Nova' then action='Cast Fire Nova while your active fire totem is beside the intended enemies.'
+ elseif spell=='Volley' then action='Aim Volley at the ground under the pack and channel while the enemies stay inside.'
  elseif spell=='Blizzard' or spell=='Flamestrike' or spell=='Hurricane' or spell=='Rain of Fire' then action='Place '..spell..' over the intended group of enemies.'
  elseif spell=='Dispel Magic' and when:find('friendly or hostile',1,true) then action='Cast Dispel Magic on the player carrying the agreed removable Magic effect.'
  elseif selfActions[spell] or spell=='Holy Nova' or spell=='Swipe' or spell=='Demoralizing Roar' then action='Use '..spell..'.'
@@ -224,17 +225,21 @@ spec('WARRIOR',3,'Equip the required shield. Position enemies away from allies a
  basic('Shield Block','The next incoming attacks can benefit and the effect is ready.','Prepare the block effect before those attacks land.'),basic('Shield Slam','Shield Slam is ready and the assigned enemy is in range.','Apply the named shield attack to the enemy you must hold.','Shield Slam'),basic('Revenge','Its observed trigger and stance requirements are satisfied.','Use the available reaction instead of assuming its trigger is permanent.')},
  {basic('Thunder Clap','The assigned pack is in its area and stance requirements are met.','Apply the named pack attack without dragging enemies toward allies.'),basic('Cleave','Extra assigned enemies are in range and Rage remains for required defense.','Extra threat must not consume the next defensive action.')},
  {basic('Shield Wall','A predictable dangerous damage window is about to land and requirements are met.','Reduce the incoming window before losing the Health.'),basic('Shield Block','The next incoming blockable attacks still require coverage.','Keep the relevant block window prepared rather than replacing all defense with one cooldown.')})
+local function volley()
+ return basic('Volley','You have learned Volley (level 40), a large pack is stacked, and you can channel safely.',
+  'Use Multi-Shot for smaller groups. Keep crowd-controlled enemies outside the Volley area.')
+end
 spec('HUNTER',1,'Put your pet on the assigned kill target. Check its range and path before the pull.',{
  basic('Kill Command','Its actual trigger is available and your pet can reach the assigned enemy.','The pet must be able to deliver the commanded attack.','Kill Command'),basic('Arcane Shot','The target is in valid ranged reach and the shot is ready.','Use a named instant shot while maintaining control of the pet.')},
- {basic('Multi-Shot','Its extra hits will reach only permitted targets.','Do not break the trap with the extra shots.')},
+ {volley(),basic('Multi-Shot','Its extra hits will reach only permitted targets.','Do not break the trap with the extra shots.')},
  {basic('Bestial Wrath','Your pet is alive, in range and able to attack throughout the window.','The pet is a required participant, not an optional detail.','Bestial Wrath'),basic('Rapid Fire','You can maintain safe ranged attack uptime.','Attack speed does not help while you cannot fire.')})
 spec('HUNTER',2,'Choose a valid ranged position and keep controlled enemies outside Multi-Shot coverage.',{
  basic('Aimed Shot','The target is in range and you can meet the current cast/movement requirements safely.','Commit the named shot only when its firing window exists.','Aimed Shot'),basic('Arcane Shot','The instant shot is ready and no assigned control action takes priority.','Use a concrete ranged action rather than an unspecified shot.')},
- {basic('Multi-Shot','At least two useful targets can be hit without breaking control.','Spend its additional hits on permitted enemies.')},
+ {volley(),basic('Multi-Shot','At least two useful targets can be hit without breaking control.','Spend its additional hits on permitted enemies.')},
  {basic('Rapid Fire','The assigned burst target is available and you can keep firing.','Activate during ranged uptime, not while running to range.'),basic('Aimed Shot','The current shot conditions are met during the burst window.','Keep the window attached to attacks that can land.','Aimed Shot')})
 spec('HUNTER',3,'Check trap assignments and your ranged attack position.',{
  basic('Explosive Shot','The priority target is in range and another application will not waste the current effect.','Use its current periodic behavior rather than overwriting it blindly.','Explosive Shot'),basic('Arcane Shot','The shot is ready and you need a direct instant ranged attack.','Use a named action while respecting the current shot interactions.')},
- {basic('Multi-Shot','The additional hits will reach permitted targets and miss the trapped enemy.','Protect the control assignment while hitting the pack.')},
+ {volley(),basic('Multi-Shot','The additional hits will reach permitted targets and miss the trapped enemy.','Protect the control assignment while hitting the pack.')},
  {basic('Rapid Fire','The burst target is attackable and you can keep ranged attacks going.','Activate when its speed window can produce useful attacks.'),basic('Explosive Shot','Its current application rules permit another shot.','Do not overwrite useful remaining periodic damage simply because a burst window started.','Explosive Shot')})
 spec('WARLOCK',1,'Choose enemies that will live for periodic damage. Check the assigned curse before spreading effects.',{
  basic('Corruption','The priority enemy lacks your useful application and will live through its ticks.','Do not erase remaining periodic damage with an unnecessary refresh.'),basic('Unstable Affliction','The effect is missing and its target will survive useful ticks.','Apply the named periodic spell to a useful target.','Unstable Affliction'),basic('Shadow Bolt','Useful periodic effects are already running and the cast window is safe.','Use a named filler between required applications.')},

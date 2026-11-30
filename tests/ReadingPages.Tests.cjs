@@ -243,6 +243,16 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   assert(#guideRotation>0 and #guideUtility>0,class..' / '..build.title..' needs guidance without a combat report')
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
+  if class=='HUNTER' then
+   local lesson,aoe
+   for _,page in ipairs(guideRotation) do if page.item.name=='Volley' then lesson=page end end
+   for _,scenario in ipairs(scenarios.scenarios) do
+    if scenario.id=='aoe' then
+     for _,step in ipairs(scenario.steps) do if step.spell=='Volley' then aoe=step end end
+    end
+   end
+   assert(lesson and aoe,build.title..' needs Volley in Learn and AoE Scenarios')
+  end
   for _,goal in ipairs(fc.ProfessionGuide.goals) do
    local professions=fc.ProfessionGuide:ForBuild(class,build,goal.value)
    assert(#professions.rankings==9 and #professions.pairs==3,class..' / '..build.title..' needs full profession comparisons')

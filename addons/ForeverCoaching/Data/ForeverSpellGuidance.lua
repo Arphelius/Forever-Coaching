@@ -22,6 +22,7 @@ local notes={
   ['Strider Kick']='A melee weapon attack that briefly improves movement speed.',
   ['Mongoose Bite']='Expose Prey can enable Mongoose Bite against a marked enemy; use the observed trigger.',
   ['Explosive Trap']='All fire and frost traps share a 30-second cooldown. Reserve it for required control; do not break crowd control with damage.',
+  ['Volley']='Use Multi-Shot for smaller groups. Keep crowd-controlled enemies outside the Volley area.',
  },
  MAGE={
   ['Arcane Blast']='Stacks raise spell damage from Intellect and increase Arcane Blast cost. Budget the stack window.',
@@ -117,6 +118,7 @@ local conditions={
  ['Eviscerate']='You have combo points and Energy, and a direct finisher fits the remaining target lifetime.',
  ['Wrack']='Your Shadow periodic effects are active on this target and you have a safe channel window.',
  ['Explosive Trap']='A safe placement can damage only the intended enemies without breaking control.',
+ ['Volley']='You have learned Volley (level 40), a large pack is stacked, and you can channel safely.',
 }
 local function action(class,name,when,talent)
  return A.basic(name,when,(notes[class] or {})[name] or 'Use this learned action only when its target and resource requirements are satisfied.',talent)
@@ -129,7 +131,7 @@ end
 set('HUNTER',1,'single',{'Summon Hawk','Arcane Shot','Aimed Shot'})
 set('HUNTER',2,'single',{'Sniper Shot','Serpent Sting','Aimed Shot','Arcane Shot'})
 set('HUNTER',3,'single',{'Strider Kick','Mongoose Bite','Raptor Strike'})
-set('HUNTER',3,'group',{'Explosive Trap','Multi-Shot'})
+set('HUNTER',3,'group',{'Explosive Trap','Volley','Multi-Shot'})
 set('MAGE',3,'burst',{'Cold Snap','Frostbolt'})
 set('DRUID',1,'burst',{'Wrath','Starfire'})
 set('DRUID',2,'burst',{'Shifting Power','Claw'})
