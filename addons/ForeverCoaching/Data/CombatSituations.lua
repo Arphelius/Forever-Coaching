@@ -8,9 +8,9 @@ local interrupts={
  WARRIOR={basic('Pummel','The assigned cast is interruptible and your stance, range and Rage permit Pummel.','Stop the cast before spending Rage on another attack.'),basic('Shield Bash','Pummel is not your usable interrupt, but your shield, stance, range and Rage permit Shield Bash.','Use the shield-based interrupt instead of attempting an unavailable Pummel.')},
  PRIEST={basic('Silence','Your assigned enemy can be silenced or interrupted by the current effect, and Silence is ready and in range.','Use the named stop; Dispel Magic is not an interrupt.','Silence')},
  DRUID={basic('Feral Charge','You are in the required Bear form, the enemy is casting an interruptible spell, range requirements are met, and the landing is safe.','Use the charge\'s cast-stop effect only when every form/range condition is met.','Feral Charge')},
- HUNTER={basic('Silencing Shot','You have learned Silencing Shot, the assigned cast is stoppable by its current effect, and the enemy is in range.','Use the named stop rather than assuming Arcane Shot interrupts.','Silencing Shot')},
+ HUNTER={step('Scatter Shot','A nearby caster can be disoriented and incoming damage will not immediately break it.','Fire Scatter Shot at the caster.','The disorient can stop a cast on susceptible enemies. Assign a teammate a true interrupt for immune targets.','Scatter Shot')},
  WARLOCK={step('Spell Lock','Your active Felhunter has Spell Lock ready and can reach the assigned interruptible caster.','Command the Felhunter to use Spell Lock on that caster.','This is the pet\'s action; Shadow Bolt and Fear are not substitutes for a reliable assigned interrupt.')},
- PALADIN={basic('Rebuke','Rebuke is actually learned, ready, in range and usable on the assigned interruptible cast.','Use a confirmed interrupt; do not assume Hammer of Justice works on a stun-immune boss.','Rebuke')}
+ PALADIN={step('Hammer of Justice','A dangerous cast is coming from an enemy that can be stunned.','Stun the caster with Hammer of Justice.','The stun can stop the cast on susceptible enemies. Assign a teammate an interrupt for stun-immune targets.')}
 }
 interrupts.WARLOCK[1].pet=true
 local kite={
@@ -43,6 +43,49 @@ local pvpControl={
  WARLOCK={basic('Fear','The assigned opponent can be feared and the resulting movement will not ruin your team\'s setup.','Create coordinated off-target control.'),basic('Death Coil','An eligible opponent must be stopped briefly so you or an ally can survive or complete the setup.','Use the actual short control/recovery window instead of another hard cast.')}
 }
 local function copySteps(steps)local result={} for _,s in ipairs(steps or {}) do result[#result+1]=s end return result end
+-- Situational applications drawn from the Forever class ability guides.
+-- These supplement the spec priority, and still pass through its talent filters.
+local contextual={
+ DRUID={
+  movement=step('Travel Form','You are outdoors, the route is clear, and shifting will not leave your group without its tank.','Shift into Travel Form for the relocation.','Cover ground quickly while moving between positions.'),
+  heal=step('Swiftmend','An injured ally has an eligible heal over time and needs immediate recovery.','Swiftmend that ally.','Land an instant heal while moving or before a hard cast would finish.','Swiftmend'),
+  resources=step('Innervate','You or an assigned healer have spent enough Mana to benefit and will need more before combat ends.','Innervate the agreed recipient.','Recover resources before the recipient runs dry.'),
+ },
+ HUNTER={
+  utility=step('Feign Death','You have pulled threat and the tank is ready to retake the enemy.','Feign Death and check your pet separately.','This can clear your own threat. Your pet keeps its threat.'),
+  pvp=step('Deterrence','A melee attacker has reached you and you need time to escape.','Use Deterrence and move out of melee.','Use the defensive window to reposition.','Deterrence'),
+ },
+ MAGE={
+  kite=step('Cone of Cold','Several pursuers are in front of you and can be slowed.','Turn toward the pursuers, cast Cone of Cold, then keep moving.','The cone slows multiple enemies without requiring a stationary cast.'),
+  utility=step('Remove Lesser Curse','An ally is affected by a dangerous removable curse.','Cast Remove Lesser Curse on that ally.','Remove the curse before its next damaging tick or mechanic.'),
+ },
+ PALADIN={
+  heal=step('Holy Shock','An ally needs immediate healing and you lack time for Flash of Light.','Cast Holy Shock on the injured ally.','The instant heal buys time to reposition or follow up.','Holy Shock'),
+  utility=step('Blessing of Protection','A healer or caster is being hit by physical attacks and your group has a plan to regain control.','Protect the endangered caster with Blessing of Protection.','It prevents physical damage and temporarily disables physical attacks. Coordinate before using it on a tank.'),
+  pvp=step('Voice of Truth','A dangerous heal is coming up and an opposing interrupt or silence is likely.','Use Voice of Truth before starting the cast.','Create a window to cast through an interrupt or silence.','Voice of Truth'),
+ },
+ PRIEST={
+  heal=step('Penance','The tank needs quick healing and you can safely channel.','Channel Penance on the injured tank.','The healing ticks stabilize the target and can shorten the wait to shield again.','Penance'),
+  movement=step('Power Word: Shield','An ally can receive your shield and is taking damage while you reposition.','Shield the ally while moving.','Absorb damage until you can stop to cast a heal.'),
+ },
+ ROGUE={
+  pvp=step('Blind','The off-target is vulnerable and your team can keep damage off them.','Blind that opponent before your team commits to the kill target.','Create a temporary numbers advantage or space to recover.'),
+  kite=step('Gouge','A pursuer is in melee, facing you, and will stay free of damage that breaks the effect.','Gouge the pursuer and move away.','The disorient creates space to escape or reset.'),
+  resources=step('Shank','You have an off-hand weapon and enough room below your Energy cap.','Use Shank to recover Energy.','Recover Energy before a finisher or an assigned Kick.'),
+ },
+ SHAMAN={
+  utility=step('Tremor Totem','An upcoming fear, charm, or sleep threatens party members who can stay in range.','Place Tremor Totem near the affected party before the effect lands.','Its pulses help allies recover from those effects.'),
+  resources=step('Mana Tide Totem','Several nearby Mana users can benefit and the group will stay in range.','Drop Mana Tide Totem, then restore your planned water totem when it expires.','Recover Mana early enough to use it during the fight.','Mana Tide Totem'),
+ },
+ WARLOCK={
+  kite=step('Curse of Exhaustion','An enemy can be slowed and needs peeling from you or an ally.','Apply Curse of Exhaustion before moving out of reach.','Build separation without standing still for Fear.','Curse of Exhaustion'),
+  heal=step('Death Coil','A susceptible enemy is in range and you need immediate self-recovery.','Use Death Coil on the enemy.','The instant hit heals you and briefly gives you room to recover.'),
+ },
+ WARRIOR={
+  interrupt=step('Concussion Blow','The dangerous caster can be stunned, and your other stops are unavailable.','Stun the caster with Concussion Blow.','Use this for stun-vulnerable trash. Stun-immune enemies still need a true interrupt.','Concussion Blow'),
+  pvp=step('Disarm','A weapon-dependent enemy is about to commit to a damage window.','Disarm that enemy.','Reduce their weapon pressure while you or your teammate recover.'),
+ },
+}
 function A:Situations(class,index,role,base)
  local result={};for key,value in pairs(base) do result[key]=value end
  result.aoe=recipe((role=='healer' and 'Several allies are under group damage. ' or 'Three or more enemies may be damaged together. ')..base.group.prepare,base.group.steps,base.group.avoid)
@@ -73,7 +116,17 @@ function A:Situations(class,index,role,base)
   elseif extra[class] then table.insert(cleave,1,extra[class]) end
   result.cleave=recipe('Keep one primary kill target. Only add damage to the second enemy when that enemy may be hit.',cleave,'Do not abandon priority-target damage or break control just because two enemies are present.')
  end
- local pvp=copySteps(pvpControl[class]);for _,s in ipairs(base.single.steps) do pvp[#pvp+1]=s end
+ local pvp=copySteps(pvpControl[class])
+ if role~='tank' then for _,s in ipairs(base.single.steps) do pvp[#pvp+1]=s end end
  result.pvp=recipe('Agree the kill target and off-target control with your team. Check range, line of sight and active control immunity before committing.',pvp,'Do not break your team\'s control, overlap a stop without a reason, or keep hard-casting while a melee opponent can connect.')
+ for kind,action in pairs(contextual[class] or {}) do
+  local existing=result[kind]
+  local steps={}
+  for _,original in ipairs(existing.steps) do
+   if original.spell~=action.spell then steps[#steps+1]=original end
+  end
+  table.insert(steps,kind=='interrupt' and #steps+1 or 1,action)
+  result[kind]=recipe(existing.prepare,steps,existing.avoid)
+ end
  return result
 end

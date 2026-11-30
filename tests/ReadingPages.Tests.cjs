@@ -255,6 +255,18 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   assert(#guideRotation>0 and #guideUtility>0,class..' / '..build.title..' needs guidance without a combat report')
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
+  for _,scenario in ipairs(scenarios.scenarios) do
+   local references=fc.GuideSources:ScenarioForBuild(class,build,scenario.id)
+   assert(references[1].url:find('wowhead.com/forever/',1,true)
+    and references[2].url:find('icy-veins.com/wow-forever/',1,true),
+    class..' / '..build.title..' / '..scenario.id..' needs both Forever guide references')
+   if scenario.id=='pvp' then assert(references[3].url:find('pvp-tier-list',1,true)) end
+   if class=='PALADIN' and scenario.id=='interrupt' then
+    local stop=scenario.steps[1]
+    assert(stop.spell=='Hammer of Justice' and stop.why:find('stun-immune',1,true),
+     'Paladin interrupt guidance uses a real control option and explains its limit')
+   end
+  end
   local expected=packActions[class][scenarios.treeIndex]
   if class=='PALADIN' and build.role=='healer' then
    for _,talent in ipairs(build.talents) do

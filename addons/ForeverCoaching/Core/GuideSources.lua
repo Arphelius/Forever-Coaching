@@ -23,7 +23,7 @@ local mobGuideOverrides={
  ['warrior/protection']='protection-warrior-guide-kalltorak',
  ['druid/feral/tank']='feral-druid-tank-guide',
 }
-function Sources:RotationForBuild(class,build)
+local function guideIdentity(self,class,build)
  local reference=self:ForBuild(class,build)
  if not reference then return end
  class=reference.class
@@ -34,6 +34,11 @@ function Sources:RotationForBuild(class,build)
  if variant=='shockadin' then slug,role='retribution','dps'
  elseif variant=='holysmite' or variant=='smite' then slug,role='discipline','healer'
  elseif variant=='furyprot' then slug,role='protection','tank' end
+ return class,slug,role,bear,variant
+end
+function Sources:RotationForBuild(class,build)
+ local class,slug,role,bear,variant=guideIdentity(self,class,build)
+ if not class then return end
  local key=class:lower()..'/'..slug
  local mob=mobGuideOverrides[bear and key..'/tank' or key] or slug..'-'..class:lower()..'-guide'
  local hybrid=variant=='elehance' or variant=='frostfire' or variant=='shockadin' or variant=='holysmite' or variant=='smite' or variant=='furyprot'
@@ -46,6 +51,32 @@ function Sources:RotationForBuild(class,build)
    scope=healer and 'Reference for conditional priorities. Healing decisions follow the injury, assignment and Mana guidance in the healer guides.' or
    'Compare DPS or threat presets and their conditions. Sim settings and available talents can change the priority.'},
  }
+end
+local icyMelee={WARRIOR=true,ROGUE=true,PALADIN=true,enhancement=true,survival=true}
+local rotationScenarios={single=true,cleave=true,aoe=true,burst=true}
+function Sources:ScenarioForBuild(class,build,scenario)
+ local class,slug,role=guideIdentity(self,class,build)
+ if not class then return end
+ local rotation=not scenario or rotationScenarios[scenario]
+ local wowhead={title='Wowhead Forever',
+  url='https://www.wowhead.com/forever/guide/classes/'..class:lower()..'/'..slug..'/'..
+   (rotation and 'rotation-cooldowns-pve-'..role or role..'-abilities'),
+  scope=rotation and 'Rotation and cooldown priorities for the selected specialization.' or
+   'Spell effects and conditions for this spec. Use the scenario pages for timing and target choice.'}
+ local icyRole=role
+ if class=='DRUID' and slug=='feral' then icyRole='melee-dps-and-tank'
+ elseif role=='dps' then icyRole=(icyMelee[class] or icyMelee[slug]) and 'melee-dps' or 'ranged-dps' end
+ local sources={wowhead,{
+  title='Icy Veins Forever',
+  url='https://www.icy-veins.com/wow-forever/'..slug..'-'..class:lower()..'-'..icyRole..'-pve-rotation-cooldowns-abilities',
+  scope='Rotation, cooldowns and utility for the selected specialization. Check talents and role before using a conditional step.',
+ }}
+ if scenario=='pvp' then
+  sources[#sources+1]={title='Icy Veins Forever PvP',
+   url='https://www.icy-veins.com/wow-forever/pvp-tier-list-'..(build.role=='healer' and 'healer' or 'dps')..'-specs/',
+   scope='Player-versus-player control, defensive tools and specialization context.'}
+ end
+ return sources
 end
 function Sources:ForSpec(class,tree,role)
  local entry=specs[class] and specs[class][tree];if not entry then return end

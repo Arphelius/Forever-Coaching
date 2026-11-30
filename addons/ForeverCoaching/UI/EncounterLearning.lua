@@ -792,6 +792,9 @@ local function buildLessonBook(owner,parent,mode)
   activeClass=class
   healing=build and build.role=='healer'
   local sources=FC.GuideSources and FC.GuideSources.RotationForBuild and FC.GuideSources:RotationForBuild(class,build)
+  if isScenario and FC.GuideSources and FC.GuideSources.ScenarioForBuild then
+   sources=FC.GuideSources:ScenarioForBuild(class,build,selectedScenario)
+  end
   sourceButton:SetShown(sources~=nil)
   theme:SetSelected(sourceButton,sourcesOpen)
   if sourcesOpen and sources then
