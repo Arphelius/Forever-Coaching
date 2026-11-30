@@ -550,6 +550,14 @@ assert(find('Top pick for Gold: Herbalism') and profession.text:find('Leatherwor
  'Changing goals updates the top recommendation while keeping the viewed profession')
 local preparation=assert(find('Preparation'));preparation.scripts.OnClick(preparation)
 assert(find('Low-cost farming supplies') and not find('While leveling'))
+assert(find('Leatherworking preparation') and not find('Professions for this route'),'Gold preparation follows the viewed profession instead of the top pair')
+local goldGuide=fc.ProfessionGuide:ForBuild('MAGE',select(2,fc.GuideBrowser:GetContext()),'gold')
+for _,entry in ipairs(goldGuide.rankings) do
+ if entry.value=='Enchanting' then
+  local cards=fc.ProfessionGuide:PreparationForProfession(goldGuide,entry)
+  assert(cards[1].title=='Enchanting preparation' and cards[1].body:find('disenchant',1,true))
+ end
+end
 local previous='Gold'
 for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon supplies'},
  {'Raids','Raid priority for Arcane'},{'PvP','PvP potion choice'}}) do
@@ -562,7 +570,7 @@ for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon suppl
   if f.parent==picker and f.pickerIcon and f:IsShown() and f.texture==option.icon.texture then selectedIcon=true end
  end
  assert(selectedIcon,'The closed goal picker shows the selected goal icon')
- assert(find(choice[2]) and (choice[1]=='Leveling' or not find('While leveling')))
+ assert(find(choice[2]) and find('Leatherworking preparation') and (choice[1]=='Leveling' or not find('While leveling')))
  previous=choice[1]
 end
 assert(not find('Recommended pairs') and not find('Automatic crafted items'),'Preparation shows consumable recommendations')

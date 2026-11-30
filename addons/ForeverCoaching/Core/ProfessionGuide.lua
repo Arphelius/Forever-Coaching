@@ -408,7 +408,7 @@ local function buildPreparation(out,tree)
  elseif out.goal=='gold' then
   out.preparation={
    {title='Low-cost farming supplies',body=farmingKits[profile]},
-   {title='Professions for this route',body=out.pair..' — '..out.why},
+   {title='Track farming costs',body='Keep a short record of materials gathered, consumables used, and time spent so you can compare routes.'},
    {title='Check your profit',body='Compare material sale prices with finished crafts after auction fees. Subtract consumables, travel, and repair costs before judging gold per hour.'},
   }
   out.preparationSource=G.sources.overview
@@ -419,6 +419,33 @@ local function buildPreparation(out,tree)
    {title='Stock up before leaving town',body='Refill affordable food and recovery consumables. Cooking supplies food buffs and First Aid supplies bandages and standard healing potions.'},
   }
  end
+end
+
+local goldByProfession={
+ Alchemy='Compare the sale price of Mana potions, elixirs and transmutes with the cost of herbs, vials and any cooldown. Test demand with small batches.',
+ Blacksmithing='Offer useful weapon and armor crafts with customer materials, or compare the cost of bars and plans before listing finished items.',
+ Enchanting='Check the sale price of a green item against the expected value of its disenchant materials. Sell dust and essences, or offer popular enchants for a tip with customer-supplied materials.',
+ Engineering='Check demand for tradeable ammunition, scopes and components. Verify the recipe output can be traded and check its skill restrictions before making stock.',
+ Herbalism='Compare the price and sale speed of herbs in your current zone. Run a short loop, then compare the value per minute with another route.',
+ Leatherworking='Compare the price of raw hides and leather against the margin on armor kits or tradeable gear. Offer rare crafts with customer-supplied materials.',
+ Mining='Compare ore and bar prices before smelting. Sell in quantities that suit common Blacksmithing and Engineering recipes.',
+ Skinning='Skin beasts you already kill, then compare the value of leather, scraps and hides. Check whether combining scraps improves the sale price.',
+ Tailoring='Compare the margin on bags and tradeable cloth gear against selling the cloth itself. Make a small batch before committing to more.',
+}
+
+function G:PreparationForProfession(guide,profession)
+ local goal=guide.goal
+ local detail=profession.buildCraft
+ if goal=='gold' then
+  detail=goldByProfession[profession.value]
+ elseif goal=='leveling' then
+  detail='Open Profession guide for the recipe or gathering route at your current skill and the next trainer. Compare material costs before crafting. '..detail
+ elseif goal=='pvp' then
+  detail=detail..' For PvP, prioritize upgrades or consumables you can use in the selected activity. Check item restrictions before crafting.'
+ end
+ local cards={{title=profession.label..' preparation',body=detail}}
+ for _,card in ipairs(guide.preparation) do cards[#cards+1]=card end
+ return cards
 end
 
 function G:ForBuild(class,build,goal)

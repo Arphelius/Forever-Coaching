@@ -89,7 +89,7 @@ function FC:BuildProfessionGuidePage(parent)
     links[i]:SetText(urls[i]);links[i]:Show();document:AddWidget(links[i],28)
    end
   elseif views.selected==3 then
-   for _,pick in ipairs(guide.preparation) do document:Group(pick.title,pick.body) end
+   for _,pick in ipairs(provider:PreparationForProfession(guide,selected)) do document:Group(pick.title,pick.body) end
    document:Line('Wowhead Forever reference (Ctrl+C to copy)',true)
    links[1]:SetText(guide.preparationSource);links[1]:Show();document:AddWidget(links[1],28)
   else
