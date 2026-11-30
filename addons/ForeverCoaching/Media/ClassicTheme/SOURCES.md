@@ -1,11 +1,20 @@
 # Original Classic artwork
 
-No AI-generated artwork is used by this theme.
+The Classic backdrop and talent-tree art use the original sources listed below.
 
 - `ClassicBackdrop.jpg`: Blizzard Entertainment's original coastal-cliff concept artwork, archived as `Vanilla/Vanilla-Wallpaper-03.bmp` in [ArchiveCraft's Vanilla wallpaper collection](https://archivecraft.com/download-house/). Cropped to the scenery to exclude the archive wallpaper bars. Original archive: https://archivecraft.com/wp-content/uploads/downloads/wallpapers/archivecraft_vanilla_wallpapers_20120307.zip . Artwork remains copyrighted by Blizzard Entertainment.
 - `CLASS-INDEX.jpg`: original Classic talent-interface artwork, served by Wowhead's asset CDN: `https://wow.zamimg.com/images/wow/talents/backgrounds/classic/ID.jpg`. Tree order and IDs are listed below. Artwork remains copyrighted by Blizzard Entertainment.
 - `.tga` files contain the same artwork resized to power-of-two dimensions and converted to uncompressed BGRA for the game client. `tools/Convert-ClassicTheme.ps1` reproduces the conversion. Fading is applied by the UI, not painted into the images.
 - Native buttons reference the client's `Interface\Buttons\UI-Panel-Button-Up`, `Down`, and `Highlight` textures. Browser buttons approximate these controls with CSS bevels and red/gold colors.
+
+## Professions papyrus
+
+- `ProfessionsPapyrus.tga` is an original texture generated with the built-in ImageGen tool and converted to 1024 × 512 BGRA with transparent tears.
+- `CaesarDressing-Regular.ttf` is [Caesar Dressing by Open Window](https://fonts.google.com/specimen/Caesar+Dressing), bundled under the [SIL Open Font License](CaesarDressing-OFL.txt).
+
+ImageGen prompt
+
+> Create an original isolated torn ancient Egyptian papyrus manuscript sheet for an in-game UI background, landscape about 2:1, flat front-facing with near-orthographic edges. Blank light warm ochre writing area over the central 80%, with visible real crosswoven papyrus fibers, scattered dark dust speckles and dry silt caught in fibers, cracks and age spots concentrated near the edge. Strong organic ripped silhouette with layered fringed fibers, a few deep irregular missing edge notches, worn corners and small crumbled breaks; maximum tear depth 7% of width, leave wide clear center for readable overlay text. Faint faded Egyptian geometric ink border fragments along the edges only, resting flat. Fill frame with the sheet leaving a tiny transparent gutter. Transparent alpha outside sheet and inside missing tears. No scene, no objects, no rectangular background, no shadows outside sheet, no actual writing or modern text.
 
 | Class | Tree 1 | Tree 2 | Tree 3 |
 |---|---|---|---|

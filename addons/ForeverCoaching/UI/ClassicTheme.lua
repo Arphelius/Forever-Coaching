@@ -220,44 +220,28 @@ function Theme:AlliancePaper(frame)
  if self:IsAlliance() then self:CopperSurface(frame,.23) end
 end
 local function dressPapyrus(panel,style)
- Theme:CopperSurface(panel,.16)
- local r,g,b=style.accent[1],style.accent[2],style.accent[3]
- for _,side in ipairs({'LEFT','RIGHT'}) do
-  local sign=side=='LEFT' and 1 or -1
-  for i=1,3 do
-   local edge=panel:CreateTexture(nil,'BORDER')
-   edge:SetColorTexture(r,g,b,.45/i)
-   edge:SetPoint('TOP'..side,sign*(2+3*i),-8-i*2)
-   edge:SetPoint('BOTTOM'..side,sign*(2+3*i),8+i*2)
-   edge:SetWidth(i==1 and 2 or 1)
-  end
-  for i=1,28 do
-   local dust=panel:CreateTexture(nil,'BORDER')
-   dust:SetColorTexture(r,g,b,.12+(i%4)*.065)
-   dust:SetSize(i%3+1,i%5==0 and 2 or 1)
-   dust:SetPoint('TOP'..side,sign*(6+(i*13)%23),-18-(i*29)%306)
-  end
+ panel:SetBackdrop(nil)
+ local sheet=panel:CreateTexture(nil,'BACKGROUND')
+ sheet:SetAllPoints(panel)
+ sheet:SetTexture(root..'ProfessionsPapyrus.tga')
+ if Theme:IsAlliance() then
+  sheet:SetDesaturated(true)
+  sheet:SetVertexColor(.80,.90,1)
  end
- for i=1,30 do
-  local fiber=panel:CreateTexture(nil,'BORDER')
-  fiber:SetColorTexture(r,g,b,.045+(i%4)*.024)
-  fiber:SetSize(14+(i*23)%80,1)
-  fiber:SetPoint('TOPLEFT',20+(i*137)%610,-14-(i*43)%293)
+ -- Break up the interior with silt flecks. Keep their opacity below the ink.
+ for i=1,82 do
+  local dust=panel:CreateTexture(nil,'BORDER')
+  dust:SetColorTexture(style.ink[1],style.ink[2],style.ink[3],.09+(i%5)*.045)
+  dust:SetSize(i%3+1,i%7==0 and 2 or 1)
+  dust:SetPoint('TOPLEFT',43+(i*137)%640,-33-(i*61)%286)
  end
- for _,corner in ipairs({'TOPLEFT','TOPRIGHT','BOTTOMLEFT','BOTTOMRIGHT'}) do
-  local x=corner:find('LEFT',1,true) and 1 or -1
-  local y=corner:find('TOP',1,true) and -1 or 1
-  local ornament=panel:CreateTexture(nil,'BORDER')
-  ornament:SetTexture(WHITE);ornament:SetVertexColor(r,g,b,.55)
-  ornament:SetSize(7,7);ornament:SetRotation(math.pi/4)
-  ornament:SetPoint(corner,x*13,y*13)
-  for step=1,3 do
-   local line=panel:CreateTexture(nil,'BORDER')
-   line:SetColorTexture(r,g,b,.34)
-   line:SetSize(27-step*4,1)
-   line:SetPoint(corner,x*(19+step*4),y*(6+step*3))
-  end
+end
+
+function Theme:SetPapyrusTitle(label,size)
+ if not label:SetFont(root..'CaesarDressing-Regular.ttf',size,'') then
+  label:SetFont('Fonts\\MORPHEUS.TTF',size,'')
  end
+ label:SetShadowColor(0,0,0,0)
 end
 function Theme:ScrollBar(parent,scroll)
  local bar=CreateFrame('Slider',nil,parent,'BackdropTemplate')
@@ -293,8 +277,10 @@ function Theme:Document(parent,top,kind)
  if kind=='faction' then panel:SetBackdropBorderColor(0,0,0,0) end
  local useBronzeScroll=kind=='legacy' or kind=='faction' or kind=='papyrus'
  local scroll=CreateFrame('ScrollFrame',nil,panel,not useBronzeScroll and 'UIPanelScrollFrameTemplate' or nil)
- local gutter=kind=='book' and 54 or kind=='papyrus' and 30 or 16
- scroll:SetPoint('TOPLEFT',gutter,-20);scroll:SetPoint('BOTTOMRIGHT',kind=='book' and -50 or -30,16)
+ local gutter=kind=='book' and 54 or kind=='papyrus' and 59 or 16
+ local pagePadding=kind=='papyrus' and 40 or 20
+ scroll:SetPoint('TOPLEFT',gutter,-pagePadding)
+ scroll:SetPoint('BOTTOMRIGHT',kind=='book' and -50 or kind=='papyrus' and -59 or -30,kind=='papyrus' and 39 or 16)
  if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
  local content=CreateFrame('Frame',nil,scroll);content:SetSize(480,1);scroll:SetScrollChild(content)
  if useBronzeScroll then self:ScrollBar(panel,scroll) end
@@ -411,8 +397,7 @@ function Theme:Document(parent,top,kind)
     group.heading:SetTextColor(unpack(style.title));group.body:SetTextColor(unpack(style.ink))
     if kind=='papyrus' then
      edge:ClearAllPoints();edge:SetPoint('TOPLEFT',group,'TOPLEFT',8,0);edge:SetPoint('TOPRIGHT',group,'TOPRIGHT',-8,0);edge:SetHeight(1)
-     group.heading:SetFont('Fonts\\MORPHEUS.TTF',18,'')
-     group.heading:SetShadowColor(0,0,0,0)
+     Theme:SetPapyrusTitle(group.heading,19)
      group.body:SetShadowColor(0,0,0,0)
     elseif kind=='book' then
      edge:ClearAllPoints();edge:SetPoint('BOTTOMLEFT',group,'BOTTOMLEFT',14,1);edge:SetPoint('BOTTOMRIGHT',group,'BOTTOMRIGHT',-14,1);edge:SetHeight(1)
@@ -480,7 +465,7 @@ function Theme:Document(parent,top,kind)
   local fs=self.pool[self.used] or self.content:CreateFontString(nil,'OVERLAY','GameFontHighlight')
   self.pool[self.used]=fs;fs:Show();fs:SetFontObject(title and 'GameFontNormal' or 'GameFontHighlight')
   if kind=='papyrus' then
-   if title then fs:SetFont('Fonts\\MORPHEUS.TTF',16,'') end
+   if title then Theme:SetPapyrusTitle(fs,16) end
    fs:SetShadowColor(0,0,0,0)
   end
   if fs.SetSpacing then fs:SetSpacing(2) end
