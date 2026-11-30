@@ -55,14 +55,16 @@ fc.EncounterCoach={GetBuildContext=function()return {class='ROGUE',id='test',tit
 fc.SpecScenarios={ForCurrent=function()return {available=true,spec='Test spec',role='damage',contribution='Contribution',basis='Observed',confidence='Confidence',scenarios={{title='Single',trigger='Enemy',prepare='Ready',react=string.rep('Action ',100),avoid='Avoid',steps={{action='Cast test spell',when='Ready',why='Damage'}}}}}end}
 fc.BuildPlanner={classes={'ROGUE'},GetBuilds=function()return {{id='test',title='Test build'}}end,GetBuildEvidenceUrl=function()return 'https://example.com' end}
 fc.GearGuide={ForBuild=function()return {title='Gear',importance='Important',available=true,plan='Plan',stats={{name='Stat',why=string.rep('Detail ',80)}},talentNotes={},companion='Companion',steps={'Step'},url='https://example.com',limits='Limits'}end}
-fc.AbilityLessons={ROGUE={{name='Unrecorded spell',ids={1},description='Test effect',when='Test timing',how='Test execution',why='Test purpose'}}}
+fc.AbilityLessons={ROGUE={{name='Unrecorded spell',ids={1},description='Test effect',when='Test timing',how='Test execution',why='Test purpose'},
+ {name='Kick',ids={1766},when='An interruptible cast is in reach.',why='Stops the dangerous cast.'}}}
 local oldGuideSources,oldDungeons=fc.GuideSources,fc.SupportedDungeons
 fc.GuideSources={specs={ROGUE={{'combat'}}},ForBuild=function()return {tree=1,url='https://example.com'}end}
 fc.SupportedDungeons={{key='fixture',name='Fixture Dungeon'}}
 fc.RecordedAbilityEvidence={schema=3,specs={['ROGUE:combat']={runs=4,abilities={testspell={
  name='Test spell',category='rotation',rotationRuns=2,runs=3,levels={['20']=3},effects={damage=2},instances={fixture={runs=3,levels={['20']=3},boss=1,trash=2}},
  changes={{dungeon='fixture',low=20,high=25,before=3,after=3,old='Test spell',new='New spell'}}
-}}}}}
+},kick={name='Kick',category='utility',runs=1,levels={},effects={interrupt=1},spellIDs={['1766']=true},
+ instances={fixture={runs=1,levels={},boss=1,trash=0,examples={['Fixture Boss']={code='PublicReport0001',fight=2,actor=1,casts=1}}}}}}}}}
 fc:BuildEncounterLearningPage(parent,'Learn')
 local learnVisible=false
 local effectVisible,switchVisible=false,false
@@ -73,6 +75,13 @@ for _,frame in ipairs(TestFrames)do if frame:IsShown() and frame.text then
  assert(frame.text~='Unrecorded spell' and frame.text~='Talent lessons','Only recorded abilities appear in Learn')
 end end
 assert(learnVisible and effectVisible and switchVisible,'Learn shows measured levels, recorded effects and an in-dungeon usage change')
+local category
+for _,frame in ipairs(TestFrames)do if frame.text=='Harmful rotation' and frame.guideMenu then category=frame;break end end
+assert(category);category.scripts.OnClick(category)
+for _,frame in ipairs(TestFrames)do if frame.text=='Helpful & utility' and frame.scripts.OnClick and frame:IsShown() then frame.scripts.OnClick(frame);break end end
+local timing
+for _,frame in ipairs(TestFrames)do if frame:IsShown() and frame.text and frame.text:find('When to use it',1,true) then timing=frame.text;break end end
+assert(timing and timing:find('An interruptible cast is in reach.',1,true) and timing:find('Fixture Dungeon / Fixture Boss',1,true),'Utility guidance connects a practical trigger to named report encounters')
 fc.GuideSources,fc.SupportedDungeons=oldGuideSources,oldDungeons
 fc:BuildEncounterLearningPage(parent,'Scenarios');fc:BuildGearGuidePage(parent)
 local scrolls=0

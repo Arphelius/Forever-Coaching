@@ -24,6 +24,51 @@ local function observedLevels(levels)
  for i,level in ipairs(values)do values[i]=tostring(level) end
  return #values>0 and table.concat(values,', ') or 'unavailable',count
 end
+local function utilityGuidance(class,item,spell)
+ local trigger,purpose
+ for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do
+  local matches=lesson.name==item.name
+  for _,id in ipairs(lesson.ids or {}) do
+   if item.spellIDs and item.spellIDs[tostring(id)] then matches=true;break end
+  end
+  if matches then trigger,purpose=lesson.when,lesson.why;break end
+ end
+ if not trigger then
+  if item.name=='Purge' then trigger='An enemy has a beneficial Magic effect you can remove.'
+  elseif item.effects.interrupt then trigger='A dangerous, interruptible enemy cast is underway and it is your turn to stop it.'
+  elseif item.effects.dispel then trigger='A target has an effect this spell can remove and the mechanic allows safe removal.'
+  elseif item.effects.heal then trigger='An ally has taken damage and this heal fits the urgency and number of injured targets.'
+  elseif item.effects.applybuff then trigger='The party needs the spell’s buff before or during the pull, or the buff is about to expire.'
+  else trigger='Use it when the situation matches the ability effect described above.' end
+ end
+ local examples={}
+ for _,dungeon in ipairs(FC.SupportedDungeons or {}) do
+  local instance=item.instances[dungeon.key]
+  for encounter,reference in pairs(instance and instance.examples or {}) do
+   examples[#examples+1]={encounter=encounter,dungeon=dungeon.name,casts=reference.casts}
+  end
+ end
+ table.sort(examples,function(a,b)
+  local aTrash,bTrash=a.encounter=='Trash pulls',b.encounter=='Trash pulls'
+  if aTrash~=bTrash then return not aTrash end
+  if a.casts~=b.casts then return a.casts>b.casts end
+  if a.dungeon~=b.dungeon then return a.dungeon<b.dungeon end
+  return a.encounter<b.encounter
+ end)
+ local paragraphs={'|cffffcc66When to use it|r\n'..trigger:gsub('|','||')}
+ purpose=purpose or spell and spell.description
+ if purpose and purpose~='' then paragraphs[#paragraphs+1]=purpose:gsub('|','||') end
+ if #examples>0 then
+  local names={}
+  for i=1,math.min(3,#examples) do
+   local example=examples[i]
+   names[i]='• '..example.dungeon:gsub('|','||')..' / '..example.encounter:gsub('|','||')
+  end
+  paragraphs[#paragraphs+1]='|cffffcc66Recorded encounters|r\n'..table.concat(names,'\n')
+  paragraphs[#paragraphs+1]='Use the trigger above when it occurs. The examples show where players cast the spell.'
+ end
+ return table.concat(paragraphs,'\n\n')
+end
 local function showRecordedAbility(document,class,item,sample)
  local book=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
  local spell=book and book.spells[item.name]
@@ -42,15 +87,7 @@ local function showRecordedAbility(document,class,item,sample)
  if spell and spell.description and spell.description~='' then text=text..'\n\nAbility effect: '..spell.description:gsub('|','||') end
  document:Group(item.name:gsub('|','||'),text)
  if item.category=='utility' then
-  local guidance
-  for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do
-   if lesson.name==item.name then guidance=lesson;break end
-  end
-  local purpose=guidance and guidance.why or item.effects.interrupt and 'Stops an enemy cast when it can be interrupted.'
-   or item.effects.dispel and 'Removes an eligible effect from the target.'
-   or item.effects.heal and 'Restores health when the target has taken damage.'
-   or spell and spell.description
-  if purpose and purpose~='' then document:Group('Why use it',purpose:gsub('|','||')) end
+  document:Group('Why use it',utilityGuidance(class,item,spell))
  end
  local observed={}
  for _,effect in ipairs(effects)do
