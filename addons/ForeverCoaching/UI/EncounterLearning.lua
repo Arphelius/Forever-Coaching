@@ -516,10 +516,37 @@ local function buildLessonBook(owner,parent,mode)
  local category,pages,index='rotation',{},1
  local activeClass,healing,sourceNote,scenarioPicker
  local selectedScenario
- local previous=theme:NewButton(book,'<',34);previous:SetPoint('BOTTOMRIGHT',counter,'BOTTOMLEFT',-8,-3)
- local nextPage=theme:NewButton(book,'>',34);nextPage:SetPoint('BOTTOMLEFT',counter,'BOTTOMRIGHT',8,-3)
- local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
- fold:SetColorTexture(unpack(theme:Palette({.44,.25,.12,.88},{.18,.31,.52,.88})));fold:Hide()
+ local turning=false
+ local function edgeButton(direction)
+  local button=CreateFrame('Button',nil,book)
+  button.pageTurnDirection=direction
+  local side=direction<0 and 'LEFT' or 'RIGHT'
+  button:SetPoint('TOP'..side,0,-3);button:SetPoint('BOTTOM'..side,0,3);button:SetWidth(34)
+  local arrow=CreateFrame('Frame',nil,button)
+  arrow:SetSize(18,30);arrow:SetPoint('CENTER')
+  for _,y in ipairs({-11,11}) do
+   local stroke=arrow:CreateLine(nil,'ARTWORK')
+   stroke:SetStartPoint('CENTER',arrow,-direction*5,y)
+   stroke:SetEndPoint('CENTER',arrow,direction*6,0)
+   stroke:SetThickness(4);stroke:SetColorTexture(1,.78,.20,1)
+  end
+  button.arrow=arrow;arrow:Hide()
+  button:SetScript('OnEnter',function(self) if not turning then self.arrow:Show() end end)
+  button:SetScript('OnLeave',function(self)self.arrow:Hide()end)
+  return button
+ end
+ local previous,nextPage=edgeButton(-1),edgeButton(1)
+ local leafColor=theme:Palette({.87,.72,.48},{.72,.81,.91})
+ local shutter=CreateFrame('Frame',nil,book)
+ shutter:SetAllPoints(book)
+ shutter:SetFrameLevel(book:GetFrameLevel()+5)
+ shutter:Hide()
+ local shadow=shutter:CreateTexture(nil,'ARTWORK')
+ shadow:SetColorTexture(.14,.085,.05,.3)
+ local strips={}
+ for i=1,14 do
+  strips[i]=shutter:CreateTexture(nil,'OVERLAY')
+ end
  local labels={rotation='Rotation',utility='Helpful & utility'}
  local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing',
   protection='Physical Protection',melee='Melee Support',dot='Damage Over Time',instant='Instant Damage'}
@@ -541,7 +568,7 @@ local function buildLessonBook(owner,parent,mode)
   chapter:SetText((isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))
   situation:SetText(paired and 'Choose one' or page and (page.situation or timings[page.phase]) or '')
   counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
-  previous:SetEnabled(index>1);nextPage:SetEnabled(index<#pages)
+  previous:SetShown(index>1);nextPage:SetShown(index<#pages)
   for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil and not paired) end
   when:SetShown(not paired)
   if sourceLink then
@@ -584,31 +611,55 @@ local function buildLessonBook(owner,parent,mode)
   effect:SetText(detail or '')
  end
  local function cancelTurn()
-  book:SetScript('OnUpdate',nil);fold:Hide()
+  turning=false
+  book:SetScript('OnUpdate',nil);shutter:Hide()
  end
  local function turn(target)
-  if target<1 or target>#pages or target==index then return end
-  cancelTurn()
+  if turning or target<1 or target>#pages or target==index then return end
+  turning=true
+  previous.arrow:Hide();nextPage.arrow:Hide()
   local elapsed,changed=0,false
   local forward=target>index
-  local edge=forward and 'RIGHT' or 'LEFT'
-  local offset=forward and -3 or 3
-  fold:ClearAllPoints()
-  fold:SetPoint('TOP'..edge,offset,-3);fold:SetPoint('BOTTOM'..edge,offset,3)
-  if fold.SetGradient and CreateColor then
-   local leaf=CreateColor(unpack(theme:Palette({.85,.70,.49,1},paper.panel)))
-   local crease=CreateColor(unpack(theme:Palette({.35,.18,.08,.98},{.13,.24,.43,.98})))
-   fold:SetGradient('HORIZONTAL',forward and crease or leaf,forward and leaf or crease)
+  local function animate(progress)
+   -- The visible back of the sheet spreads from the near edge, then rolls
+   -- off the opposite edge. Taper and shade its curved leading edge.
+   local width=math.max(1,book:GetWidth()-6)
+   local half=progress<.5 and progress*2 or (1-progress)*2
+   local covered=math.max(1,width*math.sin(half*math.pi/2))
+   local leadingLeft=forward==(progress<.5)
+   local start=leadingLeft and width-covered or 0
+   local lift=math.sin(math.pi*half)*14
+   local tip=start+(leadingLeft and 0 or covered)
+   shadow:ClearAllPoints()
+   shadow:SetPoint('TOPLEFT',shutter,'TOPLEFT',3+math.max(0,tip-8),-5)
+   shadow:SetPoint('BOTTOMRIGHT',shutter,'BOTTOMLEFT',3+math.min(width,tip+8),5)
+   for i,strip in ipairs(strips) do
+    local u=(i-1)/#strips
+    local v=i/#strips
+    local curl=leadingLeft and 1-u or v
+    local bend=lift*curl*curl
+    local shade=.88+.13*math.sin(curl*math.pi)-.14*curl^5
+    strip:ClearAllPoints()
+    strip:SetPoint('TOPLEFT',shutter,'TOPLEFT',3+start+covered*u,-3-bend)
+    strip:SetPoint('BOTTOMRIGHT',shutter,'BOTTOMLEFT',3+start+covered*v,3+bend*.4)
+    strip:SetColorTexture(leafColor[1]*shade,leafColor[2]*shade,leafColor[3]*shade,1)
+   end
   end
-  fold:SetWidth(1);fold:Show()
+  animate(0);shutter:Show()
   book:SetScript('OnUpdate',function(_,delta)
    elapsed=elapsed+delta
-   local fraction=math.min(1,elapsed/.28)
-   fold:SetWidth(math.max(1,(book:GetWidth()-6)*(1-math.abs(1-2*fraction))))
+   local fraction=math.min(1,elapsed/.52)
+   animate(fraction)
    if fraction>=.5 and not changed then index=target;changed=true;draw() end
-   if fraction>=1 then cancelTurn() end
+   if fraction>=1 then
+    cancelTurn()
+    for _,button in ipairs({previous,nextPage}) do
+     if button:IsShown() and button.IsMouseOver and button:IsMouseOver() then button.arrow:Show() end
+    end
+   end
   end)
  end
+ book:HookScript('OnHide',cancelTurn)
  previous:SetScript('OnClick',function()turn(index-1)end)
  nextPage:SetScript('OnClick',function()turn(index+1)end)
  local function refresh(reset)

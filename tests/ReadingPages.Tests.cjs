@@ -82,10 +82,16 @@ local function visible(text)
 end
 assert(visible('Test spell') and visible('The pack is in reach.') and visible('Press Test spell on the pack.'))
 assert(not visible('Second spell') and not visible('Kick') and not visible('Fixture Dungeon'))
-local forward=assert(visible('>'));local book=forward.parent;book:SetWidth(660)
+local function forwardEdge(parent)
+ for _,frame in ipairs(TestFrames) do
+  if frame.pageTurnDirection==1 and frame.parent.parent==parent then return frame end
+ end
+end
+local forward=assert(forwardEdge(parent));local book=forward.parent;book:SetWidth(660)
 forward.scripts.OnClick(forward);assert(book.scripts.OnUpdate,'Page turn animates')
-book.scripts.OnUpdate(book,.15);assert(visible('Second spell') and not visible('Test spell'),'The authored priority sets the page order')
-book.scripts.OnUpdate(book,.15);assert(not book.scripts.OnUpdate)
+book.scripts.OnUpdate(book,.12);assert(visible('Test spell'),'The outgoing lesson stays in place as the curl begins')
+book.scripts.OnUpdate(book,.16);assert(visible('Second spell') and not visible('Test spell'),'The authored priority sets the page order')
+book.scripts.OnUpdate(book,.25);assert(not book.scripts.OnUpdate)
 local utility=assert(visible('Helpful & utility'));utility.scripts.OnClick(utility)
 assert(visible('Kick') and visible('An interruptible cast is in reach.') and not visible('Second spell') and not visible('Unrecorded spell'))
 assert(utility.parent.selected==2,'The utility chapter visibly becomes active')
@@ -110,7 +116,7 @@ local function findInSpellbook(text)
   if ancestor and widget:IsShown() and widget.text==text then return widget end
  end
 end
-local nextSpell=assert(findInSpellbook('>'));local pages=nextSpell.parent;pages:SetWidth(586)
+local nextSpell=assert(forwardEdge(shamanBook));local pages=nextSpell.parent;pages:SetWidth(586)
 local expected={'Strength of Earth Totem','Windfury Totem','Fire Totem','Water Totem','Rage of the Farseer','Stormstrike','Fire Nova','Earth Shock'}
 for index,spell in ipairs(expected) do
  assert(findInSpellbook(spell),'Missing Enhancement rotation page: '..spell)
@@ -119,13 +125,13 @@ for index,spell in ipairs(expected) do
  elseif spell=='Water Totem' then
   assert(findInSpellbook('Mana Recovery / Mana Spring Totem') and findInSpellbook('Group Healing / Healing Stream Totem'))
  elseif spell=='Fire Nova' then assert(findInSpellbook('AoE')) end
- if index<#expected then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
+ if index<#expected then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.52) end
 end
 assert(findInSpellbook('Page 8 / 8') and not pages.scripts.OnUpdate,'Enhancement groups alternatives, skips unrecorded spells and omits Chain Lightning')
 local utilityTab=findInSpellbook('Helpful & utility');utilityTab.scripts.OnClick(utilityTab)
 for index,spell in ipairs({'Healing Wave','Lesser Healing Wave','Purge','Poison Cleansing Totem','Totemic Recall'}) do
  assert(findInSpellbook(spell),'Missing recorded Enhancement utility page: '..spell)
- if index<5 then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
+ if index<5 then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.52) end
 end
 assert(findInSpellbook('Page 5 / 5'),'Utility includes recorded support spells and keeps off-healing to two choices')
 fc.GuideBrowser.GetContext=getContext
@@ -163,11 +169,21 @@ for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.s
  frame.scripts.OnClick(frame);selected=true;break
 end end
 assert(selected and pickers[3].text:find('Second scenario'),'Scenario menu must jump directly to its selected scenario')
-local turn
-for _,widget in ipairs(TestFrames)do if widget.text=='>' and widget.parent and widget.parent.parent==page then turn=widget;break end end
+local turn,back
+for _,widget in ipairs(TestFrames) do
+ if widget.parent and widget.parent.parent==page then
+  if widget.pageTurnDirection==1 then turn=widget elseif widget.pageTurnDirection==-1 then back=widget end
+ end
+end
 local scenarioBook=assert(turn).parent;scenarioBook:SetWidth(586)
+assert(turn:IsShown() and not back:IsShown() and not turn.arrow:IsShown(),'The first page has a right-edge hover target and no visible arrows')
+turn.scripts.OnEnter(turn);assert(turn.arrow:IsShown())
+turn.scripts.OnLeave(turn);assert(not turn.arrow:IsShown())
 turn.scripts.OnClick(turn);assert(scenarioBook.scripts.OnUpdate,'Scenarios use Learn’s animated page turns')
-scenarioBook.scripts.OnUpdate(scenarioBook,.28)
+scenarioBook.scripts.OnUpdate(scenarioBook,.18)
+turn.scripts.OnClick(turn)
+scenarioBook.scripts.OnUpdate(scenarioBook,.35)
+assert(back:IsShown() and not scenarioBook.scripts.OnUpdate,'The animation finishes and enables the previous edge')
 local actionVisible=false
 for _,widget in ipairs(TestFrames)do
  if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Second action' then actionVisible=true;break end
@@ -192,7 +208,7 @@ local function hasBookText(text)
  for _,widget in ipairs(TestFrames)do if widget.parent==scenarioBook and widget:IsShown() and widget.text==text then return true end end
 end
 clickScenario('Second scenario')
-turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.28)
+turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
 assert(hasBookText('Shared area action') and hasBookText('What to press') and not hasBookText('Shared single action'),'AoE uses the contextual Learn lesson')
 pickers[3].scripts.OnClick(pickers[3])
 for _,widget in ipairs(TestFrames)do
@@ -200,7 +216,7 @@ for _,widget in ipairs(TestFrames)do
 end
 pickers[3].scripts.OnClick(pickers[3])
 clickScenario('First scenario')
-turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.28)
+turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
 assert(hasBookText('Shared single action') and not hasBookText('Shared area action'),'Single target uses the contextual Learn lesson')
 fc.GetLearnSpellbookPages=originalLearn
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
