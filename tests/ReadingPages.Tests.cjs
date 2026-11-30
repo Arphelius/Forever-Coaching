@@ -525,7 +525,14 @@ local previous='Gold'
 for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon supplies'},
  {'Raids','Raid priority for Arcane'},{'PvP','PvP potion choice'}}) do
  local picker=assert(find(previous));picker.scripts.OnClick(picker)
- local option=assert(find(choice[1]));option.scripts.OnClick(option)
+ local option=assert(find(choice[1]))
+ assert(option.icon and option.icon:IsShown() and option.icon.texture,'Each goal menu row displays its icon')
+ option.scripts.OnClick(option)
+ local selectedIcon=false
+ for _,f in ipairs(TestFrames) do
+  if f.parent==picker and f.pickerIcon and f:IsShown() and f.texture==option.icon.texture then selectedIcon=true end
+ end
+ assert(selectedIcon,'The closed goal picker shows the selected goal icon')
  assert(find(choice[2]) and (choice[1]=='Leveling' or not find('While leveling')))
  previous=choice[1]
 end

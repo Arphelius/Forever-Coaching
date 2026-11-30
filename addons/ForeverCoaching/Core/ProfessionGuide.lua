@@ -2,7 +2,13 @@ local FC=ForeverCoaching
 local G={};FC.ProfessionGuide=G
 local root='https://www.wowhead.com/forever/guide/'
 G.sources={overview=root..'professions/overview',alchemy=root..'professions/alchemy-overview-trainer-locations-recipes',engineering=root..'professions/engineering-overview-trainer-locations-recipes',firstAid=root..'professions/first-aid/overview'}
-G.goals={{id='leveling',label='Leveling'},{id='dungeons',label='Dungeons'},{id='raids',label='Raids'},{id='pvp',label='PvP'},{id='gold',label='Gold'}}
+G.goals={
+ {id='leveling',label='Leveling',icon='Interface\\Icons\\INV_Misc_Book_09'},
+ {id='dungeons',label='Dungeons',icon='Interface\\Icons\\INV_Misc_Key_03'},
+ {id='raids',label='Raids',icon='Interface\\Icons\\INV_Misc_Head_Dragon_01'},
+ {id='pvp',label='PvP',icon='Interface\\Icons\\Ability_DualWield'},
+ {id='gold',label='Gold',icon='Interface\\Icons\\INV_Misc_Coin_01'},
+}
 for _,entry in ipairs(G.goals)do entry.value=entry.id end
 local primary={
  Alchemy={'Make role-appropriate elixirs and Mana potions. Finished consumables can also be bought, so the main benefit is control over supply.'},
