@@ -697,12 +697,15 @@ ShowTab("Talents")
 frame:Hide()
 
 local setupTutorial
+-- Bump only when returning players should see setup again.
+local setupTutorialRevision=1
 local setupWidth,setupHeight=440,272
 local setupIconHeight,setupIconGap=35,3
 local setupIconSpace=setupIconHeight+setupIconGap
 local function markSetupSeen()
     ForeverCoachingDB=ForeverCoachingDB or {}
     ForeverCoachingDB.setupTutorialSeen=true
+    ForeverCoachingDB.setupTutorialRevision=setupTutorialRevision
 end
 local function buildSetupTutorial(parent,popup)
     local window=CreateFrame("Frame",popup and "ForeverCoachingSetupTutorial" or nil,parent,"BackdropTemplate")
@@ -846,7 +849,7 @@ end
 local setupStartup=CreateFrame("Frame")
 setupStartup:RegisterEvent("PLAYER_LOGIN")
 setupStartup:SetScript("OnEvent",function(self)
-    if ForeverCoachingDB and ForeverCoachingDB.setupTutorialSeen then
+    if ForeverCoachingDB and (tonumber(ForeverCoachingDB.setupTutorialRevision) or 0)>=setupTutorialRevision then
         self:UnregisterEvent("PLAYER_LOGIN")
         self:UnregisterEvent("PLAYER_REGEN_ENABLED")
     elseif InCombatLockdown and InCombatLockdown() then
@@ -855,6 +858,7 @@ setupStartup:SetScript("OnEvent",function(self)
         self:UnregisterEvent("PLAYER_LOGIN")
         self:UnregisterEvent("PLAYER_REGEN_ENABLED")
         FC:OpenSetupTutorial()
+        markSetupSeen()
     end
 end)
 

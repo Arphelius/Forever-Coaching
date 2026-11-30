@@ -35,6 +35,7 @@ end
 function methods:SetShown(value) if value then self:Show() else self:Hide() end end
 function methods:CreateFontString() return CreateFrame('FontString',nil,self) end
 function methods:CreateTexture() return CreateFrame('Texture',nil,self) end
+function methods:CreateLine() return CreateFrame('Line',nil,self) end
 function methods:CreateAnimationGroup() return CreateFrame('AnimationGroup',nil,self) end
 function methods:CreateAnimation() return CreateFrame('Animation',nil,self) end
 function methods:Play() self.playing=true;self.plays=(self.plays or 0)+1 end

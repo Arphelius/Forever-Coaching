@@ -124,6 +124,9 @@ for _,candidate in ipairs(TestFrames)do
     if candidate.events.PLAYER_LOGIN then tutorialStartup=candidate end
 end
 assert(tutorialStartup and not ForeverCoachingSetupTutorial,'The tutorial opens at login')
+ForeverCoachingDB.setupTutorialSeen=true
+ForeverCoachingDB.setupTutorialRevision=nil
+ForeverCoachingFrame:Hide()
 local locked=true
 InCombatLockdown=function() return locked end
 local logged=false
@@ -137,6 +140,8 @@ locked=false
 tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_REGEN_ENABLED')
 local tutorial=ForeverCoachingSetupTutorial
 assert(tutorial:IsShown() and not logged and not tutorialStartup.events.PLAYER_LOGIN)
+assert(ForeverCoachingDB.setupTutorialRevision==1,'Players who saw the old tutorial see the updated popup once')
+assert(not ForeverCoachingFrame:IsShown(),'The startup tutorial keeps the dashboard closed')
 ForeverCoachingFrame:Hide()
 assert(tutorial.parent==UIParent and tutorial:IsShown(),'Closing the dashboard leaves the separate tutorial open')
 local archonLink,dragHandle
@@ -169,6 +174,11 @@ tutorialButton('Done').scripts.OnClick()
 assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
 tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_LOGIN')
 assert(not tutorial:IsShown(),'Completed setup stays closed on later logins')
+ForeverCoachingDB.setupTutorialSeen=nil
+ForeverCoachingDB.setupTutorialRevision=nil
+tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_LOGIN')
+assert(tutorial:IsShown() and ForeverCoachingDB.setupTutorialRevision==1,'A fresh install shows setup immediately')
+tutorial:Hide()
 FC:OpenSetupTutorial()
 assert(tutorial:IsShown(),'The first-login tutorial can open independently')
 tutorialButton('Skip tutorial').scripts.OnClick()

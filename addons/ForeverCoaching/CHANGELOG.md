@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 — December 1, 2026
+
+- The setup tutorial opens in a separate window on the first login after updating, including for players who completed it in an earlier version.
+
 ## 0.1.5 — November 20, 2026
 
 - Updated 22 level 60 DPS talent builds from MythicSim's November 20 WoW Forever snapshot.
