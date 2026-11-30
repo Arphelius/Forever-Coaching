@@ -136,37 +136,37 @@ function Theme:Dropdown(parent,width)
  local b=self:NewButton(parent,' ',false)
  b:SetWidth(width or 160);b.themeArrow=true
  self:CopperSurface(b,.92)
- local upper=b:CreateTexture(nil,'BORDER')
- upper:SetTexture(WHITE);upper:SetVertexColor(.95,.67,.38,.76)
- upper:SetPoint('TOPLEFT',3,-2);upper:SetPoint('TOPRIGHT',-3,-2);upper:SetHeight(1)
- local lower=b:CreateTexture(nil,'BORDER')
+ local upper=b:CreateTexture(nil,'ARTWORK')
+ upper:SetTexture(WHITE);upper:SetVertexColor(.92,.64,.34,1)
+ upper:SetPoint('TOPLEFT',5,-1);upper:SetPoint('TOPRIGHT',-5,-1);upper:SetHeight(2)
+ local lower=b:CreateTexture(nil,'ARTWORK')
  lower:SetTexture(WHITE);lower:SetVertexColor(.10,.04,.02,.94)
- lower:SetPoint('BOTTOMLEFT',3,2);lower:SetPoint('BOTTOMRIGHT',-3,2);lower:SetHeight(1)
+ lower:SetPoint('BOTTOMLEFT',5,1);lower:SetPoint('BOTTOMRIGHT',-5,1);lower:SetHeight(2)
  for _,side in ipairs({'LEFT','RIGHT'}) do
-  local endcap=b:CreateTexture(nil,'BORDER')
-  local inset=side=='LEFT' and 2 or -2
-  endcap:SetTexture(WHITE);endcap:SetVertexColor(.78,.49,.25,.70)
-  endcap:SetPoint('TOP'..side,inset,-3);endcap:SetPoint('BOTTOM'..side,inset,3);endcap:SetWidth(1)
+  local endcap=b:CreateTexture(nil,'ARTWORK')
+  local inset=side=='LEFT' and 4 or -4
+  endcap:SetTexture(WHITE);endcap:SetVertexColor(.70,.42,.20,1)
+  endcap:SetPoint('TOP'..side,inset,-3);endcap:SetPoint('BOTTOM'..side,inset,3);endcap:SetWidth(2)
   for _,vertical in ipairs({'TOP','BOTTOM'}) do
    local pin=b:CreateTexture(nil,'ARTWORK')
-   pin:SetTexture(WHITE);pin:SetSize(4,4);pin:SetRotation(math.pi/4)
-   pin:SetVertexColor(.81,.50,.24,1)
-   pin:SetPoint(vertical..side,inset,vertical=='TOP' and -2 or 2)
+   pin:SetTexture(WHITE);pin:SetSize(5,5);pin:SetRotation(math.pi/4)
+   pin:SetVertexColor(.94,.66,.33,1)
+   pin:SetPoint(vertical..side,inset,vertical=='TOP' and -3 or 3)
   end
  end
  local socket=b:CreateTexture(nil,'ARTWORK')
  socket:SetTexture(WHITE);socket:SetVertexColor(.63,.39,.18,1)
- socket:SetSize(17,14);socket:SetPoint('RIGHT',-5,0)
+ socket:SetSize(23,14);socket:SetPoint('RIGHT',-8,0)
  local recess=b:CreateTexture(nil,'ARTWORK',nil,1)
  recess:SetTexture(WHITE);recess:SetVertexColor(.18,.087,.041,1)
  recess:SetPoint('TOPLEFT',socket,'TOPLEFT',1,-1);recess:SetPoint('BOTTOMRIGHT',socket,'BOTTOMRIGHT',-1,1)
  local label=b:GetFontString()
  if label and label.ClearAllPoints then
-  label:ClearAllPoints();label:SetPoint('LEFT',b,'LEFT',8,0);label:SetPoint('RIGHT',b,'RIGHT',-22,0)
+  label:ClearAllPoints();label:SetPoint('LEFT',b,'LEFT',12,0);label:SetPoint('RIGHT',b,'RIGHT',-35,0)
   label:SetJustifyH('LEFT');label:SetWordWrap(false)
  end
  b.arrow=b:CreateTexture(nil,'OVERLAY');b.arrow:SetTexture('Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up')
- b.arrow:SetSize(12,12);b.arrow:SetPoint('CENTER',socket,'CENTER')
+ b.arrow:SetSize(15,15);b.arrow:SetPoint('CENTER',socket,'CENTER')
  return b
 end
 function Theme:SetOpen(dropdown,open)dropdown.themeOpen=open and true or false;edge(dropdown)end
