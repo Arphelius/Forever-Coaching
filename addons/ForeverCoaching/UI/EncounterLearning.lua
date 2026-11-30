@@ -94,8 +94,7 @@ local shamanUtilityNames={
 }
 local waterShield={'Water Shield','Before a pull, check whether Water Shield is missing or its charges are spent.','Apply or refresh Water Shield during a safe moment.','Helps sustain Mana for healing. Handle urgent heals before refreshing it.'}
 local interrupt={'Earth Shock','A dangerous enemy cast is interruptible and it is your turn to stop it.','Use Earth Shock on the caster before the cast finishes.','Hold the shock for that cast when the group needs the interrupt.'}
--- Normal-pull priorities reviewed against the Forever class guides. Only cast
--- evidence for the selected spec and role can populate these regular pages.
+-- Supporting casts and pull setup for the selected Forever specialization.
 local pullPriority={
  DRUID={
   balance={'Moonkin Form','Insect Swarm','Moonfire','Hurricane','Starfire','Wrath'},
@@ -297,7 +296,23 @@ function FC:GetLearnSpellbookPages(class,build,category)
   if class=='PRIEST' then sample=samples['PRIEST:holy:hps'];note='Related Holy healer examples' end
   if class=='PALADIN' then sample=samples['PALADIN:retribution:dps'];note='Related Retribution DPS examples' end
  end
- if not sample then return {} end
+ local reviewed=FC.GuideSources.RotationForBuild and FC.GuideSources:RotationForBuild(class,build)
+ local catalog=reviewed and FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+ local observed=sample and sample.abilities or {}
+ if not sample and not catalog then return {} end
+ local talents={}
+ for _,talent in ipairs(build and build.talents or {}) do
+  if (talent.rank or 0)>0 then talents[talent.name]=true end
+ end
+ local function findItem(name,allowGuide)
+  local id=key(name)
+  local canonical=name=='Judgment' and 'Judgement' or name=='Swipe (Bear)' and 'Swipe' or name
+  if catalog and canonical~='Aimed Shot' and canonical~='Consecration' and catalog.talents[canonical] and not talents[canonical] then return end
+  local item=observed[id] or observed[key(canonical)]
+  local spell=allowGuide and catalog and catalog.spells[canonical]
+  if item then return item end
+  if spell then return {name=name, spellIDs=spell.ids and spell.ids[1] and {[spell.ids[1]]=true}} end
+ end
  if class=='SHAMAN' and (spec=='enhancement' or shamanRotation[spec]) then
   local lessons=enhancementPages[category]
   if spec~='enhancement' then
@@ -318,7 +333,7 @@ function FC:GetLearnSpellbookPages(class,build,category)
   local pages,groups={},{}
   for _,lesson in ipairs(lessons) do
    local name,when,action,effect,phase,slot=unpack(lesson)
-   local item=sample.abilities[key(name)]
+   local item=findItem(name,true)
    if item then
     local page={item=item,step={when=when,action=action,why=effect},phase=phase}
     local slotPage=slot and groups[slot]
@@ -331,21 +346,36 @@ function FC:GetLearnSpellbookPages(class,build,category)
     end
    end
   end
-  return pages,spec=='elehance' and 'Stormstrike-matched Elemental examples' or nil
+  return pages,spec=='elehance' and 'Forever hybrid priorities' or reviewed and 'Forever guide priorities' or nil
  end
 
  local items,added={},{}
  local priority=pullPriority[class] and pullPriority[class][spec]
- local function add(spell,step,phase,reviewed)
+ local function add(spell,step,phase,authored)
+  if not spell then return end
   local id=key(spell)
-  local item=sample.abilities[id]
-  if spell and item and (reviewed or item.category==category) and not added[id] then
+  local item=findItem(spell,authored)
+  if item and (authored or item.category==category) and not added[id] then
    added[id]=true
    items[#items+1]={item=item,step=step,phase=phase}
   end
  end
  local profile=build and FC.SpecScenarios and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build)
  local phases=category=='rotation' and {'aoe','cleave','single','burst'} or {'interrupt','utility','heal','movement','resources'}
+ if catalog and category=='rotation' then
+  -- Read the core single-target priority first, then its distinct pack and
+  -- burst actions. A guide-only step is still useful when public logs are sparse.
+  local order={'single','aoe','cleave','burst'}
+  for _,id in ipairs(order) do
+   for _,scenario in ipairs(profile and profile.scenarios or {}) do
+    if scenario.id==id then
+     for _,step in ipairs(scenario.steps or {}) do
+      add(step.spell,step,pullPhase[step.spell] or (id~='burst' and id or nil),true)
+     end
+    end
+   end
+  end
+ end
  if category=='rotation' and priority then
   local instructions={}
   local allowedTankTalents={}
@@ -371,12 +401,14 @@ function FC:GetLearnSpellbookPages(class,build,category)
     elseif instruction then add(spell,instruction.step,pullPhase[spell] or instruction.phase,true) end
    end
   end
-  if #items>0 then return items,note end
+  if #items>0 then return items,note or (reviewed and 'Forever guide priorities') end
  end
  for _,id in ipairs(phases) do
   for _,scenario in ipairs(profile and profile.scenarios or {}) do
    if scenario.id==id then
-    for _,step in ipairs(scenario.steps or {}) do add(step.spell,step,id) end
+    for _,step in ipairs(scenario.steps or {}) do
+     add(step.spell,step,id,catalog and category=='utility' and (id=='interrupt' or id=='utility' or id=='heal'))
+    end
    end
   end
  end
@@ -393,7 +425,7 @@ function FC:GetLearnSpellbookPages(class,build,category)
   end
   for index=#items,1,-1 do if rotationNames[key(items[index].item.name)] then table.remove(items,index) end end
  end
- return items,note
+ return items,note or (reviewed and 'Forever guide priorities')
 end
 
 local scenarioStyle={
@@ -431,23 +463,43 @@ local function scenarioRotationPages(rotation,id,healing)
  end
  return pages
 end
-local function scenarioBookPages(scenario,reference,rotation)
+local function scenarioBookPages(scenario,rotation,contextFirst)
  if not scenario then return {} end
  local pages={{item={name=scenario.title},heading='Before the pull',step={
   when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid,
  }}}
- if rotation and #rotation>0 then
+ if contextFirst then
+  local used={}
+  local function key(name)return name:lower():gsub('[^%w]',''):gsub('judgement','judgment'):gsub('swipebear','swipe') end
+  local choices={}
+  for _,entry in ipairs(rotation or {}) do
+   for _,choice in ipairs(entry.rotationPage.choices or {}) do choices[key(choice.item.name)]=entry end
+  end
+  local function add(entry)
+   local page=entry.rotationPage
+   local id=key(page.item.name)
+   if used[id] then return end
+   used[id]=true
+   for _,choice in ipairs(page.choices or {}) do used[key(choice.item.name)]=true end
+   pages[#pages+1]=entry
+  end
+  for index,step in ipairs(scenario.steps or {}) do
+   if step.spell then
+    add(choices[key(step.spell)] or {rotationPage={item={name=step.spell},step=step}})
+   else
+    pages[#pages+1]={item={name='Step '..index},step=step}
+   end
+  end
+  for _,entry in ipairs(rotation or {}) do add(entry) end
+ elseif rotation and #rotation>0 then
   for _,page in ipairs(rotation) do pages[#pages+1]=page end
  elseif #(scenario.steps or {})==0 and scenario.prepare and scenario.react then
   pages[#pages+1]={item={name='What to do'},heading='Action',step={when=scenario.trigger,action=scenario.react}}
  end
- if not rotation or #rotation==0 then
+ if not contextFirst and (not rotation or #rotation==0) then
   for index,step in ipairs(scenario.steps or {}) do
    pages[#pages+1]={item={name=step.spell or ('Step '..index)},step=step,situation='Step '..index}
   end
- end
- if reference then
-  pages[#pages+1]={item={name=reference.title},step={when='Select the link and press Ctrl+C to copy it.'},url=reference.url}
  end
  return pages
 end
@@ -505,15 +557,13 @@ local function buildLessonBook(owner,parent,mode)
   alternatives[i]={icon=spellIcon,title=title,body=body}
  end
  local counter=label(12,112);counter:SetJustifyH('CENTER');counter:SetPoint('BOTTOM',book,'BOTTOM',0,22)
- local sourceLink
- if isScenario then
-  sourceLink=CreateFrame('EditBox',nil,book,'InputBoxTemplate')
-  sourceLink:SetPoint('TOPLEFT',51,-166);sourceLink:SetSize(510,24);sourceLink:SetAutoFocus(false)
-  sourceLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
-  sourceLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end)
-  sourceLink:Hide()
- end
+ local sourceLink=CreateFrame('EditBox',nil,book,'InputBoxTemplate')
+ sourceLink:SetPoint('TOPLEFT',51,-166);sourceLink:SetSize(510,24);sourceLink:SetAutoFocus(false)
+ sourceLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
+ sourceLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end)
+ sourceLink:Hide()
  local category,pages,index='rotation',{},1
+ local sourcesOpen=false
  local activeClass,healing,sourceNote,scenarioPicker
  local selectedScenario
  local turning=false
@@ -565,7 +615,7 @@ local function buildLessonBook(owner,parent,mode)
   local item=page and page.item
   local step=page and page.step
   local paired=page~=nil and page.choices~=nil
-  chapter:SetText((isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))
+  chapter:SetText(sourcesOpen and 'WoW: Forever references' or (isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))
   situation:SetText(paired and 'Choose one' or page and (page.situation or timings[page.phase]) or '')
   counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
   previous:SetShown(index>1);nextPage:SetShown(index<#pages)
@@ -591,11 +641,11 @@ local function buildLessonBook(owner,parent,mode)
   name:SetPoint('LEFT',icon,'RIGHT',10,0)
   name:SetText(item and item.name or 'No lesson available')
   if not item then
-   when:SetText(isScenario and 'Choose a specialization to see its scenarios.' or category=='rotation' and 'No normal-pull spells were verified in the highest-output examples for this spec.' or 'No utility spells with situational guidance were found in the highest-output examples for this spec.')
+   when:SetText(isScenario and 'Choose a specialization to see its scenarios.' or 'Choose a specialization with rotation or utility guidance.')
    return
   end
   local spell=setSpellIcon(icon,item,catalog)
-  if isScenario and not rotationPage then
+  if page.url or isScenario and not rotationPage then
    whenTitle:SetShown(not page.url)
    when:SetText(step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
@@ -662,12 +712,21 @@ local function buildLessonBook(owner,parent,mode)
  book:HookScript('OnHide',cancelTurn)
  previous:SetScript('OnClick',function()turn(index-1)end)
  nextPage:SetScript('OnClick',function()turn(index+1)end)
+ local sourceButton=theme:NewButton(parent,'Sources',76)
  local function refresh(reset)
   cancelTurn()
   local class,build,live=FC.GuideBrowser:GetContext()
   activeClass=class
   healing=build and build.role=='healer'
-  if isScenario then
+  local sources=FC.GuideSources and FC.GuideSources.RotationForBuild and FC.GuideSources:RotationForBuild(class,build)
+  sourceButton:SetShown(sources~=nil)
+  theme:SetSelected(sourceButton,sourcesOpen)
+  if sourcesOpen and sources then
+   pages={}
+   for _,source in ipairs(sources) do
+    pages[#pages+1]={item={name=source.title},step={when=source.scope},url=source.url}
+   end
+  elseif isScenario then
    local provider=FC.SpecScenarios
    local model=provider and (build and provider.ForPreview and provider:ForPreview(class,build) or provider:ForCurrent(live))
    local rotation,rotationSource=FC:GetLearnSpellbookPages(class,build,'rotation')
@@ -680,17 +739,14 @@ local function buildLessonBook(owner,parent,mode)
    end
    selectedScenario=selectedValue
    scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')
-   local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
-   local guide=model and model.variant and {title='MythicSim hybrid build reference',url='https://mythicsim.com/wow-forever/tier-list'}
-    or reference and {title='Wowhead Forever guide',url=reference.url}
    sourceNote=model and model.spec
    if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
    if selected and (selected.id=='single' or selected.id=='cleave' or selected.id=='aoe') then
     local shared=scenarioRotationPages(rotation,selected.id,healing)
-    pages=scenarioBookPages(selected,guide,shared)
+    pages=scenarioBookPages(selected,shared,sources~=nil)
     if #shared>0 and rotationSource then sourceNote=rotationSource end
    else
-    pages=scenarioBookPages(selected,guide)
+    pages=scenarioBookPages(selected)
    end
   else
    pages,sourceNote=FC:GetLearnSpellbookPages(class,build,category)
@@ -700,14 +756,16 @@ local function buildLessonBook(owner,parent,mode)
  end
  local _,toolbar=owner:BuildGuideSelectors(parent,function()selectedScenario=nil;refresh(true)end)
  if isScenario then
-  scenarioPicker=owner:GuidePicker(parent,0,0,250,function(value)selectedScenario=value;refresh(true)end)
+  scenarioPicker=owner:GuidePicker(parent,0,0,250,function(value)sourcesOpen=false;selectedScenario=value;refresh(true)end)
   toolbar:Add(scenarioPicker,10);toolbar:SetFlexible(scenarioPicker,145)
  else
   local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
-   category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
+   sourcesOpen=false;category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
   end)
   toolbar:Add(tabs,10);tabs:Select(1)
  end
+ sourceButton:SetScript('OnClick',function()sourcesOpen=not sourcesOpen;refresh(true)end)
+ toolbar:Add(sourceButton,8)
  refresh(true)
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end

@@ -231,6 +231,16 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local rotation,note=fc:GetLearnSpellbookPages(class,build,'rotation')
   local utility=fc:GetLearnSpellbookPages(class,build,'utility')
   assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
+  local sources=fc.GuideSources:RotationForBuild(class,build)
+  assert(#sources==3 and sources[1].url:find('/forever/',1,true)
+   and sources[2].url:find('/wow-forever/classes/',1,true)
+   and sources[3].url:find('/wow-forever/',1,true),class..' / '..build.title..' needs three Forever references')
+  local evidence=fc.RecordedAbilityEvidence
+  fc.RecordedAbilityEvidence=nil
+  local guideRotation=fc:GetLearnSpellbookPages(class,build,'rotation')
+  local guideUtility=fc:GetLearnSpellbookPages(class,build,'utility')
+  fc.RecordedAbilityEvidence=evidence
+  assert(#guideRotation>0 and #guideUtility>0,class..' / '..build.title..' needs guidance without a combat report')
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
   for _,goal in ipairs(fc.ProfessionGuide.goals) do

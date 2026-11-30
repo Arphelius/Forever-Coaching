@@ -29,5 +29,72 @@ FC.WowheadGuideReview={reviewed='2026-11-04',primary='Wowhead Forever',
   {url=root..'druid/feral/rotation-cooldowns-pve-dps',excluded='Berserk',reason='Removed by the launch tuning.'},
   {url=root..'paladin/retribution/rotation-cooldowns-pve-dps',excluded='Twist of Light',reason='Removed; old seal behavior is not imported.'},
  }}
+
+-- Cross-checked with the corresponding Forever Mobalytics guides and the
+-- applicable MythicSim presets. Keep the conditions in our own words.
+local function promote(class,profile,kind,name,when,why,talent)
+ if not FC.ForeverSpellCatalog.classes[class].spells[name] then return end
+ local list=profile[kind].steps
+ for i=#list,1,-1 do if list[i].spell==name then table.remove(list,i) end end
+ table.insert(list,1,A.basic(name,when,why,talent))
+end
+local revisions={
+ WARRIOR={
+  {1,'single','Mortal Strike','Mortal Strike is ready, you are in melee and have Rage. Reserve enough Rage for the next important attack or stop.','Keep your main attack available between Rend refreshes and conditional Overpower casts.','Mortal Strike'},
+  {1,'group','Sweeping Strikes','A second permitted enemy is in reach and you can follow with damaging melee attacks.','Use the cleave window while both enemies can be hit.','Sweeping Strikes'},
+  {2,'single','Bloodthirst','Bloodthirst is ready, you have Rage, and no execute opportunity or mechanic takes priority.','It is a core Fury attack outside execute opportunities.','Bloodthirst'},
+  {3,'group','Thunder Clap','The assigned pack is in range and every enemy in the area may be hit.','Establish area threat and keep the pack under control.'},
+ },
+ PALADIN={
+  {1,'single','Holy Shock','An ally needs immediate healing, or your setup calls for Holy Shock as follow-up to Light’s Vigil.','Use the instant heal when a hard cast is too slow.','Holy Shock'},
+  {2,'single','Judgement','Your tank seal is active and the priority enemy is in range.','Apply the seal’s threat effect while maintaining a shield and preparing for blockable hits.'},
+  {3,'single','Judgement','Your damage seal is active and the priority enemy is in range.','Use your seal’s effect on the target you intend to kill.'},
+ },
+ HUNTER={
+  {1,'single','Serpent Sting','Your Sting is missing and the target will survive the damage ticks.','Refresh when useful, then return to your hawk and shot priorities.'},
+  {2,'single','Serpent Sting','Your Sting is missing and the target will live long enough to benefit.','Maintains damage and can support Mana return when Rapid Recuperation is learned.'},
+  {3,'single','Immolation Trap','The target will trigger the trap safely and it will not break an assignment.','Adds damage while you use your melee attacks and respond to Mongoose Bite availability.'},
+  {3,'group','Explosive Trap','Several permitted enemies will stay within the trap’s damage area.','Use area damage on the pack. Weave ranged shots only when movement will preserve melee uptime.'},
+ },
+ ROGUE={
+  {1,'single','Slice and Dice','You have combo points and the attack speed buff is missing or about to expire.','Secure swing and poison uptime before committing spare points to damage.'},
+  {2,'group','Blade Flurry','A second enemy may be damaged and both targets will remain reachable.','Use the cleave window on useful attacks. Keep Energy for your assigned Kick.','Blade Flurry'},
+  {3,'single','Hemorrhage','You have Energy and room for combo points, and the target can be attacked safely.','Use it between useful Garrote or Rupture refreshes and keep Slice and Dice active.','Hemorrhage'},
+ },
+ DRUID={
+  {1,'single','Insect Swarm','You have learned the spell and the target will survive useful periodic ticks.','Apply it on durable targets before returning to the appropriate Eclipse cast.','Insect Swarm'},
+  {2,'single','Rake','Your bleed is missing and the enemy will last long enough for it to tick.','Maintain useful bleeds and spend Energy on Shred or an appropriate finisher between applications.'},
+  {3,'single','Swiftmend','An injured ally has an eligible heal over time and needs immediate recovery.','Use it before the incoming hit if it will land in time.','Swiftmend'},
+ },
+ SHAMAN={
+  {1,'single','Chain Lightning','Clearcasting is active, Lightning Mastery is inactive, and a cast will hit only permitted enemies.','Use the discounted cast when safe. Lightning Bolt remains your regular filler.'},
+  {2,'single','Flame Shock','The target will survive enough ticks and an assigned Earth Shock interrupt is not due.','Maintain the damage effect on durable enemies without losing a needed stop.'},
+  {3,'group','Chain Heal','Multiple injured allies are close enough for useful jumps.','Start on an injured ally near the other injured targets. Use a focused heal if only one ally needs help.'},
+ },
+ PRIEST={
+  {1,'single','Power Word: Shield','The ally can receive your shield and is about to take damage.','Absorb damage before it lands. Use Penance or a direct heal for missing Health.'},
+  {2,'group','Prayer of Mending','A target will take another hit and the bounce can reach allies who benefit.','Set it up before predictable group damage instead of assuming it gives an immediate direct heal.'},
+  {3,'single','Devouring Plague','It is learned, your target will survive the ticks and its current application needs replacing.','Keep your periodic effects working before filling with Mind Blast and Mind Flay.'},
+ },
+ MAGE={
+  {1,'single','Arcane Missiles','Missile Barrage is active and you can complete the channel safely.','Spend the proc before adding more expensive Arcane Blast stacks.','Missile Barrage'},
+  {2,'single','Pyroblast','Heating Up has reduced the cast time enough for the safe window.','Use the shortened Pyroblast before the proc is wasted.','Heating Up'},
+  {3,'single','Ice Lance','The target meets your current Shatter or Ice Lance condition, or you need an instant attack while moving.','Use it when the bonus or movement warrants it. Otherwise return to Frostbolt.','Ice Lance'},
+ },
+ WARLOCK={
+  {1,'single','Wrack','Corruption and Bane of Agony are active and you have a safe channel window. Add Siphon Life if learned and useful.','Wrack accelerates those periodic ticks while you channel. Keep the effects active before committing to the channel.','Wrack'},
+  {2,'single','Immolate','The target will last for useful ticks and does not have your active effect.','Maintain the periodic effect and choose Searing Pain or Shadow Bolt for your build’s main damage school.'},
+  {3,'single','Shadowburn','A Soul Shard is available and the target is safe to hit. Check the Fire damage follow-up if your build has Shadow and Flame.','Use the instantaneous hit and plan your Fire casts around the resulting bonus where applicable.','Shadowburn'},
+ },
+}
+for class,entries in pairs(revisions) do
+ for _,entry in ipairs(entries) do
+  local index,kind,name,when,why,talent=(unpack or table.unpack)(entry)
+  promote(class,A.profiles[class][index],kind,name,when,why,talent)
+ end
+end
+promote('DRUID',A.bear,'group','Swipe','The assigned pack is in Bear Swipe range and no controlled enemy will be hit.','Establish threat across useful targets, then use Primal Bite on the priority enemy.')
+FC.ForeverSpellNotes.WARLOCK.Wrack='While channeled, it accelerates ticks of Corruption, Siphon Life and Bane of Agony on the target.'
+FC.WowheadGuideReview.reviewed='2026-11-30'
 -- Reuse only current spell names. Live readiness is checked separately.
 if FC.ReconcileForeverScenario then for class in pairs(FC.ForeverSpellCatalog.classes)do FC.ReconcileForeverScenario(class,A.profiles[class])end end

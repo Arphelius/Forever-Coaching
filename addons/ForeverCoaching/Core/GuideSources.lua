@@ -1,4 +1,5 @@
 local FC=ForeverCoaching
+local unpack=unpack or table.unpack
 local Sources={provider='Wowhead',checked='2026-11-04'};FC.GuideSources=Sources
 -- Overview URLs are published in Wowhead's Forever calculator guide index.
 -- Keep allocation evidence separate: a reference link does not make a custom
@@ -15,6 +16,35 @@ local specs={
  DRUID={{'balance','dps'},{'feral','dps'},{'restoration','healer'}},
 }
 Sources.specs=specs
+local mobGuideOverrides={
+ ['priest/discipline']='discipline-priest-guide-progress',
+ ['warrior/protection']='protection-warrior-guide-kalltorak',
+ ['druid/feral/tank']='feral-druid-tank-guide',
+}
+function Sources:RotationForBuild(class,build)
+ local reference=self:ForBuild(class,build)
+ if not reference then return end
+ class=reference.class
+ local slug,role=unpack(specs[class][reference.tree])
+ local bear=class=='DRUID' and slug=='feral' and build.role=='tank'
+ if bear then role='tank' end
+ local variant=(build.title or ''):lower():gsub('[^%w]','')
+ if variant=='shockadin' then slug,role='retribution','dps'
+ elseif variant=='holysmite' or variant=='smite' then slug,role='discipline','healer'
+ elseif variant=='furyprot' then slug,role='protection','tank' end
+ local key=class:lower()..'/'..slug
+ local mob=mobGuideOverrides[bear and key..'/tank' or key] or slug..'-'..class:lower()..'-guide'
+ local hybrid=variant=='elehance' or variant=='frostfire' or variant=='shockadin' or variant=='holysmite' or variant=='smite' or variant=='furyprot'
+ local scope=hybrid and 'Related Forever specialization. Your hybrid priorities depend on the talents in this build.' or 'Rotation, cooldowns and conditional actions for this Forever specialization.'
+ local healer=build.role=='healer'
+ return {
+  {title='Wowhead Forever',url='https://www.wowhead.com/forever/guide/classes/'..key..'/rotation-cooldowns-pve-'..role,scope=scope},
+  {title='Mobalytics Forever',url='https://mobalytics.gg/wow-forever/classes/'..mob,scope=scope},
+  {title='MythicSim Forever',url='https://mythicsim.com/wow-forever/'..(healer and 'rotation-guide' or 'tier-list'),
+   scope=healer and 'Reference for conditional priorities. Healing decisions follow the injury, assignment and Mana guidance in the healer guides.' or
+   'Compare DPS or threat presets and their conditions. Sim settings and available talents can change the priority.'},
+ }
+end
 function Sources:ForSpec(class,tree,role)
  local entry=specs[class] and specs[class][tree];if not entry then return end
  local suffix=class=='DRUID' and tree==2 and role=='tank' and 'tank' or entry[2]
