@@ -38,6 +38,179 @@ local weaponNeeds={
  WARLOCK={'damage-over-time spell gear','spell gear for your demon-supported build','burst spell damage gear'},
 }
 local allPrimary={'Alchemy','Blacksmithing','Enchanting','Engineering','Herbalism','Leatherworking','Mining','Skinning','Tailoring'}
+-- Brackets are a suggested route. Skill gates and recipe sources are listed separately.
+local training={
+ Leatherworking={
+  trainers={{'Kamari — The Drag, Orgrimmar','Darianna — Craftsmen’s Terrace, Darnassus'},
+   {'Una — Thunder Bluff','Telonis — Darnassus'},{'Hahrana Ironhide — Camp Mojache, Feralas','Drakk Stonehand — Aerie Peak, Hinterlands'}},
+  routes={
+   {'1–75','Convert scraps to Light Leather. Use Light Armor Kits or Cured Light Hide, then Embossed Leather Gloves. Save cured hides for Embossed Leather Pants.'},
+   {'75–150','Cure Medium Hides and make Fine Leather Belts. Turn both into Dark Leather Belts. If hides are scarce, use Dark Leather Pants and Hillman’s Leather Gloves. Cure Heavy Hides for the next bracket.'},
+   {'150–225','Use Barbaric Shoulders and Guardian Gloves if you have Cured Heavy Hides. Follow with Barbaric Harness, Nightscape Headband and Nightscape Pants. Bring thread and Iron Buckles.'},
+   {'225–300','Take Nightscape Pants to 235, Wicked Leather Gauntlets to 265, and Runic Leather Headbands to 300. The gauntlet pattern comes from Werg Thickblade in Tirisfal Glades or Leonard Porter in Western Plaguelands. Buy the headband pattern from Jase Farlane in Eastern Plaguelands. Both bind on pickup.'},
+  },
+  recipes='Armor kits fill empty enhancement slots while leveling. Save Fine Leather Belts and Cured Medium Hides for Dark Leather Belts. Budget 8 Rugged Leather, 1 Black Dye and 1 Rune Thread per Wicked Leather Gauntlets craft. Each Runic Leather Headband uses 14 Rugged Leather, 10 Runecloth and 1 Rune Thread. Compare high-end patterns against your gear before buying rare materials.',
+ },
+ Alchemy={
+  trainers={{'Doctor Marsh — Undercity','Vosur Brakthel — Tinker Town, Ironforge'},
+   {'Master Mycologist Shurome — Felwood','Master Mycologist Shurome — Felwood'},
+   {'Rogvar — Stonard, Swamp of Sorrows','Kylanna Windwhisper — Feathermoon Stronghold, Feralas'}},
+  routes={
+   {'1–75','Begin with Silverleaf elixirs, then use Elixir of Minor Defense and Minor Mana Potion. Buy Empty Vials near the trainer.'},
+   {'75–150','Use Elixir of Minor Fortitude or Rage Potion if its vendor recipe is available. Continue with Elixir of Wisdom, Lesser Mana Potion and Fire Oil. Keep Fire Oil for the next bracket.'},
+   {'150–225','Use Elixir of Fire Power and Mana Potion. Buy Nature Protection Potion from Pestlezugg in Gadgetzan or Glyx Brewright in Booty Bay and use it from around 195. Pack Leaded Vials.'},
+   {'225–300','Use Elixir of Greater Intellect and Stonescale Oil where cheap. From around 265, use Superior Mana Potion or Elixir of Greater Defense according to prices. Check Algernon in Undercity or Ulthir in Darnassus for Superior Mana Potion.'},
+  },
+  recipes='Buy Philosopher’s Stone and Transmute: Arcanite recipes from Alchemist Pestlezugg in Gadgetzan. Learn Arcanite at 275 and keep the stone in your bags. In Forever, standard healing potions come from First Aid.',
+ },
+ Engineering={
+  trainers={{'Nogg — Orgrimmar','Sprite Jumpsprocket — Dwarven District, Stormwind'},
+   {'Roxxik — Orgrimmar','Springspindle Fizzlegear — Ironforge'},
+   {'Buzzek Bracketswing — Gadgetzan, Tanaris','Buzzek Bracketswing — Gadgetzan, Tanaris'}},
+  routes={
+   {'1–75','Make Rough Blasting Powder, Copper Bolts and an Arclight Spanner. Turn spare parts into Rough Copper Bombs.'},
+   {'75–150','Use Coarse Blasting Powder and Coarse Dynamite, then Bronze Tubes and Standard Scopes. Keep Heavy Blasting Powder and Whirring Bronze Gizmos for Explosive Sheep.'},
+   {'150–225','Make Bronze Framework for Explosive Sheep. Use Solid Blasting Powder, a Gyromatic Micro-Adjustor, Iron Grenades and Mithril Tubes. Save powder for Unstable Triggers and make Mithril Casings.'},
+   {'225–300','Use your casings and triggers for Hi-Explosive Bombs, then make Dense Blasting Powder. Get Thorium Widget from Sovik in Orgrimmar or Gearcutter Cogspinner in Ironforge. Use widgets and Thorium Grenades, then finish with Thorium Tubes or Thorium Shells if you have the schematic.'},
+  },
+  recipes='Keep your Arclight Spanner and Gyromatic Micro-Adjustor. Iron Grenade requires Engineering 175 to use and Thorium Grenade requires 260. Scopes, ammunition and gadgets have their own equipment and usage rules.',
+ },
+ Blacksmithing={
+  trainers={{'Saru Steelfury — Orgrimmar','Bengus Deepforge — Ironforge'},
+   {'Saru Steelfury — Orgrimmar','Bengus Deepforge — Ironforge'},
+   {'Brikk Keencraft — Booty Bay, Stranglethorn Vale','Brikk Keencraft — Booty Bay, Stranglethorn Vale'}},
+  routes={
+   {'1–75','Start with Rough Sharpening Stones and Rough Grinding Stones. Keep stone for later recipes.'},
+   {'75–150','Make Coarse Grinding Stones, Rough Bronze Leggings and Patterned Bronze Bracers. Heavy Grinding Stones and a bronze armor or weapon recipe bridge the last points.'},
+   {'150–225','Use Green Iron Bracers, then Solid Grinding and Sharpening Stones. Follow with Golden Scale Bracers and Mithril Plate Pants. Use Heavy Mithril Axe and Mithril Coif, or Mithril Spurs if you have the plans.'},
+   {'225–300','Use Dense Sharpening Stone to about 235, then Heavy Mithril Boots or Mithril Spurs to bridge into thorium. At level 50, Derotain Mudsipper in Gadgetzan offers Imperial Plate plans after A Blue Light Bargain. Use bracers and then boots or leggings, or compare Radiant plans and their material prices.'},
+  },
+  recipes='Keep useful weapon upgrades and armor you can equip. Imperial Plate is a defensive stepping stone. Lionheart Helm is a high-skill physical damage option if you can obtain its plans. Sharpening stones and weapon chains have different uses.',
+ },
+ Tailoring={
+  trainers={{'Snang — The Drag, Orgrimmar','Uthrar Threx — Great Forge, Ironforge'},
+   {'Josef Gregorian — Undercity','Georgio Bolero — Stormwind'},
+   {'Daryl Stack — Tarren Mill, Hillsbrad Foothills','Timothy Worthington — Theramore Isle, Dustwallow Marsh'}},
+  routes={
+   {'1–75','Make bolts from Linen Cloth, then Linen Belts and other inexpensive linen pieces. Use coarse thread from the supply vendor.'},
+   {'75–150','Make Woolen Bolts, Woolen Capes and Double-stitched Woolen Shoulders. Make Silk Bolts, then use Azure Silk Hood and Small Silk Pack. Keep spare bolts for the next bracket.'},
+   {'150–225','Make Mageweave Bolts and hold them. Use Crimson Silk Vest and Crimson Silk Pantaloons, then Black Mageweave Leggings and available mageweave pieces. Buy Rune Thread before traveling to Theramore.'},
+   {'225–300','Make Runecloth Bolts, then Runecloth Belts and Gloves. Use a cuff or shoulder pattern to bridge into 280. Runecloth Shoulders or Wizardweave Turban can finish the route. Later Cenarion Circle patterns also require reputation and access to a Loom.'},
+  },
+  recipes='Runecloth bags are useful for every class. For cloth gear, look for the right spell school or healing stats. At high skill, class robes have class restrictions and may be bind on pickup. Check the pattern before buying materials.',
+ },
+ Enchanting={
+  trainers={{'Kithas — Orgrimmar','Tilli Thistlefuzz — Ironforge'},
+   {'Hgarth — Sun Rock Retreat, Stonetalon Mountains','Kitta Firewind — Tower of Azora, Elwynn Forest'},
+   {'Annora — Uldaman, Badlands','Annora — Uldaman, Badlands'}},
+  routes={
+   {'1–75','Make a Runed Copper Rod with Mote of Magic from an enchanting vendor. Use Inferior Stamina enchants or Minor Deflect as dust and essence prices dictate.'},
+   {'75–150','Use Minor Absorption and upgrade to the Runed Silver Rod. Greater Magic Wands or Lesser Intellect and low-cost stamina enchants carry you toward 150.'},
+   {'150–225','Make the Runed Golden Rod and use Minor Mana Oil or Boots – Lesser Agility. Switch to Bracer – Strength and make the Runed Truesilver Rod when available. Use Lesser Wizard Oil or Cloak – Greater Defense toward 225. Bring materials into Uldaman for the higher-skill trainer recipes.'},
+   {'225–300','Use Gloves – Agility, then Lesser Mana Oil or inexpensive bracer enchants. Kania in Silithus sells Lesser Mana Oil and Wizard Oil formulas. Finish with Wizard Oil or Shield – Greater Stamina and make the Runed Arcanite Rod. Lorelae Wintersong in Nighthaven sells its formula.'},
+  },
+  recipes='Disenchant from the Professions window to obtain materials. Obtain successively stronger Runed Rods. At endgame, Crusader serves many melee builds, Wizard Oil supports caster damage, and Lesser Mana Oil helps mana users.',
+ },
+ Mining={
+  gather=true, trainers={{'Brek Stonehoof — Thunder Bluff','Gelman Stonehand — Stormwind'}},
+  routes={
+   {'1–65','Buy a Mining Pick and turn on Find Minerals. Mine Copper in your starter zone.'},
+   {'65–175','Look for Tin in the Barrens or Loch Modan. From 125, mix in Iron in Thousand Needles, Arathi Highlands or other mid-level zones.'},
+   {'175–245','Mine Mithril around Tanaris or the Badlands. Truesilver opens at 230. Train Artisan before hitting the 225 cap.'},
+   {'245–300','Mine Small Thorium in Un’Goro or Winterspring, then add Rich Thorium at 275. Check caves and the edges of the zone.'},
+  },
+  recipes='Smelt ore at a forge when bars are more useful than raw ore. Send bars and stone to Engineering or Blacksmithing, or compare stack prices before selling.',
+ },
+ Herbalism={
+  gather=true, trainers={{'Komin Winterhoof — Thunder Bluff','Tannysa — Stormwind'}},
+  routes={
+   {'1–75','Enable Find Herbs. Pick Peacebloom, Silverleaf and Earthroot near roads and hills in starter zones.'},
+   {'75–150','Gather Mageroyal, Briarthorn, Bruiseweed and later Kingsblood around the Barrens, Silverpine or comparable leveling zones.'},
+   {'150–225','Add Liferoot, Fadeleaf and Khadgar’s Whisker when eligible. Try river routes and woodland edges in the relevant leveling zones.'},
+   {'225–300','Gather Sungrass and other eligible herbs in Tanaris or Searing Gorge. From 270, loop Felwood for Dreamfoil, Mountain Silversage and Plaguebloom as they become available.'},
+  },
+  recipes='Stock herbs for your chosen Alchemy recipes or sell them. Herbs needed for leveling are often different from those needed for the consumables your build uses.',
+ },
+ Skinning={
+  gather=true, trainers={{'Thuwd — Orgrimmar','Maris Granger — Stormwind'}},
+  routes={
+   {'1–75','Buy and carry a Skinning Knife. Skin beasts in your starter zone after looting them.'},
+   {'75–150','Follow beast-heavy quests through the Barrens, Loch Modan or a similar level range. Skin mobs you can kill quickly.'},
+   {'150–225','Advance to higher-level beasts. Skinning 150 covers level-30 beasts. For beasts level 20 and above, aim for five Skinning points per mob level.'},
+   {'225–300','Skin yetis at Feral Scar Vale in Feralas until about 280, then try the dinosaurs in western Un’Goro Crater.'},
+  },
+  recipes='Stock Light and Medium Leather early, then Thick and Rugged Leather. Save hides if your Leatherworking route uses cured hides. Skinning provides materials for crafted gear.',
+ },
+}
+
+local function buildTraining(entry,out,tree)
+ local info=training[entry.value]
+ local trainers=info.trainers
+ local function locations(rank)
+  local pair=trainers[rank] or trainers[1]
+  return pair[1]==pair[2] and pair[1] or 'Horde: '..pair[1]..'\nAlliance: '..pair[2]
+ end
+ local function rank(skill,level,cap,title,index)
+  local requirement=info.gather and 'Skill '..skill or 'Skill '..skill..', character level '..level
+  return {title..' / cap '..cap,requirement..'\n'..locations(index)}
+ end
+ entry.training=info.routes
+ entry.trainers={
+  {'Apprentice / cap 75','No prior skill needed.\n'..locations(1)},
+  rank(50,10,150,'Journeyman',1),
+  rank(125,20,225,'Expert',2),
+  rank(200,35,300,'Artisan',3),
+ }
+ entry.recipes=info.recipes
+ local name=entry.value
+ if name=='Leatherworking' then
+  local mail=out.class=='SHAMAN' or out.class=='HUNTER'
+  local physicalMail=mail and (out.class=='HUNTER' or tree==2) and out.role~='healer'
+  entry.specialization=(physicalMail and 'Compare Dragonscale first for physical mail upgrades.' or mail and
+   'Compare Dragonscale only if its mail patterns have the spell or healing stats you need. General recipes and caster leather can also fill these slots.' or
+   out.role=='healer' and 'Compare Tribal first for leather caster and healer patterns.' or
+   'Compare Tribal for Devilsaur physical damage pieces and Elemental for agility or resistance pieces. Pick the branch with a real upgrade you plan to craft.')..
+   '\n\nRequires character level 40 and Leatherworking 225. Dragonscale: Thorkaf Dragoneye (Badlands, Horde) or Peter Galen (Azshara, Alliance). Elemental: Brumn Winterhoof (Arathi Highlands, Horde) or Sarah Tanner (Searing Gorge, Alliance). Tribal: complete Wild Leather in Feralas, then visit Se’Jib (Stranglethorn Vale, Horde) or Caryssia Moonhunter (Thalanaar, Alliance).'
+ elseif name=='Blacksmithing' then
+  entry.specialization=(out.role=='tank' or out.role=='healer') and 'Compare Armorsmith if an armor recipe fits your role. Choose Weaponsmith only if the specific weapon is your upgrade.' or
+   'Compare Weaponsmith first if a weapon is your biggest upgrade. Pick axe, sword or hammer based on weapon proficiencies and the exact plan. Consider Armorsmith for a specific armor upgrade.'
+  entry.specialization=entry.specialization..'\n\nRequires character level 40 and Blacksmithing 200. Start the quest conversation with Krathok Moltenfist in Orgrimmar or Myolor Sunderfury in Ironforge.'
+ elseif name=='Engineering' then
+  entry.specialization=out.role=='tank' and 'Compare Goblin first if you plan to craft Sapper Charges for area pressure. Sappers also damage you. Both branches can use them if you meet the item requirements.' or
+   out.goal=='pvp' and 'Compare Gnomish first for control gadgets such as the Net-o-Matic. Choose Goblin if you value crafting explosives more.' or
+   'Compare Gnomish for utility gadgets and Goblin for explosive recipes. Both branches can learn baseline recipes such as Iron Grenade.'
+  entry.specialization=entry.specialization..'\n\nRequires character level 30 and Engineering 200. Goblin: Nixx Sprocketspring in Gadgetzan. Gnomish: Tinkmaster Overspark in Ironforge (Alliance) or Oglethorpe Obnoticus in Booty Bay (Horde). Check the skill and branch required to use each gadget.'
+ else
+  entry.specialization='There is no separate specialization choice for this profession in this leveling route.'
+ end
+ if name=='Leatherworking' then
+  entry.buildCraft=out.role=='healer' and 'Look for healing and Mana. Corehound Belt is a leather healing pattern to compare once available.' or
+   out.role=='tank' and 'Compare armor, Stamina and mitigation first. Use armor kits or defensive leather to cover weak slots.' or
+   (out.class=='HUNTER' or out.class=='SHAMAN' and tree==2) and 'Compare Black Dragonscale pieces for physical damage and Nightscape leather before your mail upgrades.' or
+   (out.class=='SHAMAN' or out.class=='DRUID' and tree==1) and 'Look for spell damage and Mana. Compare available caster-stat leather or mail against your current set before buying a specialist pattern.' or
+   'For physical DPS, compare Devilsaur or agility leather. For caster DPS, compare spell damage and Mana pieces instead.'
+ elseif name=='Blacksmithing' then
+  entry.buildCraft=out.role=='tank' and 'Compare Imperial Plate armor for weak defensive slots and keep a compatible shield and threat weapon.' or
+   out.role=='healer' and 'Compare healing and Mana on any crafted item. Reserve weapon or armor crafts for pieces that actually improve your healing set.' or
+   'Compare weapon DPS and relevant stats first, then look at Lionheart Helm if physical damage and its stats fit your build.'
+ elseif name=='Tailoring' then
+  local robes={MAGE='Robe of the Archmage',PRIEST=out.role=='healer' and 'Truefaith Vestments' or 'spell-damage cloth',WARLOCK='Robe of the Void'}
+  entry.buildCraft=robes[out.class] and 'Compare '..robes[out.class]..' for your chest slot. Match the stats to your current build and check the pattern’s requirements.' or 'Craft bags or cloth for trade. Compare any caster cloth piece against the armor and survival your build needs.'
+ elseif name=='Enchanting' then
+  entry.buildCraft=out.role=='tank' and 'Choose a defensive enchant such as Greater Stamina on a shield when your build uses one.' or
+   out.role=='healer' and 'Prioritize healing or Mana sustain. Use a suitable Mana oil and check weapon enhancement compatibility.' or
+   'Use a damage enchant for your main damage source. Compare Crusader on melee weapons, Agility on gloves for relevant physical builds, and Wizard Oil for spell damage.'
+ elseif name=='Alchemy' then
+  entry.buildCraft=out.role=='tank' and 'Prepare defensive elixirs and any appropriate Mana or Rage potion for your tank build.' or
+   out.role=='healer' and 'Prepare Mana and healing throughput potions for long pulls and planned healing windows.' or
+   'Prepare Frenzy Potions for attack-power windows or Spellblasting Potions for spell-damage windows. Bring Mana potions if Mana limits your throughput.'
+ elseif name=='Engineering' then
+  entry.buildCraft=out.class=='HUNTER' and 'Compare scopes, ammunition and guns for ranged builds. Melee Survival gains less from a ranged upgrade. Grenades are situational in either build.' or
+   'Carry Iron or Thorium Grenades when extra control or area damage is useful. Compare goggles only when their stats improve your gear.'
+ else
+  entry.buildCraft='Gather the materials for your crafting partner or sell them to fund gear and consumables for '..out.spec..'.'
+ end
+end
 local function rankProfessions(out,tree)
  local craft=armor[out.class]
  local need=out.role=='healer' and 'healing and Mana gear' or out.class=='DRUID' and out.role=='tank' and 'Bear survival and threat gear' or weaponNeeds[out.class][tree]
@@ -65,9 +238,11 @@ local function rankProfessions(out,tree)
   end
   local slug=name:lower()
   local gather=name=='Herbalism' or name=='Mining' or name=='Skinning'
-  out.rankings[#out.rankings+1]={value=name,label=name,benefit=benefit,
+  local entry={value=name,label=name,benefit=benefit,
    wowhead=gather and root..'professions/'..slug..'/overview-leveling' or 'https://www.wowhead.com/forever/profession-leveling-guides/'..slug,
    leveling='https://www.wow-professions.com/forever/'..slug..'-leveling-guide'}
+  buildTraining(entry,out,tree)
+  out.rankings[#out.rankings+1]=entry
  end
  for _,name in ipairs(order) do add(name) end
  for _,name in ipairs(allPrimary) do add(name) end

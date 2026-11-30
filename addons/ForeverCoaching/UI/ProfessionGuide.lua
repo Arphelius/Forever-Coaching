@@ -56,6 +56,14 @@ function FC:BuildProfessionGuidePage(parent)
   document:Line(guide.spec..' / '..guide.role,true)
   if views.selected==2 then
    document:Group(selected.label,selected.benefit)
+   document:Group('What to craft for '..guide.spec,selected.buildCraft)
+   document:Group('Profession specialization',selected.specialization)
+   document:Line('Leveling route',true):SetFont('Fonts\\FRIZQT__.TTF',20,'OUTLINE')
+   document:Line('The ranges are skill brackets. Check recipe color before buying materials. Yellow and green recipes may take extra crafts.',false,'muted')
+   for _,step in ipairs(selected.training) do document:Group(step[1],step[2]) end
+   document:Line('Trainers and skill requirements',true):SetFont('Fonts\\FRIZQT__.TTF',20,'OUTLINE')
+   for _,rank in ipairs(selected.trainers) do document:Group(rank[1],rank[2]) end
+   document:Group('Useful recipes and materials',selected.recipes)
    local urls={selected.wowhead,selected.leveling}
    document:Line('Select a guide link and press Ctrl+C to copy it.')
    for i,label in ipairs({'Wowhead Forever','WoW-Professions Forever'}) do

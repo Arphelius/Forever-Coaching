@@ -223,6 +223,8 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
    local seen={}
    for _,entry in ipairs(professions.rankings) do
     assert(not seen[entry.value] and entry.benefit and entry.wowhead and entry.leveling)
+    assert(#entry.training==4 and #entry.trainers==4 and entry.specialization and entry.buildCraft and entry.recipes,
+     entry.value..' needs a full in-addon guide')
     seen[entry.value]=true
    end
   end
@@ -501,6 +503,9 @@ for _,f in ipairs(TestFrames) do
 end
 assert(fieldIcon,'The closed profession picker uses the selected profession icon')
 assert(find('Leatherworking') and not find('Recommended pairs'),'Selecting a profession opens its own guide view')
+assert(find('What to craft for Arcane') and find('Profession specialization') and find('Leveling route') and
+ find('225–300') and find('Trainers and skill requirements') and find('Artisan / cap 300') and find('Useful recipes and materials'),
+ 'The selected profession includes practical guidance inside the addon')
 assert(find('https://www.wowhead.com/forever/profession-leveling-guides/leatherworking'),'Wowhead link matches the chosen profession')
 assert(find('https://www.wow-professions.com/forever/leatherworking-leveling-guide'),'Profession selection opens the exact Forever leveling guide')
 local rankings=assert(find('Rankings'));rankings.scripts.OnClick(rankings)
