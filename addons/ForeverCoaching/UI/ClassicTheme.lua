@@ -200,6 +200,8 @@ local readingStyles={
   title={1,.83,.58},ink={.92,.87,.82},muted={.83,.77,.70},warning={1,.62,.39}},
  faction={panel={0,0,0,0},border={.53,.36,.20,1},fill={.18,.115,.067,.91},accent={.75,.52,.26,.86},
   title={1,.83,.57},ink={.94,.88,.79},muted={.83,.76,.65},warning={1,.69,.47}},
+ papyrus={panel={.79,.67,.46,.99},border={.43,.30,.16,1},fill={.49,.32,.15,.10},accent={.42,.26,.11,.60},
+  title={.25,.13,.045},ink={.18,.11,.06},muted={.31,.20,.10},warning={.48,.14,.07}},
 }
 local allianceReadingStyles={
  book={panel={.67,.77,.88,1},border={.28,.42,.63,1},fill={.17,.30,.49,.10},accent={.23,.40,.63,.56},
@@ -208,12 +210,54 @@ local allianceReadingStyles={
   title={.75,.88,1},ink={.90,.95,1},muted={.72,.81,.93},warning={.91,.77,1}},
  faction={panel={0,0,0,0},border={.31,.46,.67,1},fill={.08,.15,.27,.91},accent={.46,.65,.88,.86},
   title={.75,.88,1},ink={.90,.95,1},muted={.72,.81,.93},warning={.91,.77,1}},
+ papyrus={panel={.69,.76,.80,.99},border={.33,.46,.57,1},fill={.25,.38,.49,.14},accent={.20,.35,.47,.57},
+  title={.09,.19,.28},ink={.08,.15,.23},muted={.18,.28,.38},warning={.32,.15,.33}},
 }
 function Theme:ReadingStyle(kind)
  return self:Palette(readingStyles,allianceReadingStyles)[kind]
 end
 function Theme:AlliancePaper(frame)
  if self:IsAlliance() then self:CopperSurface(frame,.23) end
+end
+local function dressPapyrus(panel,style)
+ Theme:CopperSurface(panel,.16)
+ local r,g,b=style.accent[1],style.accent[2],style.accent[3]
+ for _,side in ipairs({'LEFT','RIGHT'}) do
+  local sign=side=='LEFT' and 1 or -1
+  for i=1,3 do
+   local edge=panel:CreateTexture(nil,'BORDER')
+   edge:SetColorTexture(r,g,b,.45/i)
+   edge:SetPoint('TOP'..side,sign*(2+3*i),-8-i*2)
+   edge:SetPoint('BOTTOM'..side,sign*(2+3*i),8+i*2)
+   edge:SetWidth(i==1 and 2 or 1)
+  end
+  for i=1,28 do
+   local dust=panel:CreateTexture(nil,'BORDER')
+   dust:SetColorTexture(r,g,b,.12+(i%4)*.065)
+   dust:SetSize(i%3+1,i%5==0 and 2 or 1)
+   dust:SetPoint('TOP'..side,sign*(6+(i*13)%23),-18-(i*29)%306)
+  end
+ end
+ for i=1,30 do
+  local fiber=panel:CreateTexture(nil,'BORDER')
+  fiber:SetColorTexture(r,g,b,.045+(i%4)*.024)
+  fiber:SetSize(14+(i*23)%80,1)
+  fiber:SetPoint('TOPLEFT',20+(i*137)%610,-14-(i*43)%293)
+ end
+ for _,corner in ipairs({'TOPLEFT','TOPRIGHT','BOTTOMLEFT','BOTTOMRIGHT'}) do
+  local x=corner:find('LEFT',1,true) and 1 or -1
+  local y=corner:find('TOP',1,true) and -1 or 1
+  local ornament=panel:CreateTexture(nil,'BORDER')
+  ornament:SetTexture(WHITE);ornament:SetVertexColor(r,g,b,.55)
+  ornament:SetSize(7,7);ornament:SetRotation(math.pi/4)
+  ornament:SetPoint(corner,x*13,y*13)
+  for step=1,3 do
+   local line=panel:CreateTexture(nil,'BORDER')
+   line:SetColorTexture(r,g,b,.34)
+   line:SetSize(27-step*4,1)
+   line:SetPoint(corner,x*(19+step*4),y*(6+step*3))
+  end
+ end
 end
 function Theme:ScrollBar(parent,scroll)
  local bar=CreateFrame('Slider',nil,parent,'BackdropTemplate')
@@ -238,7 +282,7 @@ end
 function Theme:Document(parent,top,kind)
  local style=self:ReadingStyle(kind)
  local panel=CreateFrame('Frame',nil,parent,'BackdropTemplate')
- local inset=kind=='book' and 72 or 14
+ local inset=kind=='book' and 72 or kind=='papyrus' and 32 or 14
  panel:SetPoint('TOPLEFT',inset,top);panel:SetPoint('BOTTOMRIGHT',-inset,kind=='book' and 34 or 14)
  panel:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=1})
  panel:SetBackdropColor(unpack(self:Palette({.035,.028,.02,self.METRICS.readingAlpha},{.025,.048,.093,self.METRICS.readingAlpha})))
@@ -247,14 +291,16 @@ function Theme:Document(parent,top,kind)
   panel:SetBackdropColor(unpack(style.panel));panel:SetBackdropBorderColor(unpack(style.border))
  end
  if kind=='faction' then panel:SetBackdropBorderColor(0,0,0,0) end
- local useBronzeScroll=kind=='legacy' or kind=='faction'
+ local useBronzeScroll=kind=='legacy' or kind=='faction' or kind=='papyrus'
  local scroll=CreateFrame('ScrollFrame',nil,panel,not useBronzeScroll and 'UIPanelScrollFrameTemplate' or nil)
- local gutter=kind=='book' and 54 or 16
+ local gutter=kind=='book' and 54 or kind=='papyrus' and 30 or 16
  scroll:SetPoint('TOPLEFT',gutter,-20);scroll:SetPoint('BOTTOMRIGHT',kind=='book' and -50 or -30,16)
  if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
  local content=CreateFrame('Frame',nil,scroll);content:SetSize(480,1);scroll:SetScrollChild(content)
  if useBronzeScroll then self:ScrollBar(panel,scroll) end
- if kind=='book' then
+ if kind=='papyrus' then
+  dressPapyrus(panel,style)
+ elseif kind=='book' then
   self:AlliancePaper(panel)
   local shade=panel:CreateTexture(nil,'BORDER')
   shade:SetPoint('TOPLEFT',11,-2);shade:SetPoint('BOTTOMRIGHT',-2,2)
@@ -356,14 +402,19 @@ function Theme:Document(parent,top,kind)
    -- Plain frames and textures avoid extra templates and button states.
    group=CreateFrame('Frame',nil,self.content)
    local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture(WHITE);fill:SetVertexColor(unpack(Theme:Palette({.065,.052,.035,1},{.043,.075,.14,1})))
-   if kind~='book' and kind~='legacy' then Theme:CopperSurface(group,.74,38) end
+   if kind~='book' and kind~='legacy' and kind~='papyrus' then Theme:CopperSurface(group,.74,38) end
    local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture(WHITE);edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(unpack(Theme:Palette({.65,.49,.24,1},{.35,.53,.77,1})))
    group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(unpack(Theme:Palette({1,.79,.4},Theme:Colors().gold)))
    group.body=group:CreateFontString(nil,'OVERLAY','GameFontHighlight');group.body:SetTextColor(.82,.84,.86)
    if style then
     fill:SetVertexColor(unpack(style.fill));edge:SetVertexColor(unpack(style.accent))
     group.heading:SetTextColor(unpack(style.title));group.body:SetTextColor(unpack(style.ink))
-    if kind=='book' then
+    if kind=='papyrus' then
+     edge:ClearAllPoints();edge:SetPoint('TOPLEFT',group,'TOPLEFT',8,0);edge:SetPoint('TOPRIGHT',group,'TOPRIGHT',-8,0);edge:SetHeight(1)
+     group.heading:SetFont('Fonts\\MORPHEUS.TTF',18,'')
+     group.heading:SetShadowColor(0,0,0,0)
+     group.body:SetShadowColor(0,0,0,0)
+    elseif kind=='book' then
      edge:ClearAllPoints();edge:SetPoint('BOTTOMLEFT',group,'BOTTOMLEFT',14,1);edge:SetPoint('BOTTOMRIGHT',group,'BOTTOMRIGHT',-14,1);edge:SetHeight(1)
     elseif kind=='legacy' then
      edge:ClearAllPoints();edge:SetPoint('TOPLEFT',group,'TOPLEFT',0,0);edge:SetPoint('TOPRIGHT',group,'TOPRIGHT',0,0);edge:SetHeight(1)
@@ -428,6 +479,10 @@ function Theme:Document(parent,top,kind)
   self.used=self.used+1
   local fs=self.pool[self.used] or self.content:CreateFontString(nil,'OVERLAY','GameFontHighlight')
   self.pool[self.used]=fs;fs:Show();fs:SetFontObject(title and 'GameFontNormal' or 'GameFontHighlight')
+  if kind=='papyrus' then
+   if title then fs:SetFont('Fonts\\MORPHEUS.TTF',16,'') end
+   fs:SetShadowColor(0,0,0,0)
+  end
   if fs.SetSpacing then fs:SetSpacing(2) end
   if style then fs:SetTextColor(unpack(tone=='caution' and style.warning or tone=='muted' and style.muted or title and style.title or style.ink))
   elseif tone=='caution' then fs:SetTextColor(unpack(Theme:Palette({1,.55,.3},{.91,.77,1}))) elseif tone=='muted' then fs:SetTextColor(unpack(Theme.MUTED)) elseif title then fs:SetTextColor(unpack(Theme:Colors().gold)) else fs:SetTextColor(.88,.91,.94) end
