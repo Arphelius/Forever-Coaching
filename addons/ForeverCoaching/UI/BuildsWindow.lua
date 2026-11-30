@@ -364,7 +364,7 @@ function FC:BuildPresetTalentPage(parent)
     for treeIndex=1,3 do
         local p=CreateFrame("Frame",nil,detail,"BackdropTemplate")
         p:SetPoint("TOPLEFT",(treeIndex-1)*TREE_STEP,-32);p:SetHeight(TREE_H)
-        p:SetWidth(TREE_W);surface(p,.035,.043,.055)
+        p:SetWidth(TREE_W);surface(p,.20,.087,.047,{.49,.30,.17})
         p.emblem=p:CreateTexture(nil,"BACKGROUND")
         p.emblem:SetPoint("CENTER",0,-12);p.emblem:SetSize(160,160)
         p.emblem:SetAlpha(.045)
@@ -396,7 +396,8 @@ function FC:BuildPresetTalentPage(parent)
     end
     local routeWindow=CreateFrame("Frame",nil,detail,"BackdropTemplate")
     routeWindow:SetSize(DETAIL_W,60);routeWindow:SetPoint("TOPLEFT",0,ROUTE_TOP)
-    surface(routeWindow,.035,.043,.055,GOLD)
+    surface(routeWindow,.22,.096,.05,GOLD)
+    if Theme then Theme:CopperSurface(routeWindow,.15) end
     local routeTitle=text(routeWindow,"",11,(DETAIL_W-28)*.45,GOLD);routeTitle:SetPoint("TOPLEFT",14,-9);routeTitle:SetMaxLines(1);routeTitle:SetWordWrap(false)
     local routeNote=text(routeWindow,"Hover a square for the talent and rank.",10,(DETAIL_W-28)*.55,MUTED)
     routeNote:SetPoint("TOPRIGHT",-14,-10);routeNote:SetHeight(14);routeNote:SetMaxLines(1);routeNote:SetWordWrap(false);routeNote:SetJustifyH("RIGHT")
@@ -526,7 +527,7 @@ function FC:BuildPresetTalentPage(parent)
             local normal=card.GetNormalTexture and card:GetNormalTexture()
             if normal then normal:SetAlpha(active and .5 or .22) end
             card.title:SetTextColor(unpack(active and GOLD or {.9,.91,.94}))
-            surface(card,active and .11 or .045,active and .105 or .05,active and .085 or .065,active and accent or {.16,.18,.22})
+            surface(card,active and .36 or .22,active and .18 or .10,active and .085 or .055,active and accent or {.52,.30,.16})
             local buildIndex=index
             card:SetScript("OnClick",function()
                 if not build then return end
@@ -547,7 +548,7 @@ function FC:BuildPresetTalentPage(parent)
                 if build then GameTooltip:AddLine(build.title,1,.85,.58,true) end
                 GameTooltip:Show()
             end)
-            card:SetScript("OnLeave",function(self) GameTooltip:Hide();self:SetBackdropBorderColor(unpack(buildIndex==selectedSpec and accent or {.16,.18,.22})) end)
+            card:SetScript("OnLeave",function(self) GameTooltip:Hide();self:SetBackdropBorderColor(unpack(buildIndex==selectedSpec and accent or {.52,.30,.16})) end)
             card:Show()
         end
         local choice=choices[selectedSpec]
