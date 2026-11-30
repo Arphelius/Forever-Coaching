@@ -167,6 +167,30 @@ for _,widget in ipairs(TestFrames)do
  if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Second action' then actionVisible=true;break end
 end
 assert(actionVisible,'A scenario steps through its actions one page at a time')
+local originalLearn=fc.GetLearnSpellbookPages
+fc.GetLearnSpellbookPages=function(_,class,build,category)
+ assert(class=='MAGE' and category=='rotation')
+ return {
+  {item={name='Shared single'},phase='single',step={when='One enemy',action='Shared single action',why='Shared single effect'}},
+  {item={name='Shared area'},phase='aoe',step={when='Grouped enemies',action='Shared area action',why='Shared area effect'}},
+ }
+end
+local function clickScenario(label)
+ pickers[3].scripts.OnClick(pickers[3])
+ for _,widget in ipairs(TestFrames)do if widget~=pickers[3] and widget.text==label and widget.scripts.OnClick and widget:IsShown() then
+  widget.scripts.OnClick(widget);return
+ end end
+ error('Missing scenario: '..label)
+end
+local function hasBookText(text)
+ for _,widget in ipairs(TestFrames)do if widget.parent==scenarioBook and widget:IsShown() and widget.text==text then return true end end
+end
+clickScenario('Second scenario')
+turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.28)
+assert(hasBookText('Shared area action') and hasBookText('What to press') and not hasBookText('Shared single action'),'AoE uses the contextual Learn lesson')
+clickScenario('Normal pull rotation')
+assert(hasBookText('Shared single action') and hasBookText('Page 1 / 2'),'Normal pull keeps Learn’s full rotation and page order')
+fc.GetLearnSpellbookPages=originalLearn
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);

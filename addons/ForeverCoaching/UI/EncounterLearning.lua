@@ -397,6 +397,7 @@ function FC:GetLearnSpellbookPages(class,build,category)
 end
 
 local scenarioStyle={
+ rotation={'Ability_Warrior_BattleShout',r=1,g=.85,b=.62},
  single={'Ability_Rogue_Eviscerate',r=1,g=.85,b=.62},
  cleave={'Ability_Warrior_Cleave',r=1,g=.79,b=.54},
  aoe={'Spell_Fire_Fireball',r=1,g=.74,b=.54},
@@ -409,16 +410,44 @@ local scenarioStyle={
  utility={'Spell_Holy_DispelMagic',r=.79,g=.83,b=1},
  resources={'INV_Potion_76',r=.75,g=.88,b=1},
 }
-local function scenarioBookPages(scenario,reference)
+local function scenarioRotationPages(rotation,id,healing)
+ local pages={}
+ local function applies(page)
+  local phase=page.phase
+  if phase=='single' or phase=='aoe' or phase=='cleave' then
+   return phase==id or id=='cleave' and phase=='single'
+  end
+  return phase~='healing' or not healing or id~='single'
+ end
+ for _,page in ipairs(rotation) do
+  if id=='rotation' then
+   pages[#pages+1]={rotationPage=page}
+  elseif page.choices then
+   local first,second=page.choices[1],page.choices[2]
+   if id=='cleave' and page.title=='Fire Totem' or applies(first) and applies(second) then
+    pages[#pages+1]={rotationPage=page}
+   elseif applies(first) then pages[#pages+1]={rotationPage=first}
+   elseif applies(second) then pages[#pages+1]={rotationPage=second} end
+  elseif applies(page) then
+   pages[#pages+1]={rotationPage=page}
+  end
+ end
+ return pages
+end
+local function scenarioBookPages(scenario,reference,rotation)
  if not scenario then return {} end
  local pages={{item={name=scenario.title},heading='Before the pull',step={
   when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid,
  }}}
- if #(scenario.steps or {})==0 and scenario.prepare and scenario.react then
+ if rotation and #rotation>0 then
+  for _,page in ipairs(rotation) do pages[#pages+1]=page end
+ elseif #(scenario.steps or {})==0 and scenario.prepare and scenario.react then
   pages[#pages+1]={item={name='What to do'},heading='Action',step={when=scenario.trigger,action=scenario.react}}
  end
- for index,step in ipairs(scenario.steps or {}) do
-  pages[#pages+1]={item={name=step.spell or ('Step '..index)},step=step,situation='Step '..index}
+ if not rotation or #rotation==0 then
+  for index,step in ipairs(scenario.steps or {}) do
+   pages[#pages+1]={item={name=step.spell or ('Step '..index)},step=step,situation='Step '..index}
+  end
  end
  if reference then
   pages[#pages+1]={item={name=reference.title},step={when='Select the link and press Ctrl+C to copy it.'},url=reference.url}
@@ -502,7 +531,9 @@ local function buildLessonBook(owner,parent,mode)
   return spell
  end
  local function draw()
-  local page=pages[index]
+  local entry=pages[index]
+  local rotationPage=entry and entry.rotationPage
+  local page=rotationPage or entry
   local item=page and page.item
   local step=page and page.step
   local paired=page~=nil and page.choices~=nil
@@ -536,7 +567,7 @@ local function buildLessonBook(owner,parent,mode)
    return
   end
   local spell=setSpellIcon(icon,item,catalog)
-  if isScenario then
+  if isScenario and not rotationPage then
    whenTitle:SetShown(not page.url)
    when:SetText(step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
@@ -545,6 +576,7 @@ local function buildLessonBook(owner,parent,mode)
    effect:SetText(step.why or '')
    return
   end
+  actionTitle:SetText('What to press')
   when:SetText(step and step.when or healing and 'An ally needs recovery and this heal fits the incoming damage.' or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
   action:SetText(step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
   local detail=step and step.why or spell and spell.description
@@ -586,21 +618,36 @@ local function buildLessonBook(owner,parent,mode)
   if isScenario then
    local provider=FC.SpecScenarios
    local model=provider and (build and provider.ForPreview and provider:ForPreview(class,build) or provider:ForCurrent(live))
+   local rotation,rotationSource=FC:GetLearnSpellbookPages(class,build,'rotation')
    local options,selected,selectedValue={}
+   if #rotation>0 then
+    local style=scenarioStyle.rotation
+    options[1]={value='rotation',label='Normal pull rotation',icon='Interface\\Icons\\'..style[1],color=style}
+    if not selectedScenario or selectedScenario=='rotation' then selectedValue='rotation' end
+   end
    for i,scenario in ipairs(model and model.scenarios or {}) do
     local value=scenario.id or i
     local style=scenarioStyle[scenario.id]
     options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
-    if value==selectedScenario or not selected then selected=scenario;selectedValue=value end
+    if value==selectedScenario or not selectedValue then selected=scenario;selectedValue=value end
    end
    selectedScenario=selectedValue
    scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')
    local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
    local guide=model and model.variant and {title='MythicSim hybrid build reference',url='https://mythicsim.com/wow-forever/tier-list'}
     or reference and {title='Wowhead Forever guide',url=reference.url}
-   pages=scenarioBookPages(selected,guide)
    sourceNote=model and model.spec
    if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
+   if selectedScenario=='rotation' then
+    pages=scenarioRotationPages(rotation,'rotation',healing)
+    sourceNote=rotationSource or sourceNote
+   elseif selected and (selected.id=='single' or selected.id=='cleave' or selected.id=='aoe') then
+    local shared=scenarioRotationPages(rotation,selected.id,healing)
+    pages=scenarioBookPages(selected,guide,shared)
+    if #shared>0 and rotationSource then sourceNote=rotationSource end
+   else
+    pages=scenarioBookPages(selected,guide)
+   end
   else
    pages,sourceNote=FC:GetLearnSpellbookPages(class,build,category)
   end
