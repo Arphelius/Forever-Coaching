@@ -4,35 +4,98 @@ local root='https://www.wowhead.com/forever/guide/'
 G.sources={overview=root..'professions/overview',alchemy=root..'professions/alchemy-overview-trainer-locations-recipes',engineering=root..'professions/engineering-overview-trainer-locations-recipes',firstAid=root..'professions/first-aid/overview'}
 G.goals={{id='leveling',label='Leveling'},{id='dungeons',label='Dungeons'},{id='raids',label='Raids'},{id='pvp',label='PvP'},{id='gold',label='Gold'}}
 for _,entry in ipairs(G.goals)do entry.value=entry.id end
-local leveling={
- WARRIOR={'Blacksmithing + Mining','Forge weapons and armor; weapon upgrades support Arms/Fury damage, while Protection also needs a suitable shield and defensive gear.'},
- PALADIN={'Blacksmithing + Mining','Craft armor for your role: Holy needs healing and Mana stats, Protection needs a shield and survival, and Retribution values its weapon and damage stats.'},
- HUNTER={'Leatherworking + Skinning','Craft leather and later mail with useful offensive stats. Feed your recipes with hides from beasts you already kill.'},
- ROGUE={'Leatherworking + Skinning','Make leather upgrades for attack power and safe melee uptime. Keep the weapon requirements of your chosen attacks in mind.'},
- DRUID={'Leatherworking + Skinning','Craft leather for your form or spell role. Cat damage, Bear survival and caster/healer stats need different pieces.'},
- SHAMAN={'Leatherworking + Skinning','Choose melee gear for Enhancement or spell/healing gear for Elemental and Restoration; Leatherworking supports leather and later mail.'},
- MAGE={'Tailoring + Enchanting','Turn looted cloth into caster gear and bags; disenchant spare crafted pieces for enchants and early wands.'},
- PRIEST={'Tailoring + Enchanting','Craft cloth and early wands. Wands help conserve Mana while leveling; choose healing or damage stats for your allocation.'},
- WARLOCK={'Tailoring + Enchanting','Craft cloth with useful spell stats and bags, then disenchant spare gear. Choose school bonuses that support the spells in your build.'},
+local primary={
+ Alchemy={'Make role-appropriate elixirs and Mana potions. Finished consumables can also be bought, so the main benefit is control over supply.'},
+ Blacksmithing={'Make metal weapons and armor. Value depends on whether a recipe upgrades a slot your build can use.'},
+ Enchanting={'Disenchant spare items and apply equipment bonuses. Compare the material cost with buying the same enchant from another player.'},
+ Engineering={'Make explosives and gadgets for extra control or area pressure. Check each item for a skill requirement and avoid breaking crowd control.'},
+ Herbalism={'Gather herbs for Alchemy or sell them. Its value depends on your farming route and realm prices.'},
+ Leatherworking={'Make leather and mail armor. Favor recipes that match your role and current armor access.'},
+ Mining={'Gather ore and stone for Engineering or Blacksmithing, or sell them. Mining is a supply choice.'},
+ Skinning={'Collect hides from beasts for Leatherworking or sell them. It is most efficient when your route already includes beasts.'},
+ Tailoring={'Turn looted cloth into cloth gear and bags. Cloth upgrades matter most to cloth wearers, while bags are useful to any class.'},
 }
+local partners={Alchemy='Herbalism',Blacksmithing='Mining',Enchanting='Tailoring',Engineering='Mining',Leatherworking='Skinning',Tailoring='Enchanting'}
+local pairingNotes={
+ Alchemy='Herbalism supplies the herbs.',
+ Blacksmithing='Mining supplies the ore and stone.',
+ Enchanting='Tailoring makes extra cloth pieces to disenchant.',
+ Engineering='Mining covers many of the metal and stone costs.',
+ Leatherworking='Skinning supplies hides from beasts.',
+ Tailoring='Enchanting lets you disenchant spare pieces and prepare your upgrades.',
+}
+local armor={WARRIOR='Blacksmithing',PALADIN='Blacksmithing',HUNTER='Leatherworking',ROGUE='Leatherworking',
+ DRUID='Leatherworking',SHAMAN='Leatherworking',MAGE='Tailoring',PRIEST='Tailoring',WARLOCK='Tailoring'}
+local weaponNeeds={
+ WARRIOR={'two-handed weapon upgrades','weapons suited to your Fury build','defensive armor and a suitable weapon'},
+ PALADIN={'healing and Mana gear','shield-compatible defensive gear and Mana','a strong two-handed weapon'},
+ HUNTER={'ranged and pet-support gear','ranged attack stats','gear for your melee-oriented attacks'},
+ ROGUE={'poison and melee damage gear','sustained melee damage gear','burst damage gear'},
+ DRUID={'spell damage and Mana gear','form-appropriate physical damage gear','healing and Mana gear'},
+ SHAMAN={'spell damage and Mana mail','physical damage and Mana mail','healing and Mana mail'},
+ MAGE={'Arcane damage and Mana gear','Fire damage gear','Frost damage gear'},
+ PRIEST={'spell gear for your Discipline build','healing and Mana gear','Shadow damage gear'},
+ WARLOCK={'damage-over-time spell gear','spell gear for your demon-supported build','burst spell damage gear'},
+}
+local allPrimary={'Alchemy','Blacksmithing','Enchanting','Engineering','Herbalism','Leatherworking','Mining','Skinning','Tailoring'}
+local function rankProfessions(out,tree)
+ local craft=armor[out.class]
+ local need=out.role=='healer' and 'healing and Mana gear' or out.class=='DRUID' and out.role=='tank' and 'Bear survival and threat gear' or weaponNeeds[out.class][tree]
+ local sustain=out.role=='healer' or out.role=='tank' or craft=='Tailoring' or
+  ((out.class=='DRUID' or out.class=='SHAMAN') and tree==1)
+ local order
+ if out.goal=='gold' then order={'Herbalism','Mining','Skinning',craft,'Alchemy','Enchanting','Engineering'}
+ elseif out.goal=='pvp' then order={'Engineering','Alchemy',craft,'Enchanting','Mining','Herbalism'}
+ elseif out.goal=='leveling' then order={craft,partners[craft],'Alchemy','Engineering','Enchanting','Herbalism','Mining'}
+ else
+  order={sustain and 'Alchemy' or 'Engineering',craft,sustain and 'Engineering' or 'Alchemy','Enchanting',partners[craft],'Mining','Herbalism'}
+ end
+ local seen={};out.rankings={};out.pairs={}
+ local function add(name)
+  if seen[name] then return end
+  seen[name]=true
+  local benefit=primary[name][1]
+  if name==craft then benefit=benefit..' For '..out.spec..', look for '..need..'.'
+  elseif name=='Alchemy' then
+   benefit=benefit..' '..(out.role=='healer' and 'Prioritize healing throughput and Mana for long pulls.' or
+    out.role=='tank' and 'Prioritize survival and threat consumables for the encounter.' or
+    'Choose consumables that support the damage sources in your build.')
+  elseif name=='Engineering' and out.role=='healer' then
+   benefit=benefit..' Use gadgets in safe gaps between healing and dispel assignments.'
+  end
+  local slug=name:lower()
+  local gather=name=='Herbalism' or name=='Mining' or name=='Skinning'
+  out.rankings[#out.rankings+1]={value=name,label=name,benefit=benefit,
+   wowhead=gather and root..'professions/'..slug..'/overview-leveling' or 'https://www.wowhead.com/forever/profession-leveling-guides/'..slug,
+   leveling='https://www.wow-professions.com/forever/'..slug..'-leveling-guide'}
+ end
+ for _,name in ipairs(order) do add(name) end
+ for _,name in ipairs(allPrimary) do add(name) end
+ local pairSeen={}
+ local function pair(first,second,why)
+  local key=first<second and first..second or second..first
+  if pairSeen[key] then return end
+  pairSeen[key]=true;out.pairs[#out.pairs+1]={name=first..' + '..second,why=why}
+ end
+ if out.goal=='gold' then
+  pair('Herbalism','Mining','Collect two kinds of crafting materials and compare their prices on your realm.')
+  pair('Skinning','Herbalism','Gather hides while killing beasts and pick herbs along the way.')
+ end
+ for _,entry in ipairs(out.rankings) do
+  local partner=partners[entry.value]
+  if partner then pair(entry.value,partner,entry.benefit..' '..pairingNotes[entry.value]) end
+  if #out.pairs==3 then break end
+ end
+ out.pair,out.why=out.pairs[1].name,out.pairs[1].why
+end
 function G:ForBuild(class,build,goal)
- local base=leveling[class];if not base then return {available=false,notice='Choose a class and specialization.'}end
+ if not armor[class] then return {available=false,notice='Choose a class and specialization.'}end
  local spec=build and FC.SpecScenarios and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build)
  local tree=spec and spec.treeIndex or 1;local role=build and build.role or 'damage';goal=goal or 'leveling'
- local out={available=true,class=class,spec=spec and spec.spec or class,role=role,goal=goal,reviewed='2026-11-04',pair=base[1],why=base[2],sources={G.sources.overview},
-  approach='Recommended for this goal; costs, available recipes and your group can change the best choice.',
+ local out={available=true,class=class,spec=spec and spec.spec or build and build.title or class,role=role,goal=goal,sources={G.sources.overview},
+  approach='Ranked for the selected goal by useful crafts, material supply and build fit. Recipe access, gear already owned and realm prices can change the order.',
   secondary='Learn First Aid, Cooking and Fishing alongside your two primary professions. In Forever, First Aid crafts standard healing potions. Food and bandages support recovery between fights.'}
- if goal=='gold' then out.pair='Herbalism + Mining';out.why='Gather materials for other crafters while questing. Compare local prices; Skinning is an alternative when your route already includes many beasts.'
- elseif goal=='pvp' then out.pair='Engineering + Mining';out.why='Engineering adds grenades and situational gadgets for control and pressure. Mining supplies the materials. Damage can break control, so coordinate before throwing explosives.'
- elseif goal~='leveling' then
-  if role=='healer' or (class=='SHAMAN' and tree==1) or (class=='DRUID' and tree==1) then
-   out.pair='Alchemy + Herbalism';out.why='Supply Mana potions and role-appropriate consumables for longer encounters. Herbalism feeds the recipes; carry healing potions from First Aid as separate emergency recovery.'
-  elseif class=='MAGE' or class=='PRIEST' or class=='WARLOCK' then
-   out.pair='Tailoring + Enchanting';out.why=base[2]..' Alchemy is an alternative for self-supplied consumables; Engineering is an alternative when gadget utility matters more.'
-  elseif class=='DRUID' and role=='tank' then
-   out.pair='Alchemy + Herbalism';out.why='Supply consumables for Bear survival and sustained encounters. Engineering is an alternative for permitted area pressure; crafted leather remains an equipment option.'
-  else out.pair='Engineering + Mining';out.why='Add crafted grenades and utility to your existing attacks. Use explosives only when the group permits area damage; Mining helps fund the material cost.' end
- end
+ rankProfessions(out,tree)
  if role=='healer' then
   out.use='Carry Mana potions for low Mana and healing potions for your own emergency. Mender\'s Potions support a planned healing window; keep direct heals and assigned dispels ahead of optional items.'
  elseif class=='WARRIOR' then

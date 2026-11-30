@@ -32,7 +32,7 @@ CreateFrame=function(...)
  frame.GetStringHeight=function(self)return 16*math.ceil(math.max(1,#(self.text or ''))/math.max(1,math.floor((self.width or 100)/7)))end
  return frame
 end`);
-for(const file of ['UI/ClassicTheme.lua','UI/GuideSelectors.lua','UI/EncounterLearning.lua','UI/GearGuide.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['UI/ClassicTheme.lua','UI/GuideSelectors.lua','UI/EncounterLearning.lua','UI/GearGuide.lua','UI/ProfessionGuide.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(`local fc=ForeverCoaching;local parent=CreateFrame('Frame');parent:SetSize(730,580)
 local doc=fc.ClassicTheme:Document(parent,-136);doc.scroll:SetSize(640,200)
 doc:Line(string.rep('Long readable text ',80));doc:Line('Next section',true);doc:Finish()
@@ -211,6 +211,15 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
+  for _,goal in ipairs(fc.ProfessionGuide.goals) do
+   local professions=fc.ProfessionGuide:ForBuild(class,build,goal.value)
+   assert(#professions.rankings==9 and #professions.pairs==3,class..' / '..build.title..' needs full profession comparisons')
+   local seen={}
+   for _,entry in ipairs(professions.rankings) do
+    assert(not seen[entry.value] and entry.benefit and entry.wowhead and entry.leveling)
+    seen[entry.value]=true
+   end
+  end
   local function hasStep(slide,spell)
    for _,step in ipairs(scenarios.scenarios[slide].steps)do if step.spell==spell then return true end end
   end
@@ -244,7 +253,7 @@ assert(count==27 and builds>=52)
 print('PASS: both Learn chapters across '..builds..' level-60 builds and '..count..' primary specs.')`);
 run(`ForeverCoaching:ToggleWindow()
 local navigation={};for _,frame in ipairs(TestFrames)do if frame.navigationIndex then navigation[frame.navigationIndex]=frame end end
-for index=1,8 do
+for index=1,9 do
  local button=navigation[index];assert(button and button.scripts.OnClick);button.scripts.OnClick(button)
  assert(ForeverCoachingFrame.width==820 and ForeverCoachingFrame.height==540,'Every tab must use the one dashboard size')
  assert(button.parent==navigation[1].parent and button.height==17,'Compact tabs stay in the header row')
@@ -330,17 +339,18 @@ assert(talentChecked,'The Talent Builds tab must be found by its label')
 assert(navigation[1].text=='Talent Builds' and navigation[2].text=='Learn' and navigation[3].text=='Scenarios' and navigation[4].text=='Optimization' and navigation[5].text=='My Logs','Scenarios follows Learn and My Logs follows Optimization')
 -- Tabs are as wide as their labels and laid out left to right without overlap.
 local previousRight=0
-for index=1,8 do
+for index=1,9 do
  local tab=navigation[index];assert(tab.width>=#(tab.text or '')*7+12,'Compact tabs retain label padding')
  previousRight=previousRight+tab.width+2
 end
-assert(previousRight<=820-130,'All eight tabs fit on one header row with room for Language')
+assert(previousRight<=820-130,'All nine tabs fit on one header row with room for Language')
 local originalMap=rawget(_G,'C_Map')
 rawset(_G,'C_Map',{
  GetMapArtLayers=function()return {{layerWidth=400,layerHeight=250,tileWidth=256,tileHeight=256}} end,
  GetMapArtLayerTextures=function()return {101,102} end,
 })
-navigation[7].scripts.OnClick(navigation[7])
+assert(navigation[6].text=='Gear' and navigation[7].text=='Professions')
+navigation[8].scripts.OnClick(navigation[8])
 local tileCount,mapCard,resourceEntry
 tileCount=0
 for _,widget in ipairs(TestFrames) do
@@ -362,7 +372,7 @@ local languageRow
 for _,frame in ipairs(TestFrames)do if frame.text=='Romana' then languageRow=frame end end
 local inside=false;local up=languageRow and languageRow.parent;while up do if up==ForeverCoachingFrame then inside=true end;up=up.parent end
 assert(inside,'Language menu must be part of the dashboard')
-print('PASS: all eight dashboard tabs share compact navigation and non-overlapping toolbars; talent class icons retain their original colors.')`);
+print('PASS: all nine dashboard tabs share compact navigation and non-overlapping toolbars; talent class icons retain their original colors.')`);
 
 run(`local fc=ForeverCoaching
 local parent=CreateFrame('Frame');parent:SetSize(730,580)
@@ -462,12 +472,20 @@ print('PASS: all reading tabs construct with the real live context provider on a
 run(`local fc=ForeverCoaching;fc.GuideBrowser.class='MAGE';fc.GuideBrowser.buildID=nil
 local gear;for _,f in ipairs(TestFrames)do if f.text=='Gear' and f.navigationIndex then gear=f end end;assert(gear);gear.scripts.OnClick(gear)
 local function find(label)for _,f in ipairs(TestFrames)do if f:IsShown() and f.text==label then return f end end end
-local toggle=assert(find('Professions'));toggle.scripts.OnClick(toggle)
-assert(find('Secondary professions') and find('Tailoring + Enchanting'),'Profession cards must render inside the native page')
+assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
+local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
+assert(find('Secondary professions') and find('1. Tailoring + Enchanting'),'Profession cards render in the dedicated tab')
+assert(find('https://www.wowhead.com/forever/profession-leveling-guides/tailoring'),'Wowhead link matches the chosen profession')
+local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
+profession.scripts.OnClick(profession)
+for _,f in ipairs(TestFrames) do
+ if f:IsShown() and f.text and f.text:match('^%d%. Leatherworking$') and f.scripts.OnClick then f.scripts.OnClick(f);break end
+end
+assert(find('https://www.wow-professions.com/forever/leatherworking-leveling-guide'),'Profession selection opens the exact Forever leveling guide')
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
-assert(find('Herbalism + Mining'),'Goal selector must change the recommendation')
+assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')
 local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
-print('PASS: native Professions mode, class-specific cards, selectable goal and saved item toggle.')`);
+print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);
 run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and f.text=='Optimization' then reviewButton=f end end
 assert(reviewButton);reviewButton.scripts.OnClick(reviewButton)
 local selector,status

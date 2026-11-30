@@ -330,6 +330,11 @@ local pages = {
         description = "Useful stats and upgrade comparisons for your chosen build.",
         cards = {},
     },
+    Professions = {
+        heading = "Professions",
+        description = "Compare primary professions and leveling guides for your spec.",
+        cards = {},
+    },
     Resources = {
         heading = "Resources & Performance",
         description = "Sources, inspiration and companion tools. Select a URL and press Ctrl+C to copy.",
@@ -458,6 +463,7 @@ local function ShowTab(tabName)
         FC:BuildEncounterLearningPage(currentPage,tabName)
     end
     if tabName=="Gear" and FC.BuildGearGuidePage then FC:BuildGearGuidePage(currentPage) end
+    if tabName=="Professions" and FC.BuildProfessionGuidePage then FC:BuildProfessionGuidePage(currentPage) end
     if tabName=="MyLogs" and FC.BuildMyLogsPage then FC:BuildMyLogsPage(currentPage) end
     if tabName=="Tutorial" and FC.BuildSetupTutorialPage then FC:BuildSetupTutorialPage(currentPage) end
 
@@ -580,6 +586,7 @@ local tabs = {
     { name = "Rotation", label = "Optimization" },
     { name = "MyLogs", label = "My Logs" },
     { name = "Gear", label = "Gear" },
+    { name = "Professions", label = "Professions" },
     { name = "Resources", label = "Resources" },
     { name = "Tutorial", label = "Tutorial" },
 }
