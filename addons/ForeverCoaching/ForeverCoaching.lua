@@ -598,23 +598,31 @@ function FC:OpenCombatReview()
     frame:Show()
 end
 
-function FC:OpenMyLogs(visit)
+function FC:OpenMyLogs(visit,notice)
     if visit then self.MyLogs:SelectDungeonReview(visit) end
     ShowTab("MyLogs")
-    if self.myLogsView then self.myLogsView.refresh() end
+    if self.myLogsView and notice then self.myLogsView.notice=notice;self.myLogsView.refresh() end
     frame:Show()
 end
 
 local myLogsReload=CreateFrame("Frame")
 myLogsReload:RegisterEvent("PLAYER_ENTERING_WORLD")
 myLogsReload:SetScript("OnEvent",function()
-    if FC.MyLogs and FC.MyLogs:ConsumeReviewReload() then FC:OpenMyLogs() end
+    if not FC.MyLogs then return end
+    local requested,notice=FC.MyLogs:ConsumeReviewReload()
+    if requested then FC:OpenMyLogs(nil,notice) end
 end)
 
+frame:SetScript("OnHide",function()
+    if FC.MyLogs then FC.MyLogs:CloseReview() end
+    if FC.myLogsView then FC.myLogsView.notice=nil end
+end)
 frame:SetScript("OnShow", function()
     UpdateCharacterInfo()
     UpdateReviewText()
-    if currentTab == "Rotation" then
+    if currentTab=="MyLogs" and FC.myLogsView then
+        FC.myLogsView.refresh()
+    elseif currentTab == "Rotation" then
         if FC.CombatReview then FC.CombatReview:MarkLatestViewed() end
         if FC.HideCombatAnalysisNotice then FC:HideCombatAnalysisNotice() end
     end

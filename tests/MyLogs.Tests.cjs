@@ -78,6 +78,12 @@ for _,case in ipairs(cases)do
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
  assert(view.loadLatestButton:GetParent():GetHeight()>=view.loadLatestButton:GetHeight(),'The scroll frame can display the full button inside its row')
  assert(view.document.groups[1].body:GetText():find('reloads the interface',1,true),'Explain the reload beside the import button')
+ assert(view.model==nil and not view.fightPicker:IsShown(),'A saved run stays behind Check latest review')
+ assert(view.categories.buttons[2]:GetText()=='Check latest review')
+ view.categories.buttons[2]:GetScript('OnClick')()
+ assert(view.model.ready and view.fightPicker:IsShown() and not view.loadLatestButton:GetParent():IsShown())
+ fc.MyLogs:CloseReview();view.refresh()
+ assert(view.model==nil and view.loadLatestButton:GetParent():IsShown(),'Closing a review restores the import landing page')
 end
 fc.PersonalCombatLog={};assert(not fc.MyLogs:GetModel().ready,'Clear personal data on characters without a matching import')
 fc.myLogsView.refresh()
@@ -119,7 +125,13 @@ f:SetFight('run-1');assert(f:GetModel().ready,'Manual selection still works for 
 local reloaded=false
 ReloadUI=function()reloaded=true end
 fc.myLogsView.loadLatestButton:GetScript('OnClick')()
-assert(reloaded and f:ConsumeReviewReload() and not f:ConsumeReviewReload(),'Click reload once and reopen My Logs on the next login event')
+local requested,notice=f:ConsumeReviewReload()
+assert(reloaded and requested and notice:find('No new',1,true) and not f.reviewOpen and not f:ConsumeReviewReload(),'Reloading the same catalog must not reopen an old review')
+assert(f:LoadLatestReview())
+run.started=2
+assert(f:ConsumeReviewReload() and f.reviewOpen,'A fresh run opens even when the helper reused a run ID')
+f:CloseReview();assert(not f.reviewOpen)
+assert(f:OpenLatestSavedReview() and f.reviewOpen,'Closing and checking latest never deletes the imported run')
 `);
 run(fs.readFileSync('addons/ForeverCoaching/UI/CombatNotification.lua','utf8'));
 run(`

@@ -1,7 +1,7 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
 local unpack=unpack or table.unpack
-local positions={Scenarios=1,Talents=1}
+local positions={Talents=1}
 local enhancementPages={
  rotation={
   {'Windfury Weapon','Before the pull, when your weapon imbue is missing.','Apply Windfury Weapon to your weapon.','Keeps your melee swings contributing to burst damage and Maelstrom Weapon opportunities.'},
@@ -396,8 +396,26 @@ function FC:GetLearnSpellbookPages(class,build,category)
  return items,note
 end
 
-local function buildLearnSpellbook(owner,parent)
+local function scenarioBookPages(scenario,reference)
+ if not scenario then return {} end
+ local pages={{item={name=scenario.title},heading='Before the pull',step={
+  when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid,
+ }}}
+ if #(scenario.steps or {})==0 and scenario.prepare and scenario.react then
+  pages[#pages+1]={item={name='What to do'},heading='Action',step={when=scenario.trigger,action=scenario.react}}
+ end
+ for index,step in ipairs(scenario.steps or {}) do
+  pages[#pages+1]={item={name=step.spell or ('Step '..index)},step=step,situation='Step '..index}
+ end
+ if reference then
+  pages[#pages+1]={item={name=reference.title},step={when='Select the link and press Ctrl+C to copy it.'},url=reference.url}
+ end
+ return pages
+end
+
+local function buildLessonBook(owner,parent,mode)
  local theme=FC.ClassicTheme
+ local isScenario=mode=='Scenarios'
  local ink={.25,.13,.07}
  local book=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  book:SetPoint('TOPLEFT',72,theme.METRICS.documentTop)
@@ -432,7 +450,7 @@ local function buildLearnSpellbook(owner,parent)
  local whenTitle=label(15,520);whenTitle:SetPoint('TOPLEFT',47,-104);whenTitle:SetText('When')
  local when=label(14,520);when:SetPoint('TOPLEFT',whenTitle,'BOTTOMLEFT',0,-7);when:SetMaxLines(4)
  local actionTitle=label(15,520);actionTitle:SetPoint('TOPLEFT',when,'BOTTOMLEFT',0,-17);actionTitle:SetText('What to press')
- local action=label(14,520);action:SetPoint('TOPLEFT',actionTitle,'BOTTOMLEFT',0,-7);action:SetMaxLines(3)
+ local action=label(14,520);action:SetPoint('TOPLEFT',actionTitle,'BOTTOMLEFT',0,-7);action:SetMaxLines(isScenario and 5 or 3)
  local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
  local alternatives={}
  for i=1,2 do
@@ -444,8 +462,17 @@ local function buildLearnSpellbook(owner,parent)
   alternatives[i]={icon=spellIcon,title=title,body=body}
  end
  local counter=label(12,112);counter:SetJustifyH('CENTER');counter:SetPoint('BOTTOM',book,'BOTTOM',0,22)
+ local sourceLink
+ if isScenario then
+  sourceLink=CreateFrame('EditBox',nil,book,'InputBoxTemplate')
+  sourceLink:SetPoint('TOPLEFT',51,-166);sourceLink:SetSize(510,24);sourceLink:SetAutoFocus(false)
+  sourceLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
+  sourceLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end)
+  sourceLink:Hide()
+ end
  local category,pages,index='rotation',{},1
- local activeClass,healing,sourceNote
+ local activeClass,healing,sourceNote,scenarioPicker
+ local selectedScenario
  local previous=theme:NewButton(book,'<',34);previous:SetPoint('BOTTOMRIGHT',counter,'BOTTOMLEFT',-8,-3)
  local nextPage=theme:NewButton(book,'>',34);nextPage:SetPoint('BOTTOMLEFT',counter,'BOTTOMRIGHT',8,-3)
  local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
@@ -465,12 +492,16 @@ local function buildLearnSpellbook(owner,parent)
   local item=page and page.item
   local step=page and page.step
   local paired=page~=nil and page.choices~=nil
-  chapter:SetText(labels[category]..(sourceNote and ' / '..sourceNote or ''))
-  situation:SetText(paired and 'Choose one' or page and timings[page.phase] or '')
+  chapter:SetText((isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))
+  situation:SetText(paired and 'Choose one' or page and (page.situation or timings[page.phase]) or '')
   counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
   previous:SetEnabled(index>1);nextPage:SetEnabled(index<#pages)
   for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil and not paired) end
   when:SetShown(not paired)
+  if sourceLink then
+   sourceLink:ClearFocus();sourceLink:SetShown(page and page.url~=nil or false)
+   if page and page.url then sourceLink:SetText(page.url) end
+  end
   for _,row in ipairs(alternatives) do row.icon:SetShown(paired);row.title:SetShown(paired);row.body:SetShown(paired) end
   local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
   name:ClearAllPoints()
@@ -487,10 +518,19 @@ local function buildLearnSpellbook(owner,parent)
   name:SetPoint('LEFT',icon,'RIGHT',10,0)
   name:SetText(item and item.name or 'No lesson available')
   if not item then
-   when:SetText(category=='rotation' and 'No normal-pull spells were verified in the highest-output examples for this spec.' or 'No utility spells with situational guidance were found in the highest-output examples for this spec.')
+   when:SetText(isScenario and 'Choose a specialization to see its scenarios.' or category=='rotation' and 'No normal-pull spells were verified in the highest-output examples for this spec.' or 'No utility spells with situational guidance were found in the highest-output examples for this spec.')
    return
   end
   local spell=setSpellIcon(icon,item,catalog)
+  if isScenario then
+   whenTitle:SetShown(not page.url)
+   when:SetText(step.when or '')
+   actionTitle:SetText(page.heading or 'What to press')
+   actionTitle:SetShown(step.action~=nil);action:SetShown(step.action~=nil)
+   action:SetText(step.action or '')
+   effect:SetText(step.why or '')
+   return
+  end
   when:SetText(step and step.when or healing and 'An ally needs recovery and this heal fits the incoming damage.' or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
   action:SetText(step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
   local detail=step and step.why or spell and spell.description
@@ -526,18 +566,42 @@ local function buildLearnSpellbook(owner,parent)
  nextPage:SetScript('OnClick',function()turn(index+1)end)
  local function refresh(reset)
   cancelTurn()
-  local class,build=FC.GuideBrowser:GetContext()
+  local class,build,live=FC.GuideBrowser:GetContext()
   activeClass=class
   healing=build and build.role=='healer'
-  pages,sourceNote=FC:GetLearnSpellbookPages(class,build,category)
+  if isScenario then
+   local provider=FC.SpecScenarios
+   local model=provider and (build and provider.ForPreview and provider:ForPreview(class,build) or provider:ForCurrent(live))
+   local options,selected,selectedValue={}
+   for i,scenario in ipairs(model and model.scenarios or {}) do
+    local value=scenario.id or i
+    options[#options+1]={value=value,label=scenario.title}
+    if value==selectedScenario or not selected then selected=scenario;selectedValue=value end
+   end
+   selectedScenario=selectedValue
+   scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')
+   local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
+   local guide=model and model.variant and {title='MythicSim hybrid build reference',url='https://mythicsim.com/wow-forever/tier-list'}
+    or reference and {title='Wowhead Forever guide',url=reference.url}
+   pages=scenarioBookPages(selected,guide)
+   sourceNote=model and model.spec
+   if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
+  else
+   pages,sourceNote=FC:GetLearnSpellbookPages(class,build,category)
+  end
   index=reset and 1 or math.max(1,math.min(index,#pages))
   draw()
  end
- local _,toolbar=owner:BuildGuideSelectors(parent,function()refresh(true)end)
- local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
-  category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
- end)
- toolbar:Add(tabs,10);tabs:Select(1)
+ local _,toolbar=owner:BuildGuideSelectors(parent,function()selectedScenario=nil;refresh(true)end)
+ if isScenario then
+  scenarioPicker=owner:GuidePicker(parent,0,0,250,function(value)selectedScenario=value;refresh(true)end)
+  toolbar:Add(scenarioPicker,10);toolbar:SetFlexible(scenarioPicker,145)
+ else
+  local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
+   category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
+  end)
+  toolbar:Add(tabs,10);tabs:Select(1)
+ end
  refresh(true)
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
@@ -546,53 +610,30 @@ end
 
 function FC:BuildEncounterLearningPage(parent,mode)
  local coach=self.EncounterCoach;if not coach then return end
- if mode=='Learn' then return buildLearnSpellbook(self,parent) end
+ if mode=='Learn' or mode=='Scenarios' then return buildLessonBook(self,parent,mode) end
  local Theme=FC.ClassicTheme
  local document=Theme:Document(parent,Theme.METRICS.documentTop,'book')
  local guideLink=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');guideLink:SetSize(680,24);guideLink:SetAutoFocus(false)
  guideLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);guideLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  local previous,nextButton,counter,picker,draw
- local function paragraph(title,body,tone)
-  if body and body~='' then document:Line(title,true,tone);document:Line(body) end
- end
  draw=function()
   document:Reset()
   guideLink:Hide()
-  local class,build,live=FC.GuideBrowser:GetContext()
-  local scenarios
-  if mode=='Scenarios' and FC.SpecScenarios then
-   scenarios=build and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build) or FC.SpecScenarios:ForCurrent(live)
-  end
-  local items=mode=='Scenarios' and scenarios and scenarios.scenarios or mode=='Talents' and build and build.talents or {}
+  local class,build=FC.GuideBrowser:GetContext()
+  local items=build and build.talents or {}
   positions[mode]=math.max(1,math.min(positions[mode],math.max(1,#items)))
   local index=positions[mode];local item=items[index]
   local options={}
   for i,value in ipairs(items) do options[#options+1]={value=i,label=value.title or value.name} end
-  picker:SetOptions(options,index,mode=='Scenarios' and 'Choose a scenario' or 'Choose a lesson')
+  picker:SetOptions(options,index,'Choose a lesson')
   counter:SetText((item and index or 0)..' / '..#items);previous:SetEnabled(index>1);nextButton:SetEnabled(index<#items)
-  if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or 'No lessons available for this selection.')
-  elseif mode=='Scenarios' then
-   local title=document:Line(item.title,true)
-   title:SetFont('Fonts\\FRIZQT__.TTF',22,'')
-   document:Line((scenarios.spec or class)..(scenarios.variant and ' / Hybrid build preview' or ''),false,'muted')
-   paragraph('When',item.trigger)
-   paragraph('Before',item.prepare)
-   if #(item.steps or {})>0 then
-    for i,step in ipairs(item.steps) do
-     document:Group(i..'. '..step.action,'|cffffcc66When:|r '..step.when..'\n\n|cffffcc66Why:|r '..step.why)
-    end
-   else paragraph('What to do',item.react) end
-   paragraph('Avoid',item.avoid,'caution')
-   if #(item.unavailable or {})>0 then paragraph('Not included',table.concat(item.unavailable,', '),'muted') end
-  elseif mode=='Talents' then
+  if not item then document:Line('No lessons available for this selection.')
+  else
    local lesson=FC.TalentLessons and FC.TalentLessons:GetLesson(class,build,item)
    if lesson then document:Group(item.name..' / rank '..item.rank,'|cffffcc66What it does:|r '..lesson.effect..'\n\n|cffffcc66Why it is used:|r '..lesson.why..'\n\n|cffffcc66Good for this build:|r '..(lesson.buildBenefit or lesson.why)) end
   end
   local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
-  if scenarios and scenarios.variant then
-   document:Line('MythicSim hybrid build reference',true)
-   guideLink:SetText('https://mythicsim.com/wow-forever/tier-list');guideLink:Show();document:AddWidget(guideLink,32)
-  elseif reference then
+  if reference then
    document:Line('Wowhead Forever guide',true);guideLink:SetText(reference.url);guideLink:Show();document:AddWidget(guideLink,32)
   end
   document:Finish()

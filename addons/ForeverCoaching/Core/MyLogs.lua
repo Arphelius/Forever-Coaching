@@ -25,6 +25,33 @@ local function numberField(value,minimum,maximum,integer)
  local n=tonumber(value)
  if finite(n) and n>=minimum and n<=maximum and (not integer or n%1==0)then return n end
 end
+local function availableRuns(saved,guid)
+ local catalog=FC.PersonalCombatLog
+ local runs={}
+ if not guid then return runs end
+ for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then runs[#runs+1]=run end end
+ if catalog and catalog.schema==1 and type(catalog.runs)=='table' then
+  for _,run in ipairs(catalog.runs)do
+   if run.guid==guid and run.kind=='run' and run.kill and type(run.id)=='string' and finite(run.duration) and run.duration>0 and finite(run.difficulty) and type(run.damage)=='table' and type(run.casts)=='table'then
+    runs[#runs+1]=run
+   end
+  end
+ end
+ table.sort(runs,function(a,b)
+  local left,right=finite(a.started) and a.started or 0,finite(b.started) and b.started or 0
+  if left==right then return a.id<b.id end
+  return left>right
+ end)
+ return runs
+end
+local function matchesVisit(fight,visit)
+ return fight.kind=='run' and fight.difficulty==visit.difficulty and normal(fight.zoneName)==normal(visit.name)
+  and type(fight.startedLocal)=='string' and type(fight.endedLocal)=='string'
+  and fight.startedLocal>=visit.entered and fight.endedLocal<=visit.exited
+end
+local function importKey(run)
+ return table.concat({run.id,run.dungeonKey or '',tostring(run.started or ''),run.startedLocal or '',tostring(run.duration)},':')
+end
 function M:ImportReport(text)
  if UnitAffectingCombat then
   local combat=UnitAffectingCombat('player')
@@ -63,6 +90,8 @@ function M:ImportReport(text)
   reportSpec=spec,reportRole=recordedRole,reportTotal=total})
  while #reports>10 do table.remove(reports)end
  saved.archonRuns=reports;saved.fight=id;saved.dungeonReview=nil
+ self.reviewOpen=true
+ if FC.myLogsView and FC.myLogsView.parent:IsVisible() then FC.myLogsView.refresh() end
  return true,'Report imported.'
 end
 function M:SetFight(key)local s=state();s.fight=key;s.dungeonReview=nil;if FC.myLogsView then FC.myLogsView.refresh()end end
@@ -71,6 +100,21 @@ function M:SetRole(key)local s=state();if key=='dps' or key=='healer' or key=='t
 function M:SelectDungeonReview(visit)
  local saved=state();saved.dungeonReview=visit;saved.fight=nil
  if visit then saved.spec=visit.spec;saved.role=nil end
+ self:CloseReview()
+end
+function M:CloseReview()
+ self.reviewOpen=nil
+end
+function M:OpenLatestSavedReview()
+ local saved,guid=state()
+ local latest=availableRuns(saved,guid)[1]
+ if not latest then
+  self:CloseReview()
+  return false,'No saved dungeon review yet. Import your logs first.'
+ end
+ saved.fight=latest.id;saved.dungeonReview=nil
+ self.reviewOpen=true
+ return true
 end
 function M:LoadLatestReview()
  local saved,guid=state()
@@ -79,15 +123,27 @@ function M:LoadLatestReview()
   local combat=UnitAffectingCombat('player')
   if issecretvalue and issecretvalue(combat) or combat then return false,'Load your review after combat.' end
  end
- saved.openAfterReload=true;saved.fight=nil
+ local seen={}
+ for _,run in ipairs(availableRuns(saved,guid)) do seen[importKey(run)]=true end
+ saved.openAfterReload={seen=seen}
  ReloadUI()
  return true
 end
 function M:ConsumeReviewReload()
- local saved=state()
- if not saved.openAfterReload then return false end
+ local saved,guid=state()
+ local request=saved.openAfterReload
+ if not request then return false end
  saved.openAfterReload=nil
- return true
+ local seen=type(request)=='table' and request.seen or {}
+ self:CloseReview()
+ for _,run in ipairs(availableRuns(saved,guid)) do
+  if not seen[importKey(run)] and (not saved.dungeonReview or matchesVisit(run,saved.dungeonReview)) then
+   saved.fight=run.id;saved.dungeonReview=nil
+   self.reviewOpen=true
+   return true
+  end
+ end
+ return true,'No new dungeon review was imported. Check that Watch My Logs has prepared the run.'
 end
 function M:TrackDungeon()
  if not GetInstanceInfo or not date then return end
@@ -113,23 +169,9 @@ function M:CompleteDungeon()
  visit.completed=true
  if source and source.GetLiveSpecKey then visit.spec=source:GetLiveSpecKey() end
 end
-local function matchesVisit(fight,visit)
- return fight.kind=='run' and fight.difficulty==visit.difficulty and normal(fight.zoneName)==normal(visit.name)
-  and type(fight.startedLocal)=='string' and type(fight.endedLocal)=='string'
-  and fight.startedLocal>=visit.entered and fight.endedLocal<=visit.exited
-end
 function M:GetModel(onIndexReady)
  local saved,guid=state();local _,class=UnitClass('player');local model={fights={},specs={},ready=false}
- local catalog=FC.PersonalCombatLog;local available={}
- for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then available[#available+1]=run end end
- if catalog and catalog.schema==1 and type(catalog.runs)=='table' then
-  for _,run in ipairs(catalog.runs)do
-   if run.guid==guid and run.kind=='run' and run.kill and type(run.id)=='string' and finite(run.duration) and run.duration>0 and finite(run.difficulty) and type(run.damage)=='table' and type(run.casts)=='table'then
-    available[#available+1]=run
-   end
-  end
- end
- table.sort(available,function(a,b)return (a.started or 0)>(b.started or 0)end)
+ local available=availableRuns(saved,guid)
  local selected
  for _,fight in ipairs(available)do
   local dungeon=fight.dungeonKey;for _,d in ipairs(FC.SupportedDungeons or {})do if d.key==dungeon then dungeon=d.name;break end end

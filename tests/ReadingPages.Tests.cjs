@@ -128,7 +128,7 @@ fc.GuideSources,fc.SupportedDungeons=oldGuideSources,oldDungeons
 fc:BuildEncounterLearningPage(parent,'Scenarios');fc:BuildGearGuidePage(parent)
 local scrolls=0
 for _,frame in ipairs(TestFrames)do if frame.clipped then scrolls=scrolls+1;assert(frame.child and frame.child:GetHeight()>0);frame:SetSize(600,240);frame.scripts.OnSizeChanged();frame.scripts.OnMouseWheel(frame,-1000);assert(frame:GetVerticalScroll()>=0)end end
-assert(scrolls==3,'Learn uses fixed pages while Scenarios and Gear keep scrolling')
+assert(scrolls==2,'Learn and Scenarios use fixed pages while Gear keeps scrolling')
 print('PASS: readable translucent reading panels, viewport clipping, measured wrapping, resize reflow, wheel limits, slide reset and all three real page builders.')`);
 run(`local fc=ForeverCoaching
 ForeverCoachingDB={activeTalentBuilds={player='keep-active'}}
@@ -154,6 +154,16 @@ assert(pickers[2].text:find('MAGE specialization') and pickers[3].text:find('Fir
 pickers[3].scripts.OnClick(pickers[3]);selected=false
 for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.scripts.OnClick and frame:IsShown() then frame.scripts.OnClick(frame);selected=true;break end end
 assert(selected and pickers[3].text:find('Second scenario'),'Scenario menu must jump directly to its selected scenario')
+local turn
+for _,widget in ipairs(TestFrames)do if widget.text=='>' and widget.parent and widget.parent.parent==page then turn=widget;break end end
+local scenarioBook=assert(turn).parent;scenarioBook:SetWidth(586)
+turn.scripts.OnClick(turn);assert(scenarioBook.scripts.OnUpdate,'Scenarios use Learn’s animated page turns')
+scenarioBook.scripts.OnUpdate(scenarioBook,.28)
+local actionVisible=false
+for _,widget in ipairs(TestFrames)do
+ if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Second action' then actionVisible=true;break end
+end
+assert(actionVisible,'A scenario steps through its actions one page at a time')
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
