@@ -430,6 +430,52 @@ function FC:GetLearnSpellbookPages(class,build,category)
  return items,note or (reviewed and 'Forever guide priorities')
 end
 
+function FC:GetLearnReferencePages(class,build,category)
+ local catalog=self.ForeverSpellCatalog and self.ForeverSpellCatalog.classes[class]
+ local uses=self.HarmfulSpellUses and self.HarmfulSpellUses[class]
+ if not catalog or not uses or not build then return self:GetLearnSpellbookPages(class,build,category) end
+ local source=self.GuideSources:ForBuild(class,build)
+ local tree=source and source.tree
+ local talents={}
+ for _,talent in ipairs(build.talents or {}) do
+  if talent.rank>0 then talents[talent.name]=true end
+ end
+ local restrictions={
+  cat=tree==2 and build.role~='tank',
+  bear=tree==2 and build.role=='tank',
+  caster=tree~=2 or (build.title or ''):lower():find('elehance',1,true)~=nil,
+ }
+ local pages,harmful={},{}
+ for _,use in ipairs(uses) do
+  if not use[3] or restrictions[use[3]] then
+   for name in use[1]:gmatch('[^|]+') do
+    local spell=catalog.spells[name]
+    if spell and (not catalog.talents[name] or talents[name]) then
+     harmful[name]=true
+     if category=='rotation' then
+      pages[#pages+1]={item={name=name},step={when=use[2]},phase=pullPhase[name]}
+     end
+    end
+   end
+  end
+ end
+ if category=='utility' then
+  local added={}
+  for _,kind in ipairs({'utility','rotation'}) do
+   for _,page in ipairs(self:GetLearnSpellbookPages(class,build,kind)) do
+    local name=page.item.name
+    local canonical=name=='Judgment' and 'Judgement' or name=='Swipe (Bear)' and 'Swipe' or name
+    if not added[name] and (kind=='utility' or not harmful[canonical]) then
+     pages[#pages+1]=page
+     added[name]=true
+    end
+   end
+  end
+ end
+ table.sort(pages,function(left,right)return (left.title or left.item.name)<(right.title or right.item.name)end)
+ return pages
+end
+
 local scenarioStyle={
  single={'Ability_Rogue_Eviscerate',r=1,g=.85,b=.62},
  cleave={'Ability_Warrior_Cleave',r=1,g=.79,b=.54},
@@ -493,9 +539,7 @@ local function scenarioBookPages(scenario,rotation,contextFirst)
     pages[#pages+1]={item={name='Step '..index},step=step}
    end
   end
-  for _,entry in ipairs(rotation or {}) do add(entry) end
-  if #pages==0 then pages[1]=preparation end
-  return pages
+  if #pages>0 then return pages end
  end
  pages[1]=preparation
  if rotation and #rotation>0 then
@@ -595,7 +639,7 @@ local function buildLessonBook(owner,parent,mode)
  for i=1,14 do
   strips[i]=shutter:CreateTexture(nil,'OVERLAY')
  end
- local labels={rotation='Rotation',utility='Helpful & utility'}
+ local labels={rotation='Harmful spells',utility='Helpful & utility'}
  local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing',
   protection='Physical Protection',melee='Melee Support',dot='Damage Over Time',instant='Instant Damage'}
  local function setSpellIcon(texture,item,catalog)
@@ -731,7 +775,6 @@ local function buildLessonBook(owner,parent,mode)
   elseif isScenario then
    local provider=FC.SpecScenarios
    local model=provider and (build and provider.ForPreview and provider:ForPreview(class,build) or provider:ForCurrent(live))
-   local rotation,rotationSource=FC:GetLearnSpellbookPages(class,build,'rotation')
    local options,selected,selectedValue={}
    for i,scenario in ipairs(model and model.scenarios or {}) do
     local value=scenario.id or i
@@ -744,14 +787,14 @@ local function buildLessonBook(owner,parent,mode)
    sourceNote=model and model.spec
    if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
    if selected and (selected.id=='single' or selected.id=='cleave' or selected.id=='aoe') then
+    local rotation=FC:GetLearnSpellbookPages(class,build,'rotation')
     local shared=scenarioRotationPages(rotation,selected.id,healing)
     pages=scenarioBookPages(selected,shared,sources~=nil)
-    if #shared>0 and rotationSource then sourceNote=rotationSource end
    else
-    pages=scenarioBookPages(selected)
+    pages=scenarioBookPages(selected,nil,sources~=nil)
    end
   else
-   pages,sourceNote=FC:GetLearnSpellbookPages(class,build,category)
+   pages,sourceNote=FC:GetLearnReferencePages(class,build,category)
   end
   index=reset and 1 or math.max(1,math.min(index,#pages))
   draw()

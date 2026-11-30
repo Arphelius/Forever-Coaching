@@ -247,6 +247,16 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local utility=fc:GetLearnSpellbookPages(class,build,'utility')
   assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
   local sources=fc.GuideSources:RotationForBuild(class,build)
+  local harmful=fc:GetLearnReferencePages(class,build,'rotation')
+  assert(#harmful>0,class..' / '..build.title..' needs a harmful spell reference')
+  local catalog=fc.ForeverSpellCatalog.classes[class]
+  local previousName=''
+  for _,page in ipairs(harmful) do
+   local name=page.item.name
+   assert(catalog.spells[name] and page.step.when and name>previousName,'Harmful spell references are alphabetical and explain when to use each spell')
+   assert(name~='Healing Wave' and name~='Flash Heal' and name~='Battle Shout','Healing and support buffs do not belong in Harmful spells')
+   previousName=name
+  end
   assert(#sources==3 and sources[1].url:find('/forever/',1,true)
    and sources[2].url:find('/wow-forever/classes/',1,true)
    and sources[3].url:find('/wow-forever/',1,true),class..' / '..build.title..' needs three Forever references')
