@@ -25,6 +25,7 @@ CreateFrame=function(...)
  frame.SetSize=function(self,w,h)self.width=w;self.height=h end
  frame.SetWidth=function(self,w)self.width=w end
  frame.SetHeight=function(self,h)self.height=h end
+ frame.SetFont=function(self,_,size)self.fontSize=size end
  frame.SetPoint=function(self,...)self.anchor={...}end
  frame.CreateLine=function(self)return CreateFrame('Line',nil,self)end
  frame.SetScrollChild=function(self,child)self.child=child end
@@ -340,7 +341,8 @@ local navigation={};for _,frame in ipairs(TestFrames)do if frame.navigationIndex
 for index=1,9 do
  local button=navigation[index];assert(button and button.scripts.OnClick);button.scripts.OnClick(button)
  assert(ForeverCoachingFrame.width==820 and ForeverCoachingFrame.height==540,'Every tab must use the one dashboard size')
- assert(button.parent==navigation[1].parent and button.height==17,'Compact tabs stay in the header row')
+ assert(button.parent==navigation[1].parent and button.height==21,'Taller tabs stay in the header row')
+ assert(button:GetFontString().fontSize==13,'English navigation uses the larger category text')
  -- Toolbar rows: shown widgets at the same top offset must not overlap.
  local rows={}
  for _,frame in ipairs(TestFrames)do

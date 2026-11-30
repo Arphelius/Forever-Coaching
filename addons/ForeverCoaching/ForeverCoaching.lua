@@ -610,10 +610,22 @@ local tabs = {
 }
 
 local function LayoutTabs()
+    local available=M.width-2*M.gutter-12
+    if languageButton then available=available-languageButton:GetWidth()-10 end
+    for size=13,10,-1 do
+        local width=2*(#tabs-1)
+        for _,tab in ipairs(tabs) do
+            local button=navButtons[tab.name]
+            local label=button:GetFontString()
+            label:SetFont("Fonts\\FRIZQT__.TTF",size,"")
+            Theme:FitButton(button,32,12)
+            width=width+button:GetWidth()
+        end
+        if width<=available then break end
+    end
     local previous
     for _, tab in ipairs(tabs) do
         local button = navButtons[tab.name]
-        Theme:FitButton(button, 32, 12)
         button:ClearAllPoints()
         if previous then button:SetPoint("LEFT", previous, "RIGHT", 2, 0)
         else button:SetPoint("TOPLEFT", header, "TOPLEFT", 6, TAB_TOP) end
