@@ -11,11 +11,12 @@ for _,name in ipairs({'Lightning Mastery','Rage of the Farseer','Nature\'s Swift
 local function basic(spell,when,why,talent)
  local action
  if spell=='Earthbind Totem' then action='Drop Earthbind Totem where the pursuers must cross, then run along the safe route.'
+ elseif spell:match(' Totem$') then action='Place '..spell..' where it can cover the intended group.'
  elseif spell=='Freezing Trap' then action='Place Freezing Trap on the assigned target\'s approach; keep pet and area damage off that target.'
  elseif spell=='Fire Nova' then action='Cast Fire Nova while your active fire totem is beside the intended enemies.'
  elseif spell=='Blizzard' or spell=='Flamestrike' or spell=='Hurricane' or spell=='Rain of Fire' then action='Place '..spell..' over the intended group of enemies.'
  elseif spell=='Dispel Magic' and when:find('friendly or hostile',1,true) then action='Cast Dispel Magic on the player carrying the agreed removable Magic effect.'
- elseif selfActions[spell] then action='Use '..spell..'.'
+ elseif selfActions[spell] or spell=='Holy Nova' or spell=='Swipe' or spell=='Demoralizing Roar' then action='Use '..spell..'.'
  elseif when:find('recipient',1,true) then action='Cast '..spell..' on the agreed recipient.'
  elseif when:find('tank',1,true) then action='Cast '..spell..' on the tank.'
  elseif when:find('ally',1,true) then action='Cast '..spell..' on that ally.'
@@ -248,8 +249,8 @@ spec('WARLOCK',3,'Keep the priority target in range. Check Immolate before choos
  {basic('Rain of Fire','The intended pack will remain in its area and the channel position is safe.','Do not spend a channel on enemies leaving the area.')},
  {basic('Chaos Bolt','The assigned burst target is in range and the cast is ready.','Use the named direct cast in its safe window.','Chaos Bolt'),basic('Conflagrate','Its actual Immolate requirement is satisfied during the burst window.','Respect the current effect interaction rather than consuming setup blindly.','Conflagrate')})
 A.bear={
- single=recipe('Enter Bear Form and face the assigned enemy away from allies.',{basic('Growl','Your assigned enemy has switched to an ally and can be taunted.','Returns attention to you; it is not a damage filler.'),basic('Maul','You can afford the Rage cost while preserving your next required defensive action.','Applies the named Bear attack to the enemy you must hold.')},'Do not leave Bear Form while a dangerous enemy is attacking you.'),
- group=recipe('Keep the assigned pack in front of you and controlled enemies outside Swipe coverage.',{basic('Swipe','The assigned enemies are within its Bear-form area and may all be damaged.','Applies the area attack to the pack.'),basic('Demoralizing Roar','The assigned enemies can be affected and its attack-reduction effect needs applying.','Apply the debuff before the next relevant incoming attacks.')},'Do not hit controlled enemies with Swipe.'),
+ single=recipe('Enter Bear Form and face the assigned enemy away from allies.',{basic('Growl','Your assigned enemy has switched to an ally and can be taunted.','Returns attention to you; it is not a damage filler.'),basic('Primal Bite','Your priority target is in melee and Primal Bite is ready.','Builds threat on the enemy you need to hold.'),basic('Lacerate','You have learned Lacerate and the priority enemy needs another stack or a refresh.','Maintains single-target pressure while keeping Rage for required actions.','Lacerate'),basic('Maul','You have excess Rage after reserving enough for the next required action.','Adds threat to your melee attack.')},'Do not leave Bear Form while a dangerous enemy is attacking you.'),
+ group=recipe('Keep the assigned pack in front of you and controlled enemies outside Swipe coverage.',{basic('Swipe','The assigned enemies are within its Bear-form area and may all be damaged.','Builds threat across the pack.'),basic('Demoralizing Roar','The assigned enemies can be affected and its attack-reduction effect needs applying.','Apply the debuff before the next relevant incoming attacks.'),basic('Primal Bite','Your highest-priority enemy is in melee and Primal Bite is ready.','Stabilizes threat on the enemy most likely to leave you.')},'Do not hit controlled enemies with Swipe.'),
  burst=recipe('Reserve a defensive for the next predictable dangerous hit.',{basic('Barkskin','The damage window is about to start and the live client permits it in your current form.','Use the reduction before the damage arrives.'),basic('Frenzied Regeneration','You need recovery and can afford its current resource requirements.','Use the named recovery effect while continuing to control the enemy.')},'Do not consume the resource needed for an immediate defensive merely to increase damage.'),
  movement=shared.DRUID.movement,utility=shared.DRUID.utility,resources=shared.DRUID.resources
 }
@@ -259,3 +260,63 @@ A.disciplineDamage={
  burst=recipe('Agree who receives Power Infusion and ensure the recipient can cast throughout it.',{basic('Power Infusion','The agreed burst window has begun and the recipient is ready.','Give the effect to the intended caster.','Power Infusion'),basic('Smite','Your damage assignment continues and the target can be cast on safely.','Convert the available cast window into the named damage action.')},'Do not use Power Infusion on a player who is about to stop casting.'),
  movement=shared.PRIEST.movement,utility=shared.PRIEST.utility,resources=shared.PRIEST.resources
 }
+
+A.variants={}
+local function variant(class,id,base,prepare,single,group,burst)
+ A.variants[class]=A.variants[class] or {}
+ local profile={}
+ for key,value in pairs(base) do profile[key]=value end
+ profile.single=recipe(prepare,single,base.single.avoid)
+ profile.group=recipe(prepare,group,base.group.avoid)
+ profile.burst=recipe(prepare,burst or single,base.burst.avoid)
+ A.variants[class][id]=profile
+end
+variant('MAGE','frostfire',A.profiles.MAGE[2],'Stand where cast time and line of sight let you finish Frostfire Bolt safely.',{
+ basic('Frostfire Bolt','You can finish the cast on the priority enemy safely.','Use the hybrid’s core cast instead of the Fire-only filler.'),
+ basic('Fire Blast','You need a fast hit and can afford it without delaying a higher-priority cast.','Maintains damage during a brief move.')
+},{
+ basic('Flamestrike','The pack will stay in the area and controlled enemies are outside it.','Use area damage while the group is stacked.'),
+ basic('Frostfire Bolt','One enemy is the kill priority and can be cast on safely.','Return to the core cast for focused damage.')
+})
+variant('PRIEST','holysmite',A.disciplineDamage,'Keep the priority enemy in range and reserve Mana for assigned support.',A.disciplineDamage.single.steps,{
+ basic('Holy Nova','Several enemies can safely be hit in your immediate area and Mana is available.','Use the learned area spell without breaking control.','Holy Nova'),
+ basic('Smite','One enemy is the priority or moving into Holy Nova range would be unsafe.','Keep pressure on the assigned enemy from range.')
+})
+variant('PALADIN','shockadin',A.profiles.PALADIN[3],'Check your damage seal, Mana, and the priority enemy before starting.',{
+ basic('Holy Shock','The priority enemy is in range and your offensive Holy Shock is ready.','Spend this cast on your damage assignment while the target is available.','Holy Shock'),
+ basic('Judgment','The intended seal is active and the enemy is in range.','Apply the selected seal’s Judgment.')
+},{
+ basic('Consecration','Enemies will stay in the area and Mana permits it.','Take the useful area damage without spreading beyond the assigned pack.'),
+ basic('Holy Shock','A priority enemy remains in range.','Keep your targeted damage on the enemy that needs to die first.','Holy Shock')
+})
+variant('SHAMAN','elehance',A.profiles.SHAMAN[2],'Set your party’s melee buffs and place the fire totem where it can hit the pack.',{
+ basic('Stormstrike','You are in safe melee range and the attack is ready.','Sets up the hybrid’s melee and spell follow-up.','Stormstrike'),
+ basic('Lightning Bolt','There is time to cast without giving up the next useful swing.','Weave the spell into a safe gap between swings.')
+},{
+ basic('Magma Totem','The pack is grouped and clear of controlled enemies.','Place the fire totem in the damage area.'),
+ basic('Fire Nova','Your active fire totem can hit the intended pack.','Take the area damage from the totem’s position.'),
+ basic('Stormstrike','You can safely reach the priority enemy.','Maintain the melee setup while keeping the kill target.','Stormstrike')
+})
+local paladinTank=A.profiles.PALADIN[2]
+variant('PALADIN','holyprot',paladinTank,'Use Righteous Fury, equip a shield and position the enemies before spending Mana.',{
+ basic('Holy Shock','Your assigned enemy can be hit safely and you have the talented spell.','Adds focused Holy threat from your hybrid toolkit.','Holy Shock'),
+ basic('Holy Strike','You can safely reach the enemy in melee.','Reinforce threat on the assigned target.')
+},{
+ basic('Consecration','The assigned pack is grouped and will stay in the area.','Build threat on multiple enemies within your Mana budget.'),
+ basic('Holy Shock','A priority enemy inside the pack needs more threat.','Stabilize the target while Consecration covers the group.','Holy Shock')
+})
+variant('PALADIN','retprot',paladinTank,'Use Righteous Fury and an appropriate tank seal before taking the pull.',{
+ basic('Holy Strike','The priority enemy is in safe melee range and the attack is ready.','Build threat with the hybrid’s melee toolkit.'),
+ basic('Judgment','Your tank seal is active and the enemy is in range.','Apply the chosen seal’s Judgment.')
+},{
+ basic('Consecration','The assigned pack will stay in your area.','Use area Holy damage to keep the pack on you.'),
+ basic('Holy Strike','The highest-priority enemy needs more threat.','Focus the enemy most likely to turn toward an ally.')
+})
+variant('WARRIOR','furyprot',A.profiles.WARRIOR[3],'Choose your tank stance and keep a shield available for incoming physical damage.',{
+ basic('Bloodthirst','The priority target is in melee and you have Rage after reserving your next defensive.','Use the learned Fury attack to build focused threat.','Bloodthirst'),
+ basic('Shield Block','Blockable attacks are incoming and a shield is equipped.','Cover the damage window while holding the enemy.')
+},{
+ basic('Thunder Clap','The assigned pack is in reach and away from controlled enemies.','Establish threat and cover the pack’s physical pressure.'),
+ basic('Cleave','Two assigned targets can be hit and you have excess Rage.','Spread threat without spending the Rage needed for defense.'),
+ basic('Bloodthirst','The priority enemy needs additional threat and you can spare the Rage.','Keep the highest-risk enemy attacking you.','Bloodthirst')
+})

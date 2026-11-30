@@ -166,18 +166,29 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local rotation,note=fc:GetLearnSpellbookPages(class,build,'rotation')
   local utility=fc:GetLearnSpellbookPages(class,build,'utility')
   assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
+  local scenarios=fc.SpecScenarios:ForPreview(class,build)
+  assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
+  local function hasStep(slide,spell)
+   for _,step in ipairs(scenarios.scenarios[slide].steps)do if step.spell==spell then return true end end
+  end
   local guide=fc.GuideSources:ForBuild(class,build);specs[class..':'..guide.tree]=true
   builds=builds+1
   if class=='DRUID' and build.role=='tank' then
    local names={}
    for _,page in ipairs(rotation)do names[page.item.name]=true end
    assert(names['Swipe (Bear)'] and names.Lacerate and not names.Rake and not names.Shred,'Bear pages must exclude Cat attacks')
+   assert(hasStep(2,'Swipe') and not hasStep(2,'Rake'),'Bear cleave uses tank actions')
   end
-  if build.title=='Holy-Smite' then assert(note and note:find('preview',1,true) and rotation[2].item.name=='Smite') end
+  if build.title=='Enhancement' then assert(not hasStep(2,'Chain Lightning'),'Enhancement cleave must never recommend Chain Lightning') end
+  if build.title=='Holy-Smite' then
+   assert(note and note:find('preview',1,true) and rotation[2].item.name=='Smite')
+   assert(scenarios.variant and hasStep(1,'Smite'),'Holy-Smite scenarios use their own offensive actions')
+  end
   if build.title=='Frostfire' then
    local contains=false
    for _,page in ipairs(rotation)do if page.item.name=='Frostfire Bolt' then contains=true end end
    assert(contains and note,'Frostfire should distinguish its rotation and disclose related evidence')
+   assert(scenarios.variant and hasStep(1,'Frostfire Bolt'),'Frostfire scenarios use the hybrid filler')
   end
  end end
 end
@@ -269,7 +280,7 @@ for index=1,8 do
  elseif button.text~='Tutorial' then assert(menus>=2,'Class-based dashboard sections need class/spec selection')end
 end
 assert(talentChecked,'The Talent Builds tab must be found by its label')
-assert(navigation[1].text=='Talent Builds' and navigation[2].text=='Learn' and navigation[3].text=='Optimization' and navigation[4].text=='My Logs','My Logs follows Optimization')
+assert(navigation[1].text=='Talent Builds' and navigation[2].text=='Learn' and navigation[3].text=='Scenarios' and navigation[4].text=='Optimization' and navigation[5].text=='My Logs','Scenarios follows Learn and My Logs follows Optimization')
 -- Tabs are as wide as their labels and laid out left to right without overlap.
 local previousRight=0
 for index=1,8 do
@@ -376,7 +387,7 @@ local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert
 assert(find('Herbalism + Mining'),'Goal selector must change the recommendation')
 local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
 print('PASS: native Professions mode, class-specific cards, selectable goal and saved item toggle.')`);
-run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex==3 then reviewButton=f end end
+run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and f.text=='Optimization' then reviewButton=f end end
 assert(reviewButton);reviewButton.scripts.OnClick(reviewButton)
 local selector,status
 for _,f in ipairs(TestFrames)do if f:IsShown() then

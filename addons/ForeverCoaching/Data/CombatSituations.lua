@@ -52,10 +52,12 @@ function A:Situations(class,index,role,base)
  result.heal=heal[class] or selfRecovery
  local cleave=copySteps(base.single.steps)
  if role=='healer' then
-  result.cleave=recipe('Two enemies are active: keep the tank in range and check whether a second ally is taking damage.',cleave,'Do not switch to damage while the assigned tank needs healing.')
+  result.cleave=recipe('Keep both injured allies in range. Use group recovery only when its targets are close enough to benefit.',base.group.steps,'Do not switch to damage while the assigned allies need healing.')
+ elseif role=='tank' then
+  result.cleave=recipe('Hold both assigned enemies. Position them where your group can attack safely.',base.group.steps,'Keep controlled enemies outside your area attacks.')
  else
   local extra={
-   SHAMAN=basic('Chain Lightning','Exactly two useful enemies can be hit, the jumps will not break control, and its cast is safe or instant from your observed proc.','Add the second useful hit without abandoning the kill target.'),
+   SHAMAN=index==2 and basic('Fire Nova','Both enemies can be hit safely and are within range of your active fire totem.','Add cleave damage while keeping melee uptime.') or basic('Chain Lightning','Both intended enemies are in jump range and no controlled enemy will be hit.','Hit the second enemy without sacrificing your priority target.'),
    MAGE=basic('Living Bomb','The secondary enemy needs a fresh application, will survive useful ticks, and the explosion will not hit controlled targets.','Add sustained damage to the second target without blindly casting an area spell.','Living Bomb'),
    DRUID=index==2 and basic('Rake','Your primary-target combo points have been spent and the secondary enemy will survive useful bleed ticks.','Apply the secondary bleed without wasting accumulated primary-target combo points.') or basic('Moonfire','The secondary enemy will live for useful ticks and does not have your application.','Add a useful periodic effect before returning to the priority target.'),
    ROGUE=index==2 and basic('Blade Flurry','The second enemy is in cleave reach and both targets may be damaged.','Activate the named two-target cleave.','Blade Flurry') or nil,

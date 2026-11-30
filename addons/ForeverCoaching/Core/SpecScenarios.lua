@@ -61,12 +61,17 @@ local function make(class,index,role,basis,talents,source)
  table.sort(effects,function(a,b)return a.name<b.name end);out.talentEffects=effects
  return out
 end
-function S:ApplyActions(result,talents,current)
+function S:ApplyActions(result,talents,current,buildTitle)
  if not result.available then return result end
  local actionData=FC.ScenarioActions
  local profile=actionData and actionData.profiles[result.class] and actionData.profiles[result.class][result.treeIndex]
  if result.class=='DRUID' and result.role=='tank' and result.treeIndex==2 then profile=actionData and actionData.bear end
  if result.class=='PRIEST' and result.role=='damage' and result.treeIndex==1 then profile=actionData and actionData.disciplineDamage end
+ local variantKey=(buildTitle or ''):lower():gsub('[^%w]','')
+ local variants=actionData and actionData.variants and actionData.variants[result.class]
+ if variants and variants[variantKey] then
+  profile=variants[variantKey];result.spec=buildTitle;result.variant=true
+ end
  if not profile then result.available=false;result.notice='An exact action checklist has not been authored for this specialization.';return result end
  if actionData.Situations then profile=actionData:Situations(result.class,result.treeIndex,result.role,profile) end
  local ranks={};for _,talent in pairs(talents or {}) do if (talent.rank or 0)>0 then ranks[talent.name]=true end end
@@ -79,6 +84,17 @@ function S:ApplyActions(result,talents,current)
  end
  local titles={single='Single target (ST)',cleave='Cleave (two targets)',aoe='Area damage / group pressure (AoE)',pvp='PvP: control and kill sequence',kite='Kiting: create distance',heal='Healing: save an ally or yourself',interrupt='Interrupts: stop the cast',burst='Burst and cooldown windows',movement='Movement and positioning',utility='Dispels and group utility',resources='Resource pressure and next pull'}
  local triggers={single='One enemy is the damage priority, or one ally needs focused healing. No urgent interrupt, escape or lifesaving action takes priority.',cleave=result.role=='healer' and 'Two enemies are creating pressure on your assigned allies; maintain focused recovery and handle a second injured ally.' or 'Exactly two permitted enemies can be damaged. Keep a primary kill target.',aoe=result.role=='healer' and 'Several allies are taking damage and more than one can benefit from group recovery.' or 'Three or more attackable enemies are grouped and area damage will not break control.',pvp='You are fighting enemy players. Coordinate the kill target, off-target control and interrupts.',kite='A pursuer will overwhelm you if you stay in place. Create distance; tanks use the agreed route rather than abandoning the group.',heal=result.role=='healer' and 'An assigned ally needs recovery before the next dangerous hit.' or 'You need self-recovery, or an ally will die before another healer can act and you can safely provide a confirmed heal.',interrupt='The enemy begins the dangerous interruptible cast assigned to you. Stop your optional damage sequence.',burst='The agreed damage or healing window begins and the required targets are available.',movement='A mechanic requires a different position. Move before committing another hard cast.',utility='A specific assigned dispel, control or support action is required.',resources='Your remaining resource will not cover the next required action, or the group is preparing another pull.'}
+ if result.role=='healer' then
+  titles.single='Focused healing';titles.cleave='Healing two allies';titles.aoe='Group healing'
+  triggers.single='One ally needs focused recovery before the next dangerous hit.'
+  triggers.cleave='Two allies need recovery. Check whether a group heal can reach both before casting it.'
+ elseif result.role=='tank' then
+  titles.single='Hold one enemy';titles.cleave='Hold two enemies';titles.aoe='Hold a pack'
+  triggers.single='One enemy is your tank assignment. Establish threat and face it away from other players.'
+  triggers.cleave='Exactly two enemies are assigned to you. Keep both controlled as the group deals damage.'
+  triggers.aoe='Three or more enemies are assigned to you. Establish threat without hitting controlled targets.'
+  triggers.burst='A predictable incoming damage window is about to start. Reserve the defensive and resources it requires.'
+ end
  result.scenarios={};result.confidence='Check priorities from the top again after each action. Use the first action whose conditions are true. Movement, assigned stops and lifesaving actions override optional damage. This is a walkthrough, not a live readiness notification.'
  for _,kind in ipairs({'single','cleave','aoe','pvp','kite','heal','interrupt','burst','movement','utility','resources'}) do
   local recipe=profile[kind];local steps,unavailable={},{}
@@ -98,7 +114,7 @@ end
 function S:ForPreview(class,build)
  if not build then return {available=false,notice='Select a build above to preview its specialization-specific scenarios. This browser cannot read your live character.'} end
  local index=buildPrimary(build);local result=make(class,index,build.role,'Walkthrough for the selected allocation; live spell learning and readiness are checked in game.',build.talents,build.source)
- result.treeIndex=index;return self:ApplyActions(result,build.talents,false)
+ result.treeIndex=index;return self:ApplyActions(result,build.talents,false,build.title)
 end
 function S:ForCurrent(context,identityOnly)
  local index=safe(GetPrimaryTalentTree)
@@ -125,5 +141,5 @@ function S:ForCurrent(context,identityOnly)
  if identityOnly then return result end
  result.availableActions={}
  for _,lesson in ipairs(FC.EncounterCoach and FC.EncounterCoach.lessons or {}) do result.availableActions[#result.availableActions+1]=lesson.name end
- return self:ApplyActions(result,context.activeTalents,true)
+ return self:ApplyActions(result,context.activeTalents,true,matched and context.title or nil)
 end

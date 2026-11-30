@@ -195,7 +195,9 @@ local function reconcile(class,value,seen)
  end
  for _,v in pairs(value) do if type(v)=='table' then reconcile(class,v,seen) end end
 end
-for class in pairs(catalog.classes) do reconcile(class,A.profiles[class]);reconcile(class,A.shared[class]) end
+for class in pairs(catalog.classes) do
+ reconcile(class,A.profiles[class]);reconcile(class,A.shared[class]);reconcile(class,A.variants and A.variants[class])
+end
 reconcile('DRUID',A.bear);reconcile('PRIEST',A.disciplineDamage)
 local situations=A.Situations
 function A:Situations(class,index,role,base)

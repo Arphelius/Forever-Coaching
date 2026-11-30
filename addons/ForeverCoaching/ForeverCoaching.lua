@@ -537,9 +537,9 @@ end
 local tabs = {
     { name = "Talents", label = "Talent Builds" },
     { name = "Learn", label = "Learn" },
+    { name = "Scenarios", label = "Scenarios" },
     { name = "Rotation", label = "Optimization" },
     { name = "MyLogs", label = "My Logs" },
-    { name = "Scenarios", label = "Scenarios" },
     { name = "Gear", label = "Gear" },
     { name = "Resources", label = "Resources" },
     { name = "Tutorial", label = "Tutorial" },

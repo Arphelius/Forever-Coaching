@@ -572,14 +572,16 @@ function FC:BuildEncounterLearningPage(parent,mode)
   counter:SetText((item and index or 0)..' / '..#items);previous:SetEnabled(index>1);nextButton:SetEnabled(index<#items)
   if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or 'No lessons available for this selection.')
   elseif mode=='Scenarios' then
-   document:Line((scenarios.spec or class)..' / '..item.title,true)
+   local title=document:Line(item.title,true)
+   title:SetFont('Fonts\\FRIZQT__.TTF',22,'')
+   document:Line((scenarios.spec or class)..(scenarios.variant and ' / Hybrid build preview' or ''),false,'muted')
    paragraph('When',item.trigger)
+   paragraph('Before',item.prepare)
    if #(item.steps or {})>0 then
     for i,step in ipairs(item.steps) do
      document:Group(i..'. '..step.action,'|cffffcc66When:|r '..step.when..'\n\n|cffffcc66Why:|r '..step.why)
     end
    else paragraph('What to do',item.react) end
-   paragraph('Before',item.prepare)
    paragraph('Avoid',item.avoid,'caution')
    if #(item.unavailable or {})>0 then paragraph('Not included',table.concat(item.unavailable,', '),'muted') end
   elseif mode=='Talents' then
@@ -587,7 +589,12 @@ function FC:BuildEncounterLearningPage(parent,mode)
    if lesson then document:Group(item.name..' / rank '..item.rank,'|cffffcc66What it does:|r '..lesson.effect..'\n\n|cffffcc66Why it is used:|r '..lesson.why..'\n\n|cffffcc66Good for this build:|r '..(lesson.buildBenefit or lesson.why)) end
   end
   local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
-  if reference and mode~='Learn' then document:Line('Wowhead Forever guide',true);guideLink:SetText(reference.url);guideLink:Show();document:AddWidget(guideLink,32)end
+  if scenarios and scenarios.variant then
+   document:Line('MythicSim hybrid build reference',true)
+   guideLink:SetText('https://mythicsim.com/wow-forever/tier-list');guideLink:Show();document:AddWidget(guideLink,32)
+  elseif reference then
+   document:Line('Wowhead Forever guide',true);guideLink:SetText(reference.url);guideLink:Show();document:AddWidget(guideLink,32)
+  end
   document:Finish()
  end
  local _,toolbar=self:BuildGuideSelectors(parent,function()positions[mode]=1;draw()end)
