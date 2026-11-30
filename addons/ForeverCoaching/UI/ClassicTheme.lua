@@ -339,7 +339,11 @@ local function addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style)
   local moved=offset-delta*40
   local maximum=math.max(0,doc.content:GetHeight()-scroll:GetHeight())
   scroll:SetVerticalScroll(math.max(0,math.min(maximum,moved)))
-  if delta<0 then reveal(offset>=maximum and math.max(moved,travel-delta*40) or moved) end
+  if delta>0 then
+   reveal(travel+delta*40)
+  elseif delta<0 then
+   reveal(offset>=maximum and math.max(moved,travel-delta*40) or moved)
+  end
  end
  scroll:HookScript('OnVerticalScroll',function(_,offset)reveal(offset)end)
  panel:HookScript('OnHide',function()panel:SetScript('OnUpdate',nil)end)
