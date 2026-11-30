@@ -159,6 +159,31 @@ print('PASS: interactive class/spec/scenario menus, direct scenario selection, r
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
 for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
+run(`local fc=ForeverCoaching;local specs,builds={},0
+for _,class in ipairs(fc.BuildPlanner.classes) do
+ for _,build in ipairs(fc.BuildPlanner:GetBuilds(class))do if build.maxLevel==60 then
+  local rotation,note=fc:GetLearnSpellbookPages(class,build,'rotation')
+  local utility=fc:GetLearnSpellbookPages(class,build,'utility')
+  assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
+  local guide=fc.GuideSources:ForBuild(class,build);specs[class..':'..guide.tree]=true
+  builds=builds+1
+  if class=='DRUID' and build.role=='tank' then
+   local names={}
+   for _,page in ipairs(rotation)do names[page.item.name]=true end
+   assert(names['Swipe (Bear)'] and names.Lacerate and not names.Rake and not names.Shred,'Bear pages must exclude Cat attacks')
+  end
+  if build.title=='Holy-Smite' then assert(note and note:find('preview',1,true) and rotation[2].item.name=='Smite') end
+  if build.title=='Frostfire' then
+   local contains=false
+   for _,page in ipairs(rotation)do if page.item.name=='Frostfire Bolt' then contains=true end end
+   assert(contains and note,'Frostfire should distinguish its rotation and disclose related evidence')
+  end
+ end end
+end
+local count=0;for _ in pairs(specs)do count=count+1 end
+assert(count==27 and builds>=52)
+print('PASS: both Learn chapters across '..builds..' level-60 builds and '..count..' primary specs.')`);
 run(`ForeverCoaching:ToggleWindow()
 local navigation={};for _,frame in ipairs(TestFrames)do if frame.navigationIndex then navigation[frame.navigationIndex]=frame end end
 for index=1,8 do

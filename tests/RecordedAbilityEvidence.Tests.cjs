@@ -11,6 +11,8 @@ const score=(code,metric,performance,complete=true)=>'{'+header(code,1,'sunken-t
 const scored=[score('PublicReport0001','dps',150),score('PublicReport0002','dps',200),score('PublicReport0003','hps',800),score('PublicReport0004','dps',900,false)].join(',');
 const ranks=rankedRuns(scored,catalogFights(scored));
 assert.deepEqual(ranks.map(rows=>rows.map(row=>row.score)),[[200,150],[800]],'Rank complete examples by dungeon, spec and output metric');
+const mixed=scored+','+score('PublicReport0005','dps',175).replace('["role"]="dps"','["role"]="tank"');
+assert.equal(rankedRuns(mixed,catalogFights(mixed)).at(-1)[0].specKey,'SHAMAN:enhancement:tank','Tank DPS has its own role-specific examples');
 const specs={},key='SHAMAN:enhancement';
 function spell(name,id){return {name,boss:true,trash:false,effects:new Set(['damage']),spellIDs:new Set([id])};}
 for(let i=0;i<3;i++){

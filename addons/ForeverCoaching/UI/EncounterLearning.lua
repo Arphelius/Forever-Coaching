@@ -94,7 +94,176 @@ local shamanUtilityNames={
 }
 local waterShield={'Water Shield','Before a pull, check whether Water Shield is missing or its charges are spent.','Apply or refresh Water Shield during a safe moment.','Helps sustain Mana for healing. Handle urgent heals before refreshing it.'}
 local interrupt={'Earth Shock','A dangerous enemy cast is interruptible and it is your turn to stop it.','Use Earth Shock on the caster before the cast finishes.','Hold the shock for that cast when the group needs the interrupt.'}
-local function spellbookPages(class,build,category)
+-- Normal-pull priorities reviewed against the Forever class guides. Only cast
+-- evidence for the selected spec and role can populate these regular pages.
+local pullPriority={
+ DRUID={
+  balance={'Moonkin Form','Insect Swarm','Moonfire','Hurricane','Starfire','Wrath'},
+  feral={'Cat Form','Rake','Shred','Rip','Ferocious Bite'},
+  guardian={'Dire Bear Form','Faerie Fire','Demoralizing Roar','Primal Bite','Swipe (Bear)','Lacerate','Maul'},
+  restoration={'Rejuvenation','Wild Growth','Swiftmend','Regrowth','Healing Touch'},
+ },
+ HUNTER={
+  beastmastery={"Hunter's Mark",'Bestial Wrath','Multi-Shot','Aimed Shot','Arcane Shot','Serpent Sting'},
+  marksmanship={"Hunter's Mark",'Multi-Shot','Sniper Shot','Aimed Shot','Serpent Sting','Arcane Shot'},
+  survival={'Explosive Trap','Multi-Shot','Immolation Trap','Strider Kick','Mongoose Bite','Raptor Strike'},
+ },
+ MAGE={
+  arcane={'Arcane Power','Arcane Explosion','Arcane Wrath','Arcane Blast'},
+  fire={'Flamestrike','Fire Blast','Pyroblast','Fireball','Scorch'},
+  frost={'Icy Veins','Blizzard','Frostbolt','Ice Lance'},
+  frostfire={'Flamestrike','Frostfire Bolt','Fire Blast','Pyroblast'},
+ },
+ PALADIN={
+  holy={'Seal of Insight',"Light's Vigil",'Holy Shock','Holy Light','Flash of Light'},
+  protection={'Righteous Fury','Seal of Fury','Consecration','Judgment','Holy Shield','Holy Strike'},
+  retribution={'Seal of Command','Judgment','Consecration','Holy Strike','Hammer of Wrath'},
+ },
+ PRIEST={
+  discipline={'Power Word: Shield','Prayer of Healing','Penance','Flash Heal','Greater Heal'},
+  holy={'Prayer of Mending','Prayer of Healing','Holy Word: Serenity','Renew','Flash Heal','Greater Heal'},
+  shadow={'Shadowform','Shadow Word: Pain','Mind Blast','Mind Flay','Shadow Word: Death'},
+ },
+ ROGUE={
+  assassination={'Mutilate','Slice and Dice','Rupture','Eviscerate'},
+  combat={'Adrenaline Rush','Blade Flurry','Sinister Strike','Slice and Dice','Eviscerate'},
+  subtlety={'Ambush','Hemorrhage','Backstab','Slice and Dice','Rupture','Eviscerate'},
+ },
+ WARLOCK={
+  affliction={'Corruption','Agony','Curse of Agony','Wrack','Rain of Fire','Shadow Bolt','Drain Soul'},
+  demonology={'Corruption','Hellfire','Searing Pain','Shadow Bolt'},
+  destruction={'Rain of Fire','Immolate','Conflagrate','Incinerate','Shadowburn'},
+ },
+ WARRIOR={
+  arms={'Battle Shout','Sweeping Strikes','Cleave','Rend','Mortal Strike','Overpower','Execute'},
+  fury={'Battle Shout','Whirlwind','Cleave','Bloodthirst','Execute'},
+  protection={'Thunder Clap','Demoralizing Shout','Shield Slam','Revenge','Sunder Armor','Shield Block','Cleave'},
+ },
+}
+local pullTiming={
+ ['Moonkin Form']='Before dealing ranged damage, when your build has learned Moonkin Form.',
+ ['Cat Form']='Before the pull, while preparing to deal melee damage with Energy and combo points.',
+ ['Dire Bear Form']='Before taking aggro, when you are assigned to tank and have Dire Bear Form.',
+ ['Insect Swarm']='The target will survive long enough for its periodic damage to matter.',
+ ['Faerie Fire']='Your tank target lacks the armor debuff and physical attacks can benefit.',
+ ['Demoralizing Roar']='The enemies will be dealing physical damage and lack your attack-power reduction.',
+ ['Primal Bite']='Your Bear-form attack is ready and the priority enemy is in melee.',
+ ['Swipe (Bear)']='Several enemies assigned to you are in reach and can safely be hit.',
+ ['Lacerate']='The Bear tank is fighting one priority target and can build or refresh the bleed.',
+ ['Ferocious Bite']='You have combo points to spend and you can afford the bite without dropping a needed bleed.',
+ ['Swiftmend']='An ally with an eligible heal-over-time effect needs quick recovery.',
+ ["Hunter's Mark"]='Before attacking a priority enemy that will live long enough to benefit from the mark.',
+ ['Bestial Wrath']='Your pet can stay on an attackable target for the damage window.',
+ ['Immolation Trap']='The target will trigger the damaging trap and it will not disrupt crowd control.',
+ ['Arcane Power']='You have enough Mana and can safely cast through a damage window.',
+ ['Icy Veins']='You have an attackable target and a clear window for repeated casts.',
+ ['Frostfire Bolt']='The priority enemy can be cast on safely and you have learned Frostfire Bolt.',
+ ['Scorch']='Use it when your assigned fire vulnerability needs refreshing and your build can apply it.',
+ ['Seal of Insight']='Before healing, when the seal can support your Mana and healing plan.',
+ ["Light's Vigil"]='The party will take group damage soon. Prepare it on the ally you plan to follow with Holy Shock.',
+ ['Holy Shock']='Use it on an injured ally who needs immediate recovery.',
+ ['Righteous Fury']='Before tanking, when you need increased threat on the assigned pack.',
+ ['Seal of Fury']='While assigned to tank, when you need the seal’s threat support.',
+ ['Seal of Command']='Before engaging in melee when this is your selected damage seal.',
+ Judgment='Your damage or tank seal is active and your assigned target is in range.',
+ Consecration='The enemy pack will stay in the area and you can afford the Mana.',
+ ['Holy Strike']='You can safely reach the priority enemy in melee and the attack is ready.',
+ ['Holy Shield']='You have learned Holy Shield and are about to take blockable melee hits.',
+ ['Holy Word: Serenity']='An ally needs quick focused healing and Serenity is available.',
+ ['Greater Heal']='An ally needs a substantial heal and the cast will finish in time.',
+ Shadowform='Before starting the damage pull, when no healing assignment requires you to stay out of Shadowform.',
+ ['Shadow Word: Death']='Finish a low-health enemy when the backlash will be safe if the target survives.',
+ ['Slice and Dice']='Spend combo points to establish or refresh the swing-speed buff before it drops.',
+ ['Adrenaline Rush']='You have a safe melee window and can spend the extra Energy without capping.',
+ Agony='Your chosen damage curse is missing and the target will live long enough for it to ramp up.',
+ ['Curse of Agony']='Your chosen damage curse is missing and the target will live long enough for it to ramp up.',
+ ['Drain Soul']='Channel on a low-health priority target when you can stay still and finish useful ticks.',
+ Shadowburn='Use it for a safe instant hit when the target and Soul Shard cost make it worthwhile.',
+ ['Battle Shout']='Before the pull or when your group’s attack-power shout is about to expire.',
+ ['Sweeping Strikes']='Several attackable enemies are close enough for your melee hits to cleave.',
+ ['Demoralizing Shout']='A group of enemies is dealing physical damage and its attack-power debuff needs refreshing.',
+ ['Sunder Armor']='The assigned target can benefit from armor reduction and your group needs you to maintain it.',
+ ['Shield Block']='Prepare for blockable incoming attacks while you are holding the target with a shield.',
+ Bloodthirst='Your tank build has learned Bloodthirst, the priority target is in reach, and you can spare Rage for the attack.',
+}
+local pullPhase={
+ Hurricane='aoe', ['Swipe (Bear)']='aoe', Lacerate='single', ['Multi-Shot']='cleave', ['Explosive Trap']='aoe',
+ ['Arcane Explosion']='aoe', Flamestrike='aoe', Blizzard='aoe', Consecration='aoe',
+ ['Prayer of Healing']='healing', ['Wild Growth']='healing', ["Light's Vigil"]='healing', ['Greater Heal']='single',
+ ['Blade Flurry']='cleave', ['Rain of Fire']='aoe', Hellfire='aoe', Cleave='cleave', Whirlwind='aoe', ['Thunder Clap']='aoe',
+}
+local smitePreview={
+ {'Holy Fire','The target will survive useful ticks and you have a safe casting window.'},
+ {'Smite','Holy Fire is handled and there is time to cast on the priority enemy.'},
+ {'Holy Nova','Several permitted targets are close enough to hit without breaking crowd control.','aoe'},
+}
+local shockadinPreview={
+ {'Holy Shock','The priority enemy is in range and your damage window is open.'},
+ {'Judgment','Your damage seal is active and the priority target is in range.'},
+ {'Consecration','The enemy pack will stay in the area and you can afford the Mana.','aoe'},
+}
+-- Shared class tools still need a cast in the selected role’s ranked examples.
+-- These triggers cover practical dungeon uses that aren't always in a pull profile.
+local supportTiming={
+ DRUID={
+  {'Innervate','You or an assigned Mana user needs recovery and can benefit before the next pull or damage window.'},
+  {'Barkskin','Predictable damage is about to land or you need protection while moving.'},
+  {'Rebirth','An ally is down, the group wants a combat resurrection, and you have a safe cast window.'},
+  {'Remove Corruption','An ally has a removable effect and the encounter allows cleansing it.'},
+ },
+ HUNTER={
+  {'Freezing Trap','You are assigned to control an enemy that can be trapped. Keep damage away from it.'},
+  {'Ice Trap','A pack needs to be slowed for kiting or to keep it away from the party.'},
+  {'Feign Death','Your threat is dangerous and you can drop it without leaving the group exposed.'},
+  {'Disengage','You need to open distance and your landing path is safe.'},
+  {'Mend Pet','Your pet is taking damage and needs recovery to stay active.'},
+  {'Concussive Shot','A vulnerable enemy needs slowing so the party can kite or reposition.'},
+ },
+ MAGE={
+  {'Counterspell','An interruptible enemy cast has started and it is your turn to stop it.'},
+  {'Polymorph','You are assigned to control a vulnerable enemy and allies can avoid breaking it.'},
+  {'Remove Curse','An ally has a removable Curse that should be cleansed.'},
+  {'Frost Nova','Vulnerable enemies are too close and rooting them will let the group make space.'},
+  {'Evocation','You need Mana recovery and there is time to finish a safe channel.'},
+ },
+ PALADIN={
+  {'Cleanse','A target has an effect that Cleanse can remove safely.'},
+  {'Purify','An ally has a removable effect supported by Purify.'},
+  {'Blessing of Freedom','A slow or root keeps an ally from reaching a safe or assigned position.'},
+  {'Blessing of Sacrifice','An ally needs protection and you can safely take the transferred damage.'},
+  {'Lay on Hands','An ally is in immediate danger and your usual heal will land too late.'},
+  {'Hand of Protection','An ally needs short protection from physical attacks and can safely give up their own physical attacks.'},
+ },
+ PRIEST={
+  {'Dispel Magic','An eligible Magic effect should be removed and the encounter allows it.'},
+  {'Abolish Disease','An ally has a removable Disease that needs clearing.'},
+  {'Fear Ward','An assigned ally is about to face a Fear that can be prevented.'},
+  {'Fade','Enemies are turning toward you and you need time for the tank to regain control.'},
+  {'Shackle Undead','A vulnerable Undead enemy is assigned to you for crowd control.'},
+ },
+ ROGUE={
+  {'Kick','A dangerous, interruptible cast is in melee range and it is your turn to stop it.'},
+  {'Sap','Before the pull, you are assigned to control an eligible enemy while stealthed.'},
+  {'Blind','An enemy needs temporary control and the party can stop damaging it.'},
+  {'Feint','Your threat is climbing and you can afford to spend Energy to ease it.'},
+  {'Evasion','Avoidable melee hits are threatening you while the tank regains control.'},
+ },
+ WARLOCK={
+  {'Life Tap','You need Mana, have enough health to spend, and incoming damage is safe.'},
+  {'Banish','A vulnerable Demon or Elemental needs to be kept out of the fight.'},
+  {'Fear','An enemy needs control and its movement cannot pull an additional pack.'},
+  {'Health Funnel','Your active demon needs healing and you can safely spend health to keep it alive.'},
+  {'Shadow Ward','Predictable Shadow damage is about to hit and can be absorbed.'},
+ },
+ WARRIOR={
+  {'Pummel','An assigned interruptible spell is underway and you meet the stance and Rage requirements.'},
+  {'Shield Bash','An enemy begins a dangerous interruptible cast and you have the necessary shield equipped.'},
+  {'Disarm','A vulnerable weapon user is threatening the party and taking the weapon away will help.'},
+  {'Shield Wall','A dangerous damage window is imminent and your shield and stance are ready.'},
+  {'Taunt','An enemy you are assigned to tank turns away and can be taunted.'},
+ },
+}
+function FC:GetLearnSpellbookPages(class,build,category)
  local source=FC.RecordedAbilityEvidence
  local guide=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
  local specs=FC.GuideSources and FC.GuideSources.specs and FC.GuideSources.specs[class]
@@ -102,10 +271,32 @@ local function spellbookPages(class,build,category)
  if not entry then return {} end
  local function key(name)return (name or ''):lower():gsub('[^%w]','') end
  local spec=key(entry[1])
- if class=='SHAMAN' and build and (build.title or ''):lower():find('elehance',1,true) then spec='elehance' end
+ local buildName=(build and build.title or ''):lower()
+ if class=='SHAMAN' and buildName:find('elehance',1,true) then spec='elehance' end
+ if class=='MAGE' and buildName:find('frostfire',1,true) then spec='frostfire' end
  if class=='DRUID' and spec=='feral' and build and build.role=='tank' then spec='guardian' end
- local metric=build and build.role=='healer' and 'hps' or 'dps'
- local sample=source and source.schema==4 and source.specs[class..':'..spec..':'..metric]
+ local rankRole=build and (build.role=='healer' and 'hps' or build.role=='tank' and 'tank') or 'dps'
+ local samples=source and source.schema==4 and source.specs or {}
+ local sample=samples[class..':'..spec..':'..rankRole]
+ local note
+ if spec=='frostfire' then sample=samples['MAGE:fire:dps'];note='Related Fire DPS examples' end
+ if rankRole=='tank' and not sample and (class=='PALADIN' or class=='WARRIOR') then
+  sample=samples[class..':protection:tank'];spec='protection';note='Related Protection tank examples'
+ end
+ local preview
+ if class=='PRIEST' and buildName:find('smite',1,true) then preview=smitePreview
+ elseif class=='PALADIN' and buildName:find('shockadin',1,true) then preview=shockadinPreview end
+ if preview then
+  if category=='rotation' then
+   local pages={}
+   for _,lesson in ipairs(preview) do
+    pages[#pages+1]={item={name=lesson[1]},step={when=lesson[2],action='Press '..lesson[1]..'.'},phase=lesson[3]}
+   end
+   return pages,'MythicSim preview / no matched DPS sequence'
+  end
+  if class=='PRIEST' then sample=samples['PRIEST:holy:hps'];note='Related Holy healer examples' end
+  if class=='PALADIN' then sample=samples['PALADIN:retribution:dps'];note='Related Retribution DPS examples' end
+ end
  if not sample then return {} end
  if class=='SHAMAN' and (spec=='enhancement' or shamanRotation[spec]) then
   local lessons=enhancementPages[category]
@@ -140,20 +331,48 @@ local function spellbookPages(class,build,category)
     end
    end
   end
-  return pages
+  return pages,spec=='elehance' and 'Stormstrike-matched Elemental examples' or nil
  end
 
  local items,added={},{}
- local function add(spell,step,phase)
+ local priority=pullPriority[class] and pullPriority[class][spec]
+ local function add(spell,step,phase,reviewed)
   local id=key(spell)
   local item=sample.abilities[id]
-  if item and item.category==category and not added[id] then
+  if spell and item and (reviewed or item.category==category) and not added[id] then
    added[id]=true
    items[#items+1]={item=item,step=step,phase=phase}
   end
  end
  local profile=build and FC.SpecScenarios and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build)
- local phases=category=='rotation' and {'aoe','cleave','single'} or {'interrupt','utility','heal','movement','resources','burst'}
+ local phases=category=='rotation' and {'aoe','cleave','single','burst'} or {'interrupt','utility','heal','movement','resources'}
+ if category=='rotation' and priority then
+  local instructions={}
+  local allowedTankTalents={}
+  for _,talent in ipairs(build and build.talents or {}) do if (talent.rank or 0)>0 then allowedTankTalents[talent.name]=true end end
+  for _,id in ipairs(phases) do
+   for _,scenario in ipairs(profile and profile.scenarios or {}) do
+    if scenario.id==id then
+     for _,step in ipairs(scenario.steps or {}) do
+      local ability=key(step.spell)
+      if step.spell and not instructions[ability] then instructions[ability]={step=step,phase=id} end
+     end
+    end
+   end
+  end
+  if note and class=='WARRIOR' and allowedTankTalents.Bloodthirst then
+   add('Bloodthirst',{when=pullTiming.Bloodthirst,action='Press Bloodthirst.'},nil,true)
+  end
+  for _,spell in ipairs(priority) do
+   local instruction=instructions[key(spell)]
+   local skip=note and spell=='Holy Shield' and not allowedTankTalents['Holy Shield']
+   if not skip then
+    if pullTiming[spell] then add(spell,{when=pullTiming[spell],action='Press '..spell..'.'},pullPhase[spell],true)
+    elseif instruction then add(spell,instruction.step,pullPhase[spell] or instruction.phase,true) end
+   end
+  end
+  if #items>0 then return items,note end
+ end
  for _,id in ipairs(phases) do
   for _,scenario in ipairs(profile and profile.scenarios or {}) do
    if scenario.id==id then
@@ -162,18 +381,19 @@ local function spellbookPages(class,build,category)
   end
  end
  if category=='utility' then
-  for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do add(lesson.name,lesson) end
- elseif #items==0 then
-  for _,item in pairs(sample.abilities) do
-   if item.category=='rotation' then items[#items+1]={item=item} end
+  local rotationNames={}
+  for _,spell in ipairs(priority or {}) do rotationNames[key(spell)]=true end
+  for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do
+   if not rotationNames[key(lesson.name)] and not (lesson.when or ''):find('learned, ready, affordable',1,true) then add(lesson.name,lesson) end
   end
-  table.sort(items,function(a,b)
-   if a.item.rotationRuns==b.item.rotationRuns then return a.item.name<b.item.name end
-   return a.item.rotationRuns>b.item.rotationRuns
-  end)
-  for i=#items,6,-1 do items[i]=nil end
+  for _,lesson in ipairs(supportTiming[class] or {}) do
+   if lesson[1]~='Taunt' or rankRole=='tank' then
+    add(lesson[1],{when=lesson[2],action='Use '..lesson[1]..'.'},nil,true)
+   end
+  end
+  for index=#items,1,-1 do if rotationNames[key(items[index].item.name)] then table.remove(items,index) end end
  end
- return items
+ return items,note
 end
 
 local function buildLearnSpellbook(owner,parent)
@@ -225,7 +445,7 @@ local function buildLearnSpellbook(owner,parent)
  end
  local counter=label(12,112);counter:SetJustifyH('CENTER');counter:SetPoint('BOTTOM',book,'BOTTOM',0,22)
  local category,pages,index='rotation',{},1
- local activeClass,healing
+ local activeClass,healing,sourceNote
  local previous=theme:NewButton(book,'<',34);previous:SetPoint('BOTTOMRIGHT',counter,'BOTTOMLEFT',-8,-3)
  local nextPage=theme:NewButton(book,'>',34);nextPage:SetPoint('BOTTOMLEFT',counter,'BOTTOMRIGHT',8,-3)
  local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
@@ -245,7 +465,7 @@ local function buildLearnSpellbook(owner,parent)
   local item=page and page.item
   local step=page and page.step
   local paired=page~=nil and page.choices~=nil
-  chapter:SetText(labels[category])
+  chapter:SetText(labels[category]..(sourceNote and ' / '..sourceNote or ''))
   situation:SetText(paired and 'Choose one' or page and timings[page.phase] or '')
   counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
   previous:SetEnabled(index>1);nextPage:SetEnabled(index<#pages)
@@ -309,7 +529,7 @@ local function buildLearnSpellbook(owner,parent)
   local class,build=FC.GuideBrowser:GetContext()
   activeClass=class
   healing=build and build.role=='healer'
-  pages=spellbookPages(class,build,category)
+  pages,sourceNote=FC:GetLearnSpellbookPages(class,build,category)
   index=reset and 1 or math.max(1,math.min(index,#pages))
   draw()
  end

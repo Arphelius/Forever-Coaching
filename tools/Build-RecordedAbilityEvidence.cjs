@@ -100,7 +100,7 @@ function rankedRuns(text,candidates){
   if(!metric||!role||metric!==(role==='healer'?'hps':'dps')||!Number.isFinite(score)||score<0||
      !/\["complete"\]=true/.test(summary)||!/\["kill"\]=true/.test(summary)||!/\["gameVersion"\]=\d+/.test(summary)||
      /\["rankingScope"\]="(?!dungeon")/.test(summary))continue;
-  const specKey=className+':'+normalize(spec)+':'+metric;
+  const specKey=className+':'+normalize(spec)+':'+(role==='tank'?'tank':metric);
   const group=specKey+':'+dungeon,id=code+':'+fight+':'+actor;
   if(!groups.has(group))groups.set(group,new Map());
   const candidatesInGroup=groups.get(group);
@@ -202,7 +202,7 @@ async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
   const actor=report.masterData.actors.find(row=>row.id===run.actor&&row.type==='Player');
   if(!fight?.kill||fight.inProgress||!actor||resolveDungeon(fight.gameZone?.name,fight.name,fight.dungeonPulls)?.key!==run.dungeon)return;
   const spec=specFor(report,fight,actor);
-  if(!spec||actor.subType.toUpperCase()+':'+normalize(spec)+':'+run.metric!==run.specKey)return;
+  if(!spec||actor.subType.toUpperCase()+':'+normalize(spec)!==run.specKey.slice(0,run.specKey.lastIndexOf(':')))return;
   let stream;
   try{stream=await client.events(run.code,fight);}catch{return;}
   if(stream.complete)return observedAbilities(report,fight,actor,stream);
