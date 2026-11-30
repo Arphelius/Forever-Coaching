@@ -72,32 +72,50 @@ local function AddText(parent, text, size, color)
     return fs
 end
 
-local function DrawScoutingMap(page, width, height)
-    local mapID=Theme:Palette(1,37) -- Durotar or Elwynn Forest
-    local layers=C_Map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(mapID)
-    local layer=layers and layers[1]
-    local tiles=layer and C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(mapID,1)
-    if not tiles or #tiles==0 or layer.tileWidth<=0 or layer.tileHeight<=0 or layer.layerWidth<=0 or layer.layerHeight<=0 then
-        Theme:Artwork(page,.25)
-        return
+local function DrawScoutingMap(page)
+    local ink=Theme:Palette({.36,.23,.12},{.16,.31,.49})
+    local function trail(points,thickness,alpha)
+        for i=3,#points,2 do
+            local line=page:CreateLine(nil,"BORDER")
+            line:SetStartPoint("TOPLEFT",page,points[i-2],-points[i-1])
+            line:SetEndPoint("TOPLEFT",page,points[i],-points[i+1])
+            line:SetThickness(thickness)
+            line:SetColorTexture(ink[1],ink[2],ink[3],alpha)
+        end
     end
+    -- Top-down terrain contours and roads stay behind the objective text.
+    for x=24,408,24 do trail({x,12,x,224},1,.07) end
+    for y=20,220,20 do trail({12,y,420,y},1,.07) end
+    for offset=0,4 do
+        local d=offset*7
+        trail({260-d,47,282-d,28,316,22+d,350+d,31,358+d,53,340+d,72,
+            307,78+d,279-d,69,260-d,47},1,.20)
+        trail({263-d,190,281,169-d,314,164-d,333+d,184,326+d,205,
+            300,214+d/3,276-d,206,263-d,190},1,.24)
+    end
+    trail({16,115,43,133,48,151,69,170,103,174,122,196,151,212,181,225},3,.24)
+    trail({36,207,74,201,107,209,152,199,197,181,233,186,269,209,312,203,
+        346,189,370,161,405,141,419,123},1.5,.38)
+    trail({388,29,388,65},1,.48)
+    trail({374,47,402,47},1,.48)
+    trail({382,43,388,32,394,43,388,40,382,43},1,.58)
+    AddText(page,"N",10,ink):SetPoint("TOPLEFT",384,-15)
 
-    local columns=math.ceil(layer.layerWidth/layer.tileWidth)
-    local rows=math.ceil(layer.layerHeight/layer.tileHeight)
-    local scaleX,scaleY=width/layer.layerWidth,height/layer.layerHeight
-    local tint=Theme:Palette({.92,.76,.55,.40},{.70,.84,1,.40})
-    for index,file in ipairs(tiles) do
-        local column,row=(index-1)%columns,math.floor((index-1)/columns)
-        if row>=rows then break end
-        local x,y=column*layer.tileWidth,row*layer.tileHeight
-        local tileWidth=math.min(layer.tileWidth,layer.layerWidth-x)
-        local tileHeight=math.min(layer.tileHeight,layer.layerHeight-y)
-        local tile=page:CreateTexture(nil,"BORDER")
-        tile:SetTexture(file)
-        tile:SetTexCoord(0,tileWidth/layer.tileWidth,0,tileHeight/layer.tileHeight)
-        tile:SetPoint("TOPLEFT",6+x*scaleX,-6-y*scaleY)
-        tile:SetSize(tileWidth*scaleX,tileHeight*scaleY)
-        tile:SetVertexColor(unpack(tint))
+    local stops={{74,201},{152,199},{233,186},{312,203},{370,161}}
+    local pins={}
+    for i,point in ipairs(stops) do
+        local pin=page:CreateTexture(nil,"ARTWORK")
+        pin:SetPoint("CENTER",page,"TOPLEFT",point[1],-point[2])
+        pin:SetColorTexture(ink[1],ink[2],ink[3],1)
+        pin:SetRotation(math.pi/4)
+        pins[i]=pin
+    end
+    return function(selected)
+        for i,pin in ipairs(pins) do
+            local size=i==selected and 8 or 4
+            pin:SetSize(size,size)
+            pin:SetAlpha(i==selected and .9 or .44)
+        end
     end
 end
 
@@ -533,7 +551,7 @@ local function ShowTab(tabName)
         page:SetPoint("TOPLEFT",journal,"TOPRIGHT",10,0);page:SetSize(mapWidth,mapHeight)
         MakeBackdrop(page,paper.panel,paper.border)
         page:SetBackdropColor(unpack(paper.panel))
-        DrawScoutingMap(page,mapWidth-12,mapHeight-12)
+        local selectMapStop=DrawScoutingMap(page)
         local title=AddText(page,"",17,paper.title)
         title:SetPoint("TOPLEFT",24,-24);title:SetWidth(mapWidth-48)
         title:SetJustifyH("LEFT");title:SetWordWrap(true)
@@ -559,6 +577,7 @@ local function ShowTab(tabName)
                 link=FC.BuildPlanner:GetBuildEvidenceUrl(build,class)
             end
             title:SetText(heading);body:SetText(description);url:SetText(link)
+            selectMapStop(selected)
             for index,entry in ipairs(entries) do
                 local active=index==selected
                 entry.selection:SetShown(active)

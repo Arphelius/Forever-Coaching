@@ -26,6 +26,7 @@ CreateFrame=function(...)
  frame.SetWidth=function(self,w)self.width=w end
  frame.SetHeight=function(self,h)self.height=h end
  frame.SetPoint=function(self,...)self.anchor={...}end
+ frame.CreateLine=function(self)return CreateFrame('Line',nil,self)end
  frame.SetScrollChild=function(self,child)self.child=child end
  frame.SetVerticalScroll=function(self,value)self.scrollOffset=value end
  frame.GetVerticalScroll=function(self)return self.scrollOffset or 0 end
@@ -349,29 +350,23 @@ for index=1,9 do
  previousRight=previousRight+tab.width+2
 end
 assert(previousRight<=820-130,'All nine tabs fit on one header row with room for Language')
-local originalMap=rawget(_G,'C_Map')
-rawset(_G,'C_Map',{
- GetMapArtLayers=function()return {{layerWidth=400,layerHeight=250,tileWidth=256,tileHeight=256}} end,
- GetMapArtLayerTextures=function()return {101,102} end,
-})
 assert(navigation[6].text=='Gear' and navigation[7].text=='Professions')
 navigation[8].scripts.OnClick(navigation[8])
-local tileCount,mapCard,resourceEntry
-tileCount=0
+local lineCount,mapCard,resourceEntry=0
 for _,widget in ipairs(TestFrames) do
- if (widget.texture==101 or widget.texture==102) and widget:IsShown() then
-  tileCount=tileCount+1;mapCard=widget.parent
+ if widget.frameType=='Line' and widget:IsShown() then
+  lineCount=lineCount+1;mapCard=widget.parent
  end
  if widget.text=='Scout Warcraft Logs' and widget:IsShown() then resourceEntry=widget.parent end
 end
-assert(tileCount==2 and mapCard.width==432 and mapCard.height==236,'Resources display a compact map built from the client tiles')
+assert(lineCount>30 and mapCard.width==432 and mapCard.height==236 and not rawget(mapCard,'classicArtwork'),
+ 'Resources draw a compact scouting map independently of the dashboard backdrop')
 resourceEntry.scripts.OnClick(resourceEntry)
 local linkVisible=false
 for _,widget in ipairs(TestFrames) do
  if widget.parent==mapCard and widget.text=='https://forever.warcraftlogs.com/' and widget:IsShown() then linkVisible=true end
 end
 assert(linkVisible,'Selecting a resource updates the copyable link on the map')
-rawset(_G,'C_Map',originalMap)
 -- The Language list belongs to the dashboard (it opened behind it as a separate window).
 local languageRow
 for _,frame in ipairs(TestFrames)do if frame.text=='Romana' then languageRow=frame end end
