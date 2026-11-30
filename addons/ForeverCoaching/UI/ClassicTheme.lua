@@ -188,6 +188,25 @@ local readingStyles={
  faction={panel={0,0,0,0},border={.53,.36,.20,1},fill={.18,.115,.067,.91},accent={.75,.52,.26,.86},
   title={1,.83,.57},ink={.94,.88,.79},muted={.83,.76,.65},warning={1,.69,.47}},
 }
+function Theme:ScrollBar(parent,scroll)
+ local bar=CreateFrame('Slider',nil,parent,'BackdropTemplate')
+ bar:SetPoint('TOPLEFT',scroll,'TOPRIGHT',5,-2);bar:SetPoint('BOTTOMLEFT',scroll,'BOTTOMRIGHT',5,2)
+ bar:SetWidth(10);bar:SetOrientation('VERTICAL')
+ bar:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
+ bar:SetBackdropColor(.09,.06,.035,1);bar:SetBackdropBorderColor(.52,.36,.18,1)
+ local thumb=bar:CreateTexture(nil,'OVERLAY')
+ thumb:SetSize(10,27);thumb:SetColorTexture(.78,.56,.25,1);bar:SetThumbTexture(thumb)
+ bar:SetMinMaxValues(0,0)
+ bar:SetScript('OnValueChanged',function(_,value)
+  if scroll:GetVerticalScroll()~=value then scroll:SetVerticalScroll(value) end
+ end)
+ scroll:SetScript('OnVerticalScroll',function(_,value)bar:SetValue(value)end)
+ scroll:SetScript('OnScrollRangeChanged',function(_,_,range)
+  bar:SetMinMaxValues(0,range);bar:SetValue(scroll:GetVerticalScroll());thumb:SetShown(range>0)
+ end)
+ thumb:Hide()
+ return bar
+end
 function Theme:Document(parent,top,kind)
  local style=readingStyles[kind]
  local panel=CreateFrame('Frame',nil,parent,'BackdropTemplate')
@@ -199,11 +218,13 @@ function Theme:Document(parent,top,kind)
   panel:SetBackdropColor(unpack(style.panel));panel:SetBackdropBorderColor(unpack(style.border))
  end
  if kind=='faction' then panel:SetBackdropBorderColor(0,0,0,0) end
- local scroll=CreateFrame('ScrollFrame',nil,panel,'UIPanelScrollFrameTemplate')
+ local useBronzeScroll=kind=='legacy' or kind=='faction'
+ local scroll=CreateFrame('ScrollFrame',nil,panel,not useBronzeScroll and 'UIPanelScrollFrameTemplate' or nil)
  local gutter=kind=='book' and 54 or 16
  scroll:SetPoint('TOPLEFT',gutter,-20);scroll:SetPoint('BOTTOMRIGHT',kind=='book' and -50 or -30,16)
  if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
  local content=CreateFrame('Frame',nil,scroll);content:SetSize(480,1);scroll:SetScrollChild(content)
+ if useBronzeScroll then self:ScrollBar(panel,scroll) end
  if kind=='book' then
   local shade=panel:CreateTexture(nil,'BORDER')
   shade:SetPoint('TOPLEFT',11,-2);shade:SetPoint('BOTTOMRIGHT',-2,2)
@@ -384,6 +405,7 @@ function Theme:Document(parent,top,kind)
   fs:SetWordWrap(true);if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(true) end
   fs:SetJustifyH('LEFT');fs:SetJustifyV('TOP');fs:SetText(value or '')
   self.rows[#self.rows+1]={widget=fs,title=title}
+  return fs
  end
  function doc:AddWidget(widget,height)self.rows[#self.rows+1]={widget=widget,height=height} end
  function doc:Finish()

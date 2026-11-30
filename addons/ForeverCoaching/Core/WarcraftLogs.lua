@@ -722,6 +722,7 @@ function W:GetPublicReportModel(skipDetails)
   rows={},sections={},ready=false,rotationView=true,supportedDungeonCount=#roster,coveredDungeonCount=covered,
   metrics='Recorded dungeon output',status='No public-report example is loaded for this spec yet. Coverage is still expanding.'}
  local entry=key and choices[key]
+ model.dungeonName=entry and entry.instance
  if entry and not entry.run then
   model.metrics=entry.instance..' / awaiting public reports'
   model.status=entry.hasReports and 'Public logs are loaded, but complete ranked dungeon rotations are not available yet. Refresh the public catalog to collect full sequences and output scores.' or

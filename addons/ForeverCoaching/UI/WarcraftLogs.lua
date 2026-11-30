@@ -25,6 +25,10 @@ function FC:BuildOptimizationPage(parent)
   spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
   dungeon:SetOptions(model.encounters,model.selectedEncounter,'Choose dungeon')
   encounter:SetOptions(model.sections,model.selectedSection,'Choose encounter')
+  if model.dungeonName then
+   local title=document:Line(model.dungeonName,true)
+   title:SetFont('Fonts\\FRIZQT__.TTF',23,'OUTLINE')
+  end
   document:Line(model.notice,false,'caution')
   document:Line(model.metrics,true)
   document:Line(model.status,false,'muted')
