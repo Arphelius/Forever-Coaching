@@ -170,17 +170,23 @@ function Theme:Menu(owner,width)
  return menu
 end
 -- Joined choices (Published / Custom, Dungeons / Leveling / Raids / PvP); the selected one is gold.
-function Theme:Segmented(parent,labels,choose,copper)
+function Theme:Segmented(parent,labels,choose,copper,size)
  local group=CreateFrame('Frame',nil,parent);group.buttons={}
+ local height=size and size.height or self.METRICS.buttonHeight
  local x=0
  for index,label in ipairs(labels) do
   local b=self:NewButton(group,label,56)
+  if size then
+   b:SetHeight(height)
+   b:GetFontString():SetFont('Fonts\\FRIZQT__.TTF',size.fontSize,'')
+   self:FitButton(b,56,size.padding)
+  end
   if copper then self:CopperSurface(b) end
   b:SetPoint('TOPLEFT',group,'TOPLEFT',x,0);x=x+(b:GetWidth() or 56)-1
   b:SetScript('OnClick',function()group:Select(index);if choose then choose(index)end end)
   group.buttons[index]=b
  end
- group:SetSize(x+1,self.METRICS.buttonHeight)
+ group:SetSize(x+1,height)
  function group:Select(selected)
   self.selected=selected
   for index,b in ipairs(self.buttons) do

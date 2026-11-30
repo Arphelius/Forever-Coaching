@@ -31,7 +31,7 @@ end
 
 function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme,self.ProfessionGuide
- local document=theme:Document(parent,theme.METRICS.documentTop-26,'papyrus')
+ local document=theme:Document(parent,theme.METRICS.documentTop-34,'papyrus')
  local goal,profession='leveling'
  local goalPicker,professionPicker,views
  local links={}
@@ -107,15 +107,15 @@ function FC:BuildProfessionGuidePage(parent)
 
  local _,toolbar=self:BuildGuideSelectors(parent,draw,175)
  local function turnPapyrus() document:TurnPapyrus(draw) end
- goalPicker=self:GuidePicker(parent,0,0,100,function(value)
+ goalPicker=self:GuidePicker(parent,0,0,145,function(value)
   goal=value;goalPicker:SetOptions(provider.goals,goal);turnPapyrus()
  end)
  goalPicker:SetOptions(provider.goals,goal)
- professionPicker=self:GuidePicker(parent,0,0,146,function(value)
+ professionPicker=self:GuidePicker(parent,0,0,160,function(value)
   profession=value;views:Select(2);turnPapyrus()
  end)
  toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
- views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation'},turnPapyrus,true)
+ views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
  views:Select(1)
  document:OpenPapyrus(draw)
