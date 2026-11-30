@@ -111,7 +111,11 @@ function FC:BuildCustomTalentPage(parent)
   for _,b in ipairs(savedButtons)do b:Hide()end
   for index,build in ipairs(model:List(class))do
    local b=savedButtons[index]
-   if not b then b=button(savedList,'',LEFT_W-24,function()end);b:SetWidth(LEFT_W-24);b:SetHeight(24);savedButtons[index]=b end
+   if not b then
+    b=button(savedList,'',LEFT_W-24,function()end);b:SetWidth(LEFT_W-24);b:SetHeight(24)
+    if FC.ClassicTheme then FC.ClassicTheme:CopperSurface(b) end
+    savedButtons[index]=b
+   end
    local savedBuild=build;b:ClearAllPoints();b:SetPoint('TOPLEFT',0,-(index-1)*28);b:SetText(build.title)
    b:SetScript('OnClick',function()draft=model:Draft(savedBuild);drafts[class]=draft;selectedTalent=nil;deleteArmed=false;refresh()end);b:Show()
   end

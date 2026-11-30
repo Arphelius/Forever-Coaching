@@ -11,7 +11,6 @@ function FC:BuildGearGuidePage(parent)
  if faction=='Alliance' or faction=='Horde' then
   emblem:SetTexture('Interface\\TargetingFrame\\UI-PVP-'..faction)
   local alliance=faction=='Alliance'
-  document.panel:SetBackdropBorderColor(alliance and .38 or .61,alliance and .49 or .30,alliance and .63 or .21,1)
   local banner=insignia:CreateTexture(nil,'BACKGROUND')
   banner:SetTexture('Interface\\Buttons\\WHITE8X8')
   banner:SetVertexColor(alliance and .12 or .44,alliance and .28 or .10,alliance and .48 or .075,.42)

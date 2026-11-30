@@ -65,26 +65,28 @@ function Theme:Artwork(frame,alpha)
  end
  frame.classicArtwork:SetAlpha(alpha or .30)
 end
-function Theme:CopperSurface(frame,alpha)
+function Theme:CopperSurface(frame,alpha,height)
  if not frame.copperSurface then
   local texture=frame:CreateTexture(nil,'BORDER',nil,-1)
-  texture:SetPoint('TOPLEFT',1,-1);texture:SetPoint('BOTTOMRIGHT',-1,1)
+  texture:SetPoint('TOPLEFT',1,-1)
+  if height then texture:SetPoint('TOPRIGHT',-1,-1);texture:SetHeight(height)
+  else texture:SetPoint('BOTTOMRIGHT',-1,1) end
   texture:SetTexture(root..'CopperValley.tga')
-  texture:SetTexCoord(.24,.78,.04,.28)
+  texture:SetTexCoord(.10,.93,.31,.76)
+  texture:SetVertexColor(.73,.58,.51)
   frame.copperSurface=texture
  end
- frame.copperSurface:SetAlpha(alpha or .17)
+ frame.copperSurface:SetAlpha(alpha or .74)
 end
 -- Controls. One vocabulary on every tab: tabs read as tabs (text + gold underline),
 -- dropdowns as dropdowns (field + arrow), buttons as flat bordered buttons. No red
 -- panel-button template, so the controls stay small next to the background art.
 local WHITE='Interface\\Buttons\\WHITE8X8'
-Theme.COLORS={fill={.24,.115,.065,.94},edge={.61,.37,.21},hover={1,.82,.49},gold={1,.82,.49},text={.99,.91,.81}}
+Theme.COLORS={fill={.06,.05,.035,.88},edge={.42,.33,.20},hover={1,.76,.32},gold={1,.76,.32},text={.9,.89,.85}}
 local function flat(frame)
  if not frame.SetBackdrop then return end
  frame:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
  local c=Theme.COLORS;frame:SetBackdropColor(c.fill[1],c.fill[2],c.fill[3],c.fill[4]);frame:SetBackdropBorderColor(c.edge[1],c.edge[2],c.edge[3],1)
- Theme:CopperSurface(frame)
 end
 local function edge(frame)
  if not frame.SetBackdropBorderColor then return end
@@ -150,16 +152,17 @@ function Theme:Menu(owner,width)
  local menu=CreateFrame('Frame',nil,owner,'BackdropTemplate')
  menu:SetPoint('TOPLEFT',owner,'BOTTOMLEFT',0,-2);menu:SetSize(width or owner:GetWidth() or 160,10)
  menu:SetFrameStrata('FULLSCREEN_DIALOG');menu:EnableMouse(true)
- flat(menu);if menu.SetBackdropColor then menu:SetBackdropColor(.22,.105,.061,.99) end
+ flat(menu);if menu.SetBackdropColor then menu:SetBackdropColor(.035,.03,.02,.98) end
  menu:Hide()
  return menu
 end
 -- Joined choices (Published / Custom, Dungeons / Leveling / Raids / PvP); the selected one is gold.
-function Theme:Segmented(parent,labels,choose)
+function Theme:Segmented(parent,labels,choose,copper)
  local group=CreateFrame('Frame',nil,parent);group.buttons={}
  local x=0
  for index,label in ipairs(labels) do
   local b=self:NewButton(group,label,56)
+  if copper then self:CopperSurface(b) end
   b:SetPoint('TOPLEFT',group,'TOPLEFT',x,0);x=x+(b:GetWidth() or 56)-1
   b:SetScript('OnClick',function()group:Select(index);if choose then choose(index)end end)
   group.buttons[index]=b
@@ -167,7 +170,12 @@ function Theme:Segmented(parent,labels,choose)
  group:SetSize(x+1,self.METRICS.buttonHeight)
  function group:Select(selected)
   self.selected=selected
-  for index,b in ipairs(self.buttons) do Theme:SetSelected(b,index==selected);if index==selected and b.SetFrameLevel then b:SetFrameLevel((group:GetFrameLevel() or 1)+2) end end
+  for index,b in ipairs(self.buttons) do
+   local active=index==selected
+   Theme:SetSelected(b,active)
+   if copper then Theme:CopperSurface(b,active and .87 or .68) end
+   if active and b.SetFrameLevel then b:SetFrameLevel((group:GetFrameLevel() or 1)+2) end
+  end
  end
  return group
 end
@@ -176,9 +184,9 @@ end
 local readingStyles={
  book={panel={.80,.67,.47,1},border={.42,.25,.12,1},fill={.43,.24,.10,.06},accent={.49,.29,.16,.48},
   title={.25,.12,.065},ink={.19,.11,.065},muted={.32,.21,.13},warning={.52,.18,.10}},
- legacy={panel={.24,.145,.078,.86},border={.65,.43,.23,1},fill={.24,.112,.058,.88},accent={.87,.64,.36,.72},
+ legacy={panel={.24,.145,.078,.86},border={.65,.43,.23,1},fill={.17,.104,.06,.72},accent={.87,.64,.36,.72},
   title={1,.83,.58},ink={.92,.87,.82},muted={.83,.77,.70},warning={1,.62,.39}},
- faction={panel={.095,.065,.046,.89},border={.53,.36,.20,1},fill={.235,.114,.062,.94},accent={.75,.52,.26,.86},
+ faction={panel={0,0,0,0},border={.53,.36,.20,1},fill={.18,.115,.067,.91},accent={.75,.52,.26,.86},
   title={1,.83,.57},ink={.94,.88,.79},muted={.83,.76,.65},warning={1,.69,.47}},
 }
 function Theme:Document(parent,top,kind)
@@ -191,6 +199,7 @@ function Theme:Document(parent,top,kind)
  if style then
   panel:SetBackdropColor(unpack(style.panel));panel:SetBackdropBorderColor(unpack(style.border))
  end
+ if kind=='faction' then panel:SetBackdropBorderColor(0,0,0,0) end
  local scroll=CreateFrame('ScrollFrame',nil,panel,'UIPanelScrollFrameTemplate')
  local gutter=kind=='book' and 54 or 16
  scroll:SetPoint('TOPLEFT',gutter,-20);scroll:SetPoint('BOTTOMRIGHT',kind=='book' and -50 or -30,16)
@@ -297,8 +306,8 @@ function Theme:Document(parent,top,kind)
   if not group then
    -- Plain frames and textures avoid extra templates and button states.
    group=CreateFrame('Frame',nil,self.content)
-   local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture('Interface\\Buttons\\WHITE8X8');fill:SetVertexColor(.24,.112,.058,.94)
-   if kind~='book' then Theme:CopperSurface(group,.13) end
+   local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture('Interface\\Buttons\\WHITE8X8');fill:SetVertexColor(.065,.052,.035,1)
+   if kind~='book' then Theme:CopperSurface(group,.74,38) end
    local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture('Interface\\Buttons\\WHITE8X8');edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(.65,.49,.24,1)
    group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(1,.79,.4)
    group.body=group:CreateFontString(nil,'OVERLAY','GameFontHighlight');group.body:SetTextColor(.82,.84,.86)
@@ -338,7 +347,6 @@ function Theme:Document(parent,top,kind)
     tile=CreateFrame('Frame',nil,grid,'BackdropTemplate')
     tile:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
     tile:SetBackdropColor(unpack(style.fill));tile:SetBackdropBorderColor(unpack(style.border))
-    Theme:CopperSurface(tile,.13)
     local rail=tile:CreateTexture(nil,'ARTWORK');rail:SetTexture(WHITE);rail:SetVertexColor(unpack(style.accent))
     rail:SetPoint('TOPLEFT',12,-13);rail:SetPoint('TOPRIGHT',-12,-13);rail:SetHeight(2)
     tile.heading=tile:CreateFontString(nil,'OVERLAY','GameFontNormal');tile.heading:SetPoint('TOPLEFT',12,-22)

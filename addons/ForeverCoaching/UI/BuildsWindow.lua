@@ -233,7 +233,7 @@ function FC:BuildPresetTalentPage(parent)
     end
     local activityGroup
     if Theme then
-        activityGroup=Theme:Segmented(parent,activityLabels,chooseActivity)
+        activityGroup=Theme:Segmented(parent,activityLabels,chooseActivity,true)
         activityGroup:SetPoint("TOPRIGHT",vfxButton,"TOPLEFT",-10,0)
         activityButtons=activityGroup.buttons
     else
@@ -364,7 +364,8 @@ function FC:BuildPresetTalentPage(parent)
     for treeIndex=1,3 do
         local p=CreateFrame("Frame",nil,detail,"BackdropTemplate")
         p:SetPoint("TOPLEFT",(treeIndex-1)*TREE_STEP,-32);p:SetHeight(TREE_H)
-        p:SetWidth(TREE_W);surface(p,.20,.087,.047,{.49,.30,.17})
+        p:SetWidth(TREE_W);surface(p,.035,.043,.055)
+        if Theme then Theme:CopperSurface(p,.76,24) end
         p.emblem=p:CreateTexture(nil,"BACKGROUND")
         p.emblem:SetPoint("CENTER",0,-12);p.emblem:SetSize(160,160)
         p.emblem:SetAlpha(.045)
@@ -396,8 +397,8 @@ function FC:BuildPresetTalentPage(parent)
     end
     local routeWindow=CreateFrame("Frame",nil,detail,"BackdropTemplate")
     routeWindow:SetSize(DETAIL_W,60);routeWindow:SetPoint("TOPLEFT",0,ROUTE_TOP)
-    surface(routeWindow,.22,.096,.05,GOLD)
-    if Theme then Theme:CopperSurface(routeWindow,.15) end
+    surface(routeWindow,.035,.043,.055,GOLD)
+    if Theme then Theme:CopperSurface(routeWindow,.76,24) end
     local routeTitle=text(routeWindow,"",11,(DETAIL_W-28)*.45,GOLD);routeTitle:SetPoint("TOPLEFT",14,-9);routeTitle:SetMaxLines(1);routeTitle:SetWordWrap(false)
     local routeNote=text(routeWindow,"Hover a square for the talent and rank.",10,(DETAIL_W-28)*.55,MUTED)
     routeNote:SetPoint("TOPRIGHT",-14,-10);routeNote:SetHeight(14);routeNote:SetMaxLines(1);routeNote:SetWordWrap(false);routeNote:SetJustifyH("RIGHT")
@@ -528,6 +529,7 @@ function FC:BuildPresetTalentPage(parent)
             if normal then normal:SetAlpha(active and .5 or .22) end
             card.title:SetTextColor(unpack(active and GOLD or {.9,.91,.94}))
             surface(card,active and .36 or .22,active and .18 or .10,active and .085 or .055,active and accent or {.52,.30,.16})
+            if Theme then Theme:CopperSurface(card,active and .88 or .72) end
             local buildIndex=index
             card:SetScript("OnClick",function()
                 if not build then return end
@@ -666,7 +668,7 @@ function FC:BuildTalentPage(parent)
     -- Published / Custom as one joined choice at the top of the page.
     local mode
     if FC.ClassicTheme then
-        mode=FC.ClassicTheme:Segmented(parent,{'Published builds','Custom Builds'},showMode)
+        mode=FC.ClassicTheme:Segmented(parent,{'Published builds','Custom Builds'},showMode,true)
         mode:SetPoint('TOPLEFT',parent,'TOPLEFT',14,-8)
     end
     self:BuildPresetTalentPage(preset)
