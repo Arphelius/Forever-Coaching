@@ -71,7 +71,8 @@ function Theme:CopperSurface(frame,alpha,height)
   texture:SetPoint('TOPLEFT',1,-1)
   if height then texture:SetPoint('TOPRIGHT',-1,-1);texture:SetHeight(height)
   else texture:SetPoint('BOTTOMRIGHT',-1,1) end
-  texture:SetTexture(root..'CopperPatina.tga')
+  frame.alliancePatina=UnitFactionGroup and UnitFactionGroup('player')=='Alliance'
+  texture:SetTexture(root..(frame.alliancePatina and 'AlliancePatina.tga' or 'CopperPatina.tga'))
   frame.copperSurface=texture
  end
  frame.copperSurface:SetAlpha(alpha or .74)
@@ -89,6 +90,7 @@ end
 local function edge(frame)
  if not frame.SetBackdropBorderColor then return end
  local c=frame.themeHover and Theme.COLORS.hover or ((frame.themeSelected or frame.themeArrow and frame.themeOpen) and Theme.COLORS.gold or Theme.COLORS.edge)
+ if frame.alliancePatina and c==Theme.COLORS.edge then c={.34,.46,.65} end
  frame:SetBackdropBorderColor(c[1],c[2],c[3],1)
 end
 local function hover(frame)
@@ -135,7 +137,7 @@ end
 function Theme:Dropdown(parent,width,copper)
  local b=self:NewButton(parent,' ',false)
  b:SetWidth(width or 160);b.themeArrow=true
- if copper~=false then self:CopperSurface(b,.92) end
+ if copper~=false then self:CopperSurface(b,.92);edge(b) end
  local label=b:GetFontString()
  if label and label.ClearAllPoints then
   label:ClearAllPoints();label:SetPoint('LEFT',b,'LEFT',8,0);label:SetPoint('RIGHT',b,'RIGHT',-22,0)

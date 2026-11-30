@@ -205,6 +205,15 @@ print('PASS: all eight dashboard tabs share compact navigation and non-overlappi
 
 run(`local fc=ForeverCoaching
 local parent=CreateFrame('Frame');parent:SetSize(730,580)
+local factionProvider=rawget(_G,'UnitFactionGroup')
+rawset(_G,'UnitFactionGroup',function(unit) assert(unit=='player');return 'Alliance' end)
+local alliance=fc.ClassicTheme:Dropdown(parent,140)
+assert(alliance.copperSurface.texture:find('AlliancePatina.tga',1,true))
+assert(not fc.ClassicTheme:Dropdown(parent,112,false).copperSurface,'The header selector stays black for Alliance')
+rawset(_G,'UnitFactionGroup',function() return 'Horde' end)
+local horde=fc.ClassicTheme:Dropdown(parent,140)
+assert(horde.copperSurface.texture:find('CopperPatina.tga',1,true))
+rawset(_G,'UnitFactionGroup',factionProvider)
 local book=fc.ClassicTheme:Document(parent,-60,'book')
 book:Group('Ability','|cffffcc66Why:|r Recorded use')
 book:Finish()

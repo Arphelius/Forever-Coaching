@@ -527,8 +527,13 @@ function FC:BuildPresetTalentPage(parent)
             local normal=card.GetNormalTexture and card:GetNormalTexture()
             if normal then normal:SetAlpha(active and .5 or .22) end
             card.title:SetTextColor(unpack(active and GOLD or {.9,.91,.94}))
-            surface(card,active and .36 or .22,active and .18 or .10,active and .085 or .055,active and accent or {.52,.30,.16})
             if Theme then Theme:CopperSurface(card,active and .88 or .72) end
+            local idleEdge=card.alliancePatina and {.34,.46,.65} or {.52,.30,.16}
+            if card.alliancePatina then
+                surface(card,active and .13 or .08,active and .21 or .13,active and .37 or .25,active and accent or idleEdge)
+            else
+                surface(card,active and .36 or .22,active and .18 or .10,active and .085 or .055,active and accent or idleEdge)
+            end
             local buildIndex=index
             card:SetScript("OnClick",function()
                 if not build then return end
@@ -549,7 +554,7 @@ function FC:BuildPresetTalentPage(parent)
                 if build then GameTooltip:AddLine(build.title,1,.85,.58,true) end
                 GameTooltip:Show()
             end)
-            card:SetScript("OnLeave",function(self) GameTooltip:Hide();self:SetBackdropBorderColor(unpack(buildIndex==selectedSpec and accent or {.52,.30,.16})) end)
+            card:SetScript("OnLeave",function(self) GameTooltip:Hide();self:SetBackdropBorderColor(unpack(buildIndex==selectedSpec and accent or idleEdge)) end)
             card:Show()
         end
         local choice=choices[selectedSpec]
