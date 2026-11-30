@@ -1,16 +1,49 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
 local positions={Scenarios=1,Talents=1}
+local enhancementPages={
+ rotation={
+  {'Strength of Earth Totem','At the start of a pull when the melee group will fight within totem range.','Drop Strength of Earth Totem near the melee group.','Gives nearby allies Strength. Keep the existing totem if it still covers the group.'},
+  {'Windfury Totem','At the start of a pull when the group can benefit from Windfury and stay in range.','Drop Windfury Totem near the melee group.','Provides the air-slot melee buff while the group fights around the totem.'},
+  {'Magma Totem','Several enemies are grouped and area damage will not break crowd control.','Drop Magma Totem beside the pack.','Damages nearby enemies. This is the fire-slot choice for area damage.','aoe'},
+  {'Searing Totem','One enemy is the main target and it is safe for a damage totem to attack.','Drop Searing Totem in range of the target.','Provides single-target fire damage. Use it in place of Magma Totem for this pull.','single'},
+  {'Mana Spring Totem','Choose a water totem at the start of a pull. Use this one when the group needs Mana more than steady healing.','Drop Mana Spring Totem within range of the group.','Restores Mana. It shares the water slot with Healing Stream Totem.'},
+  {'Healing Stream Totem','Choose this water totem when allies will benefit more from steady healing than Mana recovery.','Drop Healing Stream Totem within range of the party.','Provides steady group healing. Use it in place of Mana Spring Totem.'},
+  {'Rage of the Farseer','It is ready and you can stay in melee on an attackable target long enough to benefit.','Activate Rage of the Farseer while you can keep swinging.','Use the attack-speed window on weapon swings. Save it if the pull will end immediately or force you out of melee.'},
+  {'Stormstrike','You are in safe melee range of the priority target and Stormstrike is ready.','Press Stormstrike on the target that needs to die first.','Deals melee damage and sets up your eligible Lightning Bolt or Earth Shock follow-up.'},
+  {'Fire Nova','Your fire totem is close enough to hit several enemies without breaking crowd control.','Press Fire Nova while the pack is beside your fire totem.','The area damage centers on the totem. Place the totem where you want the damage.','aoe'},
+  {'Lightning Bolt','Maelstrom Weapon makes Lightning Bolt instant and your priority target is in range.','Spend the instant cast on Lightning Bolt.','Adds ranged damage without pausing for a hard cast. Skip this step if your build does not have the proc.'},
+  {'Earth Shock','The target is in range and you do not need Earth Shock for an upcoming assigned interrupt.','Press Earth Shock on the priority target.','Adds instant damage. Hold it if your party needs it to stop the next cast.'},
+ },
+ utility={
+  {'Healing Wave','You or an ally need a substantial heal and you can finish the cast safely.','Cast Healing Wave on the injured target.','Use it to cover a healing gap before returning to melee.'},
+  {'Lesser Healing Wave','An ally needs a faster direct heal and there is no time for Healing Wave.','Cast Lesser Healing Wave on the injured target if you have it learned.','Trades Mana efficiency for a faster response.'},
+  {'Cure Disease','An ally has a removable Disease and the mechanic allows cleansing.','Cast Cure Disease on the affected ally.','Removes the Disease so the party does not have to heal through its remaining effect.'},
+  {'Cure Poison','An ally has a removable Poison and the mechanic allows cleansing.','Cast Cure Poison on the affected ally.','Removes the Poison before it continues to affect the ally.'},
+  {'Grounding Totem','A dangerous enemy spell is about to land and the spell can be grounded.','Drop Grounding Totem near the party before the spell lands.','Cover the incoming spell, then restore Windfury Totem when the danger passes.'},
+  {'Tremor Totem','An upcoming Fear or similar effect can be cleared by Tremor Totem.','Drop Tremor Totem where affected allies will stay in range.','Keeps the group fighting through the control effect. Restore Strength of Earth Totem afterward when appropriate.'},
+  {'Earthbind Totem','Enemies need to be slowed so your group can kite or reposition.','Drop Earthbind Totem along the enemies’ path.','Slows enemies crossing its area. Use it when movement matters more than the regular earth-slot buff.'},
+ },
+}
 local function spellbookPages(class,build,category)
  local source=FC.RecordedAbilityEvidence
  local guide=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
  local specs=FC.GuideSources and FC.GuideSources.specs and FC.GuideSources.specs[class]
  local entry=guide and specs and specs[guide.tree]
- if not entry or not source or source.schema~=3 then return {} end
+ if not entry then return {} end
  local function key(name)return (name or ''):lower():gsub('[^%w]','') end
  local spec=key(entry[1])
  if class=='DRUID' and spec=='feral' and build and build.role=='tank' then spec='guardian' end
- local sample=source.specs[class..':'..spec]
+ local sample=source and source.schema==3 and source.specs[class..':'..spec]
+ if class=='SHAMAN' and spec=='enhancement' then
+  local pages={}
+  for index,lesson in ipairs(enhancementPages[category]) do
+   local name,when,action,effect,phase=lesson[1],lesson[2],lesson[3],lesson[4],lesson[5]
+   local item=sample and sample.abilities[key(name)] or {name=name}
+   pages[index]={item=item,step={when=when,action=action,why=effect},phase=phase}
+  end
+  return pages
+ end
  if not sample then return {} end
 
  local items,added={},{}
@@ -99,11 +132,11 @@ local function buildLearnSpellbook(owner,parent)
    when:SetText(category=='rotation' and 'No harmful normal-pull spells were verified for this spec.' or 'No recorded utility spells have situational guidance for this spec.')
    return
   end
-  local spellID=tonumber((next(item.spellIDs or {})))
-  local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
-  icon:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
   local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
   local spell=catalog and catalog.spells[item.name]
+  local spellID=tonumber((next(item.spellIDs or {}))) or spell and spell.ids and spell.ids[1]
+  local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
+  icon:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
   when:SetText(step and step.when or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
   action:SetText(step and (step.action or step.how) or 'Press '..item.name..' on your attackable target.')
   local detail=step and step.why or spell and spell.description

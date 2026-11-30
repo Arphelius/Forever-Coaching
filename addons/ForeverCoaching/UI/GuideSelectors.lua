@@ -106,7 +106,8 @@ function FC:GuidePicker(parent,x,y,width,choose)
   end
  end
  local menu=Theme:Menu(button,width)
- local scroll=CreateFrame('ScrollFrame',nil,menu,'UIPanelScrollFrameTemplate');scroll:SetPoint('TOPLEFT',4,-4);scroll:SetPoint('BOTTOMRIGHT',-4,4)
+ local scroll=CreateFrame('ScrollFrame',nil,menu);scroll:SetPoint('TOPLEFT',4,-4);scroll:SetPoint('BOTTOMRIGHT',-4,4)
+ local scrollbar=Theme:ScrollBar(menu,scroll);scrollbar:Hide()
  local list=CreateFrame('Frame',nil,scroll);list:SetSize(math.max(90,width-8),1);scroll:SetScrollChild(list)
  scroll:EnableMouseWheel(true)
  scroll:SetScript('OnMouseWheel',function(self,delta)
@@ -127,6 +128,7 @@ function FC:GuidePicker(parent,x,y,width,choose)
   if FC.openGuidePicker and FC.openGuidePicker~=menu then FC.openGuidePicker:Hide() end;FC.openGuidePicker=menu
   local w=button:GetWidth() or width
   local scrolls=#entries>VISIBLE
+  scrollbar:SetShown(scrolls)
   local inner=math.max(90,w-8-(scrolls and 20 or 0))
   menu:SetWidth(math.max(w,120));list:SetWidth(inner)
   scroll:ClearAllPoints();scroll:SetPoint('TOPLEFT',4,-4);scroll:SetPoint('BOTTOMRIGHT',scrolls and -24 or -4,4)

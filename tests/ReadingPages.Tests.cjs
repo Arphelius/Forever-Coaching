@@ -83,6 +83,27 @@ book.scripts.OnUpdate(book,.15);assert(not book.scripts.OnUpdate)
 local utility=assert(visible('Helpful & utility'));utility.scripts.OnClick(utility)
 assert(visible('Kick') and visible('An interruptible cast is in reach.') and not visible('Second spell') and not visible('Unrecorded spell'))
 assert(utility.parent.selected==2,'The utility chapter visibly becomes active')
+local getContext=fc.GuideBrowser.GetContext
+fc.GuideBrowser.GetContext=function()return 'SHAMAN',{id='enhance',role='damage'} end
+fc.GuideSources={specs={SHAMAN={{'elemental'},{'enhancement'}}},ForBuild=function()return {tree=2}end}
+local shamanBook=CreateFrame('Frame');shamanBook:SetSize(730,580)
+fc:BuildEncounterLearningPage(shamanBook,'Learn')
+local function findInSpellbook(text)
+ for _,widget in ipairs(TestFrames) do
+  local ancestor=widget.parent
+  while ancestor and ancestor~=shamanBook do ancestor=ancestor.parent end
+  if ancestor and widget:IsShown() and widget.text==text then return widget end
+ end
+end
+local nextSpell=assert(findInSpellbook('>'));local pages=nextSpell.parent;pages:SetWidth(586)
+for index,spell in ipairs({'Strength of Earth Totem','Windfury Totem','Magma Totem','Searing Totem','Mana Spring Totem','Healing Stream Totem','Rage of the Farseer','Stormstrike','Fire Nova','Lightning Bolt','Earth Shock'}) do
+ assert(findInSpellbook(spell),'Missing Enhancement rotation page: '..spell)
+ if index<11 then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
+end
+assert(findInSpellbook('Page 11 / 11') and not pages.scripts.OnUpdate)
+local utilityTab=findInSpellbook('Helpful & utility');utilityTab.scripts.OnClick(utilityTab)
+assert(findInSpellbook('Healing Wave') and findInSpellbook('Page 1 / 7'))
+fc.GuideBrowser.GetContext=getContext
 fc.SpecScenarios.ForPreview=nil
 fc.GuideSources,fc.SupportedDungeons=oldGuideSources,oldDungeons
 fc:BuildEncounterLearningPage(parent,'Scenarios');fc:BuildGearGuidePage(parent)
@@ -101,6 +122,11 @@ local page=CreateFrame('Frame');page:SetSize(730,580);fc:BuildEncounterLearningP
 local pickers={};for _,frame in ipairs(TestFrames)do if frame.parent==page and frame.guideMenu then pickers[#pickers+1]=frame end end
 assert(#pickers==3,'Class, specialization and scenario menus are required')
 pickers[1].scripts.OnClick(pickers[1]);local selected
+for _,frame in ipairs(TestFrames)do
+ if frame.parent==pickers[1].guideMenu and frame.scripts.OnValueChanged then
+  assert(not frame:IsShown(),'Short picker lists must hide their scrollbar')
+ end
+end
 for _,frame in ipairs(TestFrames)do if frame.text=='Mage' and frame.scripts.OnClick and frame:IsShown() then
  assert(frame.icon and frame.icon.pickerIcon and frame.icon.texture:find('UI%-CHARACTERCREATE%-CLASSES') and frame.height==24,'Class menu rows show the class icon beside the name')
  frame.scripts.OnClick(frame);selected=true;break end end
