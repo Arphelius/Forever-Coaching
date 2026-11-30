@@ -95,11 +95,10 @@ function M:ImportReport(text)
  return true,'Report imported.'
 end
 function M:SetFight(key)local s=state();s.fight=key;s.dungeonReview=nil;if FC.myLogsView then FC.myLogsView.refresh()end end
-function M:SetSpec(key)local s=state();s.spec=key;s.role=nil;if FC.myLogsView then FC.myLogsView.refresh()end end
-function M:SetRole(key)local s=state();if key=='dps' or key=='healer' or key=='tank'then s.role=key end;if FC.myLogsView then FC.myLogsView.refresh()end end
+function M:SetSpec(key)local s=state();s.spec=key;if FC.myLogsView then FC.myLogsView.refresh()end end
 function M:SelectDungeonReview(visit)
  local saved=state();saved.dungeonReview=visit;saved.fight=nil
- if visit then saved.spec=visit.spec;saved.role=nil end
+ if visit then saved.spec=visit.spec end
  self:CloseReview()
 end
 function M:CloseReview()
@@ -181,7 +180,6 @@ function M:GetModel(onIndexReady)
  end
  if not saved.dungeonReview then selected=selected or available[1] end
  model.selectedFight=selected and selected.id
- model.roles={{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
  if not selected then
   model.message=saved.dungeonReview and ('Once the helper prepares your ' .. plain(saved.dungeonReview.name) .. ' run, click Import logs.') or 'No overall dungeon review is loaded. The Tutorial tab explains how to set up the log helper.'
   return model
@@ -197,13 +195,12 @@ function M:GetModel(onIndexReady)
  if FC.WarcraftLogs.GetLiveSpecKey then live=FC.WarcraftLogs:GetLiveSpecKey()else live=FC.WarcraftLogs:GetPublicReportModel().selectedSpec end
  model.selectedSpec=specs[saved.spec] and saved.spec or specs[live] and live or model.specs[1] and model.specs[1].value
  model.specName=specs[model.selectedSpec]
- model.selectedRole=(saved.role=='dps' or saved.role=='healer' or saved.role=='tank') and saved.role or role(class,model.specName)
- model.fight=selected;model.ready=true;model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. Confirm the spec and role you played; the local log does not verify them.'
+ model.selectedRole=role(class,model.specName)
+ model.fight=selected;model.ready=true;model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. The local log does not verify your spec. The review uses the role associated with the selected spec.'
  if selected.reportRole then
   model.selectedSpec=class..':'..normal(selected.reportSpec);model.specName=selected.reportSpec
   model.selectedRole=selected.reportRole
   model.specs={{value=model.selectedSpec,label=plain(model.specName)}}
-  for _,choice in ipairs(model.roles)do if choice.value==model.selectedRole then model.roles={choice};break end end
   model.message='Spec and role from the imported Warcraft Logs run.'
  end
  local chosen

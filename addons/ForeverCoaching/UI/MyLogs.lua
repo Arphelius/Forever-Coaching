@@ -7,10 +7,9 @@ function FC:BuildMyLogsPage(parent)
  local header=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
  local fight=self:GuidePicker(parent,0,0,240,function(key)FC.MyLogs:SetFight(key)end)
  local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end)
- local role=self:GuidePicker(parent,0,0,90,function(key)FC.MyLogs:SetRole(key)end)
  local logging=Theme:NewButton(parent,'Start logging',100)
- toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(role,8);toolbar:SetFlexible(fight,180)
- local view={parent=parent,document=document,fightPicker=fight,specPicker=spec,rolePicker=role,loggingButton=logging};FC.myLogsView=view
+ toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:SetFlexible(fight,180)
+ local view={parent=parent,document=document,fightPicker=fight,specPicker=spec,loggingButton=logging};FC.myLogsView=view
  local categories=Theme:Segmented(parent,{'Import','Check latest review'},function(index)
   view.notice=nil
   if index==1 then FC.MyLogs:CloseReview()
@@ -43,7 +42,7 @@ function FC:BuildMyLogsPage(parent)
  function view.refresh()
   local reviewing=FC.MyLogs.reviewOpen==true
   categories:Select(reviewing and 2 or 1)
-  fight:SetShown(reviewing);spec:SetShown(reviewing);role:SetShown(reviewing)
+  fight:SetShown(reviewing);spec:SetShown(reviewing)
   importRow:SetShown(not reviewing)
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging')
   reference:Hide()
@@ -57,7 +56,6 @@ function FC:BuildMyLogsPage(parent)
   end
   local model=FC.MyLogs:GetModel(indexReady);view.model=model;document:Reset()
   fight:SetOptions(model.fights,model.selectedFight,'Choose a dungeon run');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
-  role:SetOptions(model.roles,model.selectedRole,'Role')
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
   if model.ready then

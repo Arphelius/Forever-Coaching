@@ -67,12 +67,15 @@ for _,case in ipairs(cases)do
  if role=='healer'then assert(model.outputHeading=='Dungeon healing and HPS' and model.yourOutput:find('20 HPS',1,true) and model.referenceOutput:find('200 HPS',1,true) and not model.yourOutput:find('DPS',1,true),'Healers compare healing and HPS, not damage')else assert(model.yourOutput:find('100 DPS',1,true) and model.referenceOutput:find('200 DPS',1,true))end
  assert(model.message:find('does not verify',1,true),'Selected spec must not be presented as recorded fact')
  fight.character='Fixture-Normal-EU';peer.player='Fixture';assert(fc.MyLogs:GetModel().missing,'Skip a reference identifiable as the same character');fight.character=nil;peer.player=nil
- fc.MyLogs:SetRole(role=='tank' and 'healer' or 'tank');assert(fc.MyLogs:GetModel().missing,'Reference must match the selected role');fc.MyLogs:SetRole(role)
+ local differentRole=role=='tank' and 'healer' or 'tank'
+ ForeverCoachingDB.myLogs['target-fixture'].role=differentRole
+ assert(fc.MyLogs:GetModel().selectedRole==role,'An old manual role selection cannot override the reference spec')
+ peer.role=differentRole;assert(fc.MyLogs:GetModel().missing,'Reference must match the inferred role');peer.role=role
  peer.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Reject unrelated ranking difficulties');peer.difficulty=10;fight.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Do not substitute a heroic client run');fight.difficulty=1
  peer.rotations[1].fullSequence=false;assert(fc.MyLogs:GetModel().missing,'Withhold practice goals from incomplete run details');peer.rotations[1].fullSequence=true
  fight.kill=false;assert(not fc.MyLogs:GetModel().ready and fc.MyLogs:GetModel().message:find('Tutorial',1,true),'Legacy boss and trash rows cannot stand in for an overall run');fight.kill=true
  fight.casts[1].count=10;assert(fc.MyLogs:GetModel().good:find('similar or higher',1,true),'Report a measured positive habit')
- local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.loadLatestButton)
+ local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.loadLatestButton and not view.rolePicker)
  for _,widget in ipairs(TestFrames)do assert(widget.text~='Class ability use','My Logs keeps ability-level comparisons in the practice suggestion')end
  assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
