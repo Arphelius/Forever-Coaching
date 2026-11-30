@@ -396,6 +396,19 @@ function FC:GetLearnSpellbookPages(class,build,category)
  return items,note
 end
 
+local scenarioStyle={
+ single={'Ability_Rogue_Eviscerate',r=1,g=.85,b=.62},
+ cleave={'Ability_Warrior_Cleave',r=1,g=.79,b=.54},
+ aoe={'Spell_Fire_Fireball',r=1,g=.74,b=.54},
+ pvp={'Ability_DualWield',r=1,g=.70,b=.66},
+ kite={'Ability_Rogue_Feint',r=.77,g=.90,b=.63},
+ heal={'Spell_Holy_FlashHeal',r=.73,g=.95,b=.74},
+ interrupt={'Spell_Frost_IceShock',r=.70,g=.88,b=1},
+ burst={'Spell_Nature_BloodLust',r=1,g=.77,b=.67},
+ movement={'Ability_Rogue_Sprint',r=.80,g=.92,b=.66},
+ utility={'Spell_Holy_DispelMagic',r=.79,g=.83,b=1},
+ resources={'INV_Potion_76',r=.75,g=.88,b=1},
+}
 local function scenarioBookPages(scenario,reference)
  if not scenario then return {} end
  local pages={{item={name=scenario.title},heading='Before the pull',step={
@@ -576,7 +589,8 @@ local function buildLessonBook(owner,parent,mode)
    local options,selected,selectedValue={}
    for i,scenario in ipairs(model and model.scenarios or {}) do
     local value=scenario.id or i
-    options[#options+1]={value=value,label=scenario.title}
+    local style=scenarioStyle[scenario.id]
+    options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
     if value==selectedScenario or not selected then selected=scenario;selectedValue=value end
    end
    selectedScenario=selectedValue

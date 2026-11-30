@@ -92,11 +92,18 @@ function browser:LessonsFor(class,build)
 end
 -- A dropdown: the field shows the choice (cut with "..."), the list opens under it and
 -- above every panel. Up to ten rows show at once; longer lists scroll. Entries with a
--- `class` token show that class's icon and colour, as SimGear's class picker does.
+-- class token or an explicit icon use the taller rows.
 local ROW_H,ICON_ROW_H,VISIBLE=20,24,10
-local function rowHeight(entry) return entry.class and ICON_ROW_H or ROW_H end
+local function rowHeight(entry) return (entry.class or entry.icon) and ICON_ROW_H or ROW_H end
 function FC:GuidePicker(parent,x,y,width,choose)
  local Theme=FC.ClassicTheme
+ local function setIcon(texture,entry)
+  if not entry then return false end
+  if entry.class then return Theme:SetClassIcon(texture,entry.class) end
+  if not entry.icon then return false end
+  texture:SetTexture(entry.icon);texture:SetTexCoord(.06,.94,.06,.94);texture:SetVertexColor(1,1,1,1)
+  return true
+ end
  local button=Theme:Dropdown(parent,width);button:SetPoint('TOPLEFT',x,y)
  local fieldIcon=button:CreateTexture(nil,'OVERLAY');fieldIcon:SetSize(16,16);fieldIcon:SetPoint('LEFT',button,'LEFT',5,0);fieldIcon:Hide();fieldIcon.pickerIcon=true
  local function placeFieldLabel(withIcon)
@@ -119,8 +126,8 @@ function FC:GuidePicker(parent,x,y,width,choose)
   entries=options or {};current=selected;local caption=placeholder or 'Select';local chosen
   for _,entry in ipairs(entries) do if entry.value==selected then caption=entry.label;chosen=entry end end
   self:SetText(caption)
-  if chosen and chosen.class and Theme.SetClassIcon then Theme:SetClassIcon(fieldIcon,chosen.class);fieldIcon:Show();placeFieldLabel(true)
-  else fieldIcon:Hide();placeFieldLabel(false) end
+  local withIcon=setIcon(fieldIcon,chosen)
+  fieldIcon:SetShown(withIcon);placeFieldLabel(withIcon)
   self:SetEnabled(#entries>0);menu:Hide();Theme:SetOpen(self,false)
  end
  button:SetScript('OnClick',function()
@@ -146,12 +153,12 @@ function FC:GuidePicker(parent,x,y,width,choose)
    local h=rowHeight(entry)
    row:ClearAllPoints();row:SetPoint('TOPLEFT',0,-top);row:SetWidth(inner);row:SetHeight(h)
    local value=entry.value;row:SetText(entry.label)
-   local withIcon=entry.class and Theme.SetClassIcon and Theme:SetClassIcon(row.icon,entry.class)
-   row.icon:SetShown(withIcon and true or false)
+   local withIcon=setIcon(row.icon,entry)
+   row.icon:SetShown(withIcon)
    local label=row:GetFontString()
    if label and label.ClearAllPoints then label:ClearAllPoints();label:SetPoint('LEFT',withIcon and 29 or 6,0);label:SetPoint('RIGHT',-6,0);label:SetJustifyH('LEFT');label:SetWordWrap(false) end
    if label and label.SetTextColor then
-    local color=entry.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.class]
+    local color=entry.color or entry.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.class]
     if value==current then label:SetTextColor(1,.76,.32) elseif color then label:SetTextColor(color.r,color.g,color.b) else label:SetTextColor(.9,.89,.85) end
    end
    row:SetScript('OnClick',function()menu:Hide();Theme:SetOpen(button,false);choose(value)end);row:Show()

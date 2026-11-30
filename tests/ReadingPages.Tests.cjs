@@ -135,8 +135,8 @@ ForeverCoachingDB={activeTalentBuilds={player='keep-active'}}
 fc.BuildPlanner.classes={'ROGUE','MAGE'}
 fc.BuildPlanner.GetBuilds=function(_,class)return {{id=class..'-guide',title=class..' specialization',talents={}}}end
 fc.SpecScenarios.ForPreview=function(_,class,build)return {available=true,scenarios={
- {title='First scenario',trigger='First condition',prepare='Prepare',steps={{action='First action',when='Ready',why='Useful'}},avoid='Avoid first'},
- {title='Second scenario',trigger='Second condition',prepare='Prepare',steps={{action='Second action',when='Ready',why='Useful'}},avoid='Avoid second'}}}end
+ {id='single',title='First scenario',trigger='First condition',prepare='Prepare',steps={{action='First action',when='Ready',why='Useful'}},avoid='Avoid first'},
+ {id='aoe',title='Second scenario',trigger='Second condition',prepare='Prepare',steps={{action='Second action',when='Ready',why='Useful'}},avoid='Avoid second'}}}end
 local page=CreateFrame('Frame');page:SetSize(730,580);fc:BuildEncounterLearningPage(page,'Scenarios')
 local pickers={};for _,frame in ipairs(TestFrames)do if frame.parent==page and frame.guideMenu then pickers[#pickers+1]=frame end end
 assert(#pickers==3,'Class, specialization and scenario menus are required')
@@ -152,7 +152,10 @@ for _,frame in ipairs(TestFrames)do if frame.text=='Mage' and frame.scripts.OnCl
 assert(selected and fc.GuideBrowser.class=='MAGE' and pickers[1].text=='Mage','Class menu must browse the requested class without a v suffix')
 assert(pickers[2].text:find('MAGE specialization') and pickers[3].text:find('First scenario'),'Class changes must refresh spec and scenario selections')
 pickers[3].scripts.OnClick(pickers[3]);selected=false
-for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.scripts.OnClick and frame:IsShown() then frame.scripts.OnClick(frame);selected=true;break end end
+for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.scripts.OnClick and frame:IsShown() then
+ assert(frame.icon:IsShown() and frame.icon.texture:find('Spell_Fire_Fireball',1,true) and frame.height==24,'Scenario rows share the icon picker style')
+ frame.scripts.OnClick(frame);selected=true;break
+end end
 assert(selected and pickers[3].text:find('Second scenario'),'Scenario menu must jump directly to its selected scenario')
 local turn
 for _,widget in ipairs(TestFrames)do if widget.text=='>' and widget.parent and widget.parent.parent==page then turn=widget;break end end
