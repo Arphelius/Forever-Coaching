@@ -129,20 +129,21 @@ function Theme:SetSelected(button,selected)
  if label and label.SetTextColor then local c=self:Colors();label:SetTextColor(unpack(selected and c.gold or c.text)) end
 end
 function Theme:Tab(parent,label)
- local b=CreateFrame('Button',nil,parent)
+ local b=self:NewButton(parent,label,false)
  b:SetHeight(self.METRICS.tabHeight)
- b:SetNormalFontObject('GameFontHighlightSmall');b:SetHighlightFontObject('GameFontHighlightSmall')
- b:SetText(label or '')
  local glow=b:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(b);glow:SetTexture(WHITE);glow:SetVertexColor(unpack(self:Palette({1,.85,.5,.07},{.72,.87,1,.12})))
  b.underline=b:CreateTexture(nil,'ARTWORK');b.underline:SetTexture(WHITE);b.underline:SetVertexColor(unpack(self:Colors().gold))
- b.underline:SetPoint('BOTTOMLEFT',6,0);b.underline:SetPoint('BOTTOMRIGHT',-6,0);b.underline:SetHeight(2);b.underline:Hide()
+ b.underline:SetPoint('BOTTOMLEFT',2,1);b.underline:SetPoint('BOTTOMRIGHT',-2,1);b.underline:SetHeight(2);b.underline:Hide()
+ self:SelectTab(b,false)
  self:FitButton(b,32,12)
  return b
 end
 function Theme:SelectTab(tab,selected)
- if selected then tab.underline:Show() else tab.underline:Hide() end
- local label=tab.GetFontString and tab:GetFontString()
- if label and label.SetTextColor then local c=self:Colors();label:SetTextColor(unpack(selected and c.gold or c.text)) end
+ self:SetSelected(tab,selected)
+ tab.underline:SetShown(selected)
+ local fill=selected and self:Palette({.27,.155,.065,.97},{.125,.23,.37,.98})
+  or self:Palette({.115,.078,.045,.94},{.065,.105,.17,.95})
+ tab:SetBackdropColor(unpack(fill))
 end
 -- A dropdown field: value left-aligned and cut with "...", arrow at the right.
 function Theme:Dropdown(parent,width,copper)

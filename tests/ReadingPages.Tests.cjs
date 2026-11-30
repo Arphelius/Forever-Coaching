@@ -442,6 +442,7 @@ assert(navigation[1].text=='Talent Builds' and navigation[2].text=='Learn' and n
 local previousRight=0
 for index=1,9 do
  local tab=navigation[index];assert(tab.width>=#(tab.text or '')*7+12,'Compact tabs retain label padding')
+ assert(tab.color and (index==1 or tab.anchor[4]==2),'Each category has a filled tab with a gap between controls')
  previousRight=previousRight+tab.width+2
 end
 assert(previousRight<=820-130,'All nine tabs fit on one header row with room for Language')
