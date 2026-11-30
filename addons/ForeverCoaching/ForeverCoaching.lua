@@ -286,7 +286,7 @@ local pages = {
     },
     Learn = {
         heading = "Learn Your Class",
-        description = "Explore your spec's harmful rotation and situational abilities from recorded dungeon runs.",
+        description = "Turn the pages to practice your spec’s normal-pull rotation and utility.",
         cards = {},
     },
     Gear = {

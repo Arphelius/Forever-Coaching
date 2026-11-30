@@ -1,146 +1,169 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
-local positions={Learn=1,Scenarios=1,Talents=1}
-local effects={{'damage','damage'},{'heal','healing'},{'interrupt','interrupts'},{'dispel','dispels'},{'applydebuff','debuffs'},{'applybuff','buffs'}}
-local function recordedLessons(class,build,category)
+local positions={Scenarios=1,Talents=1}
+local function spellbookPages(class,build,category)
  local source=FC.RecordedAbilityEvidence
  local guide=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
- local specs=guide and FC.GuideSources.specs and FC.GuideSources.specs[class]
- local entry=specs and specs[guide.tree]
+ local specs=FC.GuideSources and FC.GuideSources.specs and FC.GuideSources.specs[class]
+ local entry=guide and specs and specs[guide.tree]
  if not entry or not source or source.schema~=3 then return {} end
- local spec=entry[1]:gsub('[^%w]','')
+ local function key(name)return (name or ''):lower():gsub('[^%w]','') end
+ local spec=key(entry[1])
  if class=='DRUID' and spec=='feral' and build and build.role=='tank' then spec='guardian' end
  local sample=source.specs[class..':'..spec]
  if not sample then return {} end
- local items={}
- for _,item in pairs(sample.abilities)do if item.category==category then items[#items+1]=item end end
- table.sort(items,function(a,b)return a.name<b.name end)
- return items,sample
-end
-local function observedLevels(levels)
- local values,count={},0
- for level,n in pairs(levels or {})do values[#values+1]=tonumber(level);count=count+n end
- table.sort(values)
- for i,level in ipairs(values)do values[i]=tostring(level) end
- return #values>0 and table.concat(values,', ') or 'unavailable',count
-end
-local function utilityGuidance(class,item,spell)
- local trigger,purpose
- for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do
-  local matches=lesson.name==item.name
-  for _,id in ipairs(lesson.ids or {}) do
-   if item.spellIDs and item.spellIDs[tostring(id)] then matches=true;break end
-  end
-  if matches then trigger,purpose=lesson.when,lesson.why;break end
- end
- if not trigger then
-  if item.name=='Purge' then trigger='An enemy has a beneficial Magic effect you can remove.'
-  elseif item.effects.interrupt then trigger='A dangerous, interruptible enemy cast is underway and it is your turn to stop it.'
-  elseif item.effects.dispel then trigger='A target has an effect this spell can remove and the mechanic allows safe removal.'
-  elseif item.effects.heal then trigger='An ally has taken damage and this heal fits the urgency and number of injured targets.'
-  elseif item.effects.applybuff then trigger='The party needs the spell’s buff before or during the pull, or the buff is about to expire.'
-  else trigger='Use it when the situation matches the ability effect described above.' end
- end
- local examples={}
- for _,dungeon in ipairs(FC.SupportedDungeons or {}) do
-  local instance=item.instances[dungeon.key]
-  for encounter,reference in pairs(instance and instance.examples or {}) do
-   examples[#examples+1]={encounter=encounter,dungeon=dungeon.name,casts=reference.casts}
+
+ local items,added={},{}
+ local function add(spell,step,phase)
+  local id=key(spell)
+  local item=sample.abilities[id]
+  if item and item.category==category and not added[id] then
+   added[id]=true
+   items[#items+1]={item=item,step=step,phase=phase}
   end
  end
- table.sort(examples,function(a,b)
-  local aTrash,bTrash=a.encounter=='Trash pulls',b.encounter=='Trash pulls'
-  if aTrash~=bTrash then return not aTrash end
-  if a.casts~=b.casts then return a.casts>b.casts end
-  if a.dungeon~=b.dungeon then return a.dungeon<b.dungeon end
-  return a.encounter<b.encounter
- end)
- local paragraphs={'|cffffcc66When to use it|r\n'..trigger:gsub('|','||')}
- purpose=purpose or spell and spell.description
- if purpose and purpose~='' then paragraphs[#paragraphs+1]=purpose:gsub('|','||') end
- if #examples>0 then
-  local names={}
-  for i=1,math.min(3,#examples) do
-   local example=examples[i]
-   names[i]='• '..example.dungeon:gsub('|','||')..' / '..example.encounter:gsub('|','||')
-  end
-  paragraphs[#paragraphs+1]='|cffffcc66Recorded encounters|r\n'..table.concat(names,'\n')
-  paragraphs[#paragraphs+1]='Use the trigger above when it occurs. The examples show where players cast the spell.'
- end
- return table.concat(paragraphs,'\n\n')
-end
-local function showRecordedAbility(document,class,item,sample)
- local book=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
- local spell=book and book.spells[item.name]
- local levels,known=observedLevels(item.levels)
- local text='Observed player levels: '..levels..'\n\nRecorded in '..item.runs..' of '..sample.runs..' sampled runs for this spec.'
- if item.category=='rotation' then
-  text=text..' Repeated on trash pulls in '..item.rotationRuns..' of those runs.'
- end
- if known<item.runs then text=text..' Player level was unavailable in '..(item.runs-known)..' of those runs.' end
- if spell and type(spell.level)=='number' and spell.level>0 then text=text..'\nListed unlock level: '..spell.level..'.' end
- local rankLevels={}
- for _,rank in ipairs(spell and spell.rankEffects or {})do
-  if item.spellIDs and item.spellIDs[tostring(rank.id)] and type(rank.level)=='number' and rank.level>0 then rankLevels[rank.level]=1 end
- end
- if next(rankLevels) then text=text..'\nListed unlock levels for recorded ranks: '..observedLevels(rankLevels)..'.' end
- if spell and spell.description and spell.description~='' then text=text..'\n\nAbility effect: '..spell.description:gsub('|','||') end
- document:Group(item.name:gsub('|','||'),text)
- if item.category=='utility' then
-  document:Group('Why use it',utilityGuidance(class,item,spell))
- end
- local observed={}
- for _,effect in ipairs(effects)do
-  local count=item.effects[effect[1]]
-  if count then observed[#observed+1]=effect[2]..' in '..count..' runs' end
- end
- if #observed>0 then document:Group('Recorded effects',table.concat(observed,', ')..'. These are effects attributed to the recorded ability.') end
- local changes={}
- for _,change in ipairs(item.changes or {})do
-  changes[change.dungeon]=changes[change.dungeon] or {}
-  local list=changes[change.dungeon]
-  list[#list+1]=string.format('Level %d (%d sampled runs) → level %d (%d runs): %s dropped out and %s appeared.',change.low,change.before,change.high,change.after,change.old,change.new):gsub('|','||')
- end
- if not next(changes) and item.category=='rotation' then
-  document:Line('The samples do not establish a usual level to stop using this ability or switch to another one.',false,'muted')
- elseif next(changes) then
-  document:Line('The changes below compare runs at different levels within the same dungeon. The reports do not establish why a player switched.',false,'muted')
- end
- local firstExample
- for _,dungeon in ipairs(FC.SupportedDungeons or {})do
-  local instance=item.instances[dungeon.key]
-  local changesHere=changes[dungeon.key]
-  if instance or changesHere then
-   local details=''
-   if instance then
-    local instanceLevels=observedLevels(instance.levels)
-    details='Player levels: '..instanceLevels..'. Used in '..instance.runs..' runs.'
-    if instance.trash>0 or instance.boss>0 then details=details..'\n\nRecorded on trash in '..instance.trash..' runs and on bosses in '..instance.boss..' runs.' end
-    if item.category=='utility' then
-     local encounters={}
-     for encounter in pairs(instance.examples or {}) do encounters[#encounters+1]=encounter end
-     table.sort(encounters)
-     for _,encounter in ipairs(encounters) do
-      local example=instance.examples[encounter]
-      details=details..'\n\n'..encounter:gsub('|','||')..' / '..example.casts..(example.casts==1 and ' cast' or ' casts')..' / report '..example.code..', fight '..example.fight
-      if not firstExample then firstExample={dungeon=dungeon.name,encounter=encounter,reference=example} end
-     end
-    end
+ local profile=build and FC.SpecScenarios and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build)
+ local phases=category=='rotation' and {'aoe','cleave','single'} or {'interrupt','utility','heal','movement','resources','burst'}
+ for _,id in ipairs(phases) do
+  for _,scenario in ipairs(profile and profile.scenarios or {}) do
+   if scenario.id==id then
+    for _,step in ipairs(scenario.steps or {}) do add(step.spell,step,id) end
    end
-   if changesHere then details=details..(instance and '\n\n' or '')..table.concat(changesHere,'\n') end
-   document:Group(dungeon.name,details)
   end
  end
- return firstExample
+ if category=='utility' then
+  for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do add(lesson.name,lesson) end
+ elseif #items==0 then
+  for _,item in pairs(sample.abilities) do
+   if item.category=='rotation' then items[#items+1]={item=item} end
+  end
+  table.sort(items,function(a,b)
+   if a.item.rotationRuns==b.item.rotationRuns then return a.item.name<b.item.name end
+   return a.item.rotationRuns>b.item.rotationRuns
+  end)
+  for i=#items,6,-1 do items[i]=nil end
+ end
+ return items
 end
+
+local function buildLearnSpellbook(owner,parent)
+ local theme=FC.ClassicTheme
+ local ink={.25,.13,.07}
+ local book=CreateFrame('Frame',nil,parent,'BackdropTemplate')
+ book:SetPoint('TOPLEFT',72,theme.METRICS.documentTop)
+ book:SetPoint('BOTTOMRIGHT',-72,28)
+ book:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=2})
+ book:SetBackdropColor(.82,.67,.45,1);book:SetBackdropBorderColor(.37,.20,.095,1)
+ local function stripe(left,width,color)
+  local texture=book:CreateTexture(nil,'ARTWORK')
+  texture:SetColorTexture(color[1],color[2],color[3],1)
+  texture:SetPoint('TOPLEFT',left,-3);texture:SetPoint('BOTTOMLEFT',left,3);texture:SetWidth(width)
+ end
+ stripe(3,16,{.48,.29,.15});stripe(19,2,{.69,.49,.29})
+ local rule=book:CreateTexture(nil,'ARTWORK')
+ rule:SetColorTexture(.51,.32,.16,.6);rule:SetPoint('TOPLEFT',47,-87);rule:SetPoint('TOPRIGHT',-39,-87);rule:SetHeight(1)
+ local function label(size,width)
+  local fs=book:CreateFontString(nil,'OVERLAY','GameFontNormal')
+  fs:SetFont('Fonts\\FRIZQT__.TTF',size,'');fs:SetShadowColor(0,0,0,0)
+  fs:SetWidth(width);fs:SetTextColor(ink[1],ink[2],ink[3]);fs:SetJustifyH('LEFT');fs:SetWordWrap(true)
+  return fs
+ end
+ local chapter=label(13,500);chapter:SetPoint('TOPLEFT',47,-29)
+ local icon=book:CreateTexture(nil,'ARTWORK')
+ icon:SetSize(30,30);icon:SetPoint('TOPLEFT',47,-48);icon:SetTexCoord(.06,.94,.06,.94)
+ local name=label(23,490);name:SetPoint('LEFT',icon,'RIGHT',10,0);name:SetMaxLines(1)
+ local whenTitle=label(15,520);whenTitle:SetPoint('TOPLEFT',47,-104);whenTitle:SetText('When')
+ local when=label(14,520);when:SetPoint('TOPLEFT',whenTitle,'BOTTOMLEFT',0,-7);when:SetMaxLines(4)
+ local actionTitle=label(15,520);actionTitle:SetPoint('TOPLEFT',when,'BOTTOMLEFT',0,-17);actionTitle:SetText('What to press')
+ local action=label(14,520);action:SetPoint('TOPLEFT',actionTitle,'BOTTOMLEFT',0,-7);action:SetMaxLines(3)
+ local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
+ local counter=label(12,112);counter:SetJustifyH('CENTER');counter:SetPoint('BOTTOM',book,'BOTTOM',0,22)
+ local category,pages,index='rotation',{},1
+ local activeClass
+ local previous=theme:NewButton(book,'<',34);previous:SetPoint('BOTTOMRIGHT',counter,'BOTTOMLEFT',-8,-3)
+ local nextPage=theme:NewButton(book,'>',34);nextPage:SetPoint('BOTTOMLEFT',counter,'BOTTOMRIGHT',8,-3)
+ local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
+ fold:SetColorTexture(.44,.25,.12,.88);fold:Hide()
+ local labels={rotation='Harmful rotation',utility='Helpful & utility'}
+ local timings={aoe='Grouped enemies',cleave='Two targets',single='Single target'}
+ local function draw()
+  local page=pages[index]
+  local item=page and page.item
+  local step=page and page.step
+  chapter:SetText(labels[category]..(page and timings[page.phase] and ' / '..timings[page.phase] or ''))
+  counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
+  previous:SetEnabled(index>1);nextPage:SetEnabled(index<#pages)
+  for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil) end
+  name:SetText(item and item.name or 'No lesson available')
+  if not item then
+   when:SetText(category=='rotation' and 'No harmful normal-pull spells were verified for this spec.' or 'No recorded utility spells have situational guidance for this spec.')
+   return
+  end
+  local spellID=tonumber((next(item.spellIDs or {})))
+  local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
+  icon:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
+  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
+  local spell=catalog and catalog.spells[item.name]
+  when:SetText(step and step.when or 'This attack was repeatedly used on normal pulls. Check the target and whether your build has learned it.')
+  action:SetText(step and (step.action or step.how) or 'Press '..item.name..' on your attackable target.')
+  local detail=step and step.why or spell and spell.description
+  effect:SetText(detail or '')
+ end
+ local function cancelTurn()
+  book:SetScript('OnUpdate',nil);fold:Hide()
+ end
+ local function turn(target)
+  if target<1 or target>#pages or target==index then return end
+  cancelTurn()
+  local elapsed,changed=0,false
+  local forward=target>index
+  local edge=forward and 'RIGHT' or 'LEFT'
+  local offset=forward and -3 or 3
+  fold:ClearAllPoints()
+  fold:SetPoint('TOP'..edge,offset,-3);fold:SetPoint('BOTTOM'..edge,offset,3)
+  if fold.SetGradient and CreateColor then
+   local paper=CreateColor(.85,.70,.49,1)
+   local crease=CreateColor(.35,.18,.08,.98)
+   fold:SetGradient('HORIZONTAL',forward and crease or paper,forward and paper or crease)
+  end
+  fold:SetWidth(1);fold:Show()
+  book:SetScript('OnUpdate',function(_,delta)
+   elapsed=elapsed+delta
+   local fraction=math.min(1,elapsed/.28)
+   fold:SetWidth(math.max(1,(book:GetWidth()-6)*(1-math.abs(1-2*fraction))))
+   if fraction>=.5 and not changed then index=target;changed=true;draw() end
+   if fraction>=1 then cancelTurn() end
+  end)
+ end
+ previous:SetScript('OnClick',function()turn(index-1)end)
+ nextPage:SetScript('OnClick',function()turn(index+1)end)
+ local function refresh(reset)
+  cancelTurn()
+  local class,build=FC.GuideBrowser:GetContext()
+  activeClass=class
+  pages=spellbookPages(class,build,category)
+  index=reset and 1 or math.max(1,math.min(index,#pages))
+  draw()
+ end
+ local _,toolbar=owner:BuildGuideSelectors(parent,function()refresh(true)end)
+ local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
+  category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
+ end)
+ toolbar:Add(tabs,10);tabs:Select(1)
+ refresh(true)
+ local listener=CreateFrame('Frame',nil,parent)
+ for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
+ listener:SetScript('OnEvent',function()if parent:IsShown() then refresh(false) end end)
+end
+
 function FC:BuildEncounterLearningPage(parent,mode)
  local coach=self.EncounterCoach;if not coach then return end
+ if mode=='Learn' then return buildLearnSpellbook(self,parent) end
  local Theme=FC.ClassicTheme
  local document=Theme:Document(parent,Theme.METRICS.documentTop,'book')
  local guideLink=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');guideLink:SetSize(680,24);guideLink:SetAutoFocus(false)
  guideLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);guideLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  local previous,nextButton,counter,picker,draw
- local category='rotation'
  local function paragraph(title,body,tone)
   if body and body~='' then document:Line(title,true,tone);document:Line(body) end
  end
@@ -152,16 +175,14 @@ function FC:BuildEncounterLearningPage(parent,mode)
   if mode=='Scenarios' and FC.SpecScenarios then
    scenarios=build and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build) or FC.SpecScenarios:ForCurrent(live)
   end
-  local items,sample
-  if mode=='Learn' then items,sample=recordedLessons(class,build,category)
-  else items=mode=='Scenarios' and scenarios and scenarios.scenarios or mode=='Talents' and build and build.talents or {} end
+  local items=mode=='Scenarios' and scenarios and scenarios.scenarios or mode=='Talents' and build and build.talents or {}
   positions[mode]=math.max(1,math.min(positions[mode],math.max(1,#items)))
   local index=positions[mode];local item=items[index]
   local options={}
   for i,value in ipairs(items) do options[#options+1]={value=i,label=value.title or value.name} end
   picker:SetOptions(options,index,mode=='Scenarios' and 'Choose a scenario' or 'Choose a lesson')
   counter:SetText((item and index or 0)..' / '..#items);previous:SetEnabled(index>1);nextButton:SetEnabled(index<#items)
-  if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or mode=='Learn' and (category=='rotation' and 'No harmful spells with repeated trash-pull casts are available for this specialization yet.' or 'No helpful or utility spells are available from the recorded examples for this specialization yet.') or 'No lessons available for this selection.')
+  if not item then document:Line(mode=='Scenarios' and 'Choose a specialization to see its scenarios.' or 'No lessons available for this selection.')
   elseif mode=='Scenarios' then
    document:Line((scenarios.spec or class)..' / '..item.title,true)
    paragraph('When',item.trigger)
@@ -176,25 +197,12 @@ function FC:BuildEncounterLearningPage(parent,mode)
   elseif mode=='Talents' then
    local lesson=FC.TalentLessons and FC.TalentLessons:GetLesson(class,build,item)
    if lesson then document:Group(item.name..' / rank '..item.rank,'|cffffcc66What it does:|r '..lesson.effect..'\n\n|cffffcc66Why it is used:|r '..lesson.why..'\n\n|cffffcc66Good for this build:|r '..(lesson.buildBenefit or lesson.why)) end
-  else
-   local example=showRecordedAbility(document,class,item,sample)
-   if example then
-    local report=example.reference
-    document:Line('Copy example link / '..example.dungeon..' / '..example.encounter:gsub('|','||'),true)
-    guideLink:SetText('https://forever.warcraftlogs.com/reports/'..report.code..'#fight='..report.fight..'&source='..report.actor)
-    guideLink:Show();document:AddWidget(guideLink,32)
-   end
   end
   local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
   if reference and mode~='Learn' then document:Line('Wowhead Forever guide',true);guideLink:SetText(reference.url);guideLink:Show();document:AddWidget(guideLink,32)end
   document:Finish()
  end
  local _,toolbar=self:BuildGuideSelectors(parent,function()positions[mode]=1;draw()end)
- if mode=='Learn' then
-  local categoryPicker=self:GuidePicker(parent,0,0,144,function(value)category=value;positions[mode]=1;draw()end)
-  categoryPicker:SetOptions({{value='rotation',label='Harmful rotation'},{value='utility',label='Helpful & utility'}},category,'Ability category')
-  toolbar:Add(categoryPicker,8)
- end
  -- One toolbar row: class, spec, then Previous / n of m / Next and the direct picker.
  local height=Theme.METRICS.buttonHeight
  -- Small step buttons around the counter; the tooltip names them for screen readers and translators.

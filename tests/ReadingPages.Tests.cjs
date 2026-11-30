@@ -63,30 +63,32 @@ fc.SupportedDungeons={{key='fixture',name='Fixture Dungeon'}}
 fc.RecordedAbilityEvidence={schema=3,specs={['ROGUE:combat']={runs=4,abilities={testspell={
  name='Test spell',category='rotation',rotationRuns=2,runs=3,levels={['20']=3},effects={damage=2},instances={fixture={runs=3,levels={['20']=3},boss=1,trash=2}},
  changes={{dungeon='fixture',low=20,high=25,before=3,after=3,old='Test spell',new='New spell'}}
-},kick={name='Kick',category='utility',runs=1,levels={},effects={interrupt=1},spellIDs={['1766']=true},
+},secondspell={name='Second spell',category='rotation',rotationRuns=3},
+ kick={name='Kick',category='utility',runs=1,levels={},effects={interrupt=1},spellIDs={['1766']=true},
  instances={fixture={runs=1,levels={},boss=1,trash=0,examples={['Fixture Boss']={code='PublicReport0001',fight=2,actor=1,casts=1}}}}}}}}}
+fc.SpecScenarios.ForPreview=function()return {scenarios={{id='aoe',steps={
+ {spell='Test spell',when='The pack is in reach.',action='Press Test spell on the pack.',why='Hits the grouped enemies.'},
+ {spell='Second spell',when='A second attack is ready.',action='Press Second spell.',why='Hits the priority target.'}
+}}}}end
 fc:BuildEncounterLearningPage(parent,'Learn')
-local learnVisible=false
-local effectVisible,switchVisible=false,false
-for _,frame in ipairs(TestFrames)do if frame:IsShown() and frame.text then
- if frame.text:find('Observed player levels: 20',1,true) then learnVisible=true end
- if frame.text:find('damage in 2 runs',1,true) then effectVisible=true end
- if frame.text:find('New spell appeared',1,true) and frame.text:find('Recorded on trash in 2 runs',1,true) then switchVisible=true end
- assert(frame.text~='Unrecorded spell' and frame.text~='Talent lessons','Only recorded abilities appear in Learn')
-end end
-assert(learnVisible and effectVisible and switchVisible,'Learn shows measured levels, recorded effects and an in-dungeon usage change')
-local category
-for _,frame in ipairs(TestFrames)do if frame.text=='Harmful rotation' and frame.guideMenu then category=frame;break end end
-assert(category);category.scripts.OnClick(category)
-for _,frame in ipairs(TestFrames)do if frame.text=='Helpful & utility' and frame.scripts.OnClick and frame:IsShown() then frame.scripts.OnClick(frame);break end end
-local timing
-for _,frame in ipairs(TestFrames)do if frame:IsShown() and frame.text and frame.text:find('When to use it',1,true) then timing=frame.text;break end end
-assert(timing and timing:find('An interruptible cast is in reach.',1,true) and timing:find('Fixture Dungeon / Fixture Boss',1,true),'Utility guidance connects a practical trigger to named report encounters')
+local function visible(text)
+ for _,frame in ipairs(TestFrames)do if frame:IsShown() and frame.text==text then return frame end end
+end
+assert(visible('Test spell') and visible('The pack is in reach.') and visible('Press Test spell on the pack.'))
+assert(not visible('Second spell') and not visible('Kick') and not visible('Fixture Dungeon'))
+local forward=assert(visible('>'));local book=forward.parent;book:SetWidth(660)
+forward.scripts.OnClick(forward);assert(book.scripts.OnUpdate,'Page turn animates')
+book.scripts.OnUpdate(book,.15);assert(visible('Second spell') and not visible('Test spell'),'The authored priority sets the page order')
+book.scripts.OnUpdate(book,.15);assert(not book.scripts.OnUpdate)
+local utility=assert(visible('Helpful & utility'));utility.scripts.OnClick(utility)
+assert(visible('Kick') and visible('An interruptible cast is in reach.') and not visible('Second spell') and not visible('Unrecorded spell'))
+assert(utility.parent.selected==2,'The utility chapter visibly becomes active')
+fc.SpecScenarios.ForPreview=nil
 fc.GuideSources,fc.SupportedDungeons=oldGuideSources,oldDungeons
 fc:BuildEncounterLearningPage(parent,'Scenarios');fc:BuildGearGuidePage(parent)
 local scrolls=0
 for _,frame in ipairs(TestFrames)do if frame.clipped then scrolls=scrolls+1;assert(frame.child and frame.child:GetHeight()>0);frame:SetSize(600,240);frame.scripts.OnSizeChanged();frame.scripts.OnMouseWheel(frame,-1000);assert(frame:GetVerticalScroll()>=0)end end
-assert(scrolls==4,'Shared document must serve Learn, Scenarios and Gear')
+assert(scrolls==3,'Learn uses fixed pages while Scenarios and Gear keep scrolling')
 print('PASS: readable translucent reading panels, viewport clipping, measured wrapping, resize reflow, wheel limits, slide reset and all three real page builders.')`);
 run(`local fc=ForeverCoaching
 ForeverCoachingDB={activeTalentBuilds={player='keep-active'}}
