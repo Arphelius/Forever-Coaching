@@ -132,10 +132,10 @@ function Theme:SelectTab(tab,selected)
  if label and label.SetTextColor then local c=selected and self.COLORS.gold or self.COLORS.text;label:SetTextColor(c[1],c[2],c[3]) end
 end
 -- A dropdown field: value left-aligned and cut with "...", arrow at the right.
-function Theme:Dropdown(parent,width)
+function Theme:Dropdown(parent,width,copper)
  local b=self:NewButton(parent,' ',false)
  b:SetWidth(width or 160);b.themeArrow=true
- self:CopperSurface(b,.92)
+ if copper~=false then self:CopperSurface(b,.92) end
  local label=b:GetFontString()
  if label and label.ClearAllPoints then
   label:ClearAllPoints();label:SetPoint('LEFT',b,'LEFT',8,0);label:SetPoint('RIGHT',b,'RIGHT',-22,0)

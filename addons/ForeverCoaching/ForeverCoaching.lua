@@ -138,7 +138,7 @@ local TAB_TOP = -28
 local languageButton, languageMenu
 local localization = FC.Localization
 if localization and localization.languages then
-    languageButton = Theme:Dropdown(header, 112)
+    languageButton = Theme:Dropdown(header, 112, false)
     languageButton:SetPoint("TOPRIGHT", header, "TOPRIGHT", -10, TAB_TOP)
     languageMenu = Theme:Menu(languageButton, 112)
     local rows = {}
