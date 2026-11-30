@@ -135,6 +135,7 @@ end
 function Theme:Dropdown(parent,width)
  local b=self:NewButton(parent,' ',false)
  b:SetWidth(width or 160);b.themeArrow=true
+ self:CopperSurface(b,.92)
  local label=b:GetFontString()
  if label and label.ClearAllPoints then
   label:ClearAllPoints();label:SetPoint('LEFT',b,'LEFT',8,0);label:SetPoint('RIGHT',b,'RIGHT',-22,0)
