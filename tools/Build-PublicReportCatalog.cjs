@@ -106,7 +106,32 @@ function writePublicCatalog(catalog,destination){
   ...(catalog.notes||[])].filter(Boolean).join('\n'));
  writeCatalogText(destination,'-- Public Warcraft Logs examples. No credentials or personal comparisons.\nForeverCoaching=ForeverCoaching or {}\nForeverCoaching.PublicReportCatalog='+toLua(catalog)+'\n');
 }
+// Lua 5.1 limits the number of constants in each compiled function. Keep each
+// report row in its own function while preserving the catalog's ordinary tables.
+function isolateCatalogRows(text){
+ const rows=/\{\["code"\]="[A-Za-z0-9]{16}",\["fightID"\]=\d+,/g;
+ const tokens=/[{}"]|\\./g;
+ const prefix='(function() return ';
+ const chunks=[];
+ let start=0,match;
+ while((match=rows.exec(text))){
+  if(text.slice(match.index-prefix.length,match.index)===prefix)continue;
+  let depth=1,quoted=false,token;
+  tokens.lastIndex=rows.lastIndex;
+  while((token=tokens.exec(text))){
+   if(token[0]==='"')quoted=!quoted;
+   if(quoted)continue;
+   if(token[0]==='{')depth++;
+   if(token[0]==='}'&&--depth===0)break;
+  }
+  if(!token)throw Error('Unclosed public report row; existing catalog was preserved.');
+  chunks.push(text.slice(start,match.index),prefix,text.slice(match.index,tokens.lastIndex),' end)()');
+  start=rows.lastIndex=tokens.lastIndex;
+ }
+ return chunks.length?chunks.join('')+text.slice(start):text;
+}
 function writeCatalogText(destination,text){
+ if(path.basename(destination)==='PublicReportCatalog.lua'||text.includes('ForeverCoaching.PublicReportCatalog='))text=isolateCatalogRows(text);
  fs.mkdirSync(path.dirname(destination),{recursive:true});
  if(fs.existsSync(destination)&&fs.lstatSync(destination).isSymbolicLink())throw Error('The public catalog must not be redirected.');
  const tmp=destination+'.'+require('crypto').randomBytes(8).toString('hex')+'.tmp';
@@ -130,4 +155,4 @@ if(require.main===module){
   }).catch(e=>{console.error(e.message);console.log(`${client.requestStats.network} new API requests; ${client.requestStats.cached} cached responses reused.`);if(e.code==='WCL_RATE_LIMIT')console.log('Completed responses are cached. Wait for the API limit to reset, then run the same command again.');process.exitCode=e.code==='WCL_REQUEST_BUDGET'?75:1;});
  }catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog,writeCatalogText};
+module.exports={KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog,writeCatalogText,isolateCatalogRows};
