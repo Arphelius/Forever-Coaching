@@ -515,8 +515,6 @@ local function ShowTab(tabName)
     end
 
     if tabName == "Resources" then
-        local journal=CreateFrame("Frame",nil,currentPage)
-        journal:SetPoint("TOPLEFT",14,M.documentTop);journal:SetPoint("BOTTOMRIGHT",-14,14)
         local resources={
             {"Consult your build guide"},
             {"Scout Warcraft Logs","Find damage, healing and tank references for your specialization and encounter.","https://forever.warcraftlogs.com/"},
@@ -524,11 +522,15 @@ local function ShowTab(tabName)
             {"Study MythicSim","Review talent builds and simulations. Check the assumptions for the build you choose.","https://mythicsim.com/"},
             {"Compare gear with SimGear","Use the SimGearForever companion addon to compare items and stat priorities.","https://www.curseforge.com/wow/addons/simgearforever"},
         }
-        AddText(journal,"Resource journal",14,GOLD):SetPoint("TOPLEFT",22,-22)
-        local page=CreateFrame("Frame",nil,journal,"BackdropTemplate")
+        local journal=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
+        journal:SetPoint("TOPLEFT",24,M.documentTop-16)
+        journal:SetSize(214,46+#resources*36+8)
+        MakeBackdrop(journal,{.045,.04,.035,.82},EDGE)
+        AddText(journal,"Resource journal",14,GOLD):SetPoint("TOPLEFT",14,-15)
+        local page=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
         local mapWidth,mapHeight=432,236
         local paper=Theme:ReadingStyle("book")
-        page:SetPoint("TOPLEFT",234,-16);page:SetSize(mapWidth,mapHeight)
+        page:SetPoint("TOPLEFT",journal,"TOPRIGHT",10,0);page:SetSize(mapWidth,mapHeight)
         MakeBackdrop(page,paper.panel,paper.border)
         page:SetBackdropColor(unpack(paper.panel))
         DrawScoutingMap(page,mapWidth-12,mapHeight-12)
@@ -558,14 +560,19 @@ local function ShowTab(tabName)
             end
             title:SetText(heading);body:SetText(description);url:SetText(link)
             for index,entry in ipairs(entries) do
-                entry.marker:SetText(index==selected and "?" or "!")
-                entry.label:SetTextColor(unpack(index==selected and GOLD or TEXT))
+                local active=index==selected
+                entry.selection:SetShown(active)
+                entry.marker:SetText(active and "?" or "!")
+                entry.label:SetTextColor(unpack(active and GOLD or TEXT))
             end
         end
         for index,resource in ipairs(resources) do
             local entry=CreateFrame("Button",nil,journal)
-            entry:SetSize(204,32);entry:SetPoint("TOPLEFT",20,-53-(index-1)*36)
+            entry:SetSize(198,32);entry:SetPoint("TOPLEFT",8,-46-(index-1)*36)
             entry:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
+            entry.selection=entry:CreateTexture(nil,"BACKGROUND")
+            entry.selection:SetAllPoints(entry)
+            entry.selection:SetColorTexture(GOLD[1],GOLD[2],GOLD[3],.15)
             entry.marker=AddText(entry,"!",18,GOLD);entry.marker:SetPoint("LEFT",3,0)
             entry.label=AddText(entry,resource[1],11,TEXT);entry.label:SetPoint("LEFT",24,0)
             entry:SetScript("OnClick",function() selected=index;url:ClearFocus();drawResource() end)
