@@ -1,4 +1,9 @@
 const fs=require('fs'),path=require('path'),os=require('os');let f;
+for(const manifest of fs.readdirSync('addons/ForeverCoaching').filter(file=>file.endsWith('.toc'))){
+ const entries=fs.readFileSync(path.join('addons/ForeverCoaching',manifest),'utf8').split(/\r?\n/).map(line=>line.trim());
+ const guide=entries.indexOf('UI\\ProfessionGuide.lua');
+ if(guide<0||guide>=entries.indexOf('ForeverCoaching.lua'))throw Error(manifest+' must load the Professions page before the dashboard');
+}
 for(const p of ['tools/preview-runtime/node_modules/fengari',path.join(os.tmpdir(),'fc-lua-test-runtime/node_modules/fengari')]){try{f=require(path.resolve(p));break;}catch{}}
 const {lua,lauxlib,lualib,to_luastring,to_jsstring}=f,L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
 function run(s){if(lauxlib.luaL_dostring(L,to_luastring(s))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));}

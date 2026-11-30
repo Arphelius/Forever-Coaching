@@ -55,6 +55,7 @@ UI\CustomBuilds.lua
 UI\GuideSelectors.lua
 UI\EncounterLearning.lua
 UI\GearGuide.lua
+UI\ProfessionGuide.lua
 UI\FightTimeline.lua
 UI\WarcraftLogs.lua
 UI\MyLogs.lua
