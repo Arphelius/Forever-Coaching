@@ -158,7 +158,15 @@ for index=1,8 do
   assert(scroll.child==detail and scroll.clipped and -route.anchor[3]>=viewport,'Progression begins below the clipped build viewport')
   for _,tree in ipairs(TestFrames)do if tree.parent==detail and tree.nodes then
    assert(-tree.anchor[3]+tree.height<=viewport,'Each entire talent tree fits above the fold')
+   for _,node in ipairs(tree.nodes)do if node:IsShown() then
+    assert(-node.anchor[3]+node.height<=tree.height-8,'The final talent and its rank fit inside the tree artwork')
+   end end
   end end
+  assert(choices[1].parent.parent==scroll.parent,'The specialization list has no scroll frame')
+  local scrollbar
+  for _,widget in ipairs(TestFrames)do if widget.parent==scroll.parent and widget.scripts.OnValueChanged then scrollbar=widget end end
+  assert(scrollbar and scrollbar:IsShown(),'A visible scrollbar controls the talent route on the right')
+  scrollbar.scripts.OnValueChanged(scrollbar,10);assert(scroll:GetVerticalScroll()==10)
   scroll:SetHeight(viewport)
   local jump
   for _,widget in ipairs(TestFrames)do if widget.parent==scroll.parent and widget.caption and widget.caption.text=='Scroll for talent progression' then jump=widget end end

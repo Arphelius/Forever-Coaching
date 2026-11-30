@@ -175,7 +175,7 @@ function FC:BuildPresetTalentPage(parent)
     local choices={}
     local levels={60};if level~=60 then levels[#levels+1]=level end
     local previewIndex=1
-    local previousClass
+    local specPage=1
     local refresh
     local accent=GOLD
     local cards,classButtons,panels,activityButtons={},{},{},{}
@@ -213,7 +213,7 @@ function FC:BuildPresetTalentPage(parent)
         local b=CreateFrame('Button',nil,parent,'BackdropTemplate')
         b:SetSize(34,34);b:SetPoint('TOPLEFT',parent,'TOPLEFT',PAD+(index-1)*36,-1)
         b:SetScript('OnClick',function()
-            class=classToken;selectedSpec=nil
+            class=classToken;selectedSpec=nil;specPage=1
             if FC.GuideBrowser then FC.GuideBrowser.class=classToken;FC.GuideBrowser.buildID=nil end
             refresh()
         end)
@@ -227,7 +227,7 @@ function FC:BuildPresetTalentPage(parent)
     -- Activity: joined choices, right of the class icons and left of VFX.
     local activityLabels={};for index,entry in ipairs(planner.activities) do activityLabels[index]=entry.title end
     local function chooseActivity(activityIndex)
-        activity=activityIndex
+        activity=activityIndex;specPage=1
         if FC.GuideBrowser then FC.GuideBrowser.activity=planner.activities[activityIndex].id end
         refresh()
     end
@@ -243,9 +243,12 @@ function FC:BuildPresetTalentPage(parent)
         end
     end
     local library=text(parent,"SPECIALIZATIONS",10,LEFT_W,MUTED);library:SetPoint("TOPLEFT",PAD,-44)
-    local scroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT",PAD,-60);scroll:SetPoint("BOTTOMLEFT",PAD,34);scroll:SetWidth(LEFT_W-20)
-    local list=CreateFrame("Frame",nil,scroll);list:SetSize(LEFT_W-22,400);scroll:SetScrollChild(list)
+    local list=CreateFrame("Frame",nil,parent)
+    list:SetPoint("TOPLEFT",PAD,-60);list:SetSize(LEFT_W-20,312)
+    local specsPerPage=6
+    local prevSpecs=button(parent,"<",PAD,-381,24,function() specPage=specPage-1;refresh() end)
+    local nextSpecs=button(parent,">",PAD+122,-381,24,function() specPage=specPage+1;refresh() end)
+    local specPages=text(parent,"",10,92,MUTED);specPages:SetPoint("TOPLEFT",PAD+28,-386);specPages:SetJustifyH("CENTER")
     local hero=text(parent,"",14,RIGHT_W-120);hero:SetPoint("TOPLEFT",RIGHT_X,-42);hero:SetMaxLines(1);hero:SetWordWrap(false)
     local selectedBadge=CreateFrame("Frame",nil,parent,"BackdropTemplate")
     selectedBadge:SetSize(100,18);selectedBadge:SetPoint("TOPRIGHT",parent,"TOPRIGHT",-PAD,-41)
@@ -254,11 +257,27 @@ function FC:BuildPresetTalentPage(parent)
     selectedBadge.text:SetPoint("CENTER");selectedBadge.text:SetJustifyH("CENTER")
     local meta=text(parent,"",10,RIGHT_W,MUTED);meta:SetPoint("TOPLEFT",RIGHT_X,-62);meta:SetMaxLines(1);meta:SetWordWrap(false)
     local status=text(parent,"",10,RIGHT_W,MUTED);status:SetPoint("TOPLEFT",RIGHT_X,-76);status:SetHeight(14);status:SetMaxLines(1);status:SetWordWrap(false)
-    local buildScroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
+    local buildScroll=CreateFrame("ScrollFrame",nil,parent)
     buildScroll:SetPoint("BOTTOMRIGHT",-PAD-18,32);buildScroll:SetPoint("TOPLEFT",RIGHT_X,-91)
     if buildScroll.SetClipsChildren then buildScroll:SetClipsChildren(true) end
     local detail=CreateFrame("Frame",nil,buildScroll)
     detail:SetSize(DETAIL_W,327);buildScroll:SetScrollChild(detail)
+    local routeBar=CreateFrame("Slider",nil,parent,"BackdropTemplate")
+    routeBar:SetPoint("TOPLEFT",buildScroll,"TOPRIGHT",5,-2)
+    routeBar:SetPoint("BOTTOMLEFT",buildScroll,"BOTTOMRIGHT",5,2)
+    routeBar:SetWidth(10);routeBar:SetOrientation("VERTICAL")
+    surface(routeBar,.09,.06,.035,{.52,.36,.18})
+    local thumb=routeBar:CreateTexture(nil,"OVERLAY")
+    thumb:SetSize(10,27);thumb:SetColorTexture(.78,.56,.25,1)
+    routeBar:SetThumbTexture(thumb)
+    routeBar:SetScript("OnValueChanged",function(_,value)
+        if buildScroll:GetVerticalScroll()~=value then buildScroll:SetVerticalScroll(value) end
+    end)
+    buildScroll:SetScript("OnVerticalScroll",function(_,value) routeBar:SetValue(value) end)
+    buildScroll:SetScript("OnScrollRangeChanged",function(_,_,range)
+        routeBar:SetMinMaxValues(0,range)
+        routeBar:SetValue(buildScroll:GetVerticalScroll())
+    end)
     buildScroll:EnableMouseWheel(true)
     buildScroll:SetScript("OnMouseWheel",function(self,delta)
         self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*44)))
@@ -384,6 +403,7 @@ function FC:BuildPresetTalentPage(parent)
     local routeList=CreateFrame("Frame",nil,routeWindow);routeList:SetPoint("TOPLEFT",14,-25);routeList:SetSize(DETAIL_W-28,1)
     local routeRows={}
     local routeLink=button(parent,"Scroll for talent progression",0,0,190,function()
+        if buildScroll.UpdateScrollChildRect then buildScroll:UpdateScrollChildRect() end
         buildScroll:SetVerticalScroll(buildScroll:GetVerticalScrollRange())
     end)
     routeLink:ClearAllPoints();routeLink:SetPoint("BOTTOMLEFT",RIGHT_X,8)
@@ -447,7 +467,7 @@ function FC:BuildPresetTalentPage(parent)
         end
     end)
     refresh=function()
-        routeLink:Hide();detail:SetHeight(327);buildScroll:SetVerticalScroll(0)
+        routeLink:Hide();routeBar:Hide();detail:SetHeight(327);buildScroll:SetVerticalScroll(0)
         popup.box:ClearFocus();popup:Hide()
         local color=RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         accent=color and {color.r,color.g,color.b} or GOLD
@@ -471,12 +491,16 @@ function FC:BuildPresetTalentPage(parent)
         if activityGroup then activityGroup:Select(activity) else
             for index,b in ipairs(activityButtons) do surface(b,index==activity and .13 or .07,.08,.10,index==activity and GOLD or {.18,.20,.24}) end
         end
-        if previousClass~=class then scroll:SetVerticalScroll(0);previousClass=class end
         levelButton.caption:SetText("Level "..preview..(preview==level and " / You" or " / Preview"))
         library:SetText("SPECIALIZATIONS / "..planner.activities[activity].title)
-        local visibleCount=0
-        for index,choice in ipairs(choices) do
-            visibleCount=visibleCount+1
+        local pageCount=math.max(1,math.ceil(#choices/specsPerPage))
+        specPage=math.max(1,math.min(specPage,pageCount))
+        prevSpecs:SetShown(pageCount>1);prevSpecs:SetEnabled(specPage>1)
+        nextSpecs:SetShown(pageCount>1);nextSpecs:SetEnabled(specPage<pageCount)
+        specPages:SetShown(pageCount>1);specPages:SetText(specPage.." / "..pageCount)
+        local first=(specPage-1)*specsPerPage+1
+        for index=first,math.min(#choices,first+specsPerPage-1) do
+            local choice=choices[index]
             local card=cards[index]
             if not card then
                 card=button(list,"",0,0,LEFT_W-24,function() end);card:SetHeight(50);card.caption:Hide()
@@ -488,10 +512,11 @@ function FC:BuildPresetTalentPage(parent)
                 cards[index]=card
             end
             local build=choice.build
-            card:ClearAllPoints();card:SetPoint("TOPLEFT",list,"TOPLEFT",0,-(visibleCount-1)*54)
+            card:ClearAllPoints();card:SetPoint("TOPLEFT",list,"TOPLEFT",0,-(index-first)*52)
             local spec=((FC.TalentTrees or {})[class] or {})[choice.specIndex]
             local signature=spec and spec.nodes[#spec.nodes]
-            local specIcon=class=="WARRIOR" and choice.specIndex==2 and "Interface\\Icons\\Spell_Nature_BloodLust"
+            local fury=class=="WARRIOR" and (choice.specIndex==2 or (choice.displayName or ""):lower():find("fury",1,true))
+            local specIcon=fury and "Interface\\Icons\\INV_Axe_09"
             card.icon:SetTexture(specIcon or signature and (signature.icon or icon(signature.spellId)) or "Interface\\Icons\\"..ICONS[class])
             card.title:SetText(choice.displayName or choice.spec)
             card.detail:SetText(build and (build.role.." / Level "..build.maxLevel.." / "..build.points.." points") or "Source needed")
@@ -525,7 +550,6 @@ function FC:BuildPresetTalentPage(parent)
             card:SetScript("OnLeave",function(self) GameTooltip:Hide();self:SetBackdropBorderColor(unpack(buildIndex==selectedSpec and accent or {.16,.18,.22})) end)
             card:Show()
         end
-        list:SetHeight(math.max(1,visibleCount*54))
         local choice=choices[selectedSpec]
         selected=choice and choice.index
         if not selected then routeWindow:Hide() end
@@ -566,13 +590,13 @@ function FC:BuildPresetTalentPage(parent)
             if FC.ClassicTheme then FC.ClassicTheme:Talent(panel,class,treeIndex) end
             local total,lastTier=0,0
             for _,talent in ipairs(tree.nodes) do lastTier=math.max(lastTier,talent.row) end
-            local tierPitch=math.floor((TREE_H-54)/math.max(6,lastTier))
+            local tierPitch=math.floor((TREE_H-29-31-12)/math.max(6,lastTier))
             for index,talent in ipairs(tree.nodes) do
                 local node=panel.nodes[index]
                 if not node then
                     node=CreateFrame("Button",nil,panel,"BackdropTemplate");node:SetSize(21,21);surface(node,.02,.02,.025)
                     node.icon=node:CreateTexture(nil,"ARTWORK");node.icon:SetPoint("TOPLEFT",3,-3);node.icon:SetPoint("BOTTOMRIGHT",-3,3);node.icon:SetTexCoord(.08,.92,.08,.92)
-                    local badge=CreateFrame("Frame",nil,node,"BackdropTemplate");badge:SetSize(18,9);badge:SetPoint("BOTTOMRIGHT",2,-1);surface(badge,.018,.02,.026)
+                    local badge=CreateFrame("Frame",nil,node,"BackdropTemplate");badge:SetSize(18,9);badge:SetPoint("BOTTOMRIGHT",-1,1);surface(badge,.018,.02,.026)
                     node.rank=text(badge,"",8,18);node.rank:SetPoint("CENTER");node.rank:SetJustifyH("CENTER");panel.nodes[index]=node
                     node.pointer=CreateFrame("Frame",nil,node,"BackdropTemplate")
                     node.pointer:SetPoint("TOPLEFT",-5,5);node.pointer:SetPoint("BOTTOMRIGHT",5,-5)
@@ -610,6 +634,7 @@ function FC:BuildPresetTalentPage(parent)
         end
         footnote:SetText("")
         routeLink:Show()
+        routeBar:Show()
     end
     local events=CreateFrame("Frame",nil,parent)
     for _,event in ipairs({"PLAYER_LEVEL_UP","PLAYER_TALENT_UPDATE","CHARACTER_POINTS_CHANGED","PLAYER_ENTERING_WORLD","TRAIT_CONFIG_UPDATED","SPECIALIZATION_DATA_INITIALIZED","ACTIVE_TALENT_GROUP_CHANGED","TRAIT_TREE_CURRENCY_INFO_UPDATED","TRAIT_NODE_CHANGED"}) do
