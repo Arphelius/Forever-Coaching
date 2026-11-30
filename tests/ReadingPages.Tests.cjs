@@ -239,6 +239,15 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
    for _,step in ipairs(scenarios.scenarios[slide].steps)do if step.spell==spell then return true end end
   end
   local guide=fc.GuideSources:ForBuild(class,build);specs[class..':'..guide.tree]=true
+  local previous
+  for index,level in ipairs({1,19,20,39,40,59,60}) do
+   local gear=fc.GearGuide:ForBuild(class,build,level)
+   local band=level==60 and 'Level 60' or level>=40 and 'Levels 40–59' or level>=20 and 'Levels 20–39' or 'Levels 1–19'
+   assert(gear.available and gear.level==level and gear.band==band and gear.statReference and gear.levelingReference)
+   assert(#gear.stats>0 and gear.stats[1].why and (not previous or index%2==0 or gear.stats[1].why~=previous),
+    class..' / '..build.title..' needs distinct stat priorities as the level bracket changes')
+   previous=gear.stats[1].why
+  end
   builds=builds+1
   if class=='DRUID' and build.role=='tank' then
    local names={}
@@ -492,6 +501,24 @@ print('PASS: all reading tabs construct with the real live context provider on a
 run(`local fc=ForeverCoaching;fc.GuideBrowser.class='MAGE';fc.GuideBrowser.buildID=nil
 local gear;for _,f in ipairs(TestFrames)do if f.text=='Gear' and f.navigationIndex then gear=f end end;assert(gear);gear.scripts.OnClick(gear)
 local function find(label)for _,f in ipairs(TestFrames)do if f:IsShown() and f.text==label then return f end end end
+local levelPicker
+for _,widget in ipairs(TestFrames) do
+ if widget.guideMenu and widget.text=='Current level' and widget:IsShown() then levelPicker=widget end
+end
+assert(levelPicker,'Gear needs a visible level selector')
+local function chooseBracket(index)
+ levelPicker.scripts.OnClick(levelPicker)
+ local rows={}
+ for _,widget in ipairs(TestFrames) do
+  if widget.scripts.OnClick and widget:IsShown() and widget.parent and widget.parent.parent and
+   widget.parent.parent.parent==levelPicker.guideMenu then rows[#rows+1]=widget end
+ end
+ local row=assert(rows[index],'Gear level menu is missing a bracket');row.scripts.OnClick(row)
+end
+chooseBracket(5)
+assert(find('Level 60 stat priorities') and find('Wowhead Forever stat reference'),'Gear previews endgame for a leveling character')
+chooseBracket(2)
+assert(find('Intellect and Stamina') and not find('Level 60 stat priorities'),'Gear previews the selected leveling bracket')
 assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
 assert(find('1. Tailoring + Enchanting') and not find('Secondary professions'),'Rankings show the comparison')

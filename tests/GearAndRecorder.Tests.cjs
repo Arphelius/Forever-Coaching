@@ -1,7 +1,7 @@
-const fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const {lua,lauxlib,lualib,to_luastring,to_jsstring}=require(path.join(require('os').tmpdir(),'fc-lua-test-runtime/node_modules/fengari'));
+const fs=require('fs'),assert=require('assert/strict');
+const {lua,lauxlib,lualib,to_luastring,to_jsstring}=require('../tools/preview-runtime/node_modules/fengari');
 const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
-const files=['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/LevelingBuilds.lua','addons/ForeverCoaching/Core/BuildPlanner.lua','addons/ForeverCoaching/Core/GearGuide.lua','addons/ForeverCoaching/Core/FightRecorder.lua','addons/ForeverCoaching/UI/GearGuide.lua','addons/ForeverCoaching/UI/FightTimeline.lua'];
+const files=['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/LevelingBuilds.lua','addons/ForeverCoaching/Core/BuildPlanner.lua','addons/ForeverCoaching/Core/GearGuide.lua','addons/ForeverCoaching/Core/FightRecorder.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/GearGuide.lua','addons/ForeverCoaching/UI/FightTimeline.lua'];
 for(const file of files)if(lauxlib.luaL_dostring(L,to_luastring(fs.readFileSync(file,'utf8')))!==lua.LUA_OK)throw Error(file+': '+to_jsstring(lua.lua_tostring(L,-1)));
 const test=`
 local fc=ForeverCoaching
@@ -9,6 +9,7 @@ local hybrid=fc.GearGuide:ForBuild('SHAMAN',{id='hybrid',title='Enhancement hybr
 assert(hybrid.available and hybrid.plan:find('Enhancement',1,true))
 local hasSpell=false;for _,s in ipairs(hybrid.stats) do if s.name:find('Spell power',1,true) then hasSpell=true end end
 assert(hasSpell,'Hybrid guide must include spell contribution, not only melee stats')
+assert(hybrid.stats[1].why:find('100%',1,true) and not hybrid.stats[1].why:find('150%',1,true),'Gear uses the launch Mental Dexterity adjustment')
 local healer=fc.GearGuide:ForBuild('SHAMAN',{title='Resto',role='healer',talents={}},60)
 assert(healer.stats[1].name:find('Healing',1,true) and healer.limits:find('placeholder',1,true))
 assert(not fc.GearGuide:ForBuild('SHAMAN',nil,10).available)
