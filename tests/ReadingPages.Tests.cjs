@@ -539,25 +539,28 @@ assert(not find('Crafted items: On'),'Gear no longer contains the profession con
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
 local function papyrus()
  for _,f in ipairs(TestFrames) do
-  if (f.texture or ''):find('ProfessionsPapyrus.tga',1,true) and f:IsShown() then return f.parent end
+  if (f.texture or ''):find('ProfessionsPapyrus.tga',1,true) and f.parent:IsShown() then return f.parent end
  end
 end
 local function finishTurn()
  local panel=assert(papyrus())
  assert(panel.scripts.OnUpdate,'A Professions selection starts a roll transition')
- panel.scripts.OnUpdate(panel,.16)
+ panel.scripts.OnUpdate(panel,.23)
  assert(panel.scripts.OnUpdate,'The new view starts unrolling after the sheet closes')
- panel.scripts.OnUpdate(panel,.25)
+ panel.scripts.OnUpdate(panel,.39)
  assert(not panel.scripts.OnUpdate)
 end
-assert(find('1. Tailoring + Enchanting') and not find('Secondary professions'),'Rankings show the comparison')
-assert(not find('Wowhead Forever'),'Rankings keep the individual profession links in the guide view')
 local paper=assert(papyrus())
 local scroller
 for _,f in ipairs(TestFrames) do if f.parent==paper and f.frameType=='ScrollFrame' then scroller=f end end
+assert(not scroller:IsShown(),'The scroll starts fully rolled and covers the document')
+paper.scripts.OnUpdate(paper,.39)
+assert(scroller:IsShown() and find('1. Tailoring + Enchanting'),'The first view unrolls automatically')
+assert(not find('Wowhead Forever'),'Rankings keep the individual profession links in the guide view')
 local rolledBottom=paper.anchor[3]
 scroller.scripts.OnMouseWheel(scroller,-1);paper.scripts.OnUpdate(paper,.17)
-assert(paper.anchor[3]<rolledBottom,'Downward scrolling progressively unrolls the sheet')
+assert(paper.anchor[3]<rolledBottom and paper.anchor[3]>14 and scroller:GetVerticalScroll()>0,
+ 'Downward scrolling moves the content and progressively unrolls the sheet')
 local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
 profession.scripts.OnClick(profession)
 local leatherworking

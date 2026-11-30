@@ -243,28 +243,61 @@ end
 
 local function addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style)
  local panel,scroll=doc.panel,doc.scroll
- local opening,closedHeight=.77,24
- local current,desired=opening,opening
- local closing=false
- local roll={}
- for i=1,5 do
-  local edge=panel:CreateTexture(nil,'OVERLAY')
-  edge:SetPoint('BOTTOMLEFT',panel,'BOTTOMLEFT',24,2+(i-1)*3)
-  edge:SetPoint('BOTTOMRIGHT',panel,'BOTTOMRIGHT',-24,2+(i-1)*3)
-  edge:SetHeight(3)
-  local color=i==3 and style.panel or style.accent
-  edge:SetColorTexture(color[1],color[2],color[3],i==3 and .86 or .32+i*.08)
-  roll[i]=edge
+ local opening,closedHeight=.64,40
+ local current,desired,travel=0,0,0
+ local turning=false
+ local rows={}
+ local alliance=Theme:IsAlliance()
+ for i=1,16 do
+  local t=(i-.5)/16
+  local arc=math.sqrt(1-(2*t-1)^2)
+  local highlight=.62+.37*arc+.10*math.exp(-((t-.68)*8)^2)
+  local strip=panel:CreateTexture(nil,'OVERLAY')
+  strip:SetTexture(root..'ProfessionsPapyrus.tga')
+  strip:SetTexCoord(.09,.91,.14+t*.09,.14+(t+.0625)*.09)
+  if alliance then strip:SetDesaturated(true) end
+  strip:SetVertexColor(highlight*(alliance and .80 or 1),highlight*(alliance and .90 or 1),highlight)
+  local caps={}
+  for j=1,2 do
+   local cap=panel:CreateTexture(nil,'OVERLAY',nil,1)
+   local shade=j==1 and .71 or .96
+   cap:SetColorTexture(style.border[1]*shade,style.border[2]*shade,style.border[3]*shade,1)
+   caps[j]=cap
+  end
+  rows[i]={strip=strip,caps=caps,arc=arc}
+ end
+ local function fullHeight()
+  return math.max(190,parent:GetHeight()+top-14)
  end
  local function setOpening(value)
   current=value
-  local height=math.max(190,parent:GetHeight()+top-14)
+  local height=fullHeight()
   local visible=closedHeight+(height-closedHeight)*value
+  local radius=18-11*value
+  local rowHeight=2*radius/#rows
   panel:SetPoint('BOTTOMRIGHT',-inset,14+height-visible)
   sheet:SetTexCoord(0,1,0,visible/height)
+  sheet:SetShown(value>.008)
   scroll:SetShown(visible>104)
-  for _,fleck in ipairs(flecks) do fleck.texture:SetShown(fleck.depth<visible-18) end
-  for _,edge in ipairs(roll) do edge:SetShown(value<.995) end
+  for _,fleck in ipairs(flecks) do fleck.texture:SetShown(value>.008 and fleck.depth<visible-18) end
+  for i,row in ipairs(rows) do
+   local inset=16+(1-row.arc)*radius*.85
+   local y=2+(i-1)*rowHeight
+   local strip=row.strip
+   strip:ClearAllPoints()
+   strip:SetPoint('BOTTOMLEFT',panel,'BOTTOMLEFT',inset,y)
+   strip:SetPoint('BOTTOMRIGHT',panel,'BOTTOMRIGHT',-inset,y)
+   strip:SetHeight(rowHeight+.1)
+   strip:SetAlpha(math.min(1,(1-value)*8))
+   for j,cap in ipairs(row.caps) do
+    local side=j==1 and 'LEFT' or 'RIGHT'
+    local direction=j==1 and 1 or -1
+    cap:ClearAllPoints()
+    cap:SetPoint('BOTTOM'..side,panel,'BOTTOM'..side,direction*inset,y)
+    cap:SetSize(math.max(.3,row.arc*radius*.52),rowHeight+.1)
+    cap:SetAlpha(math.min(1,(1-value)*8))
+   end
+  end
  end
  local function animate(target,duration,after)
   local from,elapsed=current,0
@@ -278,33 +311,39 @@ local function addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style)
    end
   end)
  end
+ function doc:OpenPapyrus(draw)
+  turning=true
+  travel,desired=0,opening
+  setOpening(0)
+  draw()
+  animate(opening,.38,function()turning=false end)
+ end
  function doc:TurnPapyrus(draw)
-  closing=true
-  desired=opening
-  animate(0,.15,function()
-   draw()
-   closing=false
-   animate(desired,.24)
-  end)
+  turning=true
+  animate(0,.22,function()self:OpenPapyrus(draw)end)
  end
- function doc:ExtendPapyrus(delta)
-  if closing then return true end
-  if delta>=0 or desired>=1 then return false end
-  desired=math.min(1,desired-delta*.10)
-  animate(desired,.16)
-  return true
- end
- -- Dragging the existing scrollbar should also expose the rest of the sheet.
- scroll:HookScript('OnVerticalScroll',function(_,offset)
-  if not closing and offset>0 and desired<1 then
-   desired=1
-   animate(desired,.16)
+ local function reveal(offset)
+  if turning then return end
+  travel=math.max(travel,offset)
+  -- Scale the remaining roll to the distance through this document.
+  local distance=math.max(100,doc.content:GetHeight()-(fullHeight()-79))
+  local target=opening+(1-opening)*math.min(1,travel/distance)
+  if target>desired then
+   desired=target
+   animate(target,.16)
   end
- end)
- panel:HookScript('OnHide',function()
-  panel:SetScript('OnUpdate',nil)
- end)
- setOpening(opening)
+ end
+ function doc:ScrollPapyrus(delta)
+  if turning then return end
+  local offset=scroll:GetVerticalScroll() or 0
+  local moved=offset-delta*40
+  local maximum=math.max(0,doc.content:GetHeight()-scroll:GetHeight())
+  scroll:SetVerticalScroll(math.max(0,math.min(maximum,moved)))
+  if delta<0 then reveal(offset>=maximum and math.max(moved,travel-delta*40) or moved) end
+ end
+ scroll:HookScript('OnVerticalScroll',function(_,offset)reveal(offset)end)
+ panel:HookScript('OnHide',function()panel:SetScript('OnUpdate',nil)end)
+ setOpening(0)
 end
 
 function Theme:SetPapyrusTitle(label,size)
@@ -564,7 +603,7 @@ function Theme:Document(parent,top,kind)
  end)
  scroll:EnableMouseWheel(true)
  scroll:SetScript('OnMouseWheel',function(_,delta)
-  if doc.ExtendPapyrus and doc:ExtendPapyrus(delta) then return end
+  if doc.ScrollPapyrus then doc:ScrollPapyrus(delta);return end
   local maximum=math.max(0,content:GetHeight()-(scroll:GetHeight() or 0))
   scroll:SetVerticalScroll(math.max(0,math.min(maximum,(scroll:GetVerticalScroll() or 0)-delta*40)))
  end)

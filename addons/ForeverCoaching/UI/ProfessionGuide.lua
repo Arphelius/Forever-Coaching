@@ -118,5 +118,5 @@ function FC:BuildProfessionGuidePage(parent)
  views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation'},turnPapyrus,true)
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
  views:Select(1)
- draw()
+ document:OpenPapyrus(draw)
 end
