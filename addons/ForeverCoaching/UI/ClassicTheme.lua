@@ -136,6 +136,18 @@ function Theme:Dropdown(parent,width)
  local b=self:NewButton(parent,' ',false)
  b:SetWidth(width or 160);b.themeArrow=true
  self:CopperSurface(b,.92)
+ local upper=b:CreateTexture(nil,'BORDER')
+ upper:SetTexture(WHITE);upper:SetVertexColor(.92,.64,.35,.57)
+ upper:SetPoint('TOPLEFT',3,-2);upper:SetPoint('TOPRIGHT',-3,-2);upper:SetHeight(1)
+ local lower=b:CreateTexture(nil,'BORDER')
+ lower:SetTexture(WHITE);lower:SetVertexColor(.11,.047,.024,.85)
+ lower:SetPoint('BOTTOMLEFT',3,2);lower:SetPoint('BOTTOMRIGHT',-3,2);lower:SetHeight(1)
+ for _,side in ipairs({'LEFT','RIGHT'}) do
+  local endcap=b:CreateTexture(nil,'BORDER')
+  local inset=side=='LEFT' and 2 or -2
+  endcap:SetTexture(WHITE);endcap:SetVertexColor(.79,.52,.28,.48)
+  endcap:SetPoint('TOP'..side,inset,-3);endcap:SetPoint('BOTTOM'..side,inset,3);endcap:SetWidth(1)
+ end
  local label=b:GetFontString()
  if label and label.ClearAllPoints then
   label:ClearAllPoints();label:SetPoint('LEFT',b,'LEFT',8,0);label:SetPoint('RIGHT',b,'RIGHT',-22,0)
