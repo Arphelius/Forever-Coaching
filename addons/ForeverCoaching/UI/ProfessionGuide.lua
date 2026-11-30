@@ -64,9 +64,9 @@ function FC:BuildProfessionGuidePage(parent)
    end
   else
    document:Line('Choose up to two primary professions.')
-   document:Line('Recommended pairs',true)
+   document:Line('Recommended pairs',true):SetFont('Fonts\\FRIZQT__.TTF',23,'OUTLINE')
    for i,pair in ipairs(guide.pairs) do document:Group(i..'. '..pair.name,pair.why) end
-   document:Line('Primary professions, ranked for this goal',true)
+   document:Line('Primary professions, ranked for this goal',true):SetFont('Fonts\\FRIZQT__.TTF',23,'OUTLINE')
    document:Line(guide.approach,false,'muted')
    for rank,entry in ipairs(guide.rankings) do
     document:Group(rank..'. '..entry.label,entry.benefit)
