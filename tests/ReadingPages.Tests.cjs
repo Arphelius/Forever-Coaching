@@ -573,22 +573,24 @@ for _,option in ipairs(browser:BuildOptions('WARLOCK')) do
 end
 local parent=CreateFrame('Frame',nil,UIParent)
 fc:BuildEncounterLearningPage(parent,'Scenarios')
-local first
+local nextPage
 for _,widget in ipairs(TestFrames) do
- if widget.prioritySlot==1 and widget.parent.parent==parent and widget:IsShown() then first=widget;break end
+ if widget.pageTurnDirection==1 and widget.parent.parent==parent then nextPage=widget;break end
 end
-assert(first and first.entry.number==1,'Scenarios start with clickable spell priorities')
-local name=first.entry.item.name
-first.scripts.OnClick(first)
-local book=first.parent
-assert(book.scripts.OnUpdate,'Priority shortcuts use the book animation')
+local book=assert(nextPage).parent
+local function shows(text)
+ for _,widget in ipairs(TestFrames) do
+  if widget.parent==book and widget.text==text and widget:IsShown() then return true end
+ end
+end
+local class,build=browser:GetContext()
+local steps=fc.SpecScenarios:ForPreview(class,build).scenarios[1].steps
+assert(shows('1. '..steps[1].spell) and not shows('2. '..steps[2].spell),'Scenarios open on the first spell lesson')
+nextPage.scripts.OnClick(nextPage)
+assert(book.scripts.OnUpdate,'The edge arrow animates to the next spell')
 book.scripts.OnUpdate(book,.53)
-local lesson
-for _,widget in ipairs(TestFrames) do
- if widget.parent==book and widget.text==name and widget:IsShown() then lesson=widget;break end
-end
-assert(lesson and not first:IsShown(),'Selecting a priority opens its own spell page')
-print('PASS: the Scenario overview links to its spell pages.')`);
+assert(shows('2. '..steps[2].spell) and not shows('1. '..steps[1].spell),'Each spell has its own numbered page')
+print('PASS: scenario priorities open directly as numbered spell pages.')`);
 const assert=require('assert'),coaching=require('../tools/talent-preview/encounter-coaching.js');
 function el(tag,text){return {tag,text,children:[],append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},setAttribute(){}};}
 const panel=el('main'),state={build:{id:'guide',title:'Elemental',role:'damage'},level:60,specScenarios:{available:true,spec:'Elemental',contribution:'REMOVE CONTRIBUTION',basis:'REMOVE BASIS',scenarios:[{title:'Single target',trigger:'One target',prepare:'Ready',steps:[{action:'Cast spell',when:'Safe',why:'Damage'}],avoid:'Unsafe casts'}]}};
