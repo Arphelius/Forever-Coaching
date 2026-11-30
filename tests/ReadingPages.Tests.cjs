@@ -351,22 +351,33 @@ for index=1,9 do
 end
 assert(previousRight<=820-130,'All nine tabs fit on one header row with room for Language')
 assert(navigation[6].text=='Gear' and navigation[7].text=='Professions')
+local originalMap=rawget(_G,'C_Map')
+local x=.345
+rawset(_G,'C_Map',{
+ GetBestMapForUnit=function(unit) assert(unit=='player');return 1 end,
+ GetPlayerMapPosition=function()return {GetXY=function()return x,.627 end} end,
+})
 navigation[8].scripts.OnClick(navigation[8])
-local lineCount,mapCard,resourceEntry=0
+local lineCount,compass,resourceEntry,coordinates=0
 for _,widget in ipairs(TestFrames) do
  if widget.frameType=='Line' and widget:IsShown() then
-  lineCount=lineCount+1;mapCard=widget.parent
+  lineCount=lineCount+1;compass=widget.parent
  end
+ if widget.text=='34.5, 62.7' and widget:IsShown() then coordinates=widget end
  if widget.text=='Scout Warcraft Logs' and widget:IsShown() then resourceEntry=widget.parent end
 end
-assert(lineCount>30 and mapCard.width==432 and mapCard.height==236 and not rawget(mapCard,'classicArtwork'),
- 'Resources draw a compact scouting map independently of the dashboard backdrop')
+assert(lineCount==5 and compass.anchor[1]=='TOPRIGHT' and coordinates.parent==compass,
+ 'Resources displays only a compass and player coordinates in the card corner')
+x=.5;compass.scripts.OnUpdate(compass,.5)
+assert(coordinates.text=='50.0, 62.7','Coordinates refresh as the player moves')
+rawset(_G,'C_Map',originalMap)
+local mapCard=compass.parent
 resourceEntry.scripts.OnClick(resourceEntry)
 local linkVisible=false
 for _,widget in ipairs(TestFrames) do
  if widget.parent==mapCard and widget.text=='https://forever.warcraftlogs.com/' and widget:IsShown() then linkVisible=true end
 end
-assert(linkVisible,'Selecting a resource updates the copyable link on the map')
+assert(linkVisible,'Selecting a resource updates the copyable link on the card')
 -- The Language list belongs to the dashboard (it opened behind it as a separate window).
 local languageRow
 for _,frame in ipairs(TestFrames)do if frame.text=='Romana' then languageRow=frame end end

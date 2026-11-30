@@ -72,51 +72,44 @@ local function AddText(parent, text, size, color)
     return fs
 end
 
-local function DrawScoutingMap(page)
-    local ink=Theme:Palette({.36,.23,.12},{.16,.31,.49})
-    local function trail(points,thickness,alpha)
-        for i=3,#points,2 do
-            local line=page:CreateLine(nil,"BORDER")
-            line:SetStartPoint("TOPLEFT",page,points[i-2],-points[i-1])
-            line:SetEndPoint("TOPLEFT",page,points[i],-points[i+1])
-            line:SetThickness(thickness)
-            line:SetColorTexture(ink[1],ink[2],ink[3],alpha)
+local function AddResourceCompass(page,ink)
+    local compass=CreateFrame("Frame",nil,page)
+    compass:SetSize(82,48)
+    compass:SetPoint("TOPRIGHT",-12,-10)
+    local north=AddText(compass,"N",10,ink)
+    north:SetPoint("TOP",0,0)
+    local function stroke(x1,y1,x2,y2)
+        local line=compass:CreateLine(nil,"ARTWORK")
+        line:SetStartPoint("TOP",compass,x1,y1)
+        line:SetEndPoint("TOP",compass,x2,y2)
+        line:SetThickness(1)
+        line:SetColorTexture(ink[1],ink[2],ink[3],.78)
+    end
+    stroke(0,-12,-6,-24)
+    stroke(0,-12,6,-24)
+    stroke(-6,-24,0,-21)
+    stroke(6,-24,0,-21)
+    stroke(0,-21,0,-30)
+    local coordinates=AddText(compass,"",10,ink)
+    coordinates:SetPoint("TOP",0,-34)
+    local function updateCoordinates()
+        local mapID=C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+        local position=mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID,"player")
+        if position then
+            local x,y=position:GetXY()
+            coordinates:SetText(string.format("%.1f, %.1f",x*100,y*100))
+        else
+            coordinates:SetText("—, —")
         end
     end
-    -- Top-down terrain contours and roads stay behind the objective text.
-    for x=24,408,24 do trail({x,12,x,224},1,.07) end
-    for y=20,220,20 do trail({12,y,420,y},1,.07) end
-    for offset=0,4 do
-        local d=offset*7
-        trail({260-d,47,282-d,28,316,22+d,350+d,31,358+d,53,340+d,72,
-            307,78+d,279-d,69,260-d,47},1,.20)
-        trail({263-d,190,281,169-d,314,164-d,333+d,184,326+d,205,
-            300,214+d/3,276-d,206,263-d,190},1,.24)
-    end
-    trail({16,115,43,133,48,151,69,170,103,174,122,196,151,212,181,225},3,.24)
-    trail({36,207,74,201,107,209,152,199,197,181,233,186,269,209,312,203,
-        346,189,370,161,405,141,419,123},1.5,.38)
-    trail({388,29,388,65},1,.48)
-    trail({374,47,402,47},1,.48)
-    trail({382,43,388,32,394,43,388,40,382,43},1,.58)
-    AddText(page,"N",10,ink):SetPoint("TOPLEFT",384,-15)
-
-    local stops={{74,201},{152,199},{233,186},{312,203},{370,161}}
-    local pins={}
-    for i,point in ipairs(stops) do
-        local pin=page:CreateTexture(nil,"ARTWORK")
-        pin:SetPoint("CENTER",page,"TOPLEFT",point[1],-point[2])
-        pin:SetColorTexture(ink[1],ink[2],ink[3],1)
-        pin:SetRotation(math.pi/4)
-        pins[i]=pin
-    end
-    return function(selected)
-        for i,pin in ipairs(pins) do
-            local size=i==selected and 8 or 4
-            pin:SetSize(size,size)
-            pin:SetAlpha(i==selected and .9 or .44)
-        end
-    end
+    local elapsed=0
+    compass:SetScript("OnUpdate",function(_,delta)
+        elapsed=elapsed+delta
+        if elapsed<.5 then return end
+        elapsed=0
+        updateCoordinates()
+    end)
+    updateCoordinates()
 end
 
 local function FitButton(button, minimum)
@@ -551,9 +544,9 @@ local function ShowTab(tabName)
         page:SetPoint("TOPLEFT",journal,"TOPRIGHT",10,0);page:SetSize(mapWidth,mapHeight)
         MakeBackdrop(page,paper.panel,paper.border)
         page:SetBackdropColor(unpack(paper.panel))
-        local selectMapStop=DrawScoutingMap(page)
+        AddResourceCompass(page,paper.ink)
         local title=AddText(page,"",17,paper.title)
-        title:SetPoint("TOPLEFT",24,-24);title:SetWidth(mapWidth-48)
+        title:SetPoint("TOPLEFT",24,-24);title:SetWidth(mapWidth-128)
         title:SetJustifyH("LEFT");title:SetWordWrap(true)
         local objective=AddText(page,"Objective",11,paper.title)
         objective:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-16)
@@ -577,7 +570,6 @@ local function ShowTab(tabName)
                 link=FC.BuildPlanner:GetBuildEvidenceUrl(build,class)
             end
             title:SetText(heading);body:SetText(description);url:SetText(link)
-            selectMapStop(selected)
             for index,entry in ipairs(entries) do
                 local active=index==selected
                 entry.selection:SetShown(active)
