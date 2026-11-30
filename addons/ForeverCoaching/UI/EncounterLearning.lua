@@ -4,6 +4,7 @@ local unpack=unpack or table.unpack
 local positions={Scenarios=1,Talents=1}
 local enhancementPages={
  rotation={
+  {'Windfury Weapon','Before the pull, when your weapon imbue is missing.','Apply Windfury Weapon to your weapon.','Keeps your melee swings contributing to burst damage and Maelstrom Weapon opportunities.'},
   {'Strength of Earth Totem','At the start of a pull when the melee group will fight within totem range.','Drop Strength of Earth Totem near the melee group.','Gives nearby allies Strength. Keep the existing totem if it still covers the group.'},
   {'Windfury Totem','At the start of a pull when the group can benefit from Windfury and stay in range.','Drop Windfury Totem near the melee group.','Provides the air-slot melee buff while the group fights around the totem.'},
   {'Magma Totem','Several enemies are grouped and area damage will not break crowd control.','Drop Magma Totem beside the pack.','Damages nearby enemies. This is the fire-slot choice for area damage.','aoe','Fire Totem'},
@@ -14,7 +15,8 @@ local enhancementPages={
   {'Stormstrike','You are in safe melee range of the priority target and Stormstrike is ready.','Press Stormstrike on the target that needs to die first.','Deals melee damage and sets up your eligible Lightning Bolt or Earth Shock follow-up.'},
   {'Fire Nova','Your fire totem is close enough to hit several enemies without breaking crowd control.','Press Fire Nova while the pack is beside your fire totem.','The area damage centers on the totem. Place the totem where you want the damage.','aoe'},
   {'Lightning Bolt','Maelstrom Weapon makes Lightning Bolt instant and your priority target is in range.','Spend the instant cast on Lightning Bolt.','Adds ranged damage without pausing for a hard cast. Skip this step if your build does not have the proc.'},
-  {'Earth Shock','The target is in range and you do not need Earth Shock for an upcoming assigned interrupt.','Press Earth Shock on the priority target.','Adds instant damage. Hold it if your party needs it to stop the next cast.'},
+  {'Flame Shock','Your target will live long enough for the damage over time and Flame Shock is missing or has expired.','Press Flame Shock on the priority target.','Maintains damage between melee abilities. It shares a cooldown with Earth Shock.','dot','Shock'},
+  {'Earth Shock','Flame Shock is already active or the enemy will die quickly. Keep Earth Shock ready if you have the next interrupt.','Press Earth Shock on the priority target.','Adds instant damage. Hold it if your party needs it to stop the next cast.','instant','Shock'},
  },
  utility={
   {'Healing Wave','You or an ally need a substantial heal and you can finish the cast safely.','Cast Healing Wave on the injured target.','Use it to cover a healing gap before returning to melee.'},
@@ -41,6 +43,57 @@ local enhancementPages={
   {'Water Walking','The group’s route crosses water and a party member needs to stay on the surface.','Cast Water Walking before that player enters the water.','Use it to help with the crossing, then resume normal pull preparation.'},
  },
 }
+local shamanLessons={}
+for _,chapter in pairs(enhancementPages) do
+ for _,lesson in ipairs(chapter) do shamanLessons[lesson[1]]=lesson end
+end
+-- Forever guides supply timing and purpose. The selected spec's ranked
+-- Warcraft Logs examples determine which lessons the book can show.
+local shamanRotation={
+ elemental={
+  {'Call of the Elements','Before engaging, when you have time to place the configured totems.','Press Call of the Elements to place your prepared set.','Use Mana Spring for caster sustain. Configure Strength of Earth and Windfury when the melee group needs their buffs.'},
+  {'Mana Spring Totem','Your Mana-using allies can stay within range during the pull.','Drop Mana Spring Totem near the Mana users.','Helps sustain repeated spell casts over the pull.'},
+  shamanLessons['Magma Totem'],shamanLessons['Searing Totem'],
+  {'Flame Shock','Your priority target will live long enough for the damage over time to matter.','Press Flame Shock on the priority target.','Let the existing effect finish before replacing it.'},
+  {'Lightning Mastery','The enemies are in range and you can stand still for the burst window.','Activate Lightning Mastery if your build has learned it.','Use the shorter lightning casts while you can finish them safely.'},
+  {'Chain Lightning','Nearby enemies can all be hit safely. On one target use it selectively when Clearcasting and Mana allow.','Cast Chain Lightning on the priority target.','Spend Mana on jumps that matter and keep it away from controlled enemies.','aoe'},
+  {'Fire Nova','Your active fire totem is beside a group you can damage safely.','Press Fire Nova when the pack is in range of the totem.','Deals area damage around the fire totem.','aoe'},
+  {'Lightning Bolt','You have a safe cast window and no higher-priority spell is due.','Cast Lightning Bolt on the priority target.','Use it as your main filler while managing Mana.'},
+ },
+ restoration={
+  {'Call of the Elements','Before the pull, while the party is safe and you can finish the setup cast.','Place your configured healing and support totem set.','Choose the water totem for the group’s needs and coordinate shared buffs with other Shamans.'},
+  {'Stoneskin Totem','Repeated physical hits are pressuring the tank or party.','Place Stoneskin Totem in range of the allies taking damage.','Use the earth slot for mitigation when it has more value than a melee buff.','protection','Earth Totem'},
+  {'Strength of Earth Totem','The melee group needs the Strength buff and physical damage is manageable.','Place Strength of Earth Totem in range of those allies.','Use the earth slot for group damage during a stable pull.','melee','Earth Totem'},
+  {'Healing Stream Totem','The group will take steady damage while staying near your water totem.','Drop Healing Stream Totem in range of the group.','Provides passive recovery and shares a slot with Mana Spring Totem.','healing','Water Totem'},
+  {'Mana Spring Totem','Mana users will benefit more from steady recovery than the group would from passive healing.','Drop Mana Spring Totem near the Mana users.','Use it in place of Healing Stream while the group needs Mana.','mana','Water Totem'},
+  {'Mana Tide Totem','Your party has spent enough Mana to benefit and can stay in range.','Drop Mana Tide Totem if talented. Restore your usual water totem after it expires.','Use the recovery window before the group runs out of Mana.'},
+  {'Riptide','An ally can benefit from healing over time or is a good starting target for an upcoming Chain Heal.','Apply Riptide to that ally when talented.','Prepares sustained recovery and supports a later Chain Heal.'},
+  {'Chain Heal','Several injured allies are close enough for the heal to jump.','Start Chain Heal on an injured ally near the others.','Prefer a suitable Riptide target when the jumps will still reach the group.','healing'},
+  {'Healing Wave','One ally needs substantial healing and your cast will land in time.','Cast Healing Wave on that ally.','Use direct healing for concentrated damage.','single'},
+  {'Lesser Healing Wave','An ally needs direct healing before Healing Wave could finish.','Use Lesser Healing Wave if learned.','Trade efficiency for a quicker response.'},
+  {'Searing Totem','The group is stable and you have Mana to spare for safe single-target damage.','Place Searing Totem where it can reach the target.','Adds passive damage while you stay focused on healing.','single'},
+ },
+ elehance={
+  {'Strength of Earth Totem','Your melee-heavy group needs the Strength buff and can stay within range.','Place Strength of Earth Totem near the melee group.','Supports the melee group this hybrid is built around.'},
+  {'Windfury Totem','Your melee group needs Windfury and another Shaman is not covering it.','Place Windfury Totem near the group.','Maintains melee support while you weave swings and casts.'},
+  {'Flametongue Weapon','Before combat, when preparing the hybrid’s fire-imbued weapon.','Apply Flametongue Weapon if it is missing.','Keep the imbue active so melee swings contribute between spells.'},
+  {'Mana Spring Totem','You and other Mana users will stay in range while you alternate melee with spells.','Drop Mana Spring Totem within reach of the group.','Supports repeated casts without changing your melee setup.'},
+  shamanLessons['Magma Totem'],shamanLessons['Searing Totem'],
+  {'Stormstrike','You can reach the priority target safely and Stormstrike is ready.','Use Stormstrike in melee, then look for a safe offensive spell follow-up.','Keeps the hybrid’s melee setup working alongside its Elemental spells.'},
+  {'Fire Nova','The group is safely stacked around your active fire totem.','Use Fire Nova from the totem’s position.','Adds pack damage without committing to a hard cast.','aoe'},
+  {'Flame Shock','Your priority target will live long enough for the damage over time to matter.','Apply Flame Shock and refresh when it falls off.','Maintains pressure between swings and other spells.'},
+  {'Lightning Bolt','You have a safe cast window between melee swings.','Cast Lightning Bolt on your priority target when the cast fits.','Return to melee actions when the cast would cost you a swing.'},
+  shamanLessons['Earth Shock'],
+ },
+}
+local shamanUtilityNames={
+ 'Purge','Cure Disease','Cure Poison','Cure Toxins','Poison Cleansing Totem','Cleansing Totem',
+ 'Grounding Totem','Tremor Totem','Earthbind Totem','Stoneskin Totem','Stoneclaw Totem',
+ 'Fire Resistance Totem','Frost Resistance Totem','Nature Resistance Totem','Grace of Air Totem',
+ 'Flametongue Totem','Totemic Call','Totemic Recall',
+}
+local waterShield={'Water Shield','Before a pull, check whether Water Shield is missing or its charges are spent.','Apply or refresh Water Shield during a safe moment.','Helps sustain Mana for healing. Handle urgent heals before refreshing it.'}
+local interrupt={'Earth Shock','A dangerous enemy cast is interruptible and it is your turn to stop it.','Use Earth Shock on the caster before the cast finishes.','Hold the shock for that cast when the group needs the interrupt.'}
 local function spellbookPages(class,build,category)
  local source=FC.RecordedAbilityEvidence
  local guide=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
@@ -49,13 +102,30 @@ local function spellbookPages(class,build,category)
  if not entry then return {} end
  local function key(name)return (name or ''):lower():gsub('[^%w]','') end
  local spec=key(entry[1])
+ if class=='SHAMAN' and build and (build.title or ''):lower():find('elehance',1,true) then spec='elehance' end
  if class=='DRUID' and spec=='feral' and build and build.role=='tank' then spec='guardian' end
  local metric=build and build.role=='healer' and 'hps' or 'dps'
  local sample=source and source.schema==4 and source.specs[class..':'..spec..':'..metric]
  if not sample then return {} end
- if class=='SHAMAN' and spec=='enhancement' then
+ if class=='SHAMAN' and (spec=='enhancement' or shamanRotation[spec]) then
+  local lessons=enhancementPages[category]
+  if spec~='enhancement' then
+   if category=='rotation' then lessons=shamanRotation[spec]
+   else
+    lessons={}
+    if spec=='restoration' then lessons[#lessons+1]=waterShield
+    else
+     lessons[#lessons+1]=shamanLessons['Healing Wave']
+     lessons[#lessons+1]=shamanLessons['Lesser Healing Wave']
+    end
+    if spec~='elehance' then lessons[#lessons+1]=interrupt end
+    for _,name in ipairs(shamanUtilityNames) do
+     if spec~='restoration' or name~='Stoneskin Totem' then lessons[#lessons+1]=shamanLessons[name] end
+    end
+   end
+  end
   local pages,groups={},{}
-  for _,lesson in ipairs(enhancementPages[category]) do
+  for _,lesson in ipairs(lessons) do
    local name,when,action,effect,phase,slot=unpack(lesson)
    local item=sample.abilities[key(name)]
    if item then
@@ -76,7 +146,6 @@ local function spellbookPages(class,build,category)
  local items,added={},{}
  local function add(spell,step,phase)
   local id=key(spell)
-  if id=='watershield' and spec~='restoration' then return end
   local item=sample.abilities[id]
   if item and item.category==category and not added[id] then
    added[id]=true
@@ -94,13 +163,6 @@ local function spellbookPages(class,build,category)
  end
  if category=='utility' then
   for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do add(lesson.name,lesson) end
-  if class=='SHAMAN' and spec=='restoration' then
-   add('Water Shield',{
-    when='Before a pull, check whether Water Shield is missing or its charges are spent.',
-    action='Apply or refresh Water Shield when you have a safe moment.',
-    why='Helps sustain your Mana for healing. Handle urgent heals before refreshing it.',
-   })
-  end
  elseif #items==0 then
   for _,item in pairs(sample.abilities) do
    if item.category=='rotation' then items[#items+1]={item=item} end
@@ -169,7 +231,8 @@ local function buildLearnSpellbook(owner,parent)
  local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
  fold:SetColorTexture(.44,.25,.12,.88);fold:Hide()
  local labels={rotation='Rotation',utility='Helpful & utility'}
- local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing'}
+ local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing',
+  protection='Physical Protection',melee='Melee Support',dot='Damage Over Time',instant='Instant Damage'}
  local function setSpellIcon(texture,item,catalog)
   local spell=catalog and catalog.spells[item.name]
   local spellID=tonumber((next(item.spellIDs or {}))) or spell and spell.ids and spell.ids[1]

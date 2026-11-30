@@ -185,6 +185,12 @@ function catalogSequences(text,candidates){
 async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
  const text=fs.readFileSync(catalogFile,'utf8'),candidates=catalogFights(text),specs={};
  const groups=rankedRuns(text,candidates),sequences=catalogSequences(text,candidates);
+ // Warcraft Logs reports the primary tree. Stormstrike in an Elemental run
+ // proves an Enhancement investment, but does not identify the exact build.
+ const hybridGroups=groups.filter(rows=>rows[0].specKey==='SHAMAN:elemental:dps').map(rows=>
+  rows.filter(run=>sequences.get(run.id)?.abilities.has('stormstrike'))
+   .map(run=>({...run,specKey:'SHAMAN:elehance:dps'}))).filter(rows=>rows.length);
+ groups.push(...hybridGroups);
  const client=createClient({cacheDirectory,fetcher:async()=>{throw Error('No cached response');}});
  const missedReports=new Set();
  let observed=0,leveled=0,withoutTopSequence=0;

@@ -37,6 +37,12 @@ local shaman=data.specs['SHAMAN:enhancement:dps']
 assert(data.observed>0 and data.observed<=data.total and shaman.abilities.stormstrike)
 assert(data.schema==4 and shaman.abilities.stormstrike.category=='rotation')
 assert(data.specs['SHAMAN:restoration:hps'].abilities.chainheal.category=='rotation','Healers learn from the highest HPS examples')
+local elemental=data.specs['SHAMAN:elemental:dps'].abilities
+local restoration=data.specs['SHAMAN:restoration:hps'].abilities
+local hybrid=data.specs['SHAMAN:elehance:dps'].abilities
+assert(elemental.manaspringtotem and elemental.magmatotem and elemental.chainlightning)
+assert(restoration.healingstreamtotem and restoration.manatidetotem and restoration.watershield)
+assert(hybrid.stormstrike and hybrid.strengthofearthtotem and hybrid.windfurytotem,'Elehance uses its own Stormstrike-matched examples')
 assert(not shaman.abilities.farsight,'Far Sight does not appear in the recorded combat choices')
 assert(not shaman.abilities.behemothbone,'Item casts must stay out of Learn')
 assert(shaman.abilities.purge and shaman.abilities.purge.category=='utility','Purge belongs to helpful and utility lessons')
