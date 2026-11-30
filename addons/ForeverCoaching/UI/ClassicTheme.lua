@@ -137,24 +137,36 @@ function Theme:Dropdown(parent,width)
  b:SetWidth(width or 160);b.themeArrow=true
  self:CopperSurface(b,.92)
  local upper=b:CreateTexture(nil,'BORDER')
- upper:SetTexture(WHITE);upper:SetVertexColor(.92,.64,.35,.57)
+ upper:SetTexture(WHITE);upper:SetVertexColor(.95,.67,.38,.76)
  upper:SetPoint('TOPLEFT',3,-2);upper:SetPoint('TOPRIGHT',-3,-2);upper:SetHeight(1)
  local lower=b:CreateTexture(nil,'BORDER')
- lower:SetTexture(WHITE);lower:SetVertexColor(.11,.047,.024,.85)
+ lower:SetTexture(WHITE);lower:SetVertexColor(.10,.04,.02,.94)
  lower:SetPoint('BOTTOMLEFT',3,2);lower:SetPoint('BOTTOMRIGHT',-3,2);lower:SetHeight(1)
  for _,side in ipairs({'LEFT','RIGHT'}) do
   local endcap=b:CreateTexture(nil,'BORDER')
   local inset=side=='LEFT' and 2 or -2
-  endcap:SetTexture(WHITE);endcap:SetVertexColor(.79,.52,.28,.48)
+  endcap:SetTexture(WHITE);endcap:SetVertexColor(.78,.49,.25,.70)
   endcap:SetPoint('TOP'..side,inset,-3);endcap:SetPoint('BOTTOM'..side,inset,3);endcap:SetWidth(1)
+  for _,vertical in ipairs({'TOP','BOTTOM'}) do
+   local pin=b:CreateTexture(nil,'ARTWORK')
+   pin:SetTexture(WHITE);pin:SetSize(4,4);pin:SetRotation(math.pi/4)
+   pin:SetVertexColor(.81,.50,.24,1)
+   pin:SetPoint(vertical..side,inset,vertical=='TOP' and -2 or 2)
+  end
  end
+ local socket=b:CreateTexture(nil,'ARTWORK')
+ socket:SetTexture(WHITE);socket:SetVertexColor(.63,.39,.18,1)
+ socket:SetSize(17,14);socket:SetPoint('RIGHT',-5,0)
+ local recess=b:CreateTexture(nil,'ARTWORK',nil,1)
+ recess:SetTexture(WHITE);recess:SetVertexColor(.18,.087,.041,1)
+ recess:SetPoint('TOPLEFT',socket,'TOPLEFT',1,-1);recess:SetPoint('BOTTOMRIGHT',socket,'BOTTOMRIGHT',-1,1)
  local label=b:GetFontString()
  if label and label.ClearAllPoints then
   label:ClearAllPoints();label:SetPoint('LEFT',b,'LEFT',8,0);label:SetPoint('RIGHT',b,'RIGHT',-22,0)
   label:SetJustifyH('LEFT');label:SetWordWrap(false)
  end
  b.arrow=b:CreateTexture(nil,'OVERLAY');b.arrow:SetTexture('Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up')
- b.arrow:SetSize(16,16);b.arrow:SetPoint('RIGHT',b,'RIGHT',-3,0)
+ b.arrow:SetSize(12,12);b.arrow:SetPoint('CENTER',socket,'CENTER')
  return b
 end
 function Theme:SetOpen(dropdown,open)dropdown.themeOpen=open and true or false;edge(dropdown)end
