@@ -605,15 +605,6 @@ end
 
 for i, tab in ipairs(tabs) do
     local button = Theme:Tab(header, tab.label)
-    if tab.name == "Tutorial" then
-        local icon = button:CreateTexture(nil, "ARTWORK")
-        icon:SetTexture("Interface\\TutorialFrame\\UI-TUTORIAL-FRAME")
-        -- Normal artwork from Blizzard's TutorialFrameAlertButton.
-        icon:SetTexCoord(.7167969, .9414063, .0019531, .1386719)
-        icon:SetSize(33, 20)
-        icon:SetPoint("BOTTOM", button, "TOP", 0, -1)
-        button:SetHitRectInsets(0, 0, -19, 0)
-    end
     button:SetScript("OnClick", function()
         ShowTab(tab.name)
     end)
@@ -689,6 +680,8 @@ frame:Hide()
 
 local setupTutorial
 local setupWidth,setupHeight=440,272
+local setupIconHeight,setupIconGap=35,3
+local setupIconSpace=setupIconHeight+setupIconGap
 local function markSetupSeen()
     ForeverCoachingDB=ForeverCoachingDB or {}
     ForeverCoachingDB.setupTutorialSeen=true
@@ -700,7 +693,7 @@ local function buildSetupTutorial(parent,popup)
     MakeBackdrop(window,{.105,.075,.045,.97},{.62,.46,.25})
     Theme:AlliancePaper(window)
     if popup then
-        window:SetPoint("CENTER")
+        window:SetPoint("CENTER",parent,"CENTER",0,-setupIconSpace/2)
         window:SetFrameStrata("FULLSCREEN_DIALOG")
         window:SetClampedToScreen(true)
         window:SetMovable(true)
@@ -710,19 +703,19 @@ local function buildSetupTutorial(parent,popup)
         window:SetPoint("TOP",parent,"TOP",0,-44)
     end
 
+    local icon=window:CreateTexture(nil,"ARTWORK")
+    icon:SetTexture("Interface\\TutorialFrame\\UI-TUTORIAL-FRAME")
+    -- Normal artwork from Blizzard's TutorialFrameAlertButton.
+    icon:SetTexCoord(.7167969,.9414063,.0019531,.1386719)
+    icon:SetSize(58,setupIconHeight)
+    icon:SetPoint("BOTTOM",window,"TOP",0,setupIconGap)
+
     local titleBar=CreateFrame("Frame",nil,window)
     titleBar:SetPoint("TOPLEFT",window,"TOPLEFT",4,-4)
     titleBar:SetPoint("TOPRIGHT",window,"TOPRIGHT",-34,-4)
     titleBar:SetHeight(38)
-    local badge=CreateFrame("Frame",nil,titleBar,"BackdropTemplate")
-    badge:SetSize(31,31)
-    badge:SetPoint("TOPLEFT",titleBar,"TOPLEFT",10,-6)
-    MakeBackdrop(badge,{.10,.19,.24,1},{.67,.53,.28})
-    local symbol=badge:CreateTexture(nil,"ARTWORK")
-    symbol:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-    symbol:SetPoint("TOPLEFT",2,-2);symbol:SetPoint("BOTTOMRIGHT",-2,2)
     local title=AddText(titleBar,"Forever Coaching Setup",17,GOLD)
-    title:SetPoint("LEFT",badge,"RIGHT",8,0)
+    title:SetPoint("LEFT",titleBar,"LEFT",12,-2)
     local rule=titleBar:CreateTexture(nil,"ARTWORK")
     rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(unpack(Theme:Palette({.70,.49,.27,.65},{.46,.64,.86,.65})))
     rule:SetPoint("BOTTOMLEFT",titleBar,"BOTTOMLEFT",10,-6);rule:SetPoint("BOTTOMRIGHT",titleBar,"BOTTOMRIGHT",8,-6);rule:SetHeight(1)
@@ -822,7 +815,7 @@ function FC:OpenSetupTutorial()
     if not setupTutorial then setupTutorial=buildSetupTutorial(UIParent,true) end
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if width and height and width>40 and height>40 then
-        setupTutorial:SetScale(math.min(1,(width-40)/setupWidth,(height-40)/setupHeight))
+        setupTutorial:SetScale(math.min(1,(width-40)/setupWidth,(height-40)/(setupHeight+setupIconSpace)))
     end
     setupTutorial:Show()
 end
