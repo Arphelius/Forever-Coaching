@@ -478,9 +478,17 @@ assert(find('Secondary professions') and find('1. Tailoring + Enchanting'),'Prof
 assert(find('https://www.wowhead.com/forever/profession-leveling-guides/tailoring'),'Wowhead link matches the chosen profession')
 local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
 profession.scripts.OnClick(profession)
+local leatherworking
 for _,f in ipairs(TestFrames) do
- if f:IsShown() and f.text and f.text:match('^%d%. Leatherworking$') and f.scripts.OnClick then f.scripts.OnClick(f);break end
+ if f:IsShown() and f.text and f.text:match('^%d%. Leatherworking$') and f.scripts.OnClick then leatherworking=f;break end
 end
+assert(leatherworking and leatherworking.icon:IsShown() and leatherworking.icon.texture:find('Trade_LeatherWorking',1,true))
+leatherworking.scripts.OnClick(leatherworking)
+local fieldIcon=false
+for _,f in ipairs(TestFrames) do
+ if f.parent==profession and f.pickerIcon and f:IsShown() and f.texture==leatherworking.icon.texture then fieldIcon=true end
+end
+assert(fieldIcon,'The closed profession picker uses the selected profession icon')
 assert(find('https://www.wow-professions.com/forever/leatherworking-leveling-guide'),'Profession selection opens the exact Forever leveling guide')
 local goal=assert(find('Leveling'));goal.scripts.OnClick(goal);local gold=assert(find('Gold'));gold.scripts.OnClick(gold)
 assert(find('1. Herbalism + Mining'),'Goal selector must change the recommendation')

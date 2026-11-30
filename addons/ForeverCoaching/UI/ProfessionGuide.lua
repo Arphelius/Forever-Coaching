@@ -1,5 +1,16 @@
 local FC=ForeverCoaching
 local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
+local professionIcons={
+ Alchemy='Trade_Alchemy',
+ Blacksmithing='Trade_BlackSmithing',
+ Enchanting='Trade_Engraving',
+ Engineering='Trade_Engineering',
+ Herbalism='Spell_Nature_NatureTouchGrow',
+ Leatherworking='Trade_LeatherWorking',
+ Mining='Trade_Mining',
+ Skinning='INV_Misc_Pelt_Wolf_01',
+ Tailoring='Trade_Tailoring',
+}
 
 function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme,self.ProfessionGuide
@@ -37,7 +48,7 @@ function FC:BuildProfessionGuidePage(parent)
   end
   local options,selected={},nil
   for rank,entry in ipairs(guide.rankings) do
-   options[rank]={value=entry.value,label=rank..'. '..entry.label}
+   options[rank]={value=entry.value,label=rank..'. '..entry.label,icon='Interface\\Icons\\'..professionIcons[entry.value]}
    if entry.value==profession then selected=entry end
   end
   selected=selected or guide.rankings[1]
