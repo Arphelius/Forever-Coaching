@@ -90,7 +90,7 @@ local enhancementSpells={'Strength of Earth Totem','Windfury Totem','Magma Totem
 local evidence={abilities={chainlightning={name='Chain Lightning',category='rotation'}}}
 fc.RecordedAbilityEvidence.specs['SHAMAN:enhancement:dps']=evidence
 for _,spell in ipairs(enhancementSpells) do
- if spell~='Searing Totem' then evidence.abilities[spell:lower():gsub('[^%w]','')]={name=spell} end
+ if spell~='Lightning Bolt' then evidence.abilities[spell:lower():gsub('[^%w]','')]={name=spell} end
 end
 evidence.abilities.healingwave={name='Healing Wave'}
 local shamanBook=CreateFrame('Frame');shamanBook:SetSize(730,580)
@@ -103,12 +103,17 @@ local function findInSpellbook(text)
  end
 end
 local nextSpell=assert(findInSpellbook('>'));local pages=nextSpell.parent;pages:SetWidth(586)
-table.remove(enhancementSpells,4)
-for index,spell in ipairs(enhancementSpells) do
+local expected={'Strength of Earth Totem','Windfury Totem','Fire Totem','Water Totem','Rage of the Farseer','Stormstrike','Fire Nova','Earth Shock'}
+for index,spell in ipairs(expected) do
  assert(findInSpellbook(spell),'Missing Enhancement rotation page: '..spell)
- if index<#enhancementSpells then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
+ if spell=='Fire Totem' then
+  assert(findInSpellbook('AoE / Magma Totem') and findInSpellbook('Single Target / Searing Totem'))
+ elseif spell=='Water Totem' then
+  assert(findInSpellbook('Mana Recovery / Mana Spring Totem') and findInSpellbook('Group Healing / Healing Stream Totem'))
+ elseif spell=='Fire Nova' then assert(findInSpellbook('AoE')) end
+ if index<#expected then nextSpell.scripts.OnClick(nextSpell);pages.scripts.OnUpdate(pages,.28) end
 end
-assert(findInSpellbook('Page 10 / 10') and not pages.scripts.OnUpdate,'Enhancement skips spells absent from best examples and still omits Chain Lightning')
+assert(findInSpellbook('Page 8 / 8') and not pages.scripts.OnUpdate,'Enhancement groups alternatives, skips unrecorded spells and omits Chain Lightning')
 local utilityTab=findInSpellbook('Helpful & utility');utilityTab.scripts.OnClick(utilityTab)
 assert(findInSpellbook('Healing Wave') and findInSpellbook('Page 1 / 1'))
 fc.GuideBrowser.GetContext=getContext

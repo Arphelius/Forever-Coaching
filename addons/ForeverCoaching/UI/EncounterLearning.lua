@@ -1,14 +1,15 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
+local unpack=unpack or table.unpack
 local positions={Scenarios=1,Talents=1}
 local enhancementPages={
  rotation={
   {'Strength of Earth Totem','At the start of a pull when the melee group will fight within totem range.','Drop Strength of Earth Totem near the melee group.','Gives nearby allies Strength. Keep the existing totem if it still covers the group.'},
   {'Windfury Totem','At the start of a pull when the group can benefit from Windfury and stay in range.','Drop Windfury Totem near the melee group.','Provides the air-slot melee buff while the group fights around the totem.'},
-  {'Magma Totem','Several enemies are grouped and area damage will not break crowd control.','Drop Magma Totem beside the pack.','Damages nearby enemies. This is the fire-slot choice for area damage.','aoe'},
-  {'Searing Totem','One enemy is the main target and it is safe for a damage totem to attack.','Drop Searing Totem in range of the target.','Provides single-target fire damage. Use it in place of Magma Totem for this pull.','single'},
-  {'Mana Spring Totem','Choose a water totem at the start of a pull. Use this one when the group needs Mana more than steady healing.','Drop Mana Spring Totem within range of the group.','Restores Mana. It shares the water slot with Healing Stream Totem.'},
-  {'Healing Stream Totem','Choose this water totem when allies will benefit more from steady healing than Mana recovery.','Drop Healing Stream Totem within range of the party.','Provides steady group healing. Use it in place of Mana Spring Totem.'},
+  {'Magma Totem','Several enemies are grouped and area damage will not break crowd control.','Drop Magma Totem beside the pack.','Damages nearby enemies. This is the fire-slot choice for area damage.','aoe','Fire Totem'},
+  {'Searing Totem','One enemy is the main target and it is safe for a damage totem to attack.','Drop Searing Totem in range of the target.','Provides single-target fire damage. Use it in place of Magma Totem for this pull.','single','Fire Totem'},
+  {'Mana Spring Totem','Use this water totem when the group needs Mana more than steady healing.','Drop Mana Spring Totem within range of the group.','Restores Mana. It shares the water slot with Healing Stream Totem.','mana','Water Totem'},
+  {'Healing Stream Totem','Use this water totem when allies will benefit more from steady healing than Mana recovery.','Drop Healing Stream Totem within range of the party.','Provides steady group healing. Use it in place of Mana Spring Totem.','healing','Water Totem'},
   {'Rage of the Farseer','It is ready and you can stay in melee on an attackable target long enough to benefit.','Activate Rage of the Farseer while you can keep swinging.','Use the attack-speed window on weapon swings. Save it if the pull will end immediately or force you out of melee.'},
   {'Stormstrike','You are in safe melee range of the priority target and Stormstrike is ready.','Press Stormstrike on the target that needs to die first.','Deals melee damage and sets up your eligible Lightning Bolt or Earth Shock follow-up.'},
   {'Fire Nova','Your fire totem is close enough to hit several enemies without breaking crowd control.','Press Fire Nova while the pack is beside your fire totem.','The area damage centers on the totem. Place the totem where you want the damage.','aoe'},
@@ -38,11 +39,21 @@ local function spellbookPages(class,build,category)
  local sample=source and source.schema==4 and source.specs[class..':'..spec..':'..metric]
  if not sample then return {} end
  if class=='SHAMAN' and spec=='enhancement' then
-  local pages={}
+  local pages,groups={},{}
   for _,lesson in ipairs(enhancementPages[category]) do
-   local name,when,action,effect,phase=lesson[1],lesson[2],lesson[3],lesson[4],lesson[5]
+   local name,when,action,effect,phase,slot=unpack(lesson)
    local item=sample.abilities[key(name)]
-   if item then pages[#pages+1]={item=item,step={when=when,action=action,why=effect},phase=phase} end
+   if item then
+    local page={item=item,step={when=when,action=action,why=effect},phase=phase}
+    local slotPage=slot and groups[slot]
+    if slotPage then
+     local first=pages[slotPage]
+     pages[slotPage]={item=first.item,title=slot,choices={first,page}}
+    else
+     pages[#pages+1]=page
+     if slot then groups[slot]=#pages end
+    end
+   end
   end
   return pages
  end
@@ -103,6 +114,13 @@ local function buildLearnSpellbook(owner,parent)
   return fs
  end
  local chapter=label(13,500);chapter:SetPoint('TOPLEFT',47,-29)
+ local function outlined(size,width)
+  local fs=label(size,width)
+  fs:SetFont('Fonts\\FRIZQT__.TTF',size,'OUTLINE');fs:SetTextColor(1,.85,.56)
+  return fs
+ end
+ local situation=outlined(18,222)
+ situation:SetJustifyH('RIGHT');situation:SetPoint('TOPRIGHT',-39,-24)
  local icon=book:CreateTexture(nil,'ARTWORK')
  icon:SetSize(30,30);icon:SetPoint('TOPLEFT',47,-48);icon:SetTexCoord(.06,.94,.06,.94)
  local name=label(23,490);name:SetPoint('LEFT',icon,'RIGHT',10,0);name:SetMaxLines(1)
@@ -111,23 +129,45 @@ local function buildLearnSpellbook(owner,parent)
  local actionTitle=label(15,520);actionTitle:SetPoint('TOPLEFT',when,'BOTTOMLEFT',0,-17);actionTitle:SetText('What to press')
  local action=label(14,520);action:SetPoint('TOPLEFT',actionTitle,'BOTTOMLEFT',0,-7);action:SetMaxLines(3)
  local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
+ local alternatives={}
+ for i=1,2 do
+  local title=outlined(19,520)
+  title:SetPoint('TOPLEFT',47,-104-(i-1)*93)
+  local body=label(14,520);body:SetPoint('TOPLEFT',title,'BOTTOMLEFT',0,-8);body:SetMaxLines(4)
+  alternatives[i]={title=title,body=body}
+ end
  local counter=label(12,112);counter:SetJustifyH('CENTER');counter:SetPoint('BOTTOM',book,'BOTTOM',0,22)
  local category,pages,index='rotation',{},1
- local activeClass,healing,tabs
+ local activeClass,healing
  local previous=theme:NewButton(book,'<',34);previous:SetPoint('BOTTOMRIGHT',counter,'BOTTOMLEFT',-8,-3)
  local nextPage=theme:NewButton(book,'>',34);nextPage:SetPoint('BOTTOMLEFT',counter,'BOTTOMRIGHT',8,-3)
  local fold=book:CreateTexture(nil,'OVERLAY',nil,7)
  fold:SetColorTexture(.44,.25,.12,.88);fold:Hide()
- local labels={rotation='Harmful rotation',utility='Helpful & utility'}
- local timings={aoe='Grouped enemies',cleave='Two targets',single='Single target'}
+ local labels={rotation='Rotation',utility='Helpful & utility'}
+ local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing'}
  local function draw()
   local page=pages[index]
   local item=page and page.item
   local step=page and page.step
-  chapter:SetText(labels[category]..(page and timings[page.phase] and ' / '..timings[page.phase] or ''))
+  local paired=page~=nil and page.choices~=nil
+  chapter:SetText(labels[category])
+  situation:SetText(paired and 'Choose one' or page and timings[page.phase] or '')
   counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
   previous:SetEnabled(index>1);nextPage:SetEnabled(index<#pages)
-  for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil) end
+  for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil and not paired) end
+  when:SetShown(not paired)
+  for _,row in ipairs(alternatives) do row.title:SetShown(paired);row.body:SetShown(paired) end
+  name:ClearAllPoints()
+  if paired then
+   name:SetPoint('TOPLEFT',47,-49);name:SetText(page.title)
+   for i,row in ipairs(alternatives) do
+    local choice=page.choices[i]
+    row.title:SetText(timings[choice.phase]..' / '..choice.item.name)
+    row.body:SetText(choice.step.when..'\n'..choice.step.action)
+   end
+   return
+  end
+  name:SetPoint('LEFT',icon,'RIGHT',10,0)
   name:SetText(item and item.name or 'No lesson available')
   if not item then
    when:SetText(category=='rotation' and 'No normal-pull spells were verified in the highest-output examples for this spec.' or 'No utility spells with situational guidance were found in the highest-output examples for this spec.')
@@ -176,14 +216,12 @@ local function buildLearnSpellbook(owner,parent)
   local class,build=FC.GuideBrowser:GetContext()
   activeClass=class
   healing=build and build.role=='healer'
-  labels.rotation=healing and 'Healing rotation' or 'Harmful rotation'
-  if tabs then tabs.buttons[1]:SetText(labels.rotation) end
   pages=spellbookPages(class,build,category)
   index=reset and 1 or math.max(1,math.min(index,#pages))
   draw()
  end
  local _,toolbar=owner:BuildGuideSelectors(parent,function()refresh(true)end)
- tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
+ local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
   category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
  end)
  toolbar:Add(tabs,10);tabs:Select(1)
