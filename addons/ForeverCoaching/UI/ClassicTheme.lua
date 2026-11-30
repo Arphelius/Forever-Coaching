@@ -71,9 +71,7 @@ function Theme:CopperSurface(frame,alpha,height)
   texture:SetPoint('TOPLEFT',1,-1)
   if height then texture:SetPoint('TOPRIGHT',-1,-1);texture:SetHeight(height)
   else texture:SetPoint('BOTTOMRIGHT',-1,1) end
-  texture:SetTexture(root..'CopperValley.tga')
-  texture:SetTexCoord(.10,.93,.31,.76)
-  texture:SetVertexColor(.73,.58,.51)
+  texture:SetTexture(root..'CopperPatina.tga')
   frame.copperSurface=texture
  end
  frame.copperSurface:SetAlpha(alpha or .74)
@@ -307,7 +305,7 @@ function Theme:Document(parent,top,kind)
    -- Plain frames and textures avoid extra templates and button states.
    group=CreateFrame('Frame',nil,self.content)
    local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture('Interface\\Buttons\\WHITE8X8');fill:SetVertexColor(.065,.052,.035,1)
-   if kind~='book' then Theme:CopperSurface(group,.74,38) end
+   if kind~='book' and kind~='legacy' then Theme:CopperSurface(group,.74,38) end
    local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture('Interface\\Buttons\\WHITE8X8');edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(.65,.49,.24,1)
    group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(1,.79,.4)
    group.body=group:CreateFontString(nil,'OVERLAY','GameFontHighlight');group.body:SetTextColor(.82,.84,.86)

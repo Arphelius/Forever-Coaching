@@ -157,6 +157,7 @@ for index=1,8 do
   local viewport=buildHeight+scroll.anchor[3]-32
   assert(scroll.child==detail and scroll.clipped and -route.anchor[3]>=viewport,'Progression begins below the clipped build viewport')
   for _,tree in ipairs(TestFrames)do if tree.parent==detail and tree.nodes then
+   assert(not tree.copperSurface,'Tree headings keep their plain header treatment')
    assert(-tree.anchor[3]+tree.height<=viewport,'Each entire talent tree fits above the fold')
    for _,node in ipairs(tree.nodes)do if node:IsShown() then
     assert(-node.anchor[3]+node.height<=tree.height-8,'The final talent and its rank fit inside the tree artwork')
@@ -212,6 +213,7 @@ local legacy=fc.ClassicTheme:Document(parent,-60,'legacy')
 legacy:Group('Dungeon totals','Recorded output')
 legacy:Finish()
 assert(legacy.panel.classicArtwork and legacy.panel.color[4]<1,'Legacy pages show background artwork beneath the report')
+assert(not legacy.groups[1].copperSurface,'My Logs and Optimization retain the regular legacy text bars')
 local collection=fc.ClassicTheme:Document(parent,-60,'faction')
 collection.scroll:SetWidth(660)
 collection:Tiles({{name='First',why='One'},{name='Second',why='Two'},{name='Third',why='Three'}})

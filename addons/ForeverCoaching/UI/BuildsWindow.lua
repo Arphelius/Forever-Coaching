@@ -365,7 +365,6 @@ function FC:BuildPresetTalentPage(parent)
         local p=CreateFrame("Frame",nil,detail,"BackdropTemplate")
         p:SetPoint("TOPLEFT",(treeIndex-1)*TREE_STEP,-32);p:SetHeight(TREE_H)
         p:SetWidth(TREE_W);surface(p,.035,.043,.055)
-        if Theme then Theme:CopperSurface(p,.76,24) end
         p.emblem=p:CreateTexture(nil,"BACKGROUND")
         p.emblem:SetPoint("CENTER",0,-12);p.emblem:SetSize(160,160)
         p.emblem:SetAlpha(.045)
