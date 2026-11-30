@@ -397,7 +397,6 @@ function FC:GetLearnSpellbookPages(class,build,category)
 end
 
 local scenarioStyle={
- rotation={'Ability_Warrior_BattleShout',r=1,g=.85,b=.62},
  single={'Ability_Rogue_Eviscerate',r=1,g=.85,b=.62},
  cleave={'Ability_Warrior_Cleave',r=1,g=.79,b=.54},
  aoe={'Spell_Fire_Fireball',r=1,g=.74,b=.54},
@@ -420,9 +419,7 @@ local function scenarioRotationPages(rotation,id,healing)
   return phase~='healing' or not healing or id~='single'
  end
  for _,page in ipairs(rotation) do
-  if id=='rotation' then
-   pages[#pages+1]={rotationPage=page}
-  elseif page.choices then
+  if page.choices then
    local first,second=page.choices[1],page.choices[2]
    if id=='cleave' and page.title=='Fire Totem' or applies(first) and applies(second) then
     pages[#pages+1]={rotationPage=page}
@@ -620,11 +617,6 @@ local function buildLessonBook(owner,parent,mode)
    local model=provider and (build and provider.ForPreview and provider:ForPreview(class,build) or provider:ForCurrent(live))
    local rotation,rotationSource=FC:GetLearnSpellbookPages(class,build,'rotation')
    local options,selected,selectedValue={}
-   if #rotation>0 then
-    local style=scenarioStyle.rotation
-    options[1]={value='rotation',label='Normal pull rotation',icon='Interface\\Icons\\'..style[1],color=style}
-    if not selectedScenario or selectedScenario=='rotation' then selectedValue='rotation' end
-   end
    for i,scenario in ipairs(model and model.scenarios or {}) do
     local value=scenario.id or i
     local style=scenarioStyle[scenario.id]
@@ -638,10 +630,7 @@ local function buildLessonBook(owner,parent,mode)
     or reference and {title='Wowhead Forever guide',url=reference.url}
    sourceNote=model and model.spec
    if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
-   if selectedScenario=='rotation' then
-    pages=scenarioRotationPages(rotation,'rotation',healing)
-    sourceNote=rotationSource or sourceNote
-   elseif selected and (selected.id=='single' or selected.id=='cleave' or selected.id=='aoe') then
+   if selected and (selected.id=='single' or selected.id=='cleave' or selected.id=='aoe') then
     local shared=scenarioRotationPages(rotation,selected.id,healing)
     pages=scenarioBookPages(selected,guide,shared)
     if #shared>0 and rotationSource then sourceNote=rotationSource end

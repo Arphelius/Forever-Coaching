@@ -188,8 +188,14 @@ end
 clickScenario('Second scenario')
 turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.28)
 assert(hasBookText('Shared area action') and hasBookText('What to press') and not hasBookText('Shared single action'),'AoE uses the contextual Learn lesson')
-clickScenario('Normal pull rotation')
-assert(hasBookText('Shared single action') and hasBookText('Page 1 / 2'),'Normal pull keeps Learn’s full rotation and page order')
+pickers[3].scripts.OnClick(pickers[3])
+for _,widget in ipairs(TestFrames)do
+ assert(not (widget.text=='Normal pull rotation' and widget:IsShown()),'Scenarios omit the duplicate rotation chapter')
+end
+pickers[3].scripts.OnClick(pickers[3])
+clickScenario('First scenario')
+turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.28)
+assert(hasBookText('Shared single action') and not hasBookText('Shared area action'),'Single target uses the contextual Learn lesson')
 fc.GetLearnSpellbookPages=originalLearn
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
