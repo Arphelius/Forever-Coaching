@@ -361,6 +361,7 @@ local pages = {
 
 local navButtons = {}
 local currentTab = "Rotation"
+local guidedTab
 local reviewText
 local reviewWidgets
 local reviewExpanded=false
@@ -432,6 +433,7 @@ function FC:RefreshCombatReview()
 end
 
 local function ShowTab(tabName)
+    if guidedTab and tabName~=guidedTab then return end
     local pageData = pages[tabName]
     if not pageData then
         return
@@ -697,6 +699,7 @@ myLogsReload:SetScript("OnEvent",function()
 end)
 
 frame:SetScript("OnHide",function()
+    if guidedTab then frame:Show();return end
     if FC.MyLogs then FC.MyLogs:CloseReview() end
     if FC.myLogsView then FC.myLogsView.notice=nil end
 end)
@@ -717,8 +720,9 @@ frame:Hide()
 
 local setupTutorial
 -- Bump only when returning players should see setup again.
-local setupTutorialRevision=1
+local setupTutorialRevision=2
 local setupWidth,setupHeight=440,272
+local tourWidth,tourHeight=388,176
 local setupIconHeight,setupIconGap=35,3
 local setupIconSpace=setupIconHeight+setupIconGap
 local function markSetupSeen()
@@ -726,23 +730,31 @@ local function markSetupSeen()
     ForeverCoachingDB.setupTutorialSeen=true
     ForeverCoachingDB.setupTutorialRevision=setupTutorialRevision
 end
-local function buildSetupTutorial(parent,popup)
-    local window=CreateFrame("Frame",popup and "ForeverCoachingSetupTutorial" or nil,parent,"BackdropTemplate")
+local function buildSetupTutorial()
+    local overlay=CreateFrame("Frame",nil,UIParent)
+    overlay:SetAllPoints(UIParent);overlay:SetFrameStrata("FULLSCREEN_DIALOG")
+    overlay:EnableMouse(true);overlay:EnableMouseWheel(true);overlay:Hide()
+    local shade=overlay:CreateTexture(nil,"BACKGROUND")
+    shade:SetAllPoints(overlay);shade:SetColorTexture(0,0,0,.62)
+    local window=CreateFrame("Frame","ForeverCoachingSetupTutorial",overlay,"BackdropTemplate")
+    window:SetFrameLevel(overlay:GetFrameLevel()+2)
+    window:Hide()
     window.sharedFactionStyle=true
     local palette=Theme:ForFrame(window)
     local GOLD,MUTED={1,.72,.20},palette.MUTED
     window:SetSize(setupWidth,setupHeight)
     window:EnableMouse(true)
     MakeBackdrop(window,{.105,.075,.045,.97},{.62,.46,.25})
-    if popup then
-        window:SetPoint("CENTER",parent,"CENTER",0,-setupIconSpace/2)
-        window:SetFrameStrata("FULLSCREEN_DIALOG")
-        window:SetClampedToScreen(true)
-        window:SetMovable(true)
-        window:Hide()
-        table.insert(UISpecialFrames,"ForeverCoachingSetupTutorial")
-    else
-        window:SetPoint("TOP",parent,"TOP",0,-44)
+    window:SetClampedToScreen(true)
+    window.overlay=overlay
+    local targetOutline=CreateFrame("Frame",nil,overlay,"BackdropTemplate")
+    targetOutline:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2})
+    targetOutline:SetBackdropBorderColor(1,.17,.12,1)
+    local pointer={}
+    for i=1,3 do
+        local line=overlay:CreateLine(nil,"OVERLAY")
+        line:SetColorTexture(1,.16,.12,1);line:SetThickness(3)
+        pointer[i]=line
     end
 
     local icon=window:CreateTexture(nil,"ARTWORK")
@@ -761,15 +773,6 @@ local function buildSetupTutorial(parent,popup)
     local rule=titleBar:CreateTexture(nil,"ARTWORK")
     rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.70,.49,.27,.65)
     rule:SetPoint("BOTTOMLEFT",titleBar,"BOTTOMLEFT",10,-6);rule:SetPoint("BOTTOMRIGHT",titleBar,"BOTTOMRIGHT",8,-6);rule:SetHeight(1)
-    if popup then
-        titleBar:EnableMouse(true)
-        titleBar:RegisterForDrag("LeftButton")
-        titleBar:SetScript("OnDragStart",function() window:StartMoving() end)
-        titleBar:SetScript("OnDragStop",function() window:StopMovingOrSizing() end)
-        local close=CreateFrame("Button",nil,window,"UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT",window,"TOPRIGHT",-3,-3)
-        close:SetScript("OnClick",function() window:Hide() end)
-    end
     local progress=AddText(window,"",11,MUTED)
     progress:SetPoint("TOPRIGHT",window,"TOPRIGHT",-40,-21)
     local heading=AddText(window,"",14,GOLD)
@@ -794,11 +797,6 @@ local function buildSetupTutorial(parent,popup)
     status:SetPoint("BOTTOMLEFT",action,"TOPLEFT",0,5)
     status:SetWidth(404)
     status:SetJustifyH("LEFT")
-    if popup then
-        local skip=NewButton(window,"Skip tutorial",110)
-        skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
-        skip:SetScript("OnClick",function() window:Hide() end)
-    end
     local nextButton=NewButton(window,"Next",64)
     nextButton:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",-18,16)
     local back=NewButton(window,"Back",64)
@@ -809,10 +807,38 @@ local function buildSetupTutorial(parent,popup)
         {"Set up the log helper","On Windows, open WoW Forever > Interface > AddOns > ForeverCoaching > Helpers. Double-click Watch-MyLogs.cmd and leave its window open while you play. The helper requires Node.js.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
         {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
         {"Review your run","After leaving a dungeon, wait for Dungeon review prepared in the helper window. Open My Logs and click Import logs to see your combined trash and boss results."},
+        {"Talent Builds","Pick a class, specialization, and activity. Hover over talents to see what they do, then scroll down for the level-by-level route.",tab="Talents"},
+        {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
+        {"Scenarios","Choose a situation, such as a single target, an AoE pull, or an interrupt. Turn the pages to follow the recommended cast order.",tab="Scenarios"},
+        {"Optimization","Choose a spec and dungeon from the catalog. Pick Overall, Trash, or a boss, then review the damage, healing, and spell use in a public example.",tab="Rotation"},
+        {"My Logs","Click Import logs when the helper has prepared your run. Use Check latest review to reopen it, then choose Overall, Trash, or a boss.",tab="MyLogs"},
+        {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
+        {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
+        {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
+        {"Tutorial","Open this tab any time to replay the setup and guided tour. Select Done to finish.",tab="Tutorial"},
     }
     local step=1
     local function render(message)
         local page=steps[step]
+        guidedTab=page.tab
+        local target=guidedTab and navButtons[guidedTab]
+        window:ClearAllPoints()
+        window:SetSize(target and tourWidth or setupWidth,target and tourHeight or setupHeight)
+        body:SetWidth((target and tourWidth or setupWidth)-36)
+        if target then
+            ShowTab(guidedTab);frame:Show()
+            window:SetPoint("TOP",target,"BOTTOM",0,-28)
+            targetOutline:ClearAllPoints();targetOutline:SetAllPoints(target)
+            pointer[1]:SetStartPoint("TOP",window,0,0);pointer[1]:SetEndPoint("BOTTOM",target,0,-2)
+            for i=2,3 do
+                pointer[i]:SetStartPoint("BOTTOM",target,0,-2)
+                pointer[i]:SetEndPoint("BOTTOM",target,i==2 and -7 or 7,-11)
+            end
+        else
+            window:SetPoint("CENTER",UIParent,"CENTER",0,-setupIconSpace/2)
+        end
+        targetOutline:SetShown(target~=nil);icon:SetShown(not target)
+        for _,line in ipairs(pointer) do line:SetShown(target~=nil) end
         local format=FC.Text and FC:Text("Step %d of %d") or "Step %d of %d"
         progress:SetText(string.format(format,step,#steps))
         heading:SetText(page[1]);body:SetText(page[2])
@@ -820,22 +846,17 @@ local function buildSetupTutorial(parent,popup)
         copyField:ClearFocus()
         copyValue=page[3] or "";copyField:SetText(copyValue);copyField:SetShown(page[3]~=nil)
         status:SetText(message or (logging and "Combat logging is active." or page[3] and "Select the field and press Ctrl+C to copy." or ""))
-        action:SetShown(step==#steps or step==1 and FC.WarcraftLogs~=nil and not logging)
-        action:SetText(step==#steps and "Open My Logs" or "Start logging manually");FitButton(action,120)
+        action:SetShown(step==1 and FC.WarcraftLogs~=nil and not logging)
         back:SetShown(step>1)
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
-    if popup then
-        window:SetScript("OnShow",function() step=1;render() end)
-        window:SetScript("OnHide",markSetupSeen)
-    else
-        render()
-    end
+    window:SetScript("OnShow",function() step=1;render() end)
+    window:SetScript("OnHide",function() guidedTab=nil;overlay:Hide() end)
     back:SetScript("OnClick",function() if step>1 then step=step-1;render() end end)
     nextButton:SetScript("OnClick",function()
         if step==#steps then
             markSetupSeen()
-            if popup then window:Hide() else ShowTab("Talents") end
+            window:Hide()
         else
             step=step+1;render()
         end
@@ -844,27 +865,26 @@ local function buildSetupTutorial(parent,popup)
         if step==1 and FC.WarcraftLogs then
             local ok,message=FC.WarcraftLogs:SetLogging(true)
             if ok then render() else render(message) end
-        elseif step==#steps then
-            markSetupSeen()
-            if popup then window:Hide() end
-            FC:OpenMyLogs()
         end
     end)
     return window
 end
 
 function FC:OpenSetupTutorial()
-    if not setupTutorial then setupTutorial=buildSetupTutorial(UIParent,true) end
+    if not setupTutorial then setupTutorial=buildSetupTutorial() end
+    if setupTutorial:IsShown() then return end
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if width and height and width>40 and height>40 then
         setupTutorial:SetScale(math.min(1,(width-40)/setupWidth,(height-40)/(setupHeight+setupIconSpace)))
     end
-    setupTutorial:Show()
+    setupTutorial.overlay:Show();setupTutorial:Show()
 end
 
 function FC:BuildSetupTutorialPage(parent)
-    if setupTutorial then setupTutorial:Hide() end
-    buildSetupTutorial(parent,false)
+    AddSection(parent,"Tutorial","Replay the setup steps and learn how to use each tab.")
+    local start=NewButton(parent,"Start guided tutorial",158)
+    start:SetPoint("TOPLEFT",parent,"TOPLEFT",M.pagePadding,M.toolbarTop)
+    start:SetScript("OnClick",function() FC:OpenSetupTutorial() end)
 end
 
 local setupStartup=CreateFrame("Frame")
@@ -879,7 +899,6 @@ setupStartup:SetScript("OnEvent",function(self)
         self:UnregisterEvent("PLAYER_LOGIN")
         self:UnregisterEvent("PLAYER_REGEN_ENABLED")
         FC:OpenSetupTutorial()
-        markSetupSeen()
     end
 end)
 

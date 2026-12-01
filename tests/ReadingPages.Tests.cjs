@@ -546,7 +546,30 @@ for _,name in ipairs({'Resources','Professions','Tutorial'}) do
 end
 fc:OpenSetupTutorial()
 assert(ForeverCoachingSetupTutorial.color[1]>ForeverCoachingSetupTutorial.color[3],'The standalone tutorial uses the shared warm backdrop')
-ForeverCoachingSetupTutorial:Hide()
+local tutorial=ForeverCoachingSetupTutorial
+local oldRevision=ForeverCoachingDB.setupTutorialRevision
+for _,name in ipairs(UISpecialFrames) do assert(name~='ForeverCoachingSetupTutorial','Escape must not dismiss setup') end
+tutorial:Hide()
+assert(ForeverCoachingDB.setupTutorialRevision==oldRevision,'Hiding setup must not mark it complete')
+fc:OpenSetupTutorial()
+local function nextTutorialStep()
+ for _,widget in ipairs(TestFrames) do
+  if widget.parent==tutorial and (widget.text=='Next' or widget.text=='Done') then widget.scripts.OnClick(widget);return end
+ end
+ error('Missing tutorial navigation')
+end
+for i=1,3 do nextTutorialStep() end
+for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','Gear','Professions','Resources','Tutorial'}) do
+ nextTutorialStep()
+ local selected
+ for _,widget in ipairs(TestFrames) do
+  if widget.navigationIndex and widget.underline:IsShown() then selected=widget.text;break end
+ end
+ assert(selected==label and tutorial.overlay:IsShown(),'Tour opens and highlights '..label)
+ assert(ForeverCoachingDB.setupTutorialRevision==oldRevision,'Every step precedes completion')
+end
+nextTutorialStep()
+assert(not tutorial:IsShown() and not tutorial.overlay:IsShown() and ForeverCoachingDB.setupTutorialRevision==2,'Done records completion and clears the dimmer')
 rawset(_G,'UnitFactionGroup',function() return 'Horde' end)
 local hordeReport=fc.ClassicTheme:ReadingStyle('report')
 assert(hordeReport.border[1]>hordeReport.border[3] and hordeReport.accent[1]>hordeReport.accent[3],'Horde report outlines are bronze')
