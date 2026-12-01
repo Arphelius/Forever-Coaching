@@ -231,12 +231,18 @@ function FC:NewReportControls(document,refresh)
     entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share}
    end
    if #entries>0 then document:Meter('By ability',entries)
+   elseif kind=='damageTaken' and total==0 then document:Line('No incoming damage was recorded in this selection.',false,'muted')
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
  end
  local function drawEvents(self,report,events,kind,label)
   document:Line(label..(kind~='cast' and (' / '..short(report[kind])) or ''),true)
   if #events==0 then
-   if kind=='cast' or report[kind] and report[kind]>0 then document:Line('No timeline entries are available for this metric.',false,'muted') end
+   if kind~='cast' and report[kind]==0 then
+    local empty={deaths='The player survived this selection.',dispels='No dispels were recorded in this selection.',interrupts='No interrupts were recorded in this selection.'}
+    document:Line(empty[kind],false,'muted')
+   else
+    document:Line('No event details are available for this selection.',false,'muted')
+   end
   else
    if kind=='cast' then
     if self.timelineEvents~=report.events then
@@ -255,7 +261,7 @@ function FC:NewReportControls(document,refresh)
    end
   end
  end
- function control:Draw(report)
+ function control:Draw(report,selection)
   tabs:Show();tabs:Select(self.metric=='healing' and 2 or 1)
   document:AddWidget(tabs,26)
   timeline:Hide()
@@ -281,21 +287,8 @@ function FC:NewReportControls(document,refresh)
    for _,spell in ipairs(report.spells[kind]) do addUntimed(spell,spell.name) end
   end
   drawEvents(self,report,events.cast,'cast','Cast sequence')
-  if #events.cast>0 then
-   if timeline.maxFirst>1 then document:Line('Drag the sequence left to see later casts.',false,'muted') end
-   local timed,untimed,listed={},{},{}
-   for _,event in ipairs(events.cast) do
-    local id=key(event.name)
-    if not listed[id] then
-     listed[id]=true
-     local list=event.untimed and untimed or timed
-     list[#list+1]=spellIcon(event.spellID)..event.name
-    end
-   end
-   if #timed>0 then document:Line('Abilities with cast timing',true);document:Line(table.concat(timed,'    ')) end
-   if #untimed>0 then document:Line('Abilities without cast timing',true);document:Line(table.concat(untimed,'    ')) end
-  end
-  drawBreakdown(report,'damageTaken','Damage taken')
+  if #events.cast>0 and timeline.maxFirst>1 then document:Line('Drag the sequence left to see later casts.',false,'muted') end
+  drawBreakdown(report,'damageTaken',selection and ('Damage taken / '..selection) or 'Damage taken')
   drawEvents(self,report,events.death,'deaths','Deaths')
   drawEvents(self,report,events.dispel,'dispels','Dispels')
   drawEvents(self,report,events.interrupt,'interrupts','Interrupts')
@@ -534,13 +527,14 @@ function FC:BuildOptimizationPage(parent)
   document:Line(model.notice,false,'caution')
   document:Line(model.metrics,true)
   document:Line(model.status,false,'muted')
-  for _,section in ipairs(sections) do if section.value==selectedSection then document:Line(section.label,true);break end end
+  local sectionLabel
+  for _,section in ipairs(sections) do if section.value==selectedSection then sectionLabel=section.label;document:Line(sectionLabel,true);break end end
   if model.referenceRun or view.unrecorded then
    if view.lastRun~=model.referenceRun or view.lastScope~=selectedSection then
     view.lastRun=model.referenceRun;view.lastScope=selectedSection
     view.analysis=FC:BuildReportAnalysis(model.referenceRun,selectedSection,true)
    end
-   report:Draw(view.analysis)
+   report:Draw(view.analysis,sectionLabel)
    local url=model.referenceRun and model.referenceRun.scenario and model.referenceRun.scenario.sourceURL
    if url then
     document:Line('Source report on Warcraft Logs',false,'muted')

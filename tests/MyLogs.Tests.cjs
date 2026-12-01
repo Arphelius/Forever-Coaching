@@ -73,6 +73,7 @@ local boss=fc:BuildReportAnalysis(run,options[3].value,false,options[3].keys)
 local trash=fc:BuildReportAnalysis(run,'trash',false)
 assert(overall.damage==300 and boss.damage==200 and trash.damage==100,'Reloaded report totals: '..tostring(overall.damage)..' / '..tostring(boss.damage)..' / '..tostring(trash.damage))
 assert(boss.damageTaken==100 and boss.spells.damageTaken[1].amount==100,'The imported report keeps incoming damage and its spell')
+assert(overall.damageTaken==100 and trash.damageTaken==0,'Incoming damage stays in its selected encounter')
 assert(boss.dispels==1 and boss.events[2].effect=='Fixture effect' and trash.dispels==0,'The dispel belongs to the boss pull')
 `);
 run(`

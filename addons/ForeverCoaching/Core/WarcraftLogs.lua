@@ -445,7 +445,8 @@ function W:PreparePublicExample(raw)
      if type(event)=='table' and ({cast=true,dispel=true,interrupt=true,death=true})[event.kind] and finite(event.at)
       and event.at>=0 and event.at<=rotation['end']-rotation.start and type(event.name)=='string' then
       reportEvents[#reportEvents+1]={kind=event.kind,at=event.at,spellID=finite(event.spellID) and event.spellID or nil,
-       name=displayText(event.name,180),target=type(event.target)=='string' and displayText(event.target,120) or nil}
+       name=displayText(event.name,180),target=type(event.target)=='string' and displayText(event.target,120) or nil,
+       effect=type(event.effect)=='string' and displayText(event.effect,180) or nil}
      end
     end
    end

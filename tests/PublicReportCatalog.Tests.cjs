@@ -226,7 +226,7 @@ for i=timeline.timedEnd+1,#timeline.events do
  if ability.name=='Trash damage ability' then untimedDamage=ability.untimed and not ability.at end
 end
 assert(untimedDamage,'Include damage abilities with no timing in the cast strip')
-assert(visible('Abilities with cast timing') and visible('Abilities without cast timing'),'Both sets of abilities are visible without dragging')
+assert(not visible('Abilities with cast timing') and visible('Damage taken / Trash / 0'),'Use the cast strip alone and label incoming damage by encounter')
 local cursor,oldCursor=0,GetCursorPosition
 GetCursorPosition=function()return cursor,0 end
 timeline.scripts.OnMouseDown(timeline,'LeftButton')

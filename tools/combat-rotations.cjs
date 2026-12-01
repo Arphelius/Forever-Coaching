@@ -30,11 +30,13 @@ function summarize(p,segment){
  const casts=combatCasts(p,segment.startTime,segment.endTime);
  if(!p.reportActors)p.reportActors=new Map((p.report?.masterData?.actors||[]).map(actor=>[actor.id,actor.name]));
  const reportEvents=[],takenBySpell=new Map();let damageTaken=0,dispels=0,interrupts=0,deaths=0;
+ let lastHit;
  for(const event of p.events){
   if(event.timestamp<segment.startTime||event.timestamp>=segment.endTime)continue;
   const outgoing=event.sourceID===p.actor.id,incoming=event.targetID===p.actor.id;
   if(incoming&&event.type==='damage'&&Number.isFinite(event.amount)&&event.amount>0){
    damageTaken+=event.amount;
+   lastHit=event;
    const id=event.abilityGameID;
    if(Number.isSafeInteger(id)&&id>0){
     const row=takenBySpell.get(id)||{spellID:id,name:p.abilities.get(id)||'Spell #'+id,amount:0};
@@ -46,9 +48,16 @@ function summarize(p,segment){
   if(incoming&&event.type==='death')deaths++;
   if(outgoing&&['cast','dispel','interrupt'].includes(event.type)||incoming&&event.type==='death'){
    const spellID=Number.isSafeInteger(event.abilityGameID)&&event.abilityGameID>0?event.abilityGameID:undefined;
+   const effectID=event.extraAbilityGameID;
+   let effect;
+   if((event.type==='dispel'||event.type==='interrupt')&&Number.isSafeInteger(effectID)&&effectID>0){
+    effect=p.abilities.get(effectID)||'Spell #'+effectID;
+   }else if(event.type==='death'&&lastHit&&event.timestamp-lastHit.timestamp<=10000){
+    effect='Last recorded hit: '+(p.abilities.get(lastHit.abilityGameID)||'Unknown ability')+' ('+lastHit.amount+')';
+   }
    reportEvents.push({kind:event.type,at:(event.timestamp-segment.startTime)/1000,spellID,
     name:event.type==='death'?'Death':p.abilities.get(spellID)||String(spellID?'Spell #'+spellID:event.type),
-    target:outgoing?p.reportActors.get(event.targetID):undefined});
+    target:outgoing?p.reportActors.get(event.targetID):undefined,effect});
   }
  }
  reportEvents.sort((a,b)=>a.at-b.at);
