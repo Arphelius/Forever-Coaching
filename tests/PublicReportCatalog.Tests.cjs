@@ -91,6 +91,7 @@ assert(c.scan.incomplete)`);
  const winner=structuredClone(catalog.examples.find(e=>e.class==='SHAMAN'&&e.spec==='Enhancement'&&e.dungeonKey==='ruins-of-lordaeron'));
  const lower=structuredClone(winner);winner.actorID=999;winner.scenario.sourceURL=winner.scenario.sourceURL.replace(/source=\d+$/,'source=999');winner.performance=200;winner.totalDamage=12000;winner.scenario.castCount=44;
  winner.rotations[0].steps=Array.from({length:40},(_,i)=>({spellID:i%2?102:101,name:i===39?'Tail combat action':'Full combat action '+i,at:i*.3,end:i*.3,count:1}));winner.rotations[0].combatCasts=40;winner.rotations[1].name='Winner boss';
+ delete winner.rotations[0].reportEvents;
  winner.rotations[0].damage=[{spellID:101,name:'Trash damage ability',amount:300}];
  winner.rotations[1].damage=[{spellID:101,name:'Boss damage ability',amount:15000},{spellID:6603,name:'Melee',amount:5000},...Array.from({length:7},(_,i)=>({spellID:200+i,name:i===0?'Blood Fury':i===1?'Solid Dynamite':i===2?'Shadow Bolt':'Fixture effect '+i,amount:0}))];
  winner.rotations[1].steps[0].name='Blood Fury';
@@ -142,7 +143,8 @@ assert(w:SetPublicEncounter('dungeon:shadowfang-keep'))
 assert(not w:SetPublicEncounter('invented') and not w:SetPublicSpec('MAGE:invented'))
 assert(w:SetPublicSpec('SHAMAN:restoration') and w:SetPublicEncounter('dungeon:ruins-of-lordaeron'))
 local healer=w:GetOptimizationModel();assert(healer.metrics:find('healing overview',1,true) and healer.rows[1].action=='Healing by ability' and healer.rows[1].totalHealing==1200 and healer.rows[1].totalHPS==20 and not healer.rows[1].totalDamage,'Whole-dungeon healer view uses effective healing/HPS')
-local healerPage=fc:BuildOptimizationPage(parent);assert(healerPage.document.groups[1].heading.text=='Healing done' and healerPage.document.groups[2].heading.text=='Healing by ability' and healerPage.document.groups[1].body.text:find('HPS',1,true) and not healerPage.document.groups[1].body.text:find('DPS',1,true),'Real healer UI renders healing headings and HPS')
+local healerPage=fc:BuildOptimizationPage(parent)
+assert(healerPage.analysis.healing==1200 and healerPage.document.tileGrid:IsShown(),'The report overview displays effective healing')
 assert(w:SetPublicSection('trash'));healer=w:GetOptimizationModel();assert(healer.rows[1].totalHealing==400 and healer.rows[1].totalHPS==20 and healer.rows[1].reference:find('HPS',1,true) and not healer.rows[1].reference:find('DPS',1,true),'Trash healing is independent of boss healing')
 assert(w:SetPublicSpec('SHAMAN:enhancement'))
 local sample=TestCatalog.examples[1];local original=sample.scenario.sourceURL
@@ -165,9 +167,22 @@ local otherLabel=false;for _,option in ipairs(w:GetPublicReportModel().encounter
 fc.ForeverSpellCatalog={classes={SHAMAN={spells={['Boss damage ability']={}}},WARLOCK={spells={['Shadow Bolt']={}}}}}
 fc.PublicReportCatalog=LongCatalog;assert(w:SetPublicSpec('SHAMAN:enhancement'));assert(w:SetPublicEncounter('dungeon:ruins-of-lordaeron'))
 local full=w:GetPublicReportModel();assert(full.selectedRun:find(':999',1,true) and full.rows[1].totalDamage==12000 and full.rows[1].totalDPS==200,'Overall uses whole-dungeon output and elapsed time, with highest output selected first')
+ForeverDungeonJournal_NS={
+ DB={['Ruins of Lordaeron']={icon='Fallback',bosses={{name='Winner boss'},{name='Journal-only boss'},{name='Trash Drops',trash=true}}}},
+ DUNGEON_HOME_ART={['Ruins of Lordaeron']='JournalArt'},
+ DUNGEON_HOME_TEXCOORD={['Ruins of Lordaeron']={0,1,.1,.9}},
+}
 local page=fc:BuildOptimizationPage(parent)
 fc.RefreshCombatReview=function(self)self.testPanel.refresh();if self.optimizationView and self.optimizationView.parent:IsShown()then self.optimizationView.refresh()end end
 assert(page.document and page.specPicker and page.dungeonPicker and page.sectionPicker and not page.runPicker,'Keep only spec, dungeon and encounter selectors')
+page.catalogSearch:SetText('lordaeron');page.catalogSearch.scripts.OnTextChanged()
+assert(page.catalogRows[1].entry.name=='Ruins of Lordaeron' and page.catalogRows[1].icon.texture=='JournalArt','Search uses artwork from the installed journal')
+page.sectionPicker.scripts.OnClick(page.sectionPicker)
+local journalBoss
+for _,widget in ipairs(TestFrames) do if widget:IsShown() and widget.text=='Journal-only boss' then journalBoss=widget end end
+assert(journalBoss,'Journal bosses remain selectable with no recorded pull')
+journalBoss.scripts.OnClick(journalBoss)
+assert(not page.analysis,'The report pane does not substitute data for an unrecorded boss')
 assert(#page.model.sections==3 and page.model.selectedSection=='overall' and not page.model.runs,'Only the highest-output log is displayed across Overall, trash and bosses')
 for _,row in ipairs(page.model.rows)do assert(not row.action:find('Winner boss',1,true),'Trash view must not dump boss casts')end
 assert(w:SetPublicSection('boss:winner boss'))
@@ -178,8 +193,11 @@ for _,row in ipairs(page.model.rows)do assert(not row.action:find('Trash mobs',1
 assert(not w:SetPublicSection('boss:invented'),'Reject missing encounters')
 assert(w:SetPublicSection('trash'))
 assert(#page.model.rows==1 and page.model.rows[1].meter[1].amount==500 and page.model.rows[1].meter[1].dps==25,'One meter aggregates trash damage with DPS over the union of pull durations')
-assert(page.document.groups[1].heading.text=='Overall damage and DPS' and page.document.groups[1].body.text=='500 dmg - 25 DPS','Show encounter totals above the ability meter')
-assert(page.document.groups[2].meterRows[1]:IsShown(),'Render damage as compact meter bars')
+assert(page.analysis.damage==500 and page.analysis.duration==20,'Show trash totals across the union of pull durations')
+page.reportControls.metric='damage';page.refresh()
+assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
+page.reportControls.metric='cast';page.reportControls.page=3;page.refresh()
+assert(visible('00:11.700  Tail combat action') or visible('00:12.700  Tail combat action'),'The cast viewer can reach the late casts from the recorded pulls')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')
 assert(w:SetPublicSpec('SHAMAN:enhancement') and w:SetPublicEncounter('dungeon:ruins-of-lordaeron'))

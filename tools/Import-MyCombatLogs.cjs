@@ -2,12 +2,34 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {parseLog}=require('./local-combat-log.cjs');
 const {addonDirectory}=require('./coaching-delivery.cjs');
 const {toLua}=require('./lua-data.cjs');
+function serializePersonalLog(data){
+ const runs=(data.runs||[]).map(({segments,...summary})=>summary);
+ const lines=['-- PRIVATE player combat data. Excluded from releases.',
+  'ForeverCoaching=ForeverCoaching or {}',
+  'local data='+toLua({...data,runs}),
+  'ForeverCoaching.PersonalCombatLog=data'];
+ for(const [index,run] of (data.runs||[]).entries()){
+  if(!run.segments)continue;
+  lines.push('data.runs['+(index+1)+'].segments={}');
+  for(const segment of run.segments){
+   const {events,...summary}=segment;
+   lines.push('do local segments=data.runs['+(index+1)+'].segments',
+    'local segment=(function() return '+toLua(summary)+' end)()',
+    'segment.events={}', 'segments[#segments+1]=segment');
+   for(let start=0;start<events.length;start+=200){
+    lines.push('for _,event in ipairs((function() return '+toLua(events.slice(start,start+200))+' end)()) do segment.events[#segment.events+1]=event end');
+   }
+   lines.push('end');
+  }
+ }
+ return lines.join('\n')+'\n';
+}
 function writePersonalLog(data,destination){
  if(!data.fights?.length&&!data.runs?.length)throw Error('No identifiable player fights in supported dungeons were found. Existing imports were preserved.');
  if(data.malformedDamageEvents)throw Error('Some damage events could not be decoded safely. Existing imports were preserved.');
  if(fs.existsSync(destination)&&fs.lstatSync(destination).isSymbolicLink())throw Error('Personal log file must not be redirected.');
  const temp=destination+'.'+crypto.randomBytes(8).toString('hex')+'.tmp';
- try{fs.writeFileSync(temp,'-- PRIVATE player combat data. Excluded from releases.\nForeverCoaching=ForeverCoaching or {}\nForeverCoaching.PersonalCombatLog='+toLua(data)+'\n',{flag:'wx'});fs.renameSync(temp,destination);}finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
+ try{fs.writeFileSync(temp,serializePersonalLog(data),{flag:'wx'});fs.renameSync(temp,destination);}finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
 }
 function personalLogDestination(gameRoot){
  const addon=addonDirectory(gameRoot),manifest=fs.readFileSync(path.join(addon,'ForeverCoaching.toc'),'utf8');

@@ -28,6 +28,30 @@ function combatCasts(p,start,end){
 }
 function summarize(p,segment){
  const casts=combatCasts(p,segment.startTime,segment.endTime);
+ if(!p.reportActors)p.reportActors=new Map((p.report?.masterData?.actors||[]).map(actor=>[actor.id,actor.name]));
+ const reportEvents=[],takenBySpell=new Map();let damageTaken=0,dispels=0,interrupts=0,deaths=0;
+ for(const event of p.events){
+  if(event.timestamp<segment.startTime||event.timestamp>=segment.endTime)continue;
+  const outgoing=event.sourceID===p.actor.id,incoming=event.targetID===p.actor.id;
+  if(incoming&&event.type==='damage'&&Number.isFinite(event.amount)&&event.amount>0){
+   damageTaken+=event.amount;
+   const id=event.abilityGameID;
+   if(Number.isSafeInteger(id)&&id>0){
+    const row=takenBySpell.get(id)||{spellID:id,name:p.abilities.get(id)||'Spell #'+id,amount:0};
+    row.amount+=event.amount;takenBySpell.set(id,row);
+   }
+  }
+  if(outgoing&&event.type==='dispel')dispels++;
+  if(outgoing&&event.type==='interrupt')interrupts++;
+  if(incoming&&event.type==='death')deaths++;
+  if(outgoing&&['cast','dispel','interrupt'].includes(event.type)||incoming&&event.type==='death'){
+   const spellID=Number.isSafeInteger(event.abilityGameID)&&event.abilityGameID>0?event.abilityGameID:undefined;
+   reportEvents.push({kind:event.type,at:(event.timestamp-segment.startTime)/1000,spellID,
+    name:event.type==='death'?'Death':p.abilities.get(spellID)||String(spellID?'Spell #'+spellID:event.type),
+    target:outgoing?p.reportActors.get(event.targetID):undefined});
+  }
+ }
+ reportEvents.sort((a,b)=>a.at-b.at);
  const damage=new Map();
  for(const e of p.events)if(e.type==='damage'&&e.sourceID===p.actor.id&&e.timestamp>=segment.startTime&&e.timestamp<segment.endTime&&Number.isFinite(e.amount)&&e.amount>0){
   const id=e.abilityGameID;if(!Number.isSafeInteger(id)||id<=0)continue;
@@ -59,7 +83,9 @@ function summarize(p,segment){
  return {combatOnly:true,kind:segment.encounterID===0?'trash':'boss',name:segment.encounterID===0?'Trash mobs':segment.name,
   start:(segment.startTime-p.fight.startTime)/1000,end:(segment.endTime-p.fight.startTime)/1000,
   opener:compact.filter(e=>e.chain===compact[0]?.chain).slice(0,6).map(action),repeated:repeated?repeated.events.map(action):[],repeats:repeated?.count||0,
-  damage:[...damage.values()],healing:healingBySegment(p,segment),steps,fullSequence:true,combatCasts:casts.length,complete:p.complete,kill:segment.kill===true};
+  damage:[...damage.values()],healing:healingBySegment(p,segment),steps,
+  reportEvents,damageTaken,damageTakenBySpell:[...takenBySpell.values()],dispels,interrupts,deaths,
+  fullSequence:true,combatCasts:casts.length,complete:p.complete,kill:segment.kill===true};
 }
 function healingBySegment(p,segment){
  if(!p.friendlyTargets){p.friendlyTargets=new Set([p.actor.id,...(p.fight.friendlyPlayers||[])]);for(const e of p.events)if(e.type==='summon'&&p.friendlyTargets.has(e.sourceID))p.friendlyTargets.add(e.targetID);}

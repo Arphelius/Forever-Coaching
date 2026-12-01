@@ -185,6 +185,7 @@ function M:GetModel(onIndexReady)
   return model
  end
  local source=FC.WarcraftLogs
+ model.fight=selected;model.ready=true
  if onIndexReady and source.QueuePublicRunIndex and source:QueuePublicRunIndex(onIndexReady) then
   model.loading=true;model.message='Preparing dungeon references...';return model
  end
@@ -196,7 +197,7 @@ function M:GetModel(onIndexReady)
  model.selectedSpec=specs[saved.spec] and saved.spec or specs[live] and live or model.specs[1] and model.specs[1].value
  model.specName=specs[model.selectedSpec]
  model.selectedRole=role(class,model.specName)
- model.fight=selected;model.ready=true;model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. The local log does not verify your spec. The review uses the role associated with the selected spec.'
+ model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. The local log does not verify your spec. The review uses the role associated with the selected spec.'
  if selected.reportRole then
   model.selectedSpec=class..':'..normal(selected.reportSpec);model.specName=selected.reportSpec
   model.selectedRole=selected.reportRole

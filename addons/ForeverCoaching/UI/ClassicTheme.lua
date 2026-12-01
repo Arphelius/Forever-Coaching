@@ -229,7 +229,10 @@ local allianceReadingStyles={
  papyrus={panel={.69,.76,.80,.99},border={.33,.46,.57,1},fill={.25,.38,.49,.14},accent={.20,.35,.47,.57},
   title={.09,.19,.28},ink={.08,.15,.23},muted={.18,.28,.38},warning={.32,.15,.33}},
 }
+local reportStyle={panel={.061,.075,.106,.98},border={.29,.37,.53,1},fill={.09,.113,.163,.98},accent={.40,.56,.81,1},
+ title={.73,.85,1},ink={.90,.94,.98},muted={.69,.75,.84},warning={1,.72,.47}}
 function Theme:ReadingStyle(kind)
+ if kind=='report' then return reportStyle end
  return self:Palette(readingStyles,allianceReadingStyles)[kind]
 end
 function Theme:AlliancePaper(frame)
@@ -454,7 +457,7 @@ function Theme:Document(parent,top,kind)
   panel:SetBackdropColor(unpack(style.panel));panel:SetBackdropBorderColor(unpack(style.border))
  end
  if kind=='faction' then panel:SetBackdropBorderColor(0,0,0,0) end
- local useBronzeScroll=kind=='legacy' or kind=='faction' or kind=='papyrus'
+ local useBronzeScroll=kind=='legacy' or kind=='faction' or kind=='papyrus' or kind=='report'
  local scroll=CreateFrame('ScrollFrame',nil,panel,not useBronzeScroll and 'UIPanelScrollFrameTemplate' or nil)
  local gutter=kind=='book' and 54 or kind=='papyrus' and 59 or 16
  local pagePadding=kind=='papyrus' and 40 or 20
@@ -569,7 +572,7 @@ function Theme:Document(parent,top,kind)
    -- Plain frames and textures avoid extra templates and button states.
    group=CreateFrame('Frame',nil,self.content)
    local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture(WHITE);fill:SetVertexColor(unpack(theme:Palette({.065,.052,.035,1},{.043,.075,.14,1})))
-   if kind~='book' and kind~='legacy' and kind~='papyrus' then theme:CopperSurface(group,.74,38) end
+   if kind~='book' and kind~='legacy' and kind~='papyrus' and kind~='report' then theme:CopperSurface(group,.74,38) end
    local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture(WHITE);edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(unpack(theme:Palette({.65,.49,.24,1},{.35,.53,.77,1})))
    group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(unpack(theme:Palette({1,.79,.4},theme:Colors().gold)))
    group.body=group:CreateFontString(nil,'OVERLAY','GameFontHighlight');group.body:SetTextColor(.82,.84,.86)

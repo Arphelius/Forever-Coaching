@@ -23,6 +23,8 @@ function sample(advanced){
  line(8,friendly(event('SPELL_ABSORBED',enemy,'0x10a48',[guid,'"Fixture"','0x511',0,17,'"Power Word: Shield"',2,25,30,'nil'])));
  line(8,friendly(event('SPELL_ABSORBED',enemy,'0x10a48',[403,'"Enemy spell"',8,guid,'"Fixture"','0x511',0,17,'"Power Word: Shield"',2,35,40,'nil'])));
  line(9,event('SPELL_CAST_SUCCESS',guid,'0x511',[403,'"Lightning Bolt"',8]));
+ line(9,friendly(event('SPELL_DAMAGE',enemy,'0x10a48',[403,'"Enemy spell"',8,...fields])));
+ line(9,event('SPELL_DISPEL',guid,'0x511',[370,'"Purge"',8,135,'"Fixture effect"',8,'BUFF']));
  line(10,'ENCOUNTER_END,99,"Fixture boss",1,5,1,5000');
  line(12,event('SPELL_DAMAGE',guid,'0x511',[403,'"Lightning Bolt"',8,...fields]));
  line(14,event('SPELL_DAMAGE',guid,'0x511',[403,'"Lightning Bolt"',8,...fields]));
@@ -39,14 +41,32 @@ for(const advanced of [false,true]){
  assert.equal(run.duration,9,'Include time between pulls through the last recorded boss kill');
  assert.equal(run.damage.reduce((n,s)=>n+s.amount,0),300,'Exclude combat after the last recorded boss kill');
  assert.equal(run.healing,210);
+ const detail=run.segments.find(v=>v.kind==='boss');
+ assert.equal(detail.damageTaken,100);
+ assert.equal(detail.dispels,1);
+ assert.deepEqual(detail.events.map(e=>e.kind),['cast','dispel']);
+ assert.equal(detail.events[1].effect,'Fixture effect');
+ assert.equal(detail.healingBySpell.reduce((n,s)=>n+s.amount,0),210);
 }
 assert.throws(()=>logParser().consume('11/8/2026 15:00:00.000  COMBAT_LOG_VERSION,21,ADVANCED_LOG_ENABLED,1'),/not supported/);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'my-logs-'));
-try{const file=path.join(tmp,'private.lua');fs.writeFileSync(file,'keep');assert.throws(()=>writePersonalLog({fights:[]},file));assert.equal(fs.readFileSync(file,'utf8'),'keep');assert.throws(()=>writePersonalLog({fights:[{}],malformedDamageEvents:1},file));assert.equal(fs.readFileSync(file,'utf8'),'keep');writePersonalLog(sample(true),file);assert(fs.readFileSync(file,'utf8').includes('PersonalCombatLog'));}finally{fs.rmSync(tmp,{recursive:true,force:true});}
+let detailedImport;
+try{const file=path.join(tmp,'private.lua');fs.writeFileSync(file,'keep');assert.throws(()=>writePersonalLog({fights:[]},file));assert.equal(fs.readFileSync(file,'utf8'),'keep');assert.throws(()=>writePersonalLog({fights:[{}],malformedDamageEvents:1},file));assert.equal(fs.readFileSync(file,'utf8'),'keep');writePersonalLog(sample(true),file);detailedImport=fs.readFileSync(file,'utf8');}finally{fs.rmSync(tmp,{recursive:true,force:true});}
 const L=f.lauxlib.luaL_newstate();f.lualib.luaL_openlibs(L);
 function run(source){if(f.lauxlib.luaL_dostring(L,f.to_luastring(source)))throw Error(f.to_jsstring(f.lua.lua_tostring(L,-1)));}
 run(fs.readFileSync('tests/CombatReviewHarness.lua','utf8'));run('unpack=unpack or table.unpack;ForeverCoaching={}');
-for(const file of ['Data/SupportedDungeons.lua','Core/MyLogs.lua','UI/GuideSelectors.lua','UI/ClassicTheme.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['Data/SupportedDungeons.lua','Core/MyLogs.lua','UI/GuideSelectors.lua','UI/ClassicTheme.lua','UI/WarcraftLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+run(detailedImport);
+run(`
+local fc=ForeverCoaching
+local run=fc.PersonalCombatLog.runs[1]
+local overall=fc:BuildReportAnalysis(run,'overall',false)
+local boss=fc:BuildReportAnalysis(run,'pull:2',false)
+local trash=fc:BuildReportAnalysis(run,'trash',false)
+assert(overall.damage==300 and boss.damage==200 and trash.damage==100,'Reloaded report totals: '..tostring(overall.damage)..' / '..tostring(boss.damage)..' / '..tostring(trash.damage))
+assert(boss.damageTaken==100 and boss.spells.damageTaken[1].amount==100,'The imported report keeps incoming damage and its spell')
+assert(boss.dispels==1 and boss.events[2].effect=='Fixture effect' and trash.dispels==0,'The dispel belongs to the boss pull')
+`);
 run(`
 local fc=ForeverCoaching
 local cases={{'DRUID','Guardian','tank'},{'HUNTER','Beast Mastery','dps'},{'MAGE','Fire','dps'},{'PALADIN','Holy','healer'},{'PRIEST','Discipline','healer'},{'ROGUE','Combat','dps'},{'SHAMAN','Enhancement','dps'},{'WARLOCK','Demonology','dps'},{'WARRIOR','Protection','tank'}}

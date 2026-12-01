@@ -1,20 +1,292 @@
 local FC=ForeverCoaching
 local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
+local unpack=unpack or table.unpack
+local function key(text)return tostring(text or ''):lower():gsub('[^%w]','')end
+local function clean(text)return tostring(text or ''):gsub('[%c]',' '):gsub('|','||')end
+local function short(value)
+ if value==nil then return 'Unavailable' end
+ if value>=1000000 then return string.format('%.1fm',value/1000000) end
+ if value>=1000 then return string.format('%.1fk',value/1000) end
+ return string.format('%.0f',value)
+end
+local metrics={
+ {value='summary',label='Overview'},{value='damage',label='Damage done'},
+ {value='healing',label='Healing done'},{value='damageTaken',label='Damage taken'},
+ {value='cast',label='Casts'},{value='deaths',label='Deaths'},
+ {value='dispels',label='Dispels'},{value='interrupts',label='Interrupts'},
+}
+local metricFields={damageTaken=true,dispels=true,interrupts=true,deaths=true}
+local function sum(spells)
+ if not spells then return end
+ local total=0
+ for _,spell in ipairs(spells) do total=total+(spell.amount or 0) end
+ return total
+end
+function FC:BuildReportAnalysis(run,scope,public)
+ if not run then return end
+ scope=scope or 'overall'
+ local report={events={},spells={damage={},healing={},damageTaken={}},duration=0,partial=false}
+ local parts=public and run.rotations or run.segments
+ local map={damage={},healing={},damageTaken={}}
+ local ranges,available={},{}
+ local function addMetric(field,value)
+  if type(value)~='number' then available[field]=false;return end
+  report[field]=(report[field] or 0)+value
+ end
+ local function addSpells(field,spells)
+  if type(spells)~='table' then return end
+  for _,spell in ipairs(spells) do
+   local id=spell.spellID or spell.name
+   if id and type(spell.amount)=='number' then
+    local row=map[field][id]
+    if not row then
+     row={name=public and spell.name or clean(spell.name),spellID=spell.spellID,amount=0};map[field][id]=row
+     report.spells[field][#report.spells[field]+1]=row
+    end
+    row.amount=row.amount+spell.amount
+   end
+  end
+ end
+ for index,part in ipairs(parts or {}) do
+  local selected=scope=='overall' or scope=='trash' and part.kind=='trash'
+   or scope=='pull:'..index or public and part.kind=='boss' and key(scope:sub(6))==key(part.name)
+  if selected then
+   local duration=public and part['end']-part.start or part.duration
+   local offset=public and part.start or (part.started-run.started)/1000
+   ranges[#ranges+1]={offset,offset+duration}
+   addSpells('damage',part.damage)
+   addMetric('damage',sum(part.damage))
+   addSpells('healing',public and part.healing or part.healingBySpell)
+   addSpells('damageTaken',part.damageTakenBySpell)
+   addMetric('healing',public and sum(part.healing) or not public and part.healing)
+   for field in pairs(metricFields) do addMetric(field,part[field]) end
+   local events=public and part.reportEvents or part.events
+   if not events and public and part.fullSequence then events=part.steps;report.partial=true end
+   if not events then report.partial=true end
+   for _,event in ipairs(events or {}) do
+    report.events[#report.events+1]={at=offset+event.at,last=event['end'] and offset+event['end'],kind=event.kind or 'cast',
+     sequence=#report.events+1,name=public and event.name or clean(event.name),spellID=event.spellID,count=event.count,
+     target=event.target and (public and event.target or clean(event.target)),effect=event.effect and clean(event.effect)}
+   end
+  end
+ end
+ table.sort(ranges,function(a,b)return a[1]<b[1]end)
+ local previousEnd=0
+ for _,range in ipairs(ranges) do
+  report.duration=report.duration+math.max(0,range[2]-math.max(range[1],previousEnd))
+  previousEnd=math.max(previousEnd,range[2])
+ end
+ for field in pairs(available) do report[field]=nil end
+ if scope=='overall' then
+  report.duration=run.duration or report.duration
+  if public then
+   report.damage=run.totalDamage or (run.metric=='dps' and run.performance and run.performance*report.duration) or report.damage
+   report.healing=run.totalHealing or (run.metric=='hps' and run.performance and run.performance*report.duration) or report.healing
+   report.deaths=run.recordedDeaths or report.deaths
+  else
+   report.damage=run.reportRole~='healer' and run.reportTotal or not run.reportRole and sum(run.damage) or report.damage
+   report.healing=run.reportRole=='healer' and run.reportTotal or run.healing
+   report.deaths=run.deaths or report.deaths
+   if #ranges==0 then addSpells('damage',run.damage) end
+   if not run.segments then report.castCounts=run.casts end
+  end
+ end
+ if #ranges==0 and scope~='overall' then return end
+ if #ranges==0 then report.partial=true end
+ for _,spells in pairs(report.spells) do table.sort(spells,function(a,b)return a.amount>b.amount end) end
+ table.sort(report.events,function(a,b)if a.at==b.at then return a.sequence<b.sequence end;return a.at<b.at end)
+ return report
+end
+function FC:NewReportControls(document,refresh)
+ local theme=self.ClassicTheme
+ local row=CreateFrame('Frame',nil,document.content)
+ row:SetHeight(26)
+ local control={metric='summary',page=1}
+ local picker=self:GuidePicker(row,0,0,142,function(value)control.metric=value;control.page=1;refresh()end)
+ local previous=theme:NewButton(row,'Previous',72);previous:SetPoint('LEFT',picker,'RIGHT',8,0)
+ local nextPage=theme:NewButton(row,'Next',54);nextPage:SetPoint('LEFT',previous,'RIGHT',4,0)
+ local page=nextPage:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');page:SetPoint('LEFT',nextPage,'RIGHT',8,0)
+ previous:SetScript('OnClick',function()control.page=control.page-1;refresh()end)
+ nextPage:SetScript('OnClick',function()control.page=control.page+1;refresh()end)
+ function control:Hide()row:Hide()end
+ function control:Draw(report)
+  local kind=self.metric
+  picker:SetOptions(metrics,kind,'Report view')
+  row:Show()
+  document:AddWidget(row,26)
+  previous:Hide();nextPage:Hide();page:Hide()
+  if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
+  if kind=='summary' then
+   local function output(field,rate)
+    local count=report[field]
+    return short(count)..(count and rate and report.duration>0 and string.format(' / %.0f %s',count/report.duration,rate) or '')
+   end
+   document:Tiles({
+    {name='Damage done',why=output('damage','DPS')},{name='Healing done',why=output('healing','HPS')},
+    {name='Damage taken',why=output('damageTaken')},{name='Deaths',why=output('deaths')},
+    {name='Dispels',why=output('dispels')},{name='Interrupts',why=output('interrupts')},
+   })
+   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
+   return
+  end
+  if kind=='damage' or kind=='healing' or kind=='damageTaken' then
+   local label=kind=='damageTaken' and 'Damage taken' or kind=='healing' and 'Healing done' or 'Damage done'
+   local total=report[kind]
+   document:Line(label..' / '..short(total),true)
+   local entries={}
+   for _,spell in ipairs(report.spells[kind] or {}) do
+    entries[#entries+1]={name=spell.name,value=short(spell.amount),share=total and total>0 and 100*spell.amount/total or 0}
+   end
+   if #entries>0 then document:Meter('By ability',entries)
+   else document:Line('No ability breakdown is available for this metric.',false,'muted') end
+   return
+  end
+  local eventKind=({deaths='death',dispels='dispel',interrupts='interrupt'})[kind] or kind
+  if kind~='cast' then document:Line(short(report[kind])..' recorded',true) end
+  local events={}
+  for _,event in ipairs(report.events) do if event.kind==eventKind then events[#events+1]=event end end
+  if #events==0 and kind=='cast' and #((report.castCounts) or {})>0 then
+   document:Line('This import contains cast counts only. Reimport a raw log for timestamps.',false,'muted')
+   for _,entry in ipairs(report.castCounts) do document:Line(clean(entry.name)..'  ×'..entry.count) end
+  elseif #events==0 then document:Line('No timeline entries are available for this metric.',false,'muted')
+  else
+   local count=math.ceil(#events/30);self.page=math.max(1,math.min(count,self.page))
+   previous:SetShown(count>1);nextPage:SetShown(count>1);page:SetShown(count>1)
+   previous:SetEnabled(self.page>1);nextPage:SetEnabled(self.page<count)
+   page:SetText(self.page..' / '..count)
+   document:Line(report.partial and 'Recorded combat casts / grouped when applicable' or 'Time from start of run',false,'muted')
+   for i=(self.page-1)*30+1,math.min(#events,self.page*30) do
+    local event=events[i]
+    local icon=event.spellID and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(event.spellID)
+    local leading=icon and ('|T'..icon..':15:15|t  ') or ''
+    local suffix=event.count and event.count>1 and ('  ×'..event.count..' through '..string.format('%.1fs',event.last)) or ''
+    document:Line(string.format('%02d:%06.3f  ',math.floor(event.at/60),event.at%60)..leading..event.name..suffix..
+     (event.target and event.target~='' and ('  →  '..event.target) or '')..(event.effect and ('  /  '..event.effect) or ''))
+   end
+  end
+ end
+ return control
+end
+
+local function journalIndex()
+ local journal=_G.ForeverDungeonJournal_NS
+ local lookup={}
+ for name in pairs(journal and journal.DB or {}) do lookup[key(name)]=name end
+ return journal,lookup
+end
+local function journalEntry(journal,lookup,dungeon)
+ if not journal or not dungeon then return end
+ local name=lookup[key(dungeon.name)]
+ for _,alias in ipairs(dungeon.aliases or {}) do name=name or lookup[key(alias)] end
+ if name then return journal.DB[name],journal.DUNGEON_HOME_ART and journal.DUNGEON_HOME_ART[name],
+  journal.DUNGEON_HOME_TEXCOORD and journal.DUNGEON_HOME_TEXCOORD[name] end
+end
+local function raidJournal()
+ local raids={}
+ if not EJ_GetInstanceByIndex or not EJ_GetEncounterInfoByIndex then return raids end
+ for index=1,100 do
+  local ok,id,name,_,_,art=pcall(EJ_GetInstanceByIndex,index,true)
+  if not ok or not id or not name then break end
+  local bosses={}
+  for encounter=1,60 do
+   local available,boss=pcall(EJ_GetEncounterInfoByIndex,encounter,id)
+   if not available or not boss then break end
+   bosses[#bosses+1]={name=boss}
+  end
+  raids[#raids+1]={value='raid:'..id,name=name,icon=art,bosses=bosses}
+ end
+ return raids
+end
 
 function FC:BuildOptimizationPage(parent)
  local W=self.WarcraftLogs;local Theme=self.ClassicTheme;local M=Theme.METRICS
- local document=Theme:Document(parent,M.documentTop,'legacy')
+ local document=Theme:Document(parent,M.documentTop,'report')
+ document.panel:ClearAllPoints()
+ document.panel:SetPoint('TOPLEFT',parent,'TOPLEFT',235,M.documentTop)
+ document.panel:SetPoint('BOTTOMRIGHT',parent,'BOTTOMRIGHT',-14,14)
  local toolbar=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
- local spec=self:GuidePicker(parent,0,0,220,function(key)W:SetPublicSpec(key)end,true)
- local dungeon=self:GuidePicker(parent,0,0,235,function(key)W:SetPublicEncounter(key)end)
- local encounter=self:GuidePicker(parent,0,0,235,function(key)W:SetPublicSection(key)end)
+ local view={parent=parent,document=document,toolbar=toolbar}
+ local spec=self:GuidePicker(parent,0,0,220,function(value)view.unrecorded=nil;W:SetPublicSpec(value)end,true)
+ local function chooseDungeon(value)
+  view.unrecorded=nil
+  if view.raidMode then view.raid=value;view.refresh() else W:SetPublicEncounter(value) end
+ end
+ local dungeon=self:GuidePicker(parent,0,0,235,chooseDungeon)
+ local encounter=self:GuidePicker(parent,0,0,235,function(value)
+  view.unrecorded=nil
+  if view.raidMode or not W:SetPublicSection(value) then view.unrecorded=value;view.refresh() end
+ end)
  toolbar:Add(spec,0);toolbar:Add(dungeon,8);toolbar:Add(encounter,8);toolbar:SetFlexible(encounter,150)
- local view={parent=parent,document=document,specPicker=spec,dungeonPicker=dungeon,sectionPicker=encounter,toolbar=toolbar}
+ view.specPicker=spec;view.dungeonPicker=dungeon;view.sectionPicker=encounter
+ local catalog=CreateFrame('Frame',nil,parent,'BackdropTemplate')
+ catalog:SetPoint('TOPLEFT',parent,'TOPLEFT',14,M.documentTop);catalog:SetWidth(211)
+ catalog:SetPoint('BOTTOMLEFT',parent,'BOTTOMLEFT',14,14)
+ catalog:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Buttons\\WHITE8X8',edgeSize=1})
+ catalog:SetBackdropColor(.061,.075,.106,.98);catalog:SetBackdropBorderColor(.29,.37,.53,1)
+ local title=catalog:CreateFontString(nil,'OVERLAY','GameFontNormal');title:SetPoint('TOPLEFT',10,-9);title:SetText('Instance catalog')
+ local journalType=Theme:Segmented(catalog,{'Dungeons','Raids'},function(index)
+  view.raidMode=index==2;view.unrecorded=nil;view.resetCatalog=true;view.refresh()
+ end)
+ journalType:SetPoint('TOPLEFT',10,-29);journalType:Select(1)
+ local search=CreateFrame('EditBox',nil,catalog,'InputBoxTemplate')
+ search:SetPoint('TOPLEFT',12,-56);search:SetSize(188,24);search:SetAutoFocus(false)
+ search:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
+ search:SetScript('OnEnterPressed',function(self)self:ClearFocus()end)
+ local hint=catalog:CreateFontString(nil,'OVERLAY','GameFontDisableSmall')
+ hint:SetPoint('LEFT',search,'LEFT',4,0);hint:SetText('Search instances')
+ local rows={}
+ for i=1,6 do
+  local row=Theme:NewButton(catalog,'',192)
+  row:SetWidth(191);row:SetHeight(38);row:SetPoint('TOPLEFT',10,-86-(i-1)*41)
+  row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(39,29);row.icon:SetPoint('LEFT',4,0)
+  row.label=row:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
+  row.label:SetPoint('LEFT',row.icon,'RIGHT',8,0);row.label:SetWidth(132)
+  row.label:SetJustifyH('LEFT');row.label:SetWordWrap(true);row.label:SetMaxLines(2)
+  row:SetScript('OnClick',function(self)if self.entry then chooseDungeon(self.entry.value) end end)
+  rows[i]=row
+ end
+ local previous=Theme:NewButton(catalog,'‹',35);previous:SetPoint('BOTTOMLEFT',10,10)
+ local nextPage=Theme:NewButton(catalog,'›',35);nextPage:SetPoint('BOTTOMRIGHT',-10,10)
+ local pageLabel=catalog:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');pageLabel:SetPoint('BOTTOM',0,14)
+ local catalogPage,catalogEntries=1,{}
+ local function drawCatalog()
+  local query=key(search:GetText())
+  hint:SetShown(query=='')
+  local matches={}
+  for _,entry in ipairs(catalogEntries) do
+   local match=key(entry.name):find(query,1,true)
+   for _,alias in ipairs(entry.aliases or {}) do match=match or key(alias):find(query,1,true) end
+   if match then matches[#matches+1]=entry end
+  end
+  local count=math.max(1,math.ceil(#matches/#rows));catalogPage=math.min(catalogPage,count)
+  previous:SetEnabled(catalogPage>1);nextPage:SetEnabled(catalogPage<count)
+  pageLabel:SetText(#matches==0 and 'No matching instance' or catalogPage..' / '..count)
+  for i,row in ipairs(rows) do
+   local entry=matches[(catalogPage-1)*#rows+i];row.entry=entry;row:SetShown(entry~=nil)
+   if entry then
+    row.label:SetText(entry.name);row.icon:SetTexture(entry.icon or 'Interface\\Icons\\INV_Misc_Map_01')
+    if type(entry.coords)=='table' then row.icon:SetTexCoord(unpack(entry.coords))else row.icon:SetTexCoord(0,1,0,1)end
+    Theme:SetSelected(row,entry.value==(view.raidMode and view.raid or view.model and view.model.selectedEncounter))
+   end
+  end
+ end
+ search:SetScript('OnTextChanged',function()catalogPage=1;drawCatalog()end)
+ previous:SetScript('OnClick',function()catalogPage=catalogPage-1;drawCatalog()end)
+ nextPage:SetScript('OnClick',function()catalogPage=catalogPage+1;drawCatalog()end)
+ view.catalog=catalog;view.catalogRows=rows;view.catalogSearch=search
+ drawCatalog()
+ local report=FC:NewReportControls(document,function()view.refresh()end);view.reportControls=report
+ local source=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate')
+ source:SetAutoFocus(false);source:SetHeight(22)
+ source:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
+ source:SetScript('OnEditFocusGained',function(self)self:HighlightText()end)
  local owner=parent:GetParent()
  local function indexReady()
   if FC.optimizationView==view and parent:GetParent()==owner then view.refresh() end
  end
  function view.refresh()
+  report:Hide()
+  source:Hide()
   if W.QueuePublicRunIndex and W:QueuePublicRunIndex(indexReady) then
    view.model=nil;document:Reset()
    spec:SetOptions({},nil,'Choose spec');dungeon:SetOptions({},nil,'Choose dungeon');encounter:SetOptions({},nil,'Choose encounter')
@@ -22,9 +294,68 @@ function FC:BuildOptimizationPage(parent)
    return
   end
   local model=W:GetOptimizationModel();view.model=model;document:Reset()
+  if not view.raidMode and (view.baseSection~=model.selectedSection or view.baseEncounter~=model.selectedEncounter) then
+   view.unrecorded=nil
+  end
+  view.baseSection=model.selectedSection;view.baseEncounter=model.selectedEncounter
+  if view.resetCatalog then catalogPage=1;view.resetCatalog=nil end
+  if view.raidMode then
+   catalogEntries=raidJournal()
+   local options,chosen={},nil
+   for _,entry in ipairs(catalogEntries) do
+    options[#options+1]={value=entry.value,label=entry.name,icon=entry.icon}
+    if entry.value==view.raid then chosen=entry end
+   end
+   chosen=chosen or catalogEntries[1];view.raid=chosen and chosen.value
+   drawCatalog()
+   spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
+   dungeon:SetOptions(options,view.raid,'Choose raid')
+   local sections={{value='overall',label='Overall'},{value='trash',label='Trash mobs'}}
+   for _,boss in ipairs(chosen and chosen.bosses or {}) do sections[#sections+1]={value='journal:'..boss.name,label=boss.name} end
+   encounter:SetOptions(chosen and sections or {},view.unrecorded or 'overall','Choose encounter')
+   document:Line(chosen and chosen.name or 'Raid catalog',true)
+   for _,section in ipairs(sections) do if section.value==view.unrecorded then document:Line(section.label,true);break end end
+   document:Line(chosen and 'Raid entries come from the client journal. The current report catalog contains dungeon logs.' or
+    'This client has no raid entries available through its Encounter Journal.',false,'muted')
+   document:Finish();return
+  end
+  local journal,lookup=journalIndex()
+  local roster={}
+  for _,entry in ipairs(FC.SupportedDungeons or {}) do roster[entry.key]=entry end
+  catalogEntries={}
+  local selectedJournal
+  for _,entry in ipairs(model.encounters or {}) do
+   local supported=roster[entry.dungeonKey] or {name=entry.label}
+   local item,art,coords=journalEntry(journal,lookup,supported)
+   catalogEntries[#catalogEntries+1]={value=entry.value,name=supported.name,aliases=supported.aliases,coords=coords,
+    icon=art or item and item.icon or 'Interface\\Icons\\INV_Misc_Map_01'}
+   if entry.value==model.selectedEncounter then selectedJournal=item end
+  end
+  drawCatalog()
   spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
   dungeon:SetOptions(model.encounters,model.selectedEncounter,'Choose dungeon')
-  encounter:SetOptions(model.sections,model.selectedSection,'Choose encounter')
+  local sections={{value='overall',label='Overall'},{value='trash',label='Trash mobs'}}
+  local seen,listed={},{overall=true,trash=true}
+  for _,section in ipairs(model.sections or {}) do seen[key(section.label)]=section.value end
+  for _,boss in ipairs(selectedJournal and selectedJournal.bosses or {}) do
+   if type(boss.name)=='string' and not boss.trash and not boss.listHidden then
+    local match=seen[key(boss.name)]
+    for _,alias in ipairs(boss.aliases or {}) do match=match or seen[key(alias)] end
+    local value=match or 'journal:'..boss.name
+    if not listed[value] then sections[#sections+1]={value=value,label=boss.name};listed[value]=true end
+   end
+  end
+  for _,section in ipairs(model.sections or {}) do
+   if not listed[section.value] then sections[#sections+1]=section;listed[section.value]=true end
+  end
+  local pulls=0
+  for index,part in ipairs(model.referenceRun and model.referenceRun.rotations or {}) do
+   if part.kind=='trash' then
+    pulls=pulls+1;sections[#sections+1]={value='pull:'..index,label='Trash pull '..pulls}
+   end
+  end
+  local selectedSection=view.unrecorded or model.selectedSection or 'overall'
+  encounter:SetOptions(sections,selectedSection,'Choose encounter')
   if model.dungeonName then
    local title=document:Line(model.dungeonName,true)
    title:SetFont('Fonts\\FRIZQT__.TTF',23,'OUTLINE')
@@ -32,17 +363,19 @@ function FC:BuildOptimizationPage(parent)
   document:Line(model.notice,false,'caution')
   document:Line(model.metrics,true)
   document:Line(model.status,false,'muted')
-  if model.sectionLabel then document:Line(model.sectionLabel,true)end
-  for _,row in ipairs(model.rows)do
-   if row.totalHealing then
-    local total=row.totalHealing;local value=total>=1000000 and string.format('%.1fm',total/1000000) or total>=1000 and string.format('%.1fk',total/1000) or string.format('%.0f',total)
-    document:Group('Healing done',value..string.format(' healing - %.0f HPS',row.totalHPS),true)
+  for _,section in ipairs(sections) do if section.value==selectedSection then document:Line(section.label,true);break end end
+  if model.referenceRun or view.unrecorded then
+   if view.lastRun~=model.referenceRun or view.lastScope~=selectedSection then
+    view.lastRun=model.referenceRun;view.lastScope=selectedSection
+    view.analysis=FC:BuildReportAnalysis(model.referenceRun,selectedSection,true)
+    report.page=1
    end
-   if row.totalDamage then
-    local total=row.totalDamage;local value=total>=1000000 and string.format('%.1fm',total/1000000) or total>=1000 and string.format('%.1fk',total/1000) or string.format('%.0f',total)
-    document:Group('Overall damage and DPS',value..string.format(' dmg - %.0f DPS',row.totalDPS),true)
+   report:Draw(view.analysis)
+   local url=model.referenceRun and model.referenceRun.scenario and model.referenceRun.scenario.sourceURL
+   if url and report.metric=='summary' then
+    document:Line('Source report on Warcraft Logs',false,'muted')
+    source:SetText(url);source:Show();document:AddWidget(source,24)
    end
-   if row.meter and #row.meter>0 then document:Meter(row.action,row.meter)else document:Group(row.action,row.reference,true)end
   end
   document:Finish()
  end

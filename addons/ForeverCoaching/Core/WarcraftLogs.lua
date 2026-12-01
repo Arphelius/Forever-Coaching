@@ -423,12 +423,12 @@ function W:PreparePublicExample(raw)
       ({[1]=true,[75]=true,[5019]=true,[6603]=true})[step.spellID] or type(step.name)~='string' or step.name=='' or
       not finite(step.at) or not finite(step['end']) or step.at<0 or step.at<last or step['end']<step.at or step['end']>duration+0.000001 or
       not finite(step.count) or step.count<1 or step.count%1~=0 then return end
-     last=math.min(step['end'],duration);total=total+step.count;steps[#steps+1]={name=displayText(step.name,180),at=math.min(step.at,duration),['end']=last,count=step.count}
+     last=math.min(step['end'],duration);total=total+step.count;steps[#steps+1]={spellID=step.spellID,name=displayText(step.name,180),at=math.min(step.at,duration),['end']=last,count=step.count}
     end
     if total~=rotation.combatCasts then return end
    elseif rotation.fullSequence~=nil then return end
    local output={}
-   for _,field in ipairs({'damage','healing'})do if rotation[field]~=nil then
+   for _,field in ipairs({'damage','healing','damageTakenBySpell'})do if rotation[field]~=nil then
     if type(rotation[field])~='table' then return end
     local values,seenOutput={},{}
     for _,spell in ipairs(rotation[field])do
@@ -438,7 +438,21 @@ function W:PreparePublicExample(raw)
     output[field]=values
    end end
    if rotation.summaryOnly~=nil and rotation.summaryOnly~=true then return end
+   local reportEvents
+   if type(rotation.reportEvents)=='table' then
+    reportEvents={}
+    for _,event in ipairs(rotation.reportEvents) do
+     if type(event)=='table' and ({cast=true,dispel=true,interrupt=true,death=true})[event.kind] and finite(event.at)
+      and event.at>=0 and event.at<=rotation['end']-rotation.start and type(event.name)=='string' then
+      reportEvents[#reportEvents+1]={kind=event.kind,at=event.at,spellID=finite(event.spellID) and event.spellID or nil,
+       name=displayText(event.name,180),target=type(event.target)=='string' and displayText(event.target,120) or nil}
+     end
+    end
+   end
    rotations[#rotations+1]={kind=rotation.kind,name=rotation.kind=='trash' and 'Trash mobs' or displayText(rotation.name,180),damage=output.damage,healing=output.healing,summaryOnly=rotation.summaryOnly==true,
+    reportEvents=reportEvents,damageTaken=finite(rotation.damageTaken) and rotation.damageTaken or nil,damageTakenBySpell=output.damageTakenBySpell,
+    dispels=finite(rotation.dispels) and rotation.dispels or nil,
+    interrupts=finite(rotation.interrupts) and rotation.interrupts or nil,deaths=finite(rotation.deaths) and rotation.deaths or nil,
     opener=sequences.opener,repeated=sequences.repeated,repeats=rotation.repeats,combatCasts=rotation.combatCasts,complete=rotation.complete,kill=rotation.kill,
     steps=steps,fullSequence=rotation.fullSequence==true,start=rotation.start,['end']=rotation['end']}
   end
@@ -735,6 +749,7 @@ function W:GetPublicReportModel(skipDetails)
    cached={run=entry.run,spells=FC.ForeverSpellCatalog,rows=rows,sections=sections};self.publicMeterCache=cached
   end
   model.ready=true;model.rows=cached.rows;model.sections=cached.sections;model.selectedRun=entry.run.key;model.metrics=entry.instance..(entry.run.metric=='hps' and ' / healing overview' or ' / damage overview')
+  model.referenceRun=self:GetPublicRunDetails(entry.run)
   model.status='This is not a verified ranking across every log on Warcraft Logs.'
  end
  return model

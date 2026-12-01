@@ -2,14 +2,18 @@ local FC=ForeverCoaching
 local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
 function FC:BuildMyLogsPage(parent)
  local Theme=self.ClassicTheme;local M=Theme.METRICS
- local document=Theme:Document(parent,M.documentTop-26,'legacy')
+ local document=Theme:Document(parent,M.documentTop-32,'report')
  local toolbar=Theme:Toolbar(parent,M.toolbarTop-26,M.pagePadding)
  local header=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
  local fight=self:GuidePicker(parent,0,0,240,function(key)FC.MyLogs:SetFight(key)end)
  local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end,true)
  local logging=Theme:NewButton(parent,'Start logging',100)
- toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:SetFlexible(fight,180)
  local view={parent=parent,document=document,fightPicker=fight,specPicker=spec,loggingButton=logging};FC.myLogsView=view
+ local scope='overall'
+ local encounter=self:GuidePicker(parent,0,0,220,function(value)scope=value;view.refresh()end)
+ toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(encounter,8);toolbar:SetFlexible(fight,180)
+ view.sectionPicker=encounter
+ local report=FC:NewReportControls(document,function()view.refresh()end)
  local categories=Theme:Segmented(parent,{'Import','Check latest review'},function(index)
   view.notice=nil
   if index==1 then FC.MyLogs:CloseReview()
@@ -40,9 +44,10 @@ function FC:BuildMyLogsPage(parent)
   if FC.myLogsView==view and parent:GetParent()==owner then view.refresh() end
  end
  function view.refresh()
+  report:Hide()
   local reviewing=FC.MyLogs.reviewOpen==true
   categories:Select(reviewing and 2 or 1)
-  fight:SetShown(reviewing);spec:SetShown(reviewing)
+  fight:SetShown(reviewing);spec:SetShown(reviewing);encounter:SetShown(reviewing)
   importRow:SetShown(not reviewing)
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging')
   reference:Hide()
@@ -59,6 +64,24 @@ function FC:BuildMyLogsPage(parent)
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
   if model.ready then
+   local run=model.fight
+   if view.lastRun~=run then scope='overall';view.lastRun=run;view.lastScope=nil end
+   local scopes={{value='overall',label='Overall dungeon'}}
+   local trash,trashCount=false,0
+   for index,pull in ipairs(run.segments or {}) do
+    if pull.kind=='trash' then
+     if not trash then scopes[#scopes+1]={value='trash',label='All trash'};trash=true end
+     trashCount=trashCount+1
+    end
+    local label=pull.kind=='trash' and ('Trash pull '..trashCount) or pull.name..(pull.kill and '' or ' / attempt')
+    scopes[#scopes+1]={value='pull:'..index,label=label:gsub('|','||')}
+   end
+   encounter:SetOptions(scopes,scope,'Choose encounter')
+   if view.lastScope~=scope then
+    view.analysis=FC:BuildReportAnalysis(run,scope,false);view.lastScope=scope;report.page=1
+   end
+   report:Draw(view.analysis)
+   if scope=='overall' and report.metric=='summary' and model.outputHeading then
    if model.next then document:Group('Next Run Review',(model.observation and (model.observation..'\n') or '')..model.next,true)end
    document:Group(model.outputHeading,'You: '..model.yourOutput..(model.referenceOutput and ('\nTop matching catalog example: '..model.referenceOutput) or ''),true)
    if model.referenceURL then
@@ -71,6 +94,9 @@ function FC:BuildMyLogsPage(parent)
     document:Line('Level, gear, talents, group composition and route affect recorded output. Healing also depends on incoming damage and assignments. This review compares recorded output and class-ability counts.',false,'muted')
     document:Group('What you did well',model.good,true)
    end
+   end
+  else
+   encounter:SetOptions({},nil,'Choose encounter')
   end
   document:Finish()
  end

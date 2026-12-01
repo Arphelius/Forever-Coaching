@@ -6,6 +6,7 @@
 ## Notes: Talent builds, class guides, combat recording and fight reviews for WoW: Forever.
 ## Author: Forever Coaching
 ## SavedVariables: ForeverCoachingDB
+## OptionalDeps: ForeverDungeonJournal
 
 Data\LocaleMessages.lua
 Core\Localization.lua
