@@ -212,7 +212,8 @@ for _,widget in ipairs(TestFrames) do
  assert(widget.parent~=timeline or widget.frameType~='Slider','The cast strip has no scrollbar')
 end
 assert(tailIndex and timeline.first==1 and opening.phase.text=='Start of fight' and opening.count.text:match('^x[1-9]'))
-assert(timeline.events[timeline.openerEnd].at<7 and timeline.events[timeline.openerEnd+1].at>=7,'The opening phase ends at seven seconds')
+assert(timeline.events[timeline.openerEnd].at<3 and timeline.events[timeline.openerEnd+1].at>=3,'The opening phase ends at three seconds')
+assert(visible('Other recorded abilities / cast order unavailable'),'Damage abilities without cast timestamps stay visible below the sequence')
 local cursor,oldCursor=0,GetCursorPosition
 GetCursorPosition=function()return cursor,0 end
 timeline.scripts.OnMouseDown(timeline,'LeftButton')

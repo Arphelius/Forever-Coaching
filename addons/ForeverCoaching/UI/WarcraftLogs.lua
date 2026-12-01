@@ -172,7 +172,7 @@ local function newCastTimeline(parent)
   for index,event in ipairs(events) do
    local id=event.spellID or event.name
    self.counts[id]=(self.counts[id] or 0)+(event.count or 1)
-   if event.at<origin+7 then self.openerEnd=index end
+   if event.at<origin+3 then self.openerEnd=index end
   end
   self:Layout()
  end
@@ -254,6 +254,21 @@ function FC:NewReportControls(document,refresh)
   end
   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
   drawEvents(self,report,events.cast,'cast','Cast sequence')
+  local seen,outputOnly={},{}
+  for _,event in ipairs(events.cast) do seen[key(event.name)]=true end
+  for _,kind in ipairs({'damage','healing'}) do
+   for _,spell in ipairs(report.spells[kind]) do
+    local name=key(spell.name)
+    if not seen[name] then
+     seen[name]=true
+     outputOnly[#outputOnly+1]=spellIcon(spell.spellID)..spell.name
+    end
+   end
+  end
+  if #outputOnly>0 then
+   document:Line('Other recorded abilities / cast order unavailable',true)
+   document:Line(table.concat(outputOnly,'    '))
+  end
   drawBreakdown(report,'damageTaken','Damage taken')
   drawEvents(self,report,events.death,'deaths','Deaths')
   drawEvents(self,report,events.dispel,'dispels','Dispels')
