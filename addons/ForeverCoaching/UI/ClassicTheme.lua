@@ -582,7 +582,7 @@ function Theme:Document(parent,top,kind)
     group.heading:SetTextColor(unpack(style.title));group.body:SetTextColor(unpack(style.ink))
     if kind=='papyrus' then
      edge:ClearAllPoints();edge:SetPoint('TOPLEFT',group,'TOPLEFT',8,0);edge:SetPoint('TOPRIGHT',group,'TOPRIGHT',-8,0);edge:SetHeight(1)
-     Theme:SetPapyrusTitle(group.heading,19)
+     Theme:SetPapyrusTitle(group.heading,22)
      group.body:SetShadowColor(0,0,0,0)
     elseif kind=='book' then
      edge:ClearAllPoints();edge:SetPoint('BOTTOMLEFT',group,'BOTTOMLEFT',14,1);edge:SetPoint('BOTTOMRIGHT',group,'BOTTOMRIGHT',-14,1);edge:SetHeight(1)
@@ -601,6 +601,7 @@ function Theme:Document(parent,top,kind)
   end
   for _,bar in ipairs(group.meterRows or {})do bar:Hide()end
   group.body:Show();group.body:SetFontObject(large and 'GameFontHighlightLarge' or 'GameFontHighlight')
+  if kind=='papyrus' then group.body:SetFont('Fonts\\FRIZQT__.TTF',16,'') end
   if group.body.SetSpacing then group.body:SetSpacing(large and 1 or 2)end
   if kind=='book' and body then body=body:gsub('|cffffcc66',Theme:Palette('|cff694124','|cff233f6d')) end
   group.heading:SetText(title or '');group.body:SetText(body or '');group:Show()
@@ -650,7 +651,8 @@ function Theme:Document(parent,top,kind)
   local fs=self.pool[self.used] or self.content:CreateFontString(nil,'OVERLAY','GameFontHighlight')
   self.pool[self.used]=fs;fs:Show();fs:SetFontObject(title and 'GameFontNormal' or 'GameFontHighlight')
   if kind=='papyrus' then
-   if title then Theme:SetPapyrusTitle(fs,16) end
+   if title then Theme:SetPapyrusTitle(fs,20)
+   else fs:SetFont('Fonts\\FRIZQT__.TTF',16,'') end
    fs:SetShadowColor(0,0,0,0)
   end
   if fs.SetSpacing then fs:SetSpacing(2) end

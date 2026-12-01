@@ -37,7 +37,7 @@ function FC:BuildProfessionGuidePage(parent)
  local links={}
  for i=1,2 do
   local box=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate')
-  box:SetHeight(24);box:SetAutoFocus(false)
+  box:SetHeight(28);box:SetFont('Fonts\\FRIZQT__.TTF',15,'');box:SetAutoFocus(false)
   box:SetScript('OnEditFocusGained',function(self)self:HighlightText()end)
   box:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
   links[i]=box
@@ -78,10 +78,10 @@ function FC:BuildProfessionGuidePage(parent)
    document:Group(selected.label,selected.benefit)
    document:Group('What to craft for '..guide.spec,selected.buildCraft)
    document:Group('Profession specialization',selected.specialization)
-   theme:SetPapyrusTitle(document:Line('Leveling route',true),22)
+   theme:SetPapyrusTitle(document:Line('Leveling route',true),25)
    document:Line('The ranges are skill brackets. Check recipe color before buying materials. Yellow and green recipes may take extra crafts.',false,'muted')
    for _,step in ipairs(selected.training) do document:Group(step[1],step[2]) end
-   theme:SetPapyrusTitle(document:Line('Trainers and skill requirements',true),22)
+   theme:SetPapyrusTitle(document:Line('Trainers and skill requirements',true),25)
    for _,rank in ipairs(selected.trainers) do document:Group(rank[1],rank[2]) end
    document:Group('Useful recipes and materials',selected.recipes)
    local urls={selected.wowhead,selected.leveling}
@@ -96,9 +96,9 @@ function FC:BuildProfessionGuidePage(parent)
    links[1]:SetText(guide.preparationSource);links[1]:Show();document:AddWidget(links[1],28)
   else
    document:Line('Choose up to two primary professions.')
-   theme:SetPapyrusTitle(document:Line('Recommended pairs',true),23)
+   theme:SetPapyrusTitle(document:Line('Recommended pairs',true),26)
    for i,pair in ipairs(guide.pairs) do document:Group(i..'. '..pair.name,pair.why) end
-   theme:SetPapyrusTitle(document:Line('Primary professions, ranked for this goal',true),23)
+   theme:SetPapyrusTitle(document:Line('Primary professions, ranked for this goal',true),26)
    document:Line(guide.approach,false,'muted')
    for rank,entry in ipairs(guide.rankings) do
     document:Group(rank..'. '..entry.label,entry.benefit)
