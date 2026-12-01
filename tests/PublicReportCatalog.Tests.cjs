@@ -204,7 +204,19 @@ assert(page.analysis.damage==500 and page.analysis.duration==20,'Show trash tota
 page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
 page.reportControls.page=3;page.refresh()
-assert(visible('00:11.700  Tail combat action') or visible('00:12.700  Tail combat action'),'The cast viewer can reach the late casts from the recorded pulls')
+local timeline=page.reportControls.timeline
+local laterStart=timeline.first
+page.reportControls.page=1;page.refresh()
+local tailMarker=false
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==timeline and widget.group and widget:IsShown() then
+  for _,event in ipairs(widget.group.events) do
+   if event.name=='Tail combat action' then tailMarker=true end
+  end
+ end
+end
+assert(timeline:IsShown() and timeline.last>timeline.first and laterStart>timeline.first,'Casts are plotted against a navigable horizontal time window')
+assert(tailMarker,'The timeline can reach late casts from recorded pulls')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')
 assert(w:SetPublicSpec('SHAMAN:enhancement') and w:SetPublicEncounter('dungeon:ruins-of-lordaeron'))
