@@ -105,10 +105,13 @@ end
 
 local function newCastTimeline(parent)
  local frame=CreateFrame('Frame',nil,parent)
- frame:SetHeight(99)
- local spacing=78
+ frame:SetHeight(108)
+ local spacing=96
+ local accent=FC.ClassicTheme:ReadingStyle('report').accent
  local rail=frame:CreateTexture(nil,'BACKGROUND')
- rail:SetHeight(4);rail:SetColorTexture(.38,.57,.79,.8)
+ rail:SetHeight(4);rail:SetColorTexture(accent[1],accent[2],accent[3],.65)
+ local divider=frame:CreateTexture(nil,'ARTWORK')
+ divider:SetSize(3,53);divider:SetColorTexture(unpack(accent))
  local markers={}
  function frame:Layout()
   if not self.events then return end
@@ -119,15 +122,27 @@ local function newCastTimeline(parent)
   self:EnableMouse(maxFirst>1)
   local count=math.min(visible,#self.events-self.first+1)
   rail:ClearAllPoints()
-  rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-50)
+  rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-59)
   rail:SetWidth(math.max(1,(count-1)*spacing))
+  local boundary=self.openerEnd-self.first+1
+  divider:ClearAllPoints();divider:SetPoint('TOP',self,'TOPLEFT',boundary*spacing,-31)
+  divider:SetShown(boundary>0 and boundary<count)
   for i=1,count do
    local marker=markers[i]
    if not marker then
     marker=CreateFrame('Frame',nil,self);marker:SetSize(spacing,80)
-    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(34,34);marker.icon:SetPoint('TOP',marker,'TOP',0,-33)
+    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(34,34);marker.icon:SetPoint('TOP',marker,'TOP',0,-42)
     marker.count=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');marker.count:SetPoint('BOTTOM',marker.icon,'TOP',0,3)
     marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');marker.phase:SetPoint('TOP',marker,'TOP',0,-1)
+    marker.phase:SetFont('Fonts\\FRIZQT__.TTF',13,'OUTLINE')
+    local branch=CreateFrame('Frame',nil,marker)
+    branch:SetSize(spacing-38,17);branch:SetPoint('BOTTOMLEFT',marker.icon,'CENTER',19,-1)
+    for _,side in ipairs({'TOP','LEFT','RIGHT'}) do
+     local stroke=branch:CreateTexture(nil,'BACKGROUND');stroke:SetPoint(side,branch,side)
+     stroke:SetSize(side=='TOP' and spacing-38 or 3,side=='TOP' and 3 or 17)
+     stroke:SetColorTexture(accent[1],accent[2],accent[3],.8)
+    end
+    marker.branch=branch
     marker.name=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
     marker.name:SetPoint('TOP',marker.icon,'BOTTOM',0,-4);marker.name:SetWidth(spacing-6);marker.name:SetWordWrap(true)
     if marker.name.SetMaxLines then marker.name:SetMaxLines(2) end
@@ -140,8 +155,11 @@ local function newCastTimeline(parent)
    marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
    local atStart=index<=self.openerEnd
    local startsPhase=i==1 or index==self.openerEnd+1
-   marker.phase:SetText(startsPhase and (atStart and 'Start of fight' or 'During fight') or '')
-   marker.count:SetText(tostring(self.counts[event.spellID or event.name]))
+   marker.phase:SetText(startsPhase and (atStart and 'Start of fight' or 'During the fight') or '')
+   local id=event.spellID or event.name
+   local following=self.events[index+1]
+   marker.branch:SetShown(i<count and index~=self.openerEnd and following and id==(following.spellID or following.name))
+   marker.count:SetText('x'..self.counts[id])
    marker.name:SetText(event.name)
    marker:Show()
   end
@@ -150,13 +168,12 @@ local function newCastTimeline(parent)
  function frame:SetCasts(events,origin)
   self.events=events;self.first=self.first or 1
   self.counts={}
-  local prePull=0
-  for _,event in ipairs(events) do
+  self.openerEnd=0
+  for index,event in ipairs(events) do
    local id=event.spellID or event.name
    self.counts[id]=(self.counts[id] or 0)+(event.count or 1)
-   if event.at<origin then prePull=prePull+1 end
+   if event.at<origin+7 then self.openerEnd=index end
   end
-  self.openerEnd=math.min(prePull+5,#events)
   self:Layout()
  end
  local function stopDrag(self)self:SetScript('OnUpdate',nil)end

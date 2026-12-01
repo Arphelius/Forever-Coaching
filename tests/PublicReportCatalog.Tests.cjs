@@ -211,11 +211,12 @@ for _,widget in ipairs(TestFrames) do
  if widget.parent==timeline and widget.event==timeline.events[1] then opening=widget end
  assert(widget.parent~=timeline or widget.frameType~='Slider','The cast strip has no scrollbar')
 end
-assert(tailIndex and timeline.first==1 and opening.phase.text=='Start of fight' and tonumber(opening.count.text)>0)
+assert(tailIndex and timeline.first==1 and opening.phase.text=='Start of fight' and opening.count.text:match('^x[1-9]'))
+assert(timeline.events[timeline.openerEnd].at<7 and timeline.events[timeline.openerEnd+1].at>=7,'The opening phase ends at seven seconds')
 local cursor,oldCursor=0,GetCursorPosition
 GetCursorPosition=function()return cursor,0 end
 timeline.scripts.OnMouseDown(timeline,'LeftButton')
-cursor=-(tailIndex-1)*78
+cursor=-(tailIndex-1)*96
 timeline.scripts.OnUpdate(timeline)
 timeline.scripts.OnMouseUp(timeline,'LeftButton')
 GetCursorPosition=oldCursor
@@ -226,7 +227,7 @@ for _,widget in ipairs(TestFrames) do
   if widget.event.name=='Tail combat action' then tailMarker=true end
  end
 end
-assert(timeline:IsShown() and timeline:GetHeight()==99 and timeline.first>1,'The cast strip can scroll through the recorded sequence')
+assert(timeline:IsShown() and timeline:GetHeight()==108 and timeline.first>1,'The cast strip can scroll through the recorded sequence')
 assert(tailMarker,'The timeline can reach late casts from recorded pulls')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')
