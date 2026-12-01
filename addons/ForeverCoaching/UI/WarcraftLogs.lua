@@ -267,13 +267,12 @@ function FC:BuildOptimizationPage(parent)
   view.unrecorded=nil
   if view.raidMode then view.raid=value;view.refresh() else W:SetPublicEncounter(value) end
  end
- local dungeon=self:GuidePicker(parent,0,0,235,chooseDungeon)
  local encounter=self:GuidePicker(parent,0,0,235,function(value)
   view.unrecorded=nil
   if view.raidMode or not W:SetPublicSection(value) then view.unrecorded=value;view.refresh() end
  end)
- toolbar:Add(spec,0);toolbar:Add(dungeon,8);toolbar:Add(encounter,8);toolbar:SetFlexible(encounter,150)
- view.specPicker=spec;view.dungeonPicker=dungeon;view.sectionPicker=encounter
+ toolbar:Add(spec,0);toolbar:Add(encounter,8)
+ view.specPicker=spec;view.sectionPicker=encounter
  local catalog=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  catalog:SetPoint('TOPLEFT',parent,'TOPLEFT',14,M.documentTop);catalog:SetWidth(211)
  catalog:SetPoint('BOTTOMLEFT',parent,'BOTTOMLEFT',14,14)
@@ -345,7 +344,7 @@ function FC:BuildOptimizationPage(parent)
   source:Hide()
   if W.QueuePublicRunIndex and W:QueuePublicRunIndex(indexReady) then
    view.model=nil;document:Reset()
-   spec:SetOptions({},nil,'Choose spec');dungeon:SetOptions({},nil,'Choose dungeon');encounter:SetOptions({},nil,'Choose encounter')
+   spec:SetOptions({},nil,'Choose spec');encounter:SetOptions({},nil,'Choose encounter')
    document:Line('Preparing dungeon references...',false,'muted');document:Finish()
    return
   end
@@ -357,15 +356,13 @@ function FC:BuildOptimizationPage(parent)
   if view.resetCatalog then catalogPage=1;view.resetCatalog=nil end
   if view.raidMode then
    catalogEntries=raidJournal()
-   local options,chosen={},nil
+   local chosen
    for _,entry in ipairs(catalogEntries) do
-    options[#options+1]={value=entry.value,label=entry.name,icon=entry.icon}
     if entry.value==view.raid then chosen=entry end
    end
    chosen=chosen or catalogEntries[1];view.raid=chosen and chosen.value
    drawCatalog()
    spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
-   dungeon:SetOptions(options,view.raid,'Choose raid')
    local sections={{value='overall',label='Overall'},{value='trash',label='Trash mobs'}}
    for _,boss in ipairs(chosen and chosen.bosses or {}) do sections[#sections+1]={value='journal:'..boss.name,label=boss.name} end
    encounter:SetOptions(chosen and sections or {},view.unrecorded or 'overall','Choose encounter')
@@ -379,18 +376,18 @@ function FC:BuildOptimizationPage(parent)
   local roster={}
   for _,entry in ipairs(FC.SupportedDungeons or {}) do roster[entry.key]=entry end
   catalogEntries={}
-  local selectedJournal
+  local selectedJournal,selectedJournalName
   for _,entry in ipairs(model.encounters or {}) do
    local supported=roster[entry.dungeonKey] or {name=entry.label}
-   local item,art,coords=journalEntry(journal,lookup,supported)
+   local item,art,coords,journalName=journalEntry(journal,lookup,supported)
    catalogEntries[#catalogEntries+1]={value=entry.value,name=supported.name,aliases=supported.aliases,coords=coords,
     icon=art or item and item.icon or 'Interface\\Icons\\INV_Misc_Map_01'}
-   if entry.value==model.selectedEncounter then selectedJournal=item end
+   if entry.value==model.selectedEncounter then selectedJournal=item;selectedJournalName=journalName end
   end
   drawCatalog()
   spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
-  dungeon:SetOptions(model.encounters,model.selectedEncounter,'Choose dungeon')
-  local sections={{value='overall',label='Overall'},{value='trash',label='Trash mobs'}}
+  local sections={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
+   {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
   local seen,listed={},{overall=true,trash=true}
   for _,section in ipairs(model.sections or {}) do seen[key(section.label)]=section.value end
   for _,boss in ipairs(selectedJournal and selectedJournal.bosses or {}) do
@@ -398,16 +395,17 @@ function FC:BuildOptimizationPage(parent)
     local match=seen[key(boss.name)]
     for _,alias in ipairs(boss.aliases or {}) do match=match or seen[key(alias)] end
     local value=match or 'journal:'..boss.name
-    if not listed[value] then sections[#sections+1]={value=value,label=boss.name};listed[value]=true end
+    if not listed[value] then
+     local entry={value=value,label=boss.name,icon='Interface\\Icons\\INV_Misc_QuestionMark'}
+     if journal.SetBossPortrait then entry.portrait=function(texture)return journal.SetBossPortrait(texture,selectedJournalName,boss) end end
+     sections[#sections+1]=entry;listed[value]=true
+    end
    end
   end
   for _,section in ipairs(model.sections or {}) do
-   if not listed[section.value] then sections[#sections+1]=section;listed[section.value]=true end
-  end
-  local pulls=0
-  for index,part in ipairs(model.referenceRun and model.referenceRun.rotations or {}) do
-   if part.kind=='trash' then
-    pulls=pulls+1;sections[#sections+1]={value='pull:'..index,label='Trash pull '..pulls}
+   if not listed[section.value] then
+    sections[#sections+1]={value=section.value,label=section.label,icon='Interface\\Icons\\INV_Misc_QuestionMark'}
+    listed[section.value]=true
    end
   end
   local selectedSection=view.unrecorded or model.selectedSection or 'overall'

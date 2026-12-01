@@ -61,6 +61,7 @@ function FC:BuildMyLogsPage(parent)
    if view.notice then document:Line(view.notice,false,'caution')end
    document:Group('Load your dungeon review','After you leave the dungeon, wait for "Dungeon review prepared" in the Watch My Logs window. Then click Import logs. WoW reloads the interface and opens the newly imported review.')
    document:AddWidget(importRow,importRow:GetHeight())
+   document:Line('Already imported a run? Open Check latest review to see Overall, Trash, bosses, and the cast sequence.',false,'muted')
    document:Finish()
    return
   end

@@ -174,7 +174,7 @@ ForeverDungeonJournal_NS={
 }
 local page=fc:BuildOptimizationPage(parent)
 fc.RefreshCombatReview=function(self)self.testPanel.refresh();if self.optimizationView and self.optimizationView.parent:IsShown()then self.optimizationView.refresh()end end
-assert(page.document and page.specPicker and page.dungeonPicker and page.sectionPicker and not page.runPicker,'Keep only spec, dungeon and encounter selectors')
+assert(page.document and page.specPicker and page.sectionPicker and not page.dungeonPicker,'Select instances only from the catalog')
 page.catalogSearch:SetText('lordaeron');page.catalogSearch.scripts.OnTextChanged()
 assert(page.catalogRows[1].entry.name=='Ruins of Lordaeron' and page.catalogRows[1].icon.texture=='JournalArt','Search uses artwork from the installed journal')
 page.sectionPicker.scripts.OnClick(page.sectionPicker)

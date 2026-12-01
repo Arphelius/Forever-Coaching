@@ -806,7 +806,7 @@ run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and
 assert(reviewButton);reviewButton.scripts.OnClick(reviewButton)
 local selector,status
 for _,f in ipairs(TestFrames)do if f:IsShown() then
- if f==ForeverCoaching.optimizationView.dungeonPicker then selector=f end
+ if f==ForeverCoaching.optimizationView.sectionPicker then selector=f end
  if type(f.text)=='string' and f.text:find('No public-report example is loaded for this spec yet.',1,true) then status=f end
  assert(not (f.title and f.title.text=='WHAT YOU DID WELL'),'Normal review no longer uses generic finding cards')
 end end
