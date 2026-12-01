@@ -215,7 +215,7 @@ for _,widget in ipairs(TestFrames) do
   end
  end
 end
-assert(timeline:IsShown() and timeline.last>timeline.first and laterStart>timeline.first,'Casts are plotted against a navigable horizontal time window')
+assert(timeline:IsShown() and timeline:GetHeight()==74 and timeline.last>timeline.first and laterStart>timeline.first,'Casts are plotted in a visible, sized and navigable horizontal time window')
 assert(tailMarker,'The timeline can reach late casts from recorded pulls')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')

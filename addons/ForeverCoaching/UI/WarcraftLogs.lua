@@ -110,6 +110,7 @@ end
 
 local function newCastTimeline(parent)
  local frame=CreateFrame('Frame',nil,parent)
+ frame:SetHeight(74)
  local rail=frame:CreateTexture(nil,'BACKGROUND')
  rail:SetPoint('LEFT',frame,'LEFT',16,-9);rail:SetPoint('RIGHT',frame,'RIGHT',-16,-9)
  rail:SetHeight(3);rail:SetColorTexture(.38,.57,.79,.8)
@@ -171,6 +172,7 @@ local function newCastTimeline(parent)
    marker:Show()
   end
   for i=#groups+1,#markers do markers[i]:Hide();markers[i].group=nil end
+  return #groups
  end
  frame:SetScript('OnSizeChanged',frame.Layout)
  return frame
@@ -179,6 +181,7 @@ end
 function FC:NewReportControls(document,refresh)
  local theme=self.ClassicTheme
  local row=CreateFrame('Frame',nil,document.content)
+ row:SetHeight(26)
  local control={metric='damage',page=1}
  local timeline=newCastTimeline(document.content)
  control.timeline=timeline
@@ -236,7 +239,12 @@ function FC:NewReportControls(document,refresh)
     local ending=math.max(origin+1,report.timelineEnd,events[#events].at)
     if origin==0 then ending=math.max(ending,report.duration) end
     local span=windows[zoom]
-    local count=math.ceil((ending-origin)/span);self.page=math.max(1,math.min(count,self.page))
+    local count=math.ceil((ending-origin)/span)
+    if self.timelineEvents~=report.events then
+     self.timelineEvents=report.events
+     self.page=math.floor((events[1].at-origin)/span)+1
+    end
+    self.page=math.max(1,math.min(count,self.page))
     local first=origin+(self.page-1)*span
     local last=math.min(ending,first+span)
     previous:SetEnabled(self.page>1);nextPage:SetEnabled(self.page<count)
@@ -244,8 +252,12 @@ function FC:NewReportControls(document,refresh)
     page:SetText(timeLabel(first-origin)..' – '..timeLabel(last-origin))
     row:Show();document:AddWidget(row,26)
     timeline.events=events;timeline.origin=origin;timeline.first=first;timeline.last=last;timeline.final=self.page==count
-    timeline:Show();document:AddWidget(timeline,74);timeline:Layout()
-    document:Line(report.partial and 'Hover over an icon for cast details. Some older casts are grouped.' or 'Hover over an icon for spell and target details.',false,'muted')
+    timeline:Show();document:AddWidget(timeline,74)
+    if timeline:Layout()==0 then
+     document:Line('This time window has no recorded casts. Use Previous or Next to move along the timeline.',false,'muted')
+    else
+     document:Line(report.partial and 'Hover over an icon for cast details. Some older casts are grouped.' or 'Hover over an icon for spell and target details.',false,'muted')
+    end
     return
    end
    document:Line('Time from start of run',false,'muted')
