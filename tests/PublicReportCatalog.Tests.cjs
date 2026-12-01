@@ -223,6 +223,7 @@ end
 assert(recovered==1,'Recover timestamped casts removed by the older rotation filter once, even across overlapping pulls')
 page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
+assert(page.document.groups[1].meterRows[1].scripts.OnClick,'Damage rows with a recorded cast can jump to the timeline')
 local timeline=page.reportControls.timeline
 local tailIndex
 for i,event in ipairs(timeline.events) do if event.name=='Tail combat action' then tailIndex=i;break end end

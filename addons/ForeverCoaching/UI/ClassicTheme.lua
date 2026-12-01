@@ -636,13 +636,14 @@ function Theme:Document(parent,top,kind)
   for i,entry in ipairs(entries)do
    local bar=group.meterRows[i]
    if not bar then
-    bar=CreateFrame('Frame',nil,group)
+    bar=CreateFrame('Button',nil,group)
     bar.fill=bar:CreateTexture(nil,'BACKGROUND');bar.fill:SetPoint('TOPLEFT');bar.fill:SetPoint('BOTTOMLEFT');bar.fill:SetTexture(WHITE);bar.fill:SetVertexColor(unpack(Theme:Palette({.48,.35,.12,.65},{.24,.42,.68,.65})))
     bar.name=bar:CreateFontString(nil,'OVERLAY','GameFontHighlightLarge');bar.name:SetPoint('LEFT',5,0);bar.name:SetJustifyH('LEFT');bar.name:SetWordWrap(false)
     bar.value=bar:CreateFontString(nil,'OVERLAY','GameFontHighlightLarge');bar.value:SetPoint('RIGHT',-5,0);bar.value:SetJustifyH('RIGHT');bar.value:SetWordWrap(false)
     group.meterRows[i]=bar
    end
-   bar.name:SetText(entry.name);bar.value:SetText(entry.value);bar:Show()
+   bar.name:SetText(entry.name);bar.value:SetText(entry.value)
+   bar:SetScript('OnClick',entry.onClick);bar:EnableMouse(entry.onClick~=nil);bar:Show()
   end
   self.rows[#self.rows].meter=entries
  end

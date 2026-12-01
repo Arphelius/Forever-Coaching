@@ -235,19 +235,31 @@ function FC:NewReportControls(document,refresh)
   control.metric=index==2 and 'healing' or 'damage';refresh()
  end)
  function control:Hide()tabs:Hide();timeline:Hide()end
- local function drawBreakdown(report,kind,label,rate)
+ local function jumpToCast(index)
+  timeline.first=index;timeline:Layout()
+  local top,contentTop=timeline:GetTop(),document.content:GetTop()
+  if top and contentTop then
+   local maximum=math.max(0,document.content:GetHeight()-document.scroll:GetHeight())
+   document.scroll:SetVerticalScroll(math.max(0,math.min(maximum,contentTop-top-28)))
+  end
+ end
+ local function drawBreakdown(report,kind,label,rate,positions)
    local total=report[kind]
    local perSecond=total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
    document:Line(label..' / '..short(total)..perSecond,true)
-   local entries={}
+   local entries,linked={},false
    for _,spell in ipairs(report.spells[kind] or {}) do
     local share=total and total>0 and 100*spell.amount/total or 0
     local value=short(spell.amount)..(total and total>0 and string.format('  /  %.1f%%',share) or '')
-    entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share}
+    local index=positions and (positions.ids[spell.spellID] or positions.names[key(spell.name)])
+    linked=linked or index~=nil
+    entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share,
+     onClick=index and function()jumpToCast(index)end or nil}
    end
    if #entries>0 then document:Meter('By ability',entries)
    elseif kind=='damageTaken' and total==0 then document:Line('No incoming damage was recorded in this selection.',false,'muted')
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
+   return linked
  end
  local function drawEvents(self,report,events,kind,label)
   document:Line(label..(kind~='cast' and (' / '..short(report[kind])) or ''),true)
@@ -281,13 +293,21 @@ function FC:NewReportControls(document,refresh)
   document:AddWidget(tabs,26)
   timeline:Hide()
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
-  if self.metric=='healing' then drawBreakdown(report,'healing','Healing done','HPS')
-  else drawBreakdown(report,'damage','Damage done','DPS') end
   local events={cast={},death={},dispel={},interrupt={}}
   for _,event in ipairs(report.events) do
    local list=events[event.kind]
    if list then list[#list+1]=event end
   end
+  local positions={ids={},names={}}
+  for index,cast in ipairs(events.cast) do
+   if cast.spellID then positions.ids[cast.spellID]=positions.ids[cast.spellID] or index end
+   local name=key(cast.name)
+   positions.names[name]=positions.names[name] or index
+  end
+  local linked
+  if self.metric=='healing' then linked=drawBreakdown(report,'healing','Healing done','HPS',positions)
+  else linked=drawBreakdown(report,'damage','Damage done','DPS',positions) end
+  if linked then document:Line('Select an ability to jump to its first recorded cast.',false,'muted') end
   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
   local seen={}
   for _,event in ipairs(events.cast) do seen[key(event.name)]=true end
