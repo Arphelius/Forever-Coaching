@@ -248,7 +248,7 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
   local sources=fc.GuideSources:RotationForBuild(class,build)
   local harmful=fc:GetLearnReferencePages(class,build,'rotation')
-  assert(#harmful>0,class..' / '..build.title..' needs a harmful spell reference')
+  assert(#harmful>0 or build.role=='healer',class..' / '..build.title..' needs a harmful spell reference')
   local catalog=fc.ForeverSpellCatalog.classes[class]
   local previousName=''
   for _,page in ipairs(harmful) do
@@ -256,6 +256,14 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
    assert(catalog.spells[name] and page.step.when and name>previousName,'Harmful spell references are alphabetical and explain when to use each spell')
    assert(name~='Healing Wave' and name~='Flash Heal' and name~='Battle Shout','Healing and support buffs do not belong in Harmful spells')
    previousName=name
+  end
+  if class=='WARLOCK' then
+   for _,page in ipairs(harmful) do assert(page.item.name~='Drain Soul','Drain Soul is outside the standard rotations') end
+   local drainSoul
+   for _,page in ipairs(fc:GetLearnReferencePages(class,build,'utility')) do
+    if page.item.name=='Drain Soul' then drainSoul=page end
+   end
+   assert(drainSoul and drainSoul.step.when:find('Soul Shards',1,true),'Drain Soul belongs in utility with shard guidance')
   end
   assert(#sources==3 and sources[1].url:find('/forever/',1,true)
    and sources[2].url:find('/wow-forever/classes/',1,true)
@@ -269,6 +277,9 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
   for _,scenario in ipairs(scenarios.scenarios) do
+   if class=='WARLOCK' and (scenario.id=='single' or scenario.id=='cleave' or scenario.id=='aoe' or scenario.id=='burst') then
+    for _,step in ipairs(scenario.steps) do assert(step.spell~='Drain Soul','Drain Soul must stay out of combat priorities') end
+   end
    local references=fc.GuideSources:ScenarioForBuild(class,build,scenario.id)
    assert(references[1].url:find('wowhead.com/forever/',1,true)
     and references[2].url:find('icy-veins.com/wow-forever/',1,true),

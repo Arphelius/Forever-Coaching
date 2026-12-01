@@ -106,7 +106,9 @@ function A:Situations(class,index,role,base)
    ROGUE=index==2 and basic('Blade Flurry','The second enemy is in cleave reach and both targets may be damaged.','Activate the named two-target cleave.','Blade Flurry') or nil,
    WARRIOR=basic('Cleave','Exactly two assigned enemies are in reach and the Rage cost will not prevent the next required interrupt or defensive.','Spend excess Rage on the extra target while preserving required actions.'),
    HUNTER=basic('Multi-Shot','The two intended enemies are in valid coverage and any additional possible hit is safe.','Use the extra shot without breaking a trap or pulling another enemy.'),
-   WARLOCK=basic('Corruption','The secondary enemy will survive useful ticks and needs your fresh application.','Maintain a concrete second-target effect, then return to the kill target.'),
+   WARLOCK=index==3 and basic('Bane of Havoc','There is a durable secondary enemy and you have learned Bane of Havoc.',
+    'Mark that enemy so your damage to the priority target can also hit it. Keep your main rotation on the kill target.','Bane of Havoc')
+    or basic('Corruption','The secondary enemy will survive useful ticks and needs your fresh application.','Maintain a second-target effect, then return to the kill target.'),
    PALADIN=basic('Divine Storm','Both assigned enemies are within its area and no controlled enemy will be hit.','Apply the named melee area attack to the two useful targets.','Divine Storm'),
    PRIEST=basic('Shadow Word: Pain','The secondary enemy will live for useful ticks and needs your periodic effect.','Add sustained damage without repeatedly changing targets for no gain.')
   }

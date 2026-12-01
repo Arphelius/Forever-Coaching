@@ -171,7 +171,8 @@ FC.HarmfulSpellUses={
   {'Soul Fire','Use when a qualifying Decimation proc or a long safe cast window makes it worthwhile.'},
   {'Hellfire','Channel next to a stacked pack if the tank has control and you can sustain the self-damage.'},
   {'Rain of Fire','Channel on a stacked group when it is safer to stay at range.'},
-  {'Drain Life|Drain Soul','Use a safe channel for self-recovery or a finishing window, respectively.'},
+  {'Drain Life','Channel when you need self-healing and can safely stay still.'},
+  {'Drain Soul','Channel on an eligible enemy when you need Soul Shards. Starting before it dies gives you the chance to gain a shard during the channel or on its death.'},
  },
  WARRIOR={
   {'Heroic Strike|Cleave','Use excess Rage for the next swing. Choose Cleave when an additional enemy can safely be hit.'},

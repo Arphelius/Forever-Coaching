@@ -129,7 +129,7 @@ local pullPriority={
   subtlety={'Ambush','Hemorrhage','Backstab','Slice and Dice','Rupture','Eviscerate'},
  },
  WARLOCK={
-  affliction={'Corruption','Agony','Curse of Agony','Wrack','Rain of Fire','Shadow Bolt','Drain Soul'},
+  affliction={'Corruption','Agony','Curse of Agony','Wrack','Rain of Fire','Shadow Bolt'},
   demonology={'Corruption','Hellfire','Searing Pain','Shadow Bolt'},
   destruction={'Rain of Fire','Immolate','Conflagrate','Incinerate','Shadowburn'},
  },
@@ -176,7 +176,6 @@ local pullTiming={
  ['Adrenaline Rush']='You have a safe melee window and can spend the extra Energy without capping.',
  Agony='Your chosen damage curse is missing and the target will live long enough for it to ramp up.',
  ['Curse of Agony']='Your chosen damage curse is missing and the target will live long enough for it to ramp up.',
- ['Drain Soul']='Channel on a low-health priority target when you can stay still and finish useful ticks.',
  Shadowburn='Use it for a safe instant hit when the target and Soul Shard cost make it worthwhile.',
  ['Battle Shout']='Before the pull or when your group’s attack-power shout is about to expire.',
  ['Sweeping Strikes']='Several attackable enemies are close enough for your melee hits to cleave.',
@@ -430,6 +429,10 @@ function FC:GetLearnSpellbookPages(class,build,category)
  return items,note or (reviewed and 'Forever guide priorities')
 end
 
+local rotationScenarios={single=true,cleave=true,aoe=true,burst=true}
+local function canonicalSpellName(name)
+ return name=='Judgment' and 'Judgement' or name=='Swipe (Bear)' and 'Swipe' or name
+end
 function FC:GetLearnReferencePages(class,build,category)
  local catalog=self.ForeverSpellCatalog and self.ForeverSpellCatalog.classes[class]
  local uses=self.HarmfulSpellUses and self.HarmfulSpellUses[class]
@@ -445,29 +448,49 @@ function FC:GetLearnReferencePages(class,build,category)
   bear=tree==2 and build.role=='tank',
   caster=tree~=2 or (build.title or ''):lower():find('elehance',1,true)~=nil,
  }
- local pages,harmful={},{}
+ local pages,added,harmfulNames={},{},{}
+ local rotation,situational={},{}
+ local model=self.SpecScenarios and self.SpecScenarios:ForPreview(class,build)
+ for _,scenario in ipairs(model and model.scenarios or {}) do
+  local steps=rotationScenarios[scenario.id] and rotation or situational
+  for _,step in ipairs(scenario.steps or {}) do
+   if step.spell then
+    local name=canonicalSpellName(step.spell)
+    if not steps[name] then steps[name]=step end
+   end
+  end
+ end
  for _,use in ipairs(uses) do
   if not use[3] or restrictions[use[3]] then
    for name in use[1]:gmatch('[^|]+') do
     local spell=catalog.spells[name]
     if spell and (not catalog.talents[name] or talents[name]) then
-     harmful[name]=true
-     if category=='rotation' then
-      pages[#pages+1]={item={name=name},step={when=use[2]},phase=pullPhase[name]}
+     harmfulNames[name]=true
+     local main=rotation[name]
+     if (category=='rotation')==(main~=nil) then
+      local step=main or situational[name] or {when=use[2],why='This spell is outside the standard rotation for this build.'}
+      pages[#pages+1]={item={name=name},step=step,phase=pullPhase[name],
+       situation=not main and 'Situational' or nil}
+      added[name]=true
      end
     end
    end
   end
  end
  if category=='utility' then
-  local added={}
+  for name,step in pairs(situational) do
+   if not added[name] and not rotation[name] then
+    pages[#pages+1]={item={name=name},step=step}
+    added[name]=true
+   end
+  end
   for _,kind in ipairs({'utility','rotation'}) do
    for _,page in ipairs(self:GetLearnSpellbookPages(class,build,kind)) do
     local name=page.item.name
-    local canonical=name=='Judgment' and 'Judgement' or name=='Swipe (Bear)' and 'Swipe' or name
-    if not added[name] and (kind=='utility' or not harmful[canonical]) then
+    local canonical=canonicalSpellName(name)
+    if not added[canonical] and not (rotation[canonical] and harmfulNames[canonical]) then
      pages[#pages+1]=page
-     added[name]=true
+     added[canonical]=true
     end
    end
   end
@@ -684,7 +707,8 @@ local function buildLessonBook(owner,parent,mode)
   name:SetPoint('LEFT',icon,'RIGHT',10,0)
   name:SetText(item and (prefix..item.name) or 'No lesson available')
   if not item then
-   when:SetText(isScenario and 'Choose a specialization to see its scenarios.' or 'Choose a specialization with rotation or utility guidance.')
+   when:SetText(isScenario and 'Choose a specialization to see its rotations.' or category=='rotation' and
+    'This build has no damage spells in its standard rotation. See Helpful & utility for its other spells.' or 'Choose a specialization to see its utility spells.')
    return
   end
   local spell=setSpellIcon(icon,item,catalog)
@@ -777,10 +801,12 @@ local function buildLessonBook(owner,parent,mode)
    local model=provider and (build and provider.ForPreview and provider:ForPreview(class,build) or provider:ForCurrent(live))
    local options,selected,selectedValue={}
    for i,scenario in ipairs(model and model.scenarios or {}) do
-    local value=scenario.id or i
-    local style=scenarioStyle[scenario.id]
-    options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
-    if value==selectedScenario or not selectedValue then selected=scenario;selectedValue=value end
+    if rotationScenarios[scenario.id] or not sources then
+     local value=scenario.id or i
+     local style=scenarioStyle[scenario.id]
+     options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
+     if value==selectedScenario or not selectedValue then selected=scenario;selectedValue=value end
+    end
    end
    selectedScenario=selectedValue
    scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')

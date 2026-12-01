@@ -135,6 +135,30 @@ local trance=A.basic('Shadow Bolt','Shadow Trance is active.',
  'Use the instant cast between DoT refreshes, then return to your main channel or cast.')
 local tap=A.basic('Life Tap','You need Mana for upcoming casts and have enough Health to spare.',
  'Fit it between damage casts or while moving. Tap only for Mana you expect to spend.')
+local doom=A.basic('Bane of Doom','The enemy is missing your Bane and will survive at least another minute.',
+ 'Doom needs time to deliver its delayed hit. Choose Bane of Agony when the fight will end sooner.')
+local immolate=A.basic('Immolate','The priority enemy will survive the burn and is missing your Immolate.',
+ 'Keep the Fire effect active on durable enemies.')
+local warlock=A.profiles.WARLOCK
+warlock[2].single=A.recipe('Confirm which demon and filler belong to your Fire or Shadow build.',{
+ A.basic('Searing Pain','Demonic Brand needs applying or refreshing. If you play Fire, also use Searing Pain to fill gaps.',
+  'Brand the target for your demon. The Fire build continues using Searing Pain after its effects are in place.'),
+ doom,agony,elements,immolate,
+ A.basic('Soul Fire','You play the Fire build and Decimation has triggered. Take the cast before the proc expires.',
+  'The proc makes Soul Fire a practical finishing cast.','Decimation'),
+ corruption,tap,
+ A.basic('Shadow Bolt','You play the Shadow build and the target has your useful effects.',
+  'Fill gaps with Shadow Bolt and refresh the Brand with Searing Pain when needed.'),
+},'On short-lived enemies, skip periodic effects that will barely tick.')
+warlock[3].single=A.recipe('Confirm the raid curse and estimate how long the enemy will live.',{
+ doom,agony,elements,immolate,corruption,
+ A.basic('Conflagrate','Immolate is active and Conflagrate is ready.',
+  'Use the instant Fire hit, and check whether your Shadow and Flame talents preserve Immolate.','Conflagrate'),
+ A.basic('Shadowburn','Shadowburn is ready and you have a Soul Shard to spend.',
+  'Use it before returning to Incinerate. Check whether Shadow and Flame improves your follow-up.','Shadowburn'),
+ tap,A.basic('Incinerate','No damage effect is due for a refresh and your higher-priority attacks are unavailable.',
+  'Fill the gap with Incinerate while your Fire effects keep working.'),
+},'Save Soul Shards for casts that benefit the encounter.')
 local wrack=A.basic('Wrack','Your periodic effects are active on the priority target and no refresh is due.',
  'Channel to accelerate your Corruption, Bane of Agony and Siphon Life on that target. Break the channel for a refresh or an assigned mechanic.','Wrack')
 affliction.single=A.recipe('Start Shadow Bolt so it lands after the tank engages. Keep your periodic effects active on the priority target.',
@@ -144,7 +168,7 @@ for key,value in pairs(affliction) do
  if key~='withoutWrack' then affliction.withoutWrack[key]=value end
 end
 affliction.withoutWrack.single=A.recipe('Time your opening Shadow Bolt to land after the tank engages and send your demon in with it.',{
- A.basic('Bane of Doom','The enemy will survive at least another minute and is missing your Bane.','Doom needs time to deliver its delayed hit. Use Bane of Agony when the fight will end sooner.'),
+ doom,
  agony,elements,corruption,siphon,
  A.basic('Immolate','The priority target will survive useful ticks and your burn needs applying.','Let an instant Shadow Trance bolt or a needed Improved Shadow Bolt refresh go first.'),
  tap,A.basic('Shadow Bolt','No DoT refresh is due, or Shadow Trance gives you an instant cast.','Fill gaps between refreshes with Shadow Bolt and use instant procs as they come up.'),
