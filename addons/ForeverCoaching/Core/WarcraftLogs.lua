@@ -392,6 +392,18 @@ function W:PreparePublicExample(raw)
   seen[spell.spellID]=true
   rows[#rows+1]={action=displayText(spell.name,180),reference=raw.spellCountsComplete and (spell.count..' uses / '..string.format('%.1f casts/min',spell.count*60/raw.duration)) or (spell.count..' uses in recorded excerpt')}
  end
+ local castTimeline
+ if type(raw.castTimeline)=='table' then
+  castTimeline={}
+  local last=-1
+  for _,cast in ipairs(raw.castTimeline) do
+   if type(cast)~='table' or not finite(cast[1]) or cast[1]<0 or cast[1]<last or cast[1]>raw.duration or
+    not finite(cast[2]) or cast[2]<0 or cast[2]%1~=0 or type(cast[3])~='string' or cast[3]=='' then return end
+   last=cast[1]
+   castTimeline[#castTimeline+1]={at=cast[1],spellID=cast[2]>0 and cast[2] or nil,name=displayText(cast[3],180),
+    target=type(cast[4])=='string' and displayText(cast[4],120) or nil}
+  end
+ end
  local rotations={}
  if raw.rotations~=nil then
   if type(raw.rotations)~='table' or #raw.rotations>500 then return end
@@ -462,7 +474,7 @@ function W:PreparePublicExample(raw)
   instance=dungeon and dungeon.name or displayText(raw.instance,120) or 'Instance',dungeonKey=dungeon and dungeon.key,
   encounter=displayText(raw.encounter,160) or 'Encounter',player=scenario.player,
   role=raw.role,metric=raw.metric,performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,recordedDeaths=raw.recordedDeaths,complete=raw.complete,kill=raw.kill,
-  started=raw.started or 0,rows=rows,scenario=scenario,rotations=rotations,excerpt=not raw.spellCountsComplete,
+  started=raw.started or 0,rows=rows,scenario=scenario,rotations=rotations,castTimeline=castTimeline,excerpt=not raw.spellCountsComplete,
   difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope=raw.rankingScope}
 end
 function W:PublicExamples()

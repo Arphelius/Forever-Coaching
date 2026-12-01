@@ -30,6 +30,7 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  scope=scope or 'overall'
  local report={events={},spells={damage={},healing={},damageTaken={}},duration=0,partial=false}
  local parts=public and run.rotations or run.segments
+ local castTimeline=public and run.castTimeline
  local savedCasts=public and run.scenario and run.scenario.casts or {}
  local recovered={}
  local map={damage={},healing={},damageTaken={}}
@@ -80,12 +81,15 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
    if not events then report.partial=true end
    local known={}
    for _,event in ipairs(events or {}) do
-    report.events[#report.events+1]={at=offset+event.at,last=event['end'] and offset+event['end'],kind=event.kind or 'cast',
+    local kind=event.kind or 'cast'
+    if not castTimeline or kind~='cast' then
+     report.events[#report.events+1]={at=offset+event.at,last=event['end'] and offset+event['end'],kind=kind,
      sequence=#report.events+1,name=public and event.name or clean(event.name),spellID=event.spellID,count=event.count,
      target=event.target and (public and event.target or clean(event.target)),effect=event.effect and clean(event.effect)}
-    if event.spellID and (not event.kind or event.kind=='cast') then known[event.spellID]=true end
+    end
+    if event.spellID and kind=='cast' then known[event.spellID]=true end
    end
-   if public and not part.reportEvents then recoverCasts(part.start,part['end'],known) end
+   if public and not castTimeline and not part.reportEvents then recoverCasts(part.start,part['end'],known) end
   end
  end
  table.sort(ranges,function(a,b)return a[1]<b[1]end)
@@ -95,11 +99,22 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
   previousEnd=math.max(previousEnd,range[2])
  end
  report.timelineStart=scope~='overall' and ranges[1] and ranges[1][1] or 0
+ if castTimeline then
+  if scope=='overall' then report.recordedCastCount=#castTimeline end
+  local index=1
+  for _,cast in ipairs(castTimeline) do
+   while ranges[index] and cast.at>=ranges[index][2] do index=index+1 end
+   local range=ranges[index]
+   if scope=='overall' or range and cast.at>=range[1] then
+    report.events[#report.events+1]={at=cast.at,kind='cast',sequence=#report.events+1,name=cast.name,spellID=cast.spellID,target=cast.target}
+   end
+  end
+ end
  for field in pairs(available) do report[field]=nil end
  if scope=='overall' then
   report.duration=run.duration or report.duration
   if public then
-   if #ranges==0 then recoverCasts(0,report.duration+0.001,{}) end
+   if #ranges==0 and not castTimeline then recoverCasts(0,report.duration+0.001,{}) end
    report.damage=run.totalDamage or (run.metric=='dps' and run.performance and run.performance*report.duration) or report.damage
    report.healing=run.totalHealing or (run.metric=='hps' and run.performance and run.performance*report.duration) or report.healing
    report.deaths=run.recordedDeaths or report.deaths
@@ -287,7 +302,13 @@ function FC:NewReportControls(document,refresh)
    for _,spell in ipairs(report.spells[kind]) do addUntimed(spell,spell.name) end
   end
   drawEvents(self,report,events.cast,'cast','Cast sequence')
-  if #events.cast>0 and timeline.maxFirst>1 then document:Line('Drag the sequence left to see later casts.',false,'muted') end
+  if report.recordedCastCount and report.recordedCastCount>0 then
+   local caption=report.recordedCastCount..' recorded casts'
+   if timeline.maxFirst>1 then caption=caption..'. Drag the sequence left to see later casts.' end
+   document:Line(caption,false,'muted')
+  elseif #events.cast>0 and timeline.maxFirst>1 then
+   document:Line('Drag the sequence left to see later casts.',false,'muted')
+  end
   drawBreakdown(report,'damageTaken',selection and ('Damage taken / '..selection) or 'Damage taken')
   drawEvents(self,report,events.death,'deaths','Deaths')
   drawEvents(self,report,events.dispel,'dispels','Dispels')

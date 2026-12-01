@@ -92,6 +92,7 @@ assert(c.scan.incomplete)`);
  const lower=structuredClone(winner);winner.actorID=999;winner.scenario.sourceURL=winner.scenario.sourceURL.replace(/source=\d+$/,'source=999');winner.performance=200;winner.totalDamage=12000;winner.scenario.castCount=44;
  winner.rotations[0].steps=Array.from({length:40},(_,i)=>({spellID:i%2?102:101,name:i===39?'Tail combat action':'Full combat action '+i,at:i*.3,end:i*.3,count:1}));winner.rotations[0].combatCasts=40;winner.rotations[1].name='Winner boss';
  delete winner.rotations[0].reportEvents;
+ delete winner.castTimeline;
  winner.scenario.casts=[{spellID:5019,name:'Shoot',at:2},{spellID:101,name:'Already represented cast',at:3}];
  winner.rotations[0].damage=[{spellID:101,name:'Trash damage ability',amount:300}];
  winner.rotations[1].damage=[{spellID:101,name:'Boss damage ability',amount:15000},{spellID:6603,name:'Melee',amount:5000},...Array.from({length:7},(_,i)=>({spellID:200+i,name:i===0?'Blood Fury':i===1?'Solid Dynamite':i===2?'Shadow Bolt':'Fixture effect '+i,amount:0}))];
@@ -101,6 +102,15 @@ assert(c.scan.incomplete)`);
  run('LongCatalog='+toLua({schema:1,source:'Warcraft Logs',examples:[lower,winner],runs:[uncached]}));
  run(`
 local fc=ForeverCoaching;local w=fc.WarcraftLogs
+local fullTimeline={duration=20,rotations={{kind='trash',start=2,['end']=8,reportEvents={{kind='cast',at=2,name='Already in the whole run'}}},
+ {kind='trash',start=5,['end']=10,reportEvents={}},{kind='boss',name='Timeline boss',start=14,['end']=19,reportEvents={}}},
+ castTimeline={{at=1,name='Pre-pull buff'},{at=4,name='Trash cast'},{at=6,name='Overlapping trash cast'},
+ {at=12,name='Between-pull cast'},{at=15,name='Boss cast'},{at=20,name='Closing cast'}}}
+local allCasts=fc:BuildReportAnalysis(fullTimeline,'overall',true).events
+local trashCasts=fc:BuildReportAnalysis(fullTimeline,'trash',true).events
+local bossCasts=fc:BuildReportAnalysis(fullTimeline,'boss:timeline boss',true).events
+assert(#allCasts==6 and allCasts[4].name=='Between-pull cast','Keep every recorded cast across the complete run')
+assert(#trashCasts==2 and #bossCasts==1 and bossCasts[1].name=='Boss cast','Filter the full stream to the selected scope without duplicate casts')
 assert(#fc.SupportedDungeons==35)
 for i,dungeon in ipairs(ExpectedDungeons)do assert(fc.SupportedDungeons[i].key==dungeon.key and fc.SupportedDungeons[i].name==dungeon.name,'Shared JS/Lua roster parity');assert(w:ResolvePublicDungeon(dungeon.name,'Fixture boss').key==dungeon.key);for j,alias in ipairs(dungeon.aliases)do assert(fc.SupportedDungeons[i].aliases[j]==alias and w:ResolvePublicDungeon(alias,'Fixture boss').key==dungeon.key)end end
 assert(w:ResolvePublicDungeon('Scarlet Monastery','Library').key=='scarlet-monastery-library')

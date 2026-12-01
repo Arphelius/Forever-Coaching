@@ -149,6 +149,14 @@ function profile(report,fight,actor,stream){
  const level=Number.isSafeInteger(combatant?.level)?combatant.level:Number.isSafeInteger(actor.level)?actor.level:null;
  return {report,fight,actor,spec:specFor(report,fight,actor),level,complete:stream.complete,duration:(fight.endTime-fight.startTime)/1000,casts,counts,deaths,timeline,events,abilities};
 }
+function recordedCastTimeline(peer){
+ const targets=new Map((peer.report.masterData.actors||[]).map(actor=>[actor.id,actor.name]));
+ return [...peer.casts].sort((a,b)=>a.timestamp-b.timestamp).map(event=>{
+  const id=Number.isSafeInteger(event.abilityGameID)&&event.abilityGameID>0?event.abilityGameID:0;
+  return [(event.timestamp-peer.fight.startTime)/1000,id,
+   peer.abilities.get(id)||(id?'Spell #'+id:'Unknown cast'),targets.get(event.targetID)||''];
+ });
+}
 function recordedScenario(peer,sourceURL){
  const own=peer.events.filter(e=>e.sourceID===peer.actor.id).sort((a,b)=>a.timestamp-b.timestamp);
  const action=e=>{const itemID=e.itemID??e.itemId;return {
@@ -202,4 +210,4 @@ function encodeReview(target,analysis){
  const fields=['FCWCL1',target.report.code,target.fight.id,target.actor.name,target.actor.server||'',target.actor.subType?.toUpperCase(),target.spec||'Unknown',target.fight.encounterID,target.fight.name,Math.round(target.report.startTime+target.fight.startTime),Math.round(target.duration*1000),analysis.good,analysis.observations,analysis.improve,analysis.timeline,analysis.references,analysis.coverage];
  const result=fields.map(v=>encodeURIComponent(String(v??''))).join('|');if(result.length>60000)throw Error('Review too large for import.');return result;
 }
-module.exports={HOST,reportCode,createClient,specFor,profile,recordedScenario,compare,encodeReview};
+module.exports={HOST,reportCode,createClient,specFor,profile,recordedCastTimeline,recordedScenario,compare,encodeReview};
