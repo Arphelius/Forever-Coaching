@@ -229,25 +229,49 @@ end
 function Theme:DressLessonBook(book)
  local function sheet(layer,left,top,right,bottom,r,g,b)
   local texture=book:CreateTexture(nil,'BACKGROUND',nil,layer)
-  texture:SetTexture(root..'ProfessionsPapyrus.tga')
   texture:SetPoint('TOPLEFT',book,'TOPLEFT',left,top)
   texture:SetPoint('BOTTOMRIGHT',book,'BOTTOMRIGHT',right,bottom)
-  texture:SetVertexColor(r,g,b)
+  texture:SetColorTexture(r,g,b,1)
  end
- -- Offset the lower leaves so the fore-edge and foot of the book show.
- sheet(-5,0,1,1,-2,unpack(self:Palette({.28,.21,.17},{.23,.27,.39})))
- sheet(-4,3,-2,-2,1,.75,.73,.60)
- sheet(-3,4,-3,-5,4,.93,.91,.76)
- sheet(-2,5,-4,-8,7,.80,.76,.61)
- sheet(-1,6,0,-12,11,1,1,1)
- local gutter=book:CreateTexture(nil,'BACKGROUND')
- gutter:SetPoint('TOPLEFT',book,'TOPLEFT',14,-17)
- gutter:SetPoint('BOTTOMLEFT',book,'BOTTOMLEFT',14,25)
- gutter:SetWidth(22)
- gutter:SetColorTexture(.28,.11,.035,.16)
- if gutter.SetGradient and CreateColor then
-  gutter:SetGradient('HORIZONTAL',CreateColor(.28,.11,.035,.40),CreateColor(.28,.11,.035,0))
+ -- A leather cover, page block and a clean writing surface. The staggered
+ -- margins expose the leaves at the right and along the foot of the book.
+ sheet(-7,0,0,0,0,unpack(self:Palette({.24,.13,.065},{.14,.20,.30})))
+ sheet(-6,2,-2,-2,2,.48,.29,.135)
+ sheet(-5,5,-4,-4,4,.64,.43,.235)
+ sheet(-4,7,-4,-7,7,.79,.57,.34)
+ sheet(-3,9,-4,-9,9,.68,.46,.25)
+ sheet(-2,11,-4,-12,12,.87,.72,.48)
+ local grain=book:CreateTexture(nil,'BACKGROUND',nil,-1)
+ grain:SetPoint('TOPLEFT',book,'TOPLEFT',11,-4)
+ grain:SetPoint('BOTTOMRIGHT',book,'BOTTOMRIGHT',-12,12)
+ grain:SetTexture(root..'CopperPatina.tga')
+ grain:SetDesaturated(true);grain:SetAlpha(.13)
+ local function shade(side,width,alpha)
+  local texture=book:CreateTexture(nil,'BACKGROUND')
+  if side=='LEFT' then
+   texture:SetPoint('TOPLEFT',book,'TOPLEFT',11,-4)
+   texture:SetPoint('BOTTOMLEFT',book,'BOTTOMLEFT',11,12);texture:SetWidth(width)
+  elseif side=='RIGHT' then
+   texture:SetPoint('TOPRIGHT',book,'TOPRIGHT',-12,-4)
+   texture:SetPoint('BOTTOMRIGHT',book,'BOTTOMRIGHT',-12,12);texture:SetWidth(width)
+  elseif side=='TOP' then
+   texture:SetPoint('TOPLEFT',book,'TOPLEFT',11,-4)
+   texture:SetPoint('TOPRIGHT',book,'TOPRIGHT',-12,-4);texture:SetHeight(width)
+  else
+   texture:SetPoint('BOTTOMLEFT',book,'BOTTOMLEFT',11,12)
+   texture:SetPoint('BOTTOMRIGHT',book,'BOTTOMRIGHT',-12,12);texture:SetHeight(width)
+  end
+  texture:SetColorTexture(.39,.17,.055,alpha*.42)
+  if texture.SetGradient and CreateColor then
+   local dark=CreateColor(.39,.17,.055,alpha)
+   local clear=CreateColor(.39,.17,.055,0)
+   local reverse=side=='RIGHT' or side=='TOP'
+   texture:SetGradient((side=='LEFT' or side=='RIGHT') and 'HORIZONTAL' or 'VERTICAL',
+    reverse and clear or dark,reverse and dark or clear)
+  end
  end
+ shade('LEFT',39,.55);shade('RIGHT',29,.37)
+ shade('TOP',28,.34);shade('BOTTOM',31,.38)
 end
 local function dressPapyrus(panel,style)
  panel:SetBackdrop(nil)

@@ -599,13 +599,14 @@ for _,widget in ipairs(TestFrames) do
  if widget.pageTurnDirection==1 and widget.parent.parent==parent then nextPage=widget;break end
 end
 local book=assert(nextPage).parent
-local leaves=0
+local paperGrain
 for _,widget in ipairs(TestFrames) do
- if widget.parent==book and widget.texture and widget.texture:find('ProfessionsPapyrus.tga',1,true) then
-  leaves=leaves+1
+ if widget.parent==book and widget.texture then
+  assert(not widget.texture:find('ProfessionsPapyrus.tga',1,true),'The spellbook uses its own paper treatment')
+  if widget.texture:find('CopperPatina.tga',1,true) then paperGrain=widget end
  end
 end
-assert(leaves==5,'The book has an irregular parchment surface and visible leaves underneath')
+assert(paperGrain and paperGrain.alpha==.13,'The spellbook uses a subtle grain over its bound paper')
 local function shows(text)
  for _,widget in ipairs(TestFrames) do
   if widget.parent==book and widget.text==text and widget:IsShown() then return true end

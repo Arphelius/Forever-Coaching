@@ -581,14 +581,13 @@ end
 local function buildLessonBook(owner,parent,mode)
  local theme=FC.ClassicTheme
  local isScenario=mode=='Scenarios'
- local paper=theme:ReadingStyle('book')
  local ink={.21,.105,.05}
  local book=CreateFrame('Frame',nil,parent)
  book:SetPoint('TOPLEFT',72,theme.METRICS.documentTop)
  book:SetPoint('BOTTOMRIGHT',-72,28)
  theme:DressLessonBook(book)
  local rule=book:CreateTexture(nil,'ARTWORK')
- rule:SetColorTexture(unpack(theme:Palette({.51,.32,.16,.6},paper.accent)));rule:SetPoint('TOPLEFT',47,-87);rule:SetPoint('TOPRIGHT',-39,-87);rule:SetHeight(1)
+ rule:SetColorTexture(.41,.235,.105,.70);rule:SetPoint('TOPLEFT',47,-87);rule:SetPoint('TOPRIGHT',-39,-87);rule:SetHeight(2)
  local function label(size,width)
   local fs=book:CreateFontString(nil,'OVERLAY','GameFontNormal')
   fs:SetFont('Fonts\\FRIZQT__.TTF',size,'');fs:SetShadowColor(0,0,0,0)
@@ -605,11 +604,18 @@ local function buildLessonBook(owner,parent,mode)
  situation:SetJustifyH('RIGHT');situation:SetPoint('TOPRIGHT',-39,-24)
  local icon=book:CreateTexture(nil,'ARTWORK')
  icon:SetSize(30,30);icon:SetPoint('TOPLEFT',47,-48);icon:SetTexCoord(.06,.94,.06,.94)
+ local iconBorder=book:CreateTexture(nil,'BORDER')
+ iconBorder:SetPoint('TOPLEFT',icon,'TOPLEFT',-2,2)
+ iconBorder:SetPoint('BOTTOMRIGHT',icon,'BOTTOMRIGHT',2,-2)
+ iconBorder:SetColorTexture(.49,.29,.12,1)
  local name=label(23,490);name:SetPoint('LEFT',icon,'RIGHT',10,0);name:SetMaxLines(1)
  local whenTitle=label(15,520);whenTitle:SetPoint('TOPLEFT',47,-104);whenTitle:SetText('When to use it')
  local when=label(14,520);when:SetPoint('TOPLEFT',whenTitle,'BOTTOMLEFT',0,-7);when:SetMaxLines(4)
  local actionTitle=label(15,520);actionTitle:SetPoint('TOPLEFT',when,'BOTTOMLEFT',0,-17);actionTitle:SetText('What to press')
- local action=label(14,520);action:SetPoint('TOPLEFT',actionTitle,'BOTTOMLEFT',0,-7);action:SetMaxLines(isScenario and 5 or 3)
+ local action=label(14,520);action:SetPoint('TOPLEFT',actionTitle,'BOTTOMLEFT',0,-7);action:SetMaxLines(isScenario and 5 or 4)
+ local actionRule=book:CreateTexture(nil,'ARTWORK')
+ actionRule:SetPoint('BOTTOMLEFT',actionTitle,'TOPLEFT',0,7)
+ actionRule:SetSize(520,1);actionRule:SetColorTexture(.47,.28,.13,.34)
  local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
  local alternatives={}
  for i=1,2 do
@@ -685,7 +691,8 @@ local function buildLessonBook(owner,parent,mode)
   situation:SetText(paired and 'Choose one' or page and (page.situation or timings[page.phase]) or '')
   counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
   previous:SetShown(index>1);nextPage:SetShown(index<#pages)
-  for _,widget in ipairs({icon,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil and not paired) end
+  for _,widget in ipairs({icon,iconBorder,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil and not paired) end
+  actionRule:SetShown(item~=nil and not paired and step~=nil and step.when~=nil and step.when~='' and not page.url)
   when:SetShown(not paired)
   if sourceLink then
    sourceLink:ClearFocus();sourceLink:SetShown(page and page.url~=nil or false)
