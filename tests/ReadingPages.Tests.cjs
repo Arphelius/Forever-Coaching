@@ -536,7 +536,9 @@ for _,name in ipairs({'Resources','Professions','Tutorial'}) do
  for _,widget in ipairs(TestFrames) do
   if widget.parent==page and widget.guideMenu then dropdown=widget;break end
  end
- if name~='Tutorial' then
+ if name=='Resources' then
+  assert(not dropdown,'Resources has no class or spec picker')
+ elseif name=='Professions' then
   assert(dropdown and dropdown.copperSurface.texture:find('CopperPatina.tga',1,true),name..' uses the shared picker artwork')
  end
 end

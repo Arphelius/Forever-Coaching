@@ -541,7 +541,7 @@ local function ShowTab(tabName)
             {"Compare gear with SimGear","Use the SimGearForever companion addon to compare items and stat priorities.","https://www.curseforge.com/wow/addons/simgearforever"},
         }
         local journal=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
-        journal:SetPoint("TOPLEFT",24,M.documentTop-16)
+        journal:SetPoint("TOPLEFT",24,M.toolbarTop-8)
         journal:SetSize(214,46+#resources*36+8)
         MakeBackdrop(journal,{.045,.04,.035,.82},EDGE)
         AddText(journal,"Resource journal",14,GOLD):SetPoint("TOPLEFT",14,-15)
@@ -596,7 +596,7 @@ local function ShowTab(tabName)
             entry:SetScript("OnClick",function() selected=index;url:ClearFocus();drawResource() end)
             entries[index]=entry
         end
-        FC:BuildGuideSelectors(currentPage,drawResource);drawResource()
+        drawResource()
     end
 
     UpdateCharacterInfo()
