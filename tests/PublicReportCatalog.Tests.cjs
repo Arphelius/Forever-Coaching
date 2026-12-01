@@ -92,6 +92,7 @@ assert(c.scan.incomplete)`);
  const lower=structuredClone(winner);winner.actorID=999;winner.scenario.sourceURL=winner.scenario.sourceURL.replace(/source=\d+$/,'source=999');winner.performance=200;winner.totalDamage=12000;winner.scenario.castCount=44;
  winner.rotations[0].steps=Array.from({length:40},(_,i)=>({spellID:i%2?102:101,name:i===39?'Tail combat action':'Full combat action '+i,at:i*.3,end:i*.3,count:1}));winner.rotations[0].combatCasts=40;winner.rotations[1].name='Winner boss';
  delete winner.rotations[0].reportEvents;
+ winner.scenario.casts=[{spellID:5019,name:'Shoot',at:2},{spellID:101,name:'Already represented cast',at:3}];
  winner.rotations[0].damage=[{spellID:101,name:'Trash damage ability',amount:300}];
  winner.rotations[1].damage=[{spellID:101,name:'Boss damage ability',amount:15000},{spellID:6603,name:'Melee',amount:5000},...Array.from({length:7},(_,i)=>({spellID:200+i,name:i===0?'Blood Fury':i===1?'Solid Dynamite':i===2?'Shadow Bolt':'Fixture effect '+i,amount:0}))];
  winner.rotations[1].steps[0].name='Blood Fury';
@@ -201,6 +202,12 @@ assert(not w:SetPublicSection('boss:invented'),'Reject missing encounters')
 assert(w:SetPublicSection('trash'))
 assert(#page.model.rows==1 and page.model.rows[1].meter[1].amount==500 and page.model.rows[1].meter[1].dps==25,'One meter aggregates trash damage with DPS over the union of pull durations')
 assert(page.analysis.damage==500 and page.analysis.duration==20,'Show trash totals across the union of pull durations')
+local recovered=0
+for _,event in ipairs(page.analysis.events) do
+ if event.name=='Shoot' and event.at==2 then recovered=recovered+1 end
+ assert(event.name~='Already represented cast','Keep grouped casts from being counted twice')
+end
+assert(recovered==1,'Recover timestamped casts removed by the older rotation filter once, even across overlapping pulls')
 page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
 local timeline=page.reportControls.timeline

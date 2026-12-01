@@ -30,8 +30,19 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  scope=scope or 'overall'
  local report={events={},spells={damage={},healing={},damageTaken={}},duration=0,partial=false}
  local parts=public and run.rotations or run.segments
+ local savedCasts=public and run.scenario and run.scenario.casts or {}
+ local recovered={}
  local map={damage={},healing={},damageTaken={}}
  local ranges,available={},{}
+ local function recoverCasts(first,last,known)
+  for index,cast in ipairs(savedCasts) do
+   if cast.at>=last then break end
+   if cast.at>=first and not recovered[index] and not known[cast.spellID] then
+    recovered[index]=true
+    report.events[#report.events+1]={at=cast.at,kind='cast',sequence=#report.events+1,name=cast.name,spellID=cast.spellID}
+   end
+  end
+ end
  local function addMetric(field,value)
   if type(value)~='number' then available[field]=false;return end
   report[field]=(report[field] or 0)+value
@@ -67,11 +78,14 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
    local events=public and part.reportEvents or part.events
    if not events and public and part.fullSequence then events=part.steps;report.partial=true end
    if not events then report.partial=true end
+   local known={}
    for _,event in ipairs(events or {}) do
     report.events[#report.events+1]={at=offset+event.at,last=event['end'] and offset+event['end'],kind=event.kind or 'cast',
      sequence=#report.events+1,name=public and event.name or clean(event.name),spellID=event.spellID,count=event.count,
      target=event.target and (public and event.target or clean(event.target)),effect=event.effect and clean(event.effect)}
+    if event.spellID and (not event.kind or event.kind=='cast') then known[event.spellID]=true end
    end
+   if public and not part.reportEvents then recoverCasts(part.start,part['end'],known) end
   end
  end
  table.sort(ranges,function(a,b)return a[1]<b[1]end)
@@ -85,6 +99,7 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  if scope=='overall' then
   report.duration=run.duration or report.duration
   if public then
+   if #ranges==0 then recoverCasts(0,report.duration+0.001,{}) end
    report.damage=run.totalDamage or (run.metric=='dps' and run.performance and run.performance*report.duration) or report.damage
    report.healing=run.totalHealing or (run.metric=='hps' and run.performance and run.performance*report.duration) or report.healing
    report.deaths=run.recordedDeaths or report.deaths
@@ -516,7 +531,7 @@ function FC:BuildOptimizationPage(parent)
    end
    report:Draw(view.analysis)
    local url=model.referenceRun and model.referenceRun.scenario and model.referenceRun.scenario.sourceURL
-   if url and report.metric=='summary' then
+   if url then
     document:Line('Source report on Warcraft Logs',false,'muted')
     source:SetText(url);source:Show();document:AddWidget(source,24)
    end
