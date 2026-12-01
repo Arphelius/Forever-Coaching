@@ -623,6 +623,44 @@ function W:GetPublicRunDetails(entry)
  if #order>8 then index.prepared[table.remove(order,1)]=nil end
  return result or entry
 end
+function W:GetPublicRecordedBosses(specKey,dungeonKey,metric)
+ if not specKey or not dungeonKey then return end
+ local references=FC.PublicReportBossReferences
+ local referenceKey=specKey..'@'..dungeonKey..':'
+ return references and (references[referenceKey..(metric or 'dps')] or not metric and references[referenceKey..'hps'])
+end
+function W:GetPublicEncounterReference(specKey,dungeonKey,scope,metric,bossKeys)
+ if not specKey or not dungeonKey or scope=='overall' then return end
+ local function normal(name)return tostring(name or ''):lower():gsub('[^%w]','')end
+ local scopeKey=scope=='trash' and 'trash' or normal(scope:sub(6))
+ local group=self:GetPublicRecordedBosses(specKey,dungeonKey,metric)
+ if group then
+  local reference=group[scopeKey]
+  if not reference then for alias in pairs(bossKeys or {}) do if group[alias] then reference=group[alias];break end end end
+  if reference then
+   local run=self:GetPublicRunDetails({key=reference.id})
+   if run.rotations then return run end
+  end
+ end
+ local index=self:PublicRunIndex()
+ local candidates=(index.bySpec[specKey] or {})[dungeonKey] or {}
+ local best
+ for _,entry in ipairs(candidates) do
+  if (not metric or entry.metric==metric) and entry.complete and entry.kill and entry.performance and
+   (not best or entry.performance>best.performance) then
+   for _,raw in ipairs(index.details[entry.key] or {}) do
+    local found
+    for _,part in ipairs(raw.rotations or {}) do
+     if scope=='trash' and part.kind=='trash' or part.kind=='boss' and (normal(part.name)==scopeKey or bossKeys and bossKeys[normal(part.name)]) then
+      found=true;break
+     end
+    end
+    if found then best=entry;break end
+   end
+  end
+ end
+ if best then return self:GetPublicRunDetails(best) end
+end
 function W:SetPublicSpec(key)
  local model=self:GetPublicReportModel(true)
  for _,option in ipairs(model.specs)do if option.value==key then local selection=comparisonSelection();selection.publicSpec=key;selection.publicEncounter=nil;if FC.RefreshCombatReview then FC:RefreshCombatReview()end;return true end end

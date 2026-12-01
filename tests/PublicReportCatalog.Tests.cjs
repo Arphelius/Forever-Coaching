@@ -191,6 +191,9 @@ for _,widget in ipairs(TestFrames) do if widget:IsShown() and widget.text=='Jour
 assert(journalBoss,'Journal bosses remain selectable with no recorded pull')
 journalBoss.scripts.OnClick(journalBoss)
 assert(not page.analysis,'The report pane does not substitute data for an unrecorded boss')
+local fallback=w:GetPublicEncounterReference('SHAMAN:enhancement','ruins-of-lordaeron','boss:fixture boss 1','dps')
+assert(fallback and fc:BuildReportAnalysis(fallback,'boss:fixture boss 1',true),'A boss absent from the winning dungeon run can use another same-spec example')
+assert(not w:GetPublicEncounterReference('SHAMAN:restoration','ruins-of-lordaeron','boss:missing encounter','hps'),'Do not use another encounter or spec for an uncovered boss')
 assert(#page.model.sections==3 and page.model.selectedSection=='overall' and not page.model.runs,'Only the highest-output log is displayed across Overall, trash and bosses')
 for _,row in ipairs(page.model.rows)do assert(not row.action:find('Winner boss',1,true),'Trash view must not dump boss casts')end
 assert(w:SetPublicSection('boss:winner boss'))

@@ -506,7 +506,8 @@ function FC:BuildOptimizationPage(parent)
     for _,alias in ipairs(boss.aliases or {}) do match=match or seen[key(alias)] end
     local value=match or 'journal:'..boss.name
     if not listed[value] then
-     local entry={value=value,label=boss.name,icon='Interface\\Icons\\INV_Misc_QuestionMark'}
+     local entry={value=value,label=boss.name,icon='Interface\\Icons\\INV_Misc_QuestionMark',keys={}}
+     for _,alias in ipairs(boss.aliases or {}) do entry.keys[key(alias)]=true end
      if journal.SetBossPortrait then entry.portrait=function(texture)return journal.SetBossPortrait(texture,selectedJournalName,boss) end end
      sections[#sections+1]=entry;listed[value]=true
     end
@@ -518,6 +519,20 @@ function FC:BuildOptimizationPage(parent)
     listed[section.value]=true
    end
   end
+  local dungeonKey=model.selectedEncounter and model.selectedEncounter:match('^dungeon:(.+)$')
+  local metric=model.referenceRun and model.referenceRun.metric
+  local known,extra={},{}
+  for _,section in ipairs(sections) do
+   known[key(section.label)]=true
+   for alias in pairs(section.keys or {}) do known[alias]=true end
+  end
+  for name,reference in pairs(W:GetPublicRecordedBosses(model.selectedSpec,dungeonKey,metric) or {}) do
+   if name~='trash' and not known[name] then
+    extra[#extra+1]={value='boss:'..reference.name,label=clean(reference.name),icon='Interface\\Icons\\INV_Misc_QuestionMark'}
+   end
+  end
+  table.sort(extra,function(a,b)return a.label<b.label end)
+  for _,section in ipairs(extra) do sections[#sections+1]=section end
   local selectedSection=view.unrecorded or model.selectedSection or 'overall'
   encounter:SetOptions(sections,selectedSection,'Choose encounter')
   if model.dungeonName then
@@ -527,15 +542,34 @@ function FC:BuildOptimizationPage(parent)
   document:Line(model.notice,false,'caution')
   document:Line(model.metrics,true)
   document:Line(model.status,false,'muted')
-  local sectionLabel
-  for _,section in ipairs(sections) do if section.value==selectedSection then sectionLabel=section.label;document:Line(sectionLabel,true);break end end
-  if model.referenceRun or view.unrecorded then
-   if view.lastRun~=model.referenceRun or view.lastScope~=selectedSection then
+  local sectionLabel,bossKeys
+  for _,section in ipairs(sections) do if section.value==selectedSection then sectionLabel=section.label;bossKeys=section.keys;document:Line(sectionLabel,true);break end end
+  if model.referenceRun or view.unrecorded or selectedSection~='overall' then
+   if view.lastRun~=model.referenceRun or view.lastScope~=selectedSection or view.lastSpec~=model.selectedSpec or view.lastDungeon~=model.selectedEncounter then
     view.lastRun=model.referenceRun;view.lastScope=selectedSection
-    view.analysis=FC:BuildReportAnalysis(model.referenceRun,selectedSection,true)
+    view.lastSpec=model.selectedSpec;view.lastDungeon=model.selectedEncounter
+    local scope=selectedSection:gsub('^journal:','boss:')
+    view.reportRun=model.referenceRun;view.paired=false
+    view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true,bossKeys)
+    if not view.analysis and scope~='overall' then
+     view.reportRun=W:GetPublicEncounterReference(model.selectedSpec,dungeonKey,scope,metric,bossKeys)
+     view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true,bossKeys)
+    end
+    if not view.analysis and dungeonKey=='scarlet-monastery-cathedral' and key(scope:sub(6))=='scarletcommandermograine' then
+     scope='boss:high inquisitor whitemane'
+     view.reportRun=model.referenceRun
+     view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true)
+     if not view.analysis then
+      view.reportRun=W:GetPublicEncounterReference(model.selectedSpec,dungeonKey,scope,metric)
+      view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true)
+     end
+     view.paired=view.analysis~=nil
+    end
    end
+   if view.paired then document:Line('Warcraft Logs records Mograine and Whitemane as a single encounter.',false,'muted') end
+   if view.analysis and view.reportRun~=model.referenceRun then document:Line('This encounter uses another recorded run for the selected spec.',false,'muted') end
    report:Draw(view.analysis,sectionLabel)
-   local url=model.referenceRun and model.referenceRun.scenario and model.referenceRun.scenario.sourceURL
+   local url=view.reportRun and view.reportRun.scenario and view.reportRun.scenario.sourceURL
    if url then
     document:Line('Source report on Warcraft Logs',false,'muted')
     source:SetText(url);source:Show();document:AddWidget(source,24)
