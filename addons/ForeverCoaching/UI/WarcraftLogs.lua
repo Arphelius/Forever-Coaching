@@ -269,7 +269,6 @@ function FC:NewReportControls(document,refresh)
   end
   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
   local seen={}
-  local timedCount=#events.cast
   for _,event in ipairs(events.cast) do seen[key(event.name)]=true end
   local function addUntimed(spell,name)
    local id=key(name)
@@ -282,10 +281,19 @@ function FC:NewReportControls(document,refresh)
    for _,spell in ipairs(report.spells[kind]) do addUntimed(spell,spell.name) end
   end
   drawEvents(self,report,events.cast,'cast','Cast sequence')
-  if #events.cast>timedCount then
-   document:Line(timedCount>0 and 'Drag left to see later casts and abilities marked Order unknown.' or 'This report only provides unordered ability records.',false,'muted')
-  elseif #events.cast>6 then
-   document:Line('Drag left to see later casts.',false,'muted')
+  if #events.cast>0 then
+   if timeline.maxFirst>1 then document:Line('Drag the sequence left to see later casts.',false,'muted') end
+   local timed,untimed,listed={},{},{}
+   for _,event in ipairs(events.cast) do
+    local id=key(event.name)
+    if not listed[id] then
+     listed[id]=true
+     local list=event.untimed and untimed or timed
+     list[#list+1]=spellIcon(event.spellID)..event.name
+    end
+   end
+   if #timed>0 then document:Line('Abilities with cast timing',true);document:Line(table.concat(timed,'    ')) end
+   if #untimed>0 then document:Line('Abilities without cast timing',true);document:Line(table.concat(untimed,'    ')) end
   end
   drawBreakdown(report,'damageTaken','Damage taken')
   drawEvents(self,report,events.death,'deaths','Deaths')
