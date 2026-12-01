@@ -144,7 +144,14 @@ assert(not w:SetPublicEncounter('invented') and not w:SetPublicSpec('MAGE:invent
 assert(w:SetPublicSpec('SHAMAN:restoration') and w:SetPublicEncounter('dungeon:ruins-of-lordaeron'))
 local healer=w:GetOptimizationModel();assert(healer.metrics:find('healing overview',1,true) and healer.rows[1].action=='Healing by ability' and healer.rows[1].totalHealing==1200 and healer.rows[1].totalHPS==20 and not healer.rows[1].totalDamage,'Whole-dungeon healer view uses effective healing/HPS')
 local healerPage=fc:BuildOptimizationPage(parent)
-assert(healerPage.analysis.healing==1200 and healerPage.document.tileGrid:IsShown(),'The report overview displays effective healing')
+healerPage.reportControls.metric='healing';healerPage.refresh()
+local healingRow,castRow
+for i,row in ipairs(healerPage.document.rows) do
+ local label=row.widget.text or ''
+ if label:find('Healing done / 1.2k',1,true) then healingRow=i end
+ if label=='Cast sequence' then castRow=i end
+end
+assert(healerPage.analysis.healing==1200 and healingRow and castRow and healingRow<castRow,'Healing totals precede the shared fight details')
 assert(w:SetPublicSection('trash'));healer=w:GetOptimizationModel();assert(healer.rows[1].totalHealing==400 and healer.rows[1].totalHPS==20 and healer.rows[1].reference:find('HPS',1,true) and not healer.rows[1].reference:find('DPS',1,true),'Trash healing is independent of boss healing')
 assert(w:SetPublicSpec('SHAMAN:enhancement'))
 local sample=TestCatalog.examples[1];local original=sample.scenario.sourceURL
@@ -196,7 +203,7 @@ assert(#page.model.rows==1 and page.model.rows[1].meter[1].amount==500 and page.
 assert(page.analysis.damage==500 and page.analysis.duration==20,'Show trash totals across the union of pull durations')
 page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
-page.reportControls.metric='cast';page.reportControls.page=3;page.refresh()
+page.reportControls.page=3;page.refresh()
 assert(visible('00:11.700  Tail combat action') or visible('00:12.700  Tail combat action'),'The cast viewer can reach the late casts from the recorded pulls')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')

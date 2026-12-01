@@ -92,7 +92,7 @@ function FC:BuildMyLogsPage(parent)
     reference:SetText(model.referenceURL);reference:Show();document:AddWidget(reference,28)
    end
    report:Draw(view.analysis)
-   if not showExample and scope=='overall' and report.metric=='summary' and model.outputHeading then
+   if not showExample and scope=='overall' and model.outputHeading then
    if model.next then document:Group('Next Run Review',(model.observation and (model.observation..'\n') or '')..model.next,true)end
    document:Group(model.outputHeading,'You: '..model.yourOutput..(model.referenceOutput and ('\nTop matching catalog example: '..model.referenceOutput) or ''),true)
    if model.referenceURL then

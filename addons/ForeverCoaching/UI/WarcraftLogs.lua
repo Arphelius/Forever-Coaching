@@ -15,12 +15,6 @@ local function short(value)
  if value>=1000 then return string.format('%.1fk',value/1000) end
  return string.format('%.0f',value)
 end
-local metrics={
- {value='summary',label='Overview'},{value='damage',label='Damage done'},
- {value='healing',label='Healing done'},{value='damageTaken',label='Damage taken'},
- {value='cast',label='Cast sequence'},{value='deaths',label='Deaths'},
- {value='dispels',label='Dispels'},{value='interrupts',label='Interrupts'},
-}
 local metricFields={damageTaken=true,dispels=true,interrupts=true,deaths=true}
 local function sum(spells)
  if not spells then return end
@@ -107,42 +101,20 @@ end
 function FC:NewReportControls(document,refresh)
  local theme=self.ClassicTheme
  local row=CreateFrame('Frame',nil,document.content)
- row:SetHeight(26)
- local control={metric='summary',page=1}
- local picker=self:GuidePicker(row,0,0,142,function(value)control.metric=value;control.page=1;refresh()end)
- local sequence=theme:NewButton(row,'Cast sequence',112);sequence:SetPoint('LEFT',picker,'RIGHT',8,0)
- sequence:SetScript('OnClick',function()control.metric='cast';control.page=1;refresh()end)
- local previous=theme:NewButton(row,'Previous',72);previous:SetPoint('LEFT',picker,'RIGHT',8,0)
+ local control={metric='damage',page=1}
+ local tabs=theme:Segmented(document.content,{'Damage Done','Healing Done'},function(index)
+  control.metric=index==2 and 'healing' or 'damage';refresh()
+ end)
+ local previous=theme:NewButton(row,'Previous',72);previous:SetPoint('LEFT',row,'LEFT',0,0)
  local nextPage=theme:NewButton(row,'Next',54);nextPage:SetPoint('LEFT',previous,'RIGHT',4,0)
  local page=nextPage:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');page:SetPoint('LEFT',nextPage,'RIGHT',8,0)
  previous:SetScript('OnClick',function()control.page=control.page-1;refresh()end)
  nextPage:SetScript('OnClick',function()control.page=control.page+1;refresh()end)
- function control:Hide()row:Hide()end
- function control:Draw(report)
-  local kind=self.metric
-  picker:SetOptions(metrics,kind,'Report view')
-  row:Show()
-  document:AddWidget(row,26)
-  previous:Hide();nextPage:Hide();page:Hide()
-  sequence:SetShown(kind=='summary' and report~=nil)
-  if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
-  if kind=='summary' then
-   local function output(field,rate)
-    local count=report[field]
-    return short(count)..(count and rate and report.duration>0 and string.format(' / %.0f %s',count/report.duration,rate) or '')
-   end
-   document:Tiles({
-    {name='Damage done',why=output('damage','DPS')},{name='Healing done',why=output('healing','HPS')},
-    {name='Damage taken',why=output('damageTaken')},{name='Deaths',why=output('deaths')},
-    {name='Dispels',why=output('dispels')},{name='Interrupts',why=output('interrupts')},
-   })
-   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
-   return
-  end
-  if kind=='damage' or kind=='healing' or kind=='damageTaken' then
-   local label=kind=='damageTaken' and 'Damage taken' or kind=='healing' and 'Healing done' or 'Damage done'
+ function control:Hide()tabs:Hide();row:Hide()end
+ local function drawBreakdown(report,kind,label,rate)
    local total=report[kind]
-   document:Line(label..' / '..short(total),true)
+   local perSecond=total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
+   document:Line(label..' / '..short(total)..perSecond,true)
    local entries={}
    local casts={}
    for _,event in ipairs(report.events) do
@@ -159,23 +131,27 @@ function FC:NewReportControls(document,refresh)
    end
    if #entries>0 then document:Meter('By ability',entries)
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
-   return
-  end
-  local eventKind=({deaths='death',dispels='dispel',interrupts='interrupt'})[kind] or kind
-  if kind~='cast' then document:Line(short(report[kind])..' recorded',true) end
-  local events={}
-  for _,event in ipairs(report.events) do if event.kind==eventKind then events[#events+1]=event end end
+ end
+ local function drawEvents(self,report,events,kind,label)
+  document:Line(label..(kind~='cast' and (' / '..short(report[kind])) or ''),true)
   if #events==0 and kind=='cast' and #((report.castCounts) or {})>0 then
    document:Line('This import contains cast counts only. Reimport a raw log for timestamps.',false,'muted')
    for _,entry in ipairs(report.castCounts) do document:Line(clean(entry.name)..'  ×'..entry.count) end
-  elseif #events==0 then document:Line('No timeline entries are available for this metric.',false,'muted')
+  elseif #events==0 then
+   if kind=='cast' or report[kind] and report[kind]>0 then document:Line('No timeline entries are available for this metric.',false,'muted') end
   else
-   local count=math.ceil(#events/30);self.page=math.max(1,math.min(count,self.page))
-   previous:SetShown(count>1);nextPage:SetShown(count>1);page:SetShown(count>1)
-   previous:SetEnabled(self.page>1);nextPage:SetEnabled(self.page<count)
-   page:SetText(self.page..' / '..count)
-   document:Line(report.partial and 'Recorded combat casts / grouped when applicable' or 'Time from start of run',false,'muted')
-   for i=(self.page-1)*30+1,math.min(#events,self.page*30) do
+   local first,last=1,#events
+   if kind=='cast' then
+    local count=math.ceil(#events/30);self.page=math.max(1,math.min(count,self.page))
+    first=(self.page-1)*30+1;last=math.min(last,self.page*30)
+    if count>1 then
+     previous:SetEnabled(self.page>1);nextPage:SetEnabled(self.page<count)
+     page:SetText(self.page..' / '..count)
+     row:Show();document:AddWidget(row,26)
+    end
+   end
+   document:Line(report.partial and kind=='cast' and 'Recorded combat casts / grouped when applicable' or 'Time from start of run',false,'muted')
+   for i=first,last do
     local event=events[i]
     local leading=spellIcon(event.spellID)
     local suffix=event.count and event.count>1 and ('  ×'..event.count..' through '..string.format('%.1fs',event.last)) or ''
@@ -183,6 +159,25 @@ function FC:NewReportControls(document,refresh)
      (event.target and event.target~='' and ('  →  '..event.target) or '')..(event.effect and ('  /  '..event.effect) or ''))
    end
   end
+ end
+ function control:Draw(report)
+  tabs:Show();tabs:Select(self.metric=='healing' and 2 or 1)
+  document:AddWidget(tabs,26)
+  row:Hide()
+  if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
+  if self.metric=='healing' then drawBreakdown(report,'healing','Healing done','HPS')
+  else drawBreakdown(report,'damage','Damage done','DPS') end
+  local events={cast={},death={},dispel={},interrupt={}}
+  for _,event in ipairs(report.events) do
+   local list=events[event.kind]
+   if list then list[#list+1]=event end
+  end
+  if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
+  drawEvents(self,report,events.cast,'cast','Cast sequence')
+  drawBreakdown(report,'damageTaken','Damage taken')
+  drawEvents(self,report,events.death,'deaths','Deaths')
+  drawEvents(self,report,events.dispel,'dispels','Dispels')
+  drawEvents(self,report,events.interrupt,'interrupts','Interrupts')
  end
  return control
 end
