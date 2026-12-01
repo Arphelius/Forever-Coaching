@@ -101,6 +101,7 @@ async function main(){
  const bad=createClient({accessToken:'fixture',fetcher:async()=>({ok:true,text:async()=>JSON.stringify({data:{reportData:{report:{events:{data:[],nextPageTimestamp:0}}}}})})});
  await assert.rejects(()=>bad.events(report.code,fight),/pagination/);
  await assert.rejects(()=>createClient({accessToken:'fixture',fetcher:async()=>({ok:false,status:429})}).report(report.code),/rate limit/);
+ await assert.rejects(()=>createClient({accessToken:'fixture',fetcher:async()=>({ok:true,text:async()=>JSON.stringify({errors:[{message:'no database points remaining'}]})})}).instanceReports(1),error=>error.code==='WCL_RATE_LIMIT');
  await assert.rejects(()=>createClient({accessToken:'fixture',fetcher:async()=>({ok:false,status:404})}).report(report.code),/GraphQL API endpoint not found \(404\)/);
  await assert.rejects(()=>createClient({clientId:'fixture',clientSecret:'fixture',fetcher:async()=>({ok:false,status:401})}).report(report.code),/authentication request failed \(401\)/);
  const partial=createClient({accessToken:'fixture',fetcher:async()=>({ok:true,text:async()=>JSON.stringify({data:{reportData:{report:{events:{data:[],nextPageTimestamp:10}}}}})})});

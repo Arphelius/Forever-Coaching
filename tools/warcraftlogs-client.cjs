@@ -30,9 +30,9 @@ function createClient({clientId=process.env.WCL_CLIENT_ID,clientSecret=process.e
  const cache=cacheDirectory?require('./wcl-response-cache.cjs').responseCache(cacheDirectory,clientId||accessToken||'no-credentials'):null;
  const requestStats={cached:0,network:0};
  let token=accessToken,expires=accessToken?Infinity:0;
- async function query(query,variables={}){
+ async function query(query,variables={},cacheResponse=true){
   const cacheKey=JSON.stringify({api,query,variables});
-  const cached=cache?.get(cacheKey);
+  const cached=cacheResponse&&cache?.get(cacheKey);
   if(cached){requestStats.cached++;return cached;}
   if(requestStats.network>=requestBudget){const error=new Error('Request batch complete. Progress cached; existing catalog preserved. Run the same command again to resume.');error.code='WCL_REQUEST_BUDGET';throw error;}
   if(getAccessToken)token=await getAccessToken();
@@ -48,10 +48,11 @@ function createClient({clientId=process.env.WCL_CLIENT_ID,clientSecret=process.e
   if(result.errors?.length||!result.data){
    const messages=(result.errors||[]).slice(0,3).map(e=>String(e.message||'Query unavailable').replace(/[\x00-\x1f]/g,' ').slice(0,300));
    const error=Error('Warcraft Logs API rejected this query. '+messages.join(' '));
+   if(messages.some(message=>/\bno database points remaining\b/i.test(message)))error.code='WCL_RATE_LIMIT';
    if(result.errors?.length===1&&messages[0]==='You do not have permission to view this report.')error.code='WCL_REPORT_PERMISSION';
    throw error;
   }
-  cache?.set(cacheKey,result.data);
+  if(cacheResponse)cache?.set(cacheKey,result.data);
   return result.data;
  }
  const reports=new Map();
@@ -135,7 +136,12 @@ function createClient({clientId=process.env.WCL_CLIENT_ID,clientSecret=process.e
   }
   throw Error('The matching rules period could not be identified for this run. Try a recent uploaded run.');
  }
- return {report,events,topRanks,percentile,currentUser,recentReports,partitionFor,observedPlayers,instanceReports,requestStats};
+ async function rateLimit(){
+  const data=await query('{rateLimitData{limitPerHour pointsSpentThisHour pointsResetIn databaseLimitPerHour databasePointsSpentThisHour}}',{},false);
+  if(!data.rateLimitData)throw Error('Warcraft Logs rate limit data was unavailable.');
+  return data.rateLimitData;
+ }
+ return {report,events,topRanks,percentile,currentUser,recentReports,partitionFor,observedPlayers,instanceReports,rateLimit,requestStats};
 }
 function specFor(report,fight,actor){const index=fight.friendlyPlayers?.indexOf(actor.id);return index>=0?fight.friendlySpecs?.[index]:null;}
 function profile(report,fight,actor,stream){
