@@ -31,7 +31,10 @@ function browser:BuildOptions(class)
   local build=choice.build
   if build then
    local label=FC.BuildPlanner.GetBuildDisplayName and FC.BuildPlanner:GetBuildDisplayName(class,build) or build.title
-   if not seen[label] then seen[label]=true;options[#options+1]={value=build.id,label=label} end
+   if not seen[label] then
+    seen[label]=true
+    options[#options+1]={value=build.id,label=label,icon=FC.ClassicTheme:SpecIcon(class,choice.specIndex,label)}
+   end
   end
  end
  return options
@@ -95,11 +98,11 @@ end
 -- class token or an explicit icon use the taller rows.
 local ROW_H,ICON_ROW_H,VISIBLE=24,28,10
 local function rowHeight(entry) return (entry.class or entry.icon) and ICON_ROW_H or ROW_H end
-function FC:GuidePicker(parent,x,y,width,choose)
+function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs)
  local Theme=FC.ClassicTheme:ForFrame(parent)
  local function setIcon(texture,entry)
   if not entry then return false end
-  if entry.class then return Theme:SetClassIcon(texture,entry.class) end
+  if entry.class and not entry.icon then return Theme:SetClassIcon(texture,entry.class) end
   if not entry.icon then return false end
   texture:SetTexture(entry.icon);texture:SetTexCoord(.06,.94,.06,.94);texture:SetVertexColor(1,1,1,1)
   return true
@@ -127,6 +130,16 @@ function FC:GuidePicker(parent,x,y,width,choose)
  local rows={};local entries={};local current
  function button:SetOptions(options,selected,placeholder)
   entries=options or {};current=selected;local caption=placeholder or 'Select';local chosen
+  if referenceSpecs then
+   entries={}
+   for _,option in ipairs(options or {}) do
+    local class,name=tostring(option.value):match('^([A-Z]+):(.+)$')
+    class=class or option.class
+    name=name or option.label:match('/%s*(.*)') or option.label
+    entries[#entries+1]={value=option.value,label=option.label,class=class,color=option.color,
+     icon=option.icon or Theme:SpecIcon(class,nil,name)}
+   end
+  end
   for _,entry in ipairs(entries) do if entry.value==selected then caption=entry.label;chosen=entry end end
   self:SetText(caption)
   local withIcon=setIcon(fieldIcon,chosen)

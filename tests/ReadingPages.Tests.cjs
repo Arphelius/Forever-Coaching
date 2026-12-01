@@ -576,6 +576,7 @@ for _,class in ipairs(planner.classes)do
  for _,choice in ipairs(planner:GetVisibleSpecBuilds(class,'raids',60))do if choice.build then expected[planner:GetBuildDisplayName(class,choice.build)]=true end end
  local seen={};local count=0
  for _,option in ipairs(browser:BuildOptions(class))do
+  assert(option.icon,class..' / '..option.label..' has a specialization icon')
   assert(expected[option.label] and not seen[option.label],'Spec menu must match main Talent Builds choices with no duplicate labels')
   seen[option.label]=true;count=count+1
  end
@@ -613,6 +614,21 @@ for _,option in ipairs(browser:BuildOptions('WARLOCK')) do
  if option.label=='Affliction' then browser.buildID=option.value;break end
 end
 local parent=CreateFrame('Frame',nil,UIParent)
+local reference=fc:GuidePicker(parent,0,0,200,function()end,true)
+reference:SetOptions({{value='WARRIOR:fury',label='Warrior / Fury'},{value='WARRIOR:protection',label='Warrior / Protection'}},'WARRIOR:fury')
+local axe=fc.ClassicTheme:SpecIcon('WARRIOR',2,'Fury')
+local selectedIcon
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==reference and widget.pickerIcon and widget:IsShown() then selectedIcon=widget.texture end
+end
+assert(selectedIcon==axe,'The selected reference spec uses the same Fury icon as Talent Builds')
+reference.scripts.OnClick(reference)
+local rowIcon
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Warrior / Fury' and widget.icon and widget:IsShown() then rowIcon=widget.icon.texture end
+end
+assert(rowIcon==axe,'The reference spec menu uses the same icon as its selected field')
+reference:Hide()
 fc:BuildEncounterLearningPage(parent,'Scenarios')
 local nextPage
 for _,widget in ipairs(TestFrames) do

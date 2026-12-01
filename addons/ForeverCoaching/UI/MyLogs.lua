@@ -6,7 +6,7 @@ function FC:BuildMyLogsPage(parent)
  local toolbar=Theme:Toolbar(parent,M.toolbarTop-26,M.pagePadding)
  local header=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
  local fight=self:GuidePicker(parent,0,0,240,function(key)FC.MyLogs:SetFight(key)end)
- local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end)
+ local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end,true)
  local logging=Theme:NewButton(parent,'Start logging',100)
  toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:SetFlexible(fight,180)
  local view={parent=parent,document=document,fightPicker=fight,specPicker=spec,loggingButton=logging};FC.myLogsView=view

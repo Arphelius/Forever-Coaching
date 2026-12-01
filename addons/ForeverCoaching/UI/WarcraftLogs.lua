@@ -5,7 +5,7 @@ function FC:BuildOptimizationPage(parent)
  local W=self.WarcraftLogs;local Theme=self.ClassicTheme;local M=Theme.METRICS
  local document=Theme:Document(parent,M.documentTop,'legacy')
  local toolbar=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
- local spec=self:GuidePicker(parent,0,0,220,function(key)W:SetPublicSpec(key)end)
+ local spec=self:GuidePicker(parent,0,0,220,function(key)W:SetPublicSpec(key)end,true)
  local dungeon=self:GuidePicker(parent,0,0,235,function(key)W:SetPublicEncounter(key)end)
  local encounter=self:GuidePicker(parent,0,0,235,function(key)W:SetPublicSection(key)end)
  toolbar:Add(spec,0);toolbar:Add(dungeon,8);toolbar:Add(encounter,8);toolbar:SetFlexible(encounter,150)
@@ -64,7 +64,7 @@ function FC:BuildWarcraftLogsPanel(parent,width)
  text('Spec',0,-8,math.floor(width*.44),'GameFontNormal')
  local encounterLabel=text('Dungeon',math.floor(width*.46),-8,math.floor(width*.54),'GameFontNormal')
  local result={frame=panel,height=160,comparisonView=true,rows={}}
- local spec=FC:GuidePicker(panel,0,-30,math.floor(width*.44),function(key)local w=FC.WarcraftLogs;if w.GetPublicReportModel then w:SetPublicSpec(key)else w:SetComparisonSpec(key)end end)
+ local spec=FC:GuidePicker(panel,0,-30,math.floor(width*.44),function(key)local w=FC.WarcraftLogs;if w.GetPublicReportModel then w:SetPublicSpec(key)else w:SetComparisonSpec(key)end end,true)
  local encounter=FC:GuidePicker(panel,math.floor(width*.46),-30,math.floor(width*.54),function(key)local w=FC.WarcraftLogs;if w.GetPublicReportModel then w:SetPublicEncounter(key)else w:SetComparisonEncounter(key)end end)
  local status=text('',0,-72,width)
  local headers={text('ACTION',0,-112,math.floor(width*.34),'GameFontNormal'),text('YOU',math.floor(width*.36),-112,math.floor(width*.28),'GameFontNormal'),text('100-PARSE PLAYERS',math.floor(width*.67),-112,math.floor(width*.33),'GameFontNormal')}

@@ -696,6 +696,31 @@ Theme.CLASS_SHEET=CLASS_SHEET
 function Theme:ClassCoords(token)
  return CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[token] or CLASS_COORDS[token]
 end
+function Theme:SpecIcon(class,index,name)
+ local key=(name or ''):lower():gsub('[^%w]','')
+ if class=='WARRIOR' and (index==2 or key:find('fury',1,true)) then
+  return 'Interface\\Icons\\INV_Axe_09'
+ end
+ local trees=FC.TalentTrees and FC.TalentTrees[class]
+ if not trees then return end
+ if not index then
+  local specs=FC.GuideSources and FC.GuideSources.specs and FC.GuideSources.specs[class]
+  for i,tree in ipairs(trees) do
+   local slug=specs and specs[i] and specs[i][1] or tree.name
+   slug=slug:lower():gsub('[^%w]','')
+   if key:sub(1,#slug)==slug then index=i;break end
+  end
+  if class=='DRUID' and key:sub(1,8)=='guardian' then index=2 end
+  if class=='MAGE' and key=='frostfire' then index=2 end
+  if class=='SHAMAN' and key=='elehance' then index=2 end
+ end
+ local nodes=index and trees[index] and trees[index].nodes
+ local signature=nodes and nodes[#nodes]
+ if not signature then return end
+ if signature.icon then return signature.icon end
+ local id=signature.spellId
+ if id then return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or GetSpellTexture and GetSpellTexture(id) end
+end
 function Theme:SetClassIcon(texture,token)
  local coords=self:ClassCoords(token)
  if not coords then texture:SetTexture('Interface\\Icons\\INV_Misc_QuestionMark');texture:SetTexCoord(0,1,0,1);return false end

@@ -515,11 +515,8 @@ function FC:BuildPresetTalentPage(parent)
             end
             local build=choice.build
             card:ClearAllPoints();card:SetPoint("TOPLEFT",list,"TOPLEFT",0,-(index-first)*52)
-            local spec=((FC.TalentTrees or {})[class] or {})[choice.specIndex]
-            local signature=spec and spec.nodes[#spec.nodes]
-            local fury=class=="WARRIOR" and (choice.specIndex==2 or (choice.displayName or ""):lower():find("fury",1,true))
-            local specIcon=fury and "Interface\\Icons\\INV_Axe_09"
-            card.icon:SetTexture(specIcon or signature and (signature.icon or icon(signature.spellId)) or "Interface\\Icons\\"..ICONS[class])
+            local specIcon=Theme and Theme:SpecIcon(class,choice.specIndex,choice.displayName)
+            card.icon:SetTexture(specIcon or "Interface\\Icons\\"..ICONS[class])
             card.title:SetText(choice.displayName or choice.spec)
             card.detail:SetText(build and (build.role.." / Level "..build.maxLevel.." / "..build.points.." points") or "Source needed")
             card.badge:SetText(isRecommended(index,choice) and (choice.benchmarkUrl and "Recommended DPS" or "Recommended") or "")
