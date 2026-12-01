@@ -744,6 +744,7 @@ for _,f in ipairs(TestFrames) do
 end
 assert(fieldIcon,'The closed profession picker uses the selected profession icon')
 assert(find('Leatherworking') and not find('Recommended pairs'),'Selecting a profession opens its own guide view')
+assert(not find('Leveling') and not find('Top pick for Leveling: Tailoring'),'The guide hides goal-dependent controls and recommendations')
 assert(find('What to craft for Arcane') and find('Profession specialization') and find('Leveling route') and
  find('225–300') and find('Trainers and skill requirements') and find('Artisan / cap 300') and find('Useful recipes and materials'),
  'The selected profession includes practical guidance inside the addon')

@@ -64,15 +64,17 @@ function FC:BuildProfessionGuidePage(parent)
    return
   end
   profession=profession or learnedProfession(guide.rankings) or guide.rankings[1].value
+  local isGuide=views.selected==2
   local options,selected={},nil
   for rank,entry in ipairs(guide.rankings) do
-   options[rank]={value=entry.value,label=rank..'. '..entry.label,icon='Interface\\Icons\\'..professionIcons[entry.value]}
+   options[rank]={value=entry.value,label=isGuide and entry.label or rank..'. '..entry.label,icon='Interface\\Icons\\'..professionIcons[entry.value]}
    if entry.value==profession then selected=entry end
   end
+  if isGuide then table.sort(options,function(a,b)return a.label<b.label end) end
   professionPicker:SetOptions(options,selected.value)
   document:Line(guide.spec..' / '..guide.role,true)
-  document:Line('Top pick for '..goalPicker:GetText()..': '..guide.rankings[1].label,true)
-  if views.selected==2 then
+  if not isGuide then document:Line('Top pick for '..goalPicker:GetText()..': '..guide.rankings[1].label,true) end
+  if isGuide then
    document:Group(selected.label,selected.benefit)
    document:Group('What to craft for '..guide.spec,selected.buildCraft)
    document:Group('Profession specialization',selected.specialization)
@@ -106,7 +108,17 @@ function FC:BuildProfessionGuidePage(parent)
  end
 
  local _,toolbar=self:BuildGuideSelectors(parent,draw,175)
- local function turnPapyrus() document:TurnPapyrus(draw) end
+ local function turnPapyrus()
+  local isGuide=views.selected==2
+  goalPicker:SetShown(not isGuide)
+  if isGuide then
+   professionPicker:ClearAllPoints();professionPicker:SetPoint('TOPLEFT',goalPicker,'TOPLEFT',0,0)
+   crafted:ClearAllPoints();crafted:SetPoint('TOPLEFT',professionPicker,'TOPRIGHT',6,0)
+  else
+   toolbar:Layout()
+  end
+  document:TurnPapyrus(draw)
+ end
  goalPicker=self:GuidePicker(parent,0,0,145,function(value)
   goal=value;goalPicker:SetOptions(provider.goals,goal);turnPapyrus()
  end)
