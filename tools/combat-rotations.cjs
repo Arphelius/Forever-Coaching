@@ -112,9 +112,14 @@ function encounterSegments(p){
 function encounterRotations(p){return encounterSegments(p).map(s=>summarize(p,s));}
 function encounterDamageSummaries(p){
  const own={...p,events:p.events.filter(e=>e.sourceID===p.actor.id)};
+ const actorNames=new Map((p.report?.masterData?.actors||[]).map(actor=>[actor.id,actor.name]));
  return encounterSegments(p).map(s=>{
   const damage=new Map();for(const e of own.events)if(e.type==='damage'&&e.timestamp>=s.startTime&&e.timestamp<s.endTime&&Number.isFinite(e.amount)&&e.amount>0&&Number.isSafeInteger(e.abilityGameID)&&e.abilityGameID>0){const row=damage.get(e.abilityGameID)||{spellID:e.abilityGameID,name:p.abilities.get(e.abilityGameID)||'Spell #'+e.abilityGameID,amount:0};row.amount+=e.amount;damage.set(e.abilityGameID,row);}
-  return {combatOnly:true,summaryOnly:true,kind:s.encounterID===0?'trash':'boss',name:s.encounterID===0?'Trash mobs':s.name,start:(s.startTime-p.fight.startTime)/1000,end:(s.endTime-p.fight.startTime)/1000,opener:[],repeated:[],repeats:0,combatCasts:combatCasts(own,s.startTime,s.endTime).length,complete:p.complete,kill:s.kill===true,damage:[...damage.values()],healing:healingBySegment(p,s)};
+  const reportEvents=p.casts.filter(event=>event.timestamp>=s.startTime&&event.timestamp<s.endTime).map(event=>{
+   const spellID=Number.isSafeInteger(event.abilityGameID)&&event.abilityGameID>0?event.abilityGameID:undefined;
+   return {kind:'cast',at:(event.timestamp-s.startTime)/1000,spellID,name:p.abilities.get(spellID)||(spellID?'Spell #'+spellID:'Cast'),target:actorNames.get(event.targetID)};
+  }).sort((a,b)=>a.at-b.at);
+  return {combatOnly:true,summaryOnly:true,kind:s.encounterID===0?'trash':'boss',name:s.encounterID===0?'Trash mobs':s.name,start:(s.startTime-p.fight.startTime)/1000,end:(s.endTime-p.fight.startTime)/1000,opener:[],repeated:[],repeats:0,combatCasts:combatCasts(own,s.startTime,s.endTime).length,complete:p.complete,kill:s.kill===true,damage:[...damage.values()],healing:healingBySegment(p,s),reportEvents};
  });
 }
 function isClassSpell(className,id){
