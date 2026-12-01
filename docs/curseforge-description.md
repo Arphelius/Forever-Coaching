@@ -1,5 +1,9 @@
 # Forever Coaching
 
+## Beta status
+
+**Forever Coaching is still in public beta.** The full release is taking longer than planned. I’m taking more time to finish the features I promised, test them in game, and use your feedback to make the addon work well for more players. The beta is still available while that work continues. Thanks for your patience and for helping shape the addon.
+
 A compact class companion for World of Warcraft: Forever (1.60.1).
 
 - Talent builds, a custom talent calculator, and Wowhead Forever link import/export.
