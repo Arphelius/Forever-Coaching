@@ -8,7 +8,7 @@ local button = CreateFrame(
     UIParent
 )
 
-button:SetSize(32, 32)
+button:SetSize(31, 31)
 button:SetFrameStrata("MEDIUM")
 button:SetFrameLevel(8)
 button:RegisterForClicks("LeftButtonUp")
@@ -86,11 +86,15 @@ end)
 button.icon = button:CreateTexture(nil, "BACKGROUND")
 local iconPath = "Interface\\AddOns\\ForeverCoaching\\Media\\ForeverCoachingIcon.tga"
 button.icon:SetTexture(iconPath)
-button.icon:SetAllPoints(button)
+button.icon:SetSize(28, 28)
+button.icon:SetPoint("CENTER", button, "CENTER")
 
 -- The artwork already contains the bronze rim and transparent corners.
 button:SetHighlightTexture(iconPath, "ADD")
-button:GetHighlightTexture():SetAlpha(.22)
+local highlight = button:GetHighlightTexture()
+highlight:ClearAllPoints()
+highlight:SetAllPoints(button.icon)
+highlight:SetAlpha(.22)
 
 button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
