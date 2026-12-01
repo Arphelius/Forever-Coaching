@@ -138,10 +138,11 @@ local function newCastTimeline(parent)
   local count=math.min(visible,#self.events-self.first+1)
   rail:ClearAllPoints()
   rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-59)
-  rail:SetWidth(math.max(1,(count-1)*spacing))
+  local timedCount=math.min(count,math.max(0,self.timedEnd-self.first+1))
+  rail:SetWidth(math.max(1,(timedCount-1)*spacing));rail:SetShown(timedCount>1)
   local boundary=self.openerEnd-self.first+1
   divider:ClearAllPoints();divider:SetPoint('TOP',self,'TOPLEFT',boundary*spacing,-31)
-  divider:SetShown(boundary>0 and boundary<count)
+  divider:SetShown(boundary>0 and boundary<timedCount)
   for i=1,count do
    local marker=markers[i]
    if not marker then
@@ -169,12 +170,12 @@ local function newCastTimeline(parent)
    marker:SetPoint('TOPLEFT',self,'TOPLEFT',(i-1)*spacing,0)
    marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
    local atStart=index<=self.openerEnd
-   local startsPhase=i==1 or index==self.openerEnd+1
-   marker.phase:SetText(startsPhase and (atStart and 'Start of fight' or 'During the fight') or '')
+   local startsPhase=i==1 or index==self.openerEnd+1 or index==self.timedEnd+1
+   marker.phase:SetText(startsPhase and (event.untimed and 'Order unknown' or atStart and 'Start of fight' or 'During the fight') or '')
    local id=event.spellID or event.name
    local following=self.events[index+1]
-   marker.branch:SetShown(i<count and index~=self.openerEnd and following and id==(following.spellID or following.name))
-   marker.count:SetText('x'..self.counts[id])
+   marker.branch:SetShown(i<timedCount and index~=self.openerEnd and following and id==(following.spellID or following.name))
+   marker.count:SetText(event.untimed and (event.count and 'x'..event.count or '') or 'x'..self.counts[id])
    marker.name:SetText(event.name)
    marker:Show()
   end
@@ -183,8 +184,10 @@ local function newCastTimeline(parent)
  function frame:SetCasts(events,origin)
   self.events=events;self.first=self.first or 1
   self.counts={}
-  self.openerEnd=0
+  self.openerEnd=0;self.timedEnd=0
   for index,event in ipairs(events) do
+   if event.untimed then break end
+   self.timedEnd=index
    local id=event.spellID or event.name
    self.counts[id]=(self.counts[id] or 0)+(event.count or 1)
    if event.at<origin+3 then self.openerEnd=index end
@@ -232,10 +235,7 @@ function FC:NewReportControls(document,refresh)
  end
  local function drawEvents(self,report,events,kind,label)
   document:Line(label..(kind~='cast' and (' / '..short(report[kind])) or ''),true)
-  if #events==0 and kind=='cast' and #((report.castCounts) or {})>0 then
-   document:Line('This import contains cast counts only. Reimport a raw log for timestamps.',false,'muted')
-   for _,entry in ipairs(report.castCounts) do document:Line(clean(entry.name)..'  ×'..entry.count) end
-  elseif #events==0 then
+  if #events==0 then
    if kind=='cast' or report[kind] and report[kind]>0 then document:Line('No timeline entries are available for this metric.',false,'muted') end
   else
    if kind=='cast' then
@@ -268,21 +268,24 @@ function FC:NewReportControls(document,refresh)
    if list then list[#list+1]=event end
   end
   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
-  drawEvents(self,report,events.cast,'cast','Cast sequence')
-  local seen,outputOnly={},{}
+  local seen={}
+  local timedCount=#events.cast
   for _,event in ipairs(events.cast) do seen[key(event.name)]=true end
-  for _,kind in ipairs({'damage','healing'}) do
-   for _,spell in ipairs(report.spells[kind]) do
-    local name=key(spell.name)
-    if not seen[name] then
-     seen[name]=true
-     outputOnly[#outputOnly+1]=spellIcon(spell.spellID)..spell.name
-    end
-   end
+  local function addUntimed(spell,name)
+   local id=key(name)
+   if seen[id] then return end
+   seen[id]=true
+   events.cast[#events.cast+1]={untimed=true,name=name,spellID=spell.spellID,count=spell.count}
   end
-  if #outputOnly>0 then
-   document:Line('Other recorded abilities / cast order unavailable',true)
-   document:Line(table.concat(outputOnly,'    '))
+  for _,spell in ipairs(report.castCounts or {}) do addUntimed(spell,clean(spell.name)) end
+  for _,kind in ipairs({'damage','healing'}) do
+   for _,spell in ipairs(report.spells[kind]) do addUntimed(spell,spell.name) end
+  end
+  drawEvents(self,report,events.cast,'cast','Cast sequence')
+  if #events.cast>timedCount then
+   document:Line(timedCount>0 and 'Drag left to see later casts and abilities marked Order unknown.' or 'This report only provides unordered ability records.',false,'muted')
+  elseif #events.cast>6 then
+   document:Line('Drag left to see later casts.',false,'muted')
   end
   drawBreakdown(report,'damageTaken','Damage taken')
   drawEvents(self,report,events.death,'deaths','Deaths')

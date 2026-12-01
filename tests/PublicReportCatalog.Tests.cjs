@@ -220,7 +220,12 @@ for _,widget in ipairs(TestFrames) do
 end
 assert(tailIndex and timeline.first==1 and opening.phase.text=='Start of fight' and opening.count.text:match('^x[1-9]'))
 assert(timeline.events[timeline.openerEnd].at<3 and timeline.events[timeline.openerEnd+1].at>=3,'The opening phase ends at three seconds')
-assert(visible('Other recorded abilities / cast order unavailable'),'Damage abilities without cast timestamps stay visible below the sequence')
+local untimedDamage
+for i=timeline.timedEnd+1,#timeline.events do
+ local ability=timeline.events[i]
+ if ability.name=='Trash damage ability' then untimedDamage=ability.untimed and not ability.at end
+end
+assert(untimedDamage,'Include damage abilities with no timing in the cast strip')
 local cursor,oldCursor=0,GetCursorPosition
 GetCursorPosition=function()return cursor,0 end
 timeline.scripts.OnMouseDown(timeline,'LeftButton')
