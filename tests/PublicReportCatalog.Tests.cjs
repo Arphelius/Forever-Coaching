@@ -275,15 +275,22 @@ ForeverCoachingDB.warcraftLogs.comparisonSelections={}
 local callbacks={}
 C_Timer={After=function(_,callback)callbacks[#callbacks+1]=callback end}
 local prepared=0
+local loadedExact=0
+fc.PublicReportExactDetails={[winnerKey]=function()
+ loadedExact=loadedExact+1
+ for _,raw in ipairs(LongCatalog.examples) do
+  if raw.code..':'..raw.fightID..':'..raw.actorID==winnerKey then return raw end
+ end
+end}
 local prepare=w.PreparePublicExample
 w.PreparePublicExample=function(self,raw)prepared=prepared+1;return prepare(self,raw)end
 w.PublicExamples=function()error('Opening report views must not validate the entire catalog')end
 local asyncPage=fc:BuildOptimizationPage(parent)
-assert(not asyncPage.model and #callbacks==1 and prepared==0,'Show the page before indexing')
+assert(not asyncPage.model and #callbacks==1 and prepared==0 and loadedExact==0,'Show the page before indexing or loading exact events')
 table.remove(callbacks,1)()
 assert(not asyncPage.model and #callbacks==1 and prepared==0,'Yield after one batch')
 while #callbacks>0 do table.remove(callbacks,1)() end
-assert(asyncPage.model.ready and asyncPage.model.selectedRun==winnerKey and prepared==1)
+assert(asyncPage.model.ready and asyncPage.model.selectedRun==winnerKey and prepared==1 and loadedExact==1,'Load exact events for the selected report only')
 assert(w:SetPublicSection('trash') and prepared==1,'Changing encounter reuses the selected run')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace') and prepared==1,'An uncovered dungeon does not load a different sample')
 `);

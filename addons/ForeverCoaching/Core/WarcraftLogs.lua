@@ -603,10 +603,21 @@ function W:GetPublicRunDetails(entry)
  local cached=index.prepared[entry.key]
  if cached~=nil then return cached or entry end
  local result
- for _,raw in ipairs(index.details[entry.key] or {})do
-  local ok,detail=pcall(self.PreparePublicExample,self,raw)
-  if ok and detail then detail.encounters=entry.encounters;result=detail;break end
+ local exact=FC.PublicReportExactDetails and FC.PublicReportExactDetails[entry.key]
+ if exact then
+  local ok,raw=pcall(exact)
+  if ok then
+   local valid,detail=pcall(self.PreparePublicExample,self,raw)
+   if valid and detail and detail.key==entry.key then result=detail end
+  end
  end
+ if not result then
+  for _,raw in ipairs(index.details[entry.key] or {})do
+   local ok,detail=pcall(self.PreparePublicExample,self,raw)
+   if ok and detail then result=detail;break end
+  end
+ end
+ if result then result.encounters=entry.encounters end
  index.prepared[entry.key]=result or false
  local order=index.order;order[#order+1]=entry.key
  if #order>8 then index.prepared[table.remove(order,1)]=nil end
