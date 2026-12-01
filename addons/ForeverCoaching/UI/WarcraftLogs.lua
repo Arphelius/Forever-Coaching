@@ -135,42 +135,54 @@ end
 
 local function newCastTimeline(parent)
  local frame=CreateFrame('Frame',nil,parent)
- frame:SetHeight(108)
- local spacing=96
+ local spacing,rowHeight,maxRows=82,98,3
+ frame:SetHeight(rowHeight)
  local accent=FC.ClassicTheme:ReadingStyle('report').accent
- local rail=frame:CreateTexture(nil,'BACKGROUND')
- rail:SetHeight(4);rail:SetColorTexture(accent[1],accent[2],accent[3],.65)
- local divider=frame:CreateTexture(nil,'ARTWORK')
- divider:SetSize(3,53);divider:SetColorTexture(unpack(accent))
+ local rails,dividers={},{}
+ for row=1,maxRows do
+  local rail=frame:CreateTexture(nil,'BACKGROUND')
+  rail:SetHeight(4);rail:SetColorTexture(accent[1],accent[2],accent[3],.65)
+  local divider=frame:CreateTexture(nil,'ARTWORK')
+  divider:SetSize(3,48);divider:SetColorTexture(unpack(accent))
+  rails[row],dividers[row]=rail,divider
+ end
  local markers={}
  function frame:Layout()
   if not self.events then return end
-  local visible=math.max(1,math.floor(self:GetWidth()/spacing))
+  self.layoutWidth=self:GetWidth()
+  local columns=math.max(1,math.floor(self.layoutWidth/spacing))
+  local visible=columns*maxRows
   local maxFirst=math.max(1,#self.events-visible+1)
   self.maxFirst=maxFirst
   self.first=math.max(1,math.min(self.first,maxFirst))
   self:EnableMouse(maxFirst>1)
   local count=math.min(visible,#self.events-self.first+1)
-  rail:ClearAllPoints()
-  rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-59)
+  self:SetHeight(math.max(1,math.ceil(count/columns))*rowHeight)
   local timedCount=math.min(count,math.max(0,self.timedEnd-self.first+1))
-  rail:SetWidth(math.max(1,(timedCount-1)*spacing));rail:SetShown(timedCount>1)
   local boundary=self.openerEnd-self.first+1
-  divider:ClearAllPoints();divider:SetPoint('TOP',self,'TOPLEFT',boundary*spacing,-31)
-  divider:SetShown(boundary>0 and boundary<timedCount)
+  for row=1,maxRows do
+   local rail,divider=rails[row],dividers[row]
+   local offset=(row-1)*columns
+   local timedInRow=math.max(0,math.min(columns,timedCount-offset))
+   local boundaryInRow=boundary-offset
+   rail:ClearAllPoints();rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-52-(row-1)*rowHeight)
+   rail:SetWidth(math.max(1,(timedInRow-1)*spacing));rail:SetShown(timedInRow>1)
+   divider:ClearAllPoints();divider:SetPoint('TOP',self,'TOPLEFT',boundaryInRow*spacing,-27-(row-1)*rowHeight)
+   divider:SetShown(boundaryInRow>0 and boundaryInRow<timedInRow)
+  end
   for i=1,count do
    local marker=markers[i]
    if not marker then
     marker=CreateFrame('Frame',nil,self);marker:SetSize(spacing,80)
-    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(34,34);marker.icon:SetPoint('TOP',marker,'TOP',0,-42)
+    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(30,30);marker.icon:SetPoint('TOP',marker,'TOP',0,-37)
     marker.count=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');marker.count:SetPoint('BOTTOM',marker.icon,'TOP',0,3)
     marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');marker.phase:SetPoint('TOP',marker,'TOP',0,-1)
-    marker.phase:SetFont('Fonts\\FRIZQT__.TTF',13,'OUTLINE')
+    marker.phase:SetFont('Fonts\\FRIZQT__.TTF',12,'OUTLINE')
     local branch=CreateFrame('Frame',nil,marker)
-    branch:SetSize(spacing-38,17);branch:SetPoint('BOTTOMLEFT',marker.icon,'CENTER',19,-1)
+    branch:SetSize(spacing-34,17);branch:SetPoint('BOTTOMLEFT',marker.icon,'CENTER',17,-1)
     for _,side in ipairs({'TOP','LEFT','RIGHT'}) do
      local stroke=branch:CreateTexture(nil,'BACKGROUND');stroke:SetPoint(side,branch,side)
-     stroke:SetSize(side=='TOP' and spacing-38 or 3,side=='TOP' and 3 or 17)
+     stroke:SetSize(side=='TOP' and spacing-34 or 3,side=='TOP' and 3 or 17)
      stroke:SetColorTexture(accent[1],accent[2],accent[3],.8)
     end
     marker.branch=branch
@@ -182,14 +194,15 @@ local function newCastTimeline(parent)
    local index=self.first+i-1
    local event=self.events[index]
    marker.event=event
-   marker:SetPoint('TOPLEFT',self,'TOPLEFT',(i-1)*spacing,0)
+   local column=(i-1)%columns
+   marker:SetPoint('TOPLEFT',self,'TOPLEFT',column*spacing,-math.floor((i-1)/columns)*rowHeight)
    marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
    local atStart=index<=self.openerEnd
    local startsPhase=i==1 or index==self.openerEnd+1 or index==self.timedEnd+1
    marker.phase:SetText(startsPhase and (event.untimed and 'Order unknown' or atStart and 'Start of fight' or 'During the fight') or '')
    local id=event.spellID or event.name
    local following=self.events[index+1]
-   marker.branch:SetShown(i<timedCount and index~=self.openerEnd and following and id==(following.spellID or following.name))
+   marker.branch:SetShown(column<columns-1 and i<timedCount and index~=self.openerEnd and following and id==(following.spellID or following.name))
    marker.count:SetText(event.untimed and (event.count and 'x'..event.count or '') or 'x'..self.counts[id])
    marker.name:SetText(event.name)
    marker:Show()
@@ -222,7 +235,7 @@ local function newCastTimeline(parent)
  end)
  frame:SetScript('OnMouseUp',stopDrag)
  frame:SetScript('OnHide',stopDrag)
- frame:SetScript('OnSizeChanged',frame.Layout)
+ frame:SetScript('OnSizeChanged',function(self,width)if width~=self.layoutWidth then self:Layout() end end)
  return frame
 end
 
@@ -276,7 +289,7 @@ function FC:NewReportControls(document,refresh)
      self.timelineEvents=report.events;timeline.first=1
     end
     timeline:SetCasts(events,report.timelineStart)
-    timeline:Show();document:AddWidget(timeline,timeline:GetHeight())
+    timeline:Show();document:AddWidget(timeline)
     return
    end
    document:Line('Time from start of run',false,'muted')

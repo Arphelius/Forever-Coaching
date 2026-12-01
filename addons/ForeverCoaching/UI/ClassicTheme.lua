@@ -523,7 +523,7 @@ function Theme:Document(parent,top,kind)
     divider:ClearAllPoints();divider:SetPoint('TOPLEFT',0,-offset+6);divider:SetSize(width,1);divider:Show()
    end
    local widget=row.widget;widget:ClearAllPoints();widget:SetPoint('TOPLEFT',0,-offset);widget:SetWidth(width)
-   local height=row.height
+   local height=row.height or row.measureWidget and widget:GetHeight()
    if row.tiles then
     local columns=width>=630 and 3 or width>=420 and 2 or 1
     local tileWidth=(width-(columns-1)*10)/columns
@@ -664,7 +664,7 @@ function Theme:Document(parent,top,kind)
   self.rows[#self.rows+1]={widget=fs,title=title}
   return fs
  end
- function doc:AddWidget(widget,height)self.rows[#self.rows+1]={widget=widget,height=height} end
+ function doc:AddWidget(widget,height)self.rows[#self.rows+1]={widget=widget,height=height,measureWidget=height==nil} end
  function doc:Finish()
   for i=self.used+1,#self.pool do self.pool[i]:Hide() end
   for i=self.groupCount+1,#self.groups do self.groups[i]:Hide() end

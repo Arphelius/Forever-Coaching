@@ -241,10 +241,14 @@ for i=timeline.timedEnd+1,#timeline.events do
 end
 assert(untimedDamage,'Include damage abilities with no timing in the cast strip')
 assert(not visible('Abilities with cast timing') and visible('Damage taken / Trash / 0'),'Use the cast strip alone and label incoming damage by encounter')
+timeline:SetSize(610,timeline:GetHeight());timeline:Layout()
+local visibleCasts=0
+for _,widget in ipairs(TestFrames) do if widget.parent==timeline and widget.event and widget:IsShown() then visibleCasts=visibleCasts+1 end end
+assert(visibleCasts==21,'Wrap the complete strip into three compact rows at report width')
 local cursor,oldCursor=0,GetCursorPosition
 GetCursorPosition=function()return cursor,0 end
 timeline.scripts.OnMouseDown(timeline,'LeftButton')
-cursor=-(tailIndex-1)*96
+cursor=-(tailIndex-1)*82
 timeline.scripts.OnUpdate(timeline)
 timeline.scripts.OnMouseUp(timeline,'LeftButton')
 GetCursorPosition=oldCursor
@@ -255,7 +259,7 @@ for _,widget in ipairs(TestFrames) do
   if widget.event.name=='Tail combat action' then tailMarker=true end
  end
 end
-assert(timeline:IsShown() and timeline:GetHeight()==108 and timeline.first>1,'The cast strip can scroll through the recorded sequence')
+assert(timeline:IsShown() and timeline:GetHeight()==294 and timeline.first>1,'The cast strip can scroll through the recorded sequence')
 assert(tailMarker,'The timeline can reach late casts from recorded pulls')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')
