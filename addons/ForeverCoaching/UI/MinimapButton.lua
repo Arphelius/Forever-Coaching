@@ -84,18 +84,13 @@ button:SetScript("OnEvent", function(self, event, addonName)
 end)
 
 button.icon = button:CreateTexture(nil, "BACKGROUND")
-button.icon:SetTexture("Interface\\AddOns\\ForeverCoaching\\Media\\ForeverCoachingIcon.tga")
-button.icon:SetSize(20, 20)
-button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
+local iconPath = "Interface\\AddOns\\ForeverCoaching\\Media\\ForeverCoachingIcon.tga"
+button.icon:SetTexture(iconPath)
+button.icon:SetAllPoints(button)
 
-button.border = button:CreateTexture(nil, "OVERLAY")
-button.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-button.border:SetSize(54, 54)
-button.border:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
-
-button:SetHighlightTexture(
-    "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
-)
+-- The artwork already contains the bronze rim and transparent corners.
+button:SetHighlightTexture(iconPath, "ADD")
+button:GetHighlightTexture():SetAlpha(.22)
 
 button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")

@@ -159,7 +159,7 @@ MakeBackdrop(header, { PANEL[1], PANEL[2], PANEL[3], .66 }, GOLD)
 Theme:AlliancePaper(header)
 
 local logo = header:CreateTexture(nil, "ARTWORK")
-logo:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+logo:SetTexture("Interface\\AddOns\\ForeverCoaching\\Media\\ForeverCoachingIcon.tga")
 logo:SetSize(18, 18)
 logo:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -7)
 
