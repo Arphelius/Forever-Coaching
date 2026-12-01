@@ -37,7 +37,7 @@ local M = Theme.METRICS
 local CONTENT_W = M.width - 2 * M.gutter
 local CARD_W = CONTENT_W - 2 * 18 - 26 -- inside a scroll frame: margins and the scroll bar
 
-local function MakeBackdrop(frame, color, edgeColor)
+local function MakeBackdrop(frame, color, edgeColor, theme)
     if not frame.SetBackdrop then
         return
     end
@@ -50,11 +50,12 @@ local function MakeBackdrop(frame, color, edgeColor)
         insets = { left = 4, right = 4, top = 4, bottom = 4 },
     })
 
-    if Theme:IsAlliance() and color[1]>color[3] then
+    theme=theme or Theme:ForFrame(frame)
+    if theme:IsAlliance() and color[1]>color[3] then
         local r,g,b,a=unpack(color)
         color={b*.72,g*1.12,r*1.32,a}
     end
-    edgeColor=Theme:Palette(edgeColor,Theme:Colors().edge)
+    edgeColor=theme:Palette(edgeColor,theme:Colors().edge)
     frame:SetBackdropColor(
         color[1], color[2], color[3], color[4] or 1
     )
@@ -117,7 +118,7 @@ local function FitButton(button, minimum)
 end
 
 local function NewButton(parent, label, minimum)
-    return Theme:NewButton(parent, label, minimum)
+    return Theme:ForFrame(parent):NewButton(parent, label, minimum)
 end
 
 -- Main window
@@ -276,10 +277,11 @@ local currentPage
 
 -- Heading and its description on one line; the description is cut with "..." when long.
 local function AddSection(parent, heading, description)
-    local headingText = AddText(parent, heading, 14, GOLD)
+    local theme=Theme:ForFrame(parent)
+    local headingText = AddText(parent, heading, 14, theme:Palette({1,.72,.20},GOLD))
     headingText:SetPoint("TOPLEFT", parent, "TOPLEFT", M.pagePadding, M.pageTop)
 
-    local desc = AddText(parent, description, 11, MUTED)
+    local desc = AddText(parent, description, 11, theme.MUTED)
     desc:SetPoint("LEFT", headingText, "RIGHT", 12, 0)
     desc:SetPoint("RIGHT", parent, "RIGHT", -M.pagePadding, 0)
     desc:SetWordWrap(false)
@@ -451,6 +453,10 @@ local function ShowTab(tabName)
     if FC.openGuidePicker then FC.openGuidePicker:Hide() end
 
     currentPage = CreateFrame("Frame", nil, content)
+    currentPage.sharedFactionStyle=tabName=="Resources" or tabName=="Professions" or tabName=="Tutorial"
+    local pageTheme=Theme:ForFrame(currentPage)
+    MakeBackdrop(frame,DARK,pageTheme:Palette({1,.72,.20},GOLD),pageTheme)
+    MakeBackdrop(content,{PANEL[1],PANEL[2],PANEL[3],M.contentAlpha},EDGE,pageTheme)
     currentPage:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
     currentPage:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
 
@@ -526,6 +532,7 @@ local function ShowTab(tabName)
     end
 
     if tabName == "Resources" then
+        local GOLD={1,.72,.20}
         local resources={
             {"Consult your build guide"},
             {"Scout Warcraft Logs","Find damage, healing and tank references for your specialization and encounter.","https://forever.warcraftlogs.com/"},
@@ -540,7 +547,7 @@ local function ShowTab(tabName)
         AddText(journal,"Resource journal",14,GOLD):SetPoint("TOPLEFT",14,-15)
         local page=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
         local mapWidth,mapHeight=432,236
-        local paper=Theme:ReadingStyle("book")
+        local paper=pageTheme:ReadingStyle("book")
         page:SetPoint("TOPLEFT",journal,"TOPRIGHT",10,0);page:SetSize(mapWidth,mapHeight)
         MakeBackdrop(page,paper.panel,paper.border)
         page:SetBackdropColor(unpack(paper.panel))
@@ -721,10 +728,12 @@ local function markSetupSeen()
 end
 local function buildSetupTutorial(parent,popup)
     local window=CreateFrame("Frame",popup and "ForeverCoachingSetupTutorial" or nil,parent,"BackdropTemplate")
+    window.sharedFactionStyle=true
+    local palette=Theme:ForFrame(window)
+    local GOLD,MUTED={1,.72,.20},palette.MUTED
     window:SetSize(setupWidth,setupHeight)
     window:EnableMouse(true)
     MakeBackdrop(window,{.105,.075,.045,.97},{.62,.46,.25})
-    Theme:AlliancePaper(window)
     if popup then
         window:SetPoint("CENTER",parent,"CENTER",0,-setupIconSpace/2)
         window:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -750,7 +759,7 @@ local function buildSetupTutorial(parent,popup)
     local title=AddText(titleBar,"Forever Coaching Setup",17,GOLD)
     title:SetPoint("LEFT",titleBar,"LEFT",12,-2)
     local rule=titleBar:CreateTexture(nil,"ARTWORK")
-    rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(unpack(Theme:Palette({.70,.49,.27,.65},{.46,.64,.86,.65})))
+    rule:SetTexture("Interface\\Buttons\\WHITE8X8");rule:SetVertexColor(.70,.49,.27,.65)
     rule:SetPoint("BOTTOMLEFT",titleBar,"BOTTOMLEFT",10,-6);rule:SetPoint("BOTTOMRIGHT",titleBar,"BOTTOMRIGHT",8,-6);rule:SetHeight(1)
     if popup then
         titleBar:EnableMouse(true)

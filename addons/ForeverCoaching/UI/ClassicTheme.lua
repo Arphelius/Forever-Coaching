@@ -19,6 +19,14 @@ function Theme:Palette(copper,alliance)
  return copper
 end
 Theme.MUTED=Theme:Palette({.85,.83,.78},{.76,.83,.92})
+local sharedTheme=setmetatable({IsAlliance=function()return false end,MUTED={.85,.83,.78}},{__index=Theme})
+function Theme:ForFrame(frame)
+ while frame do
+  if frame.sharedFactionStyle then return sharedTheme end
+  frame=frame.GetParent and frame:GetParent()
+ end
+ return self
+end
 -- Widen a button to its label. GetStringWidth can be 0 before the font is ready
 -- (and is absent in tests), so fall back to an estimate from the text length.
 function Theme:FitButton(button,minimum,padding)
@@ -96,11 +104,11 @@ end
 local function flat(frame)
  if not frame.SetBackdrop then return end
  frame:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
- local c=Theme:Colors();frame:SetBackdropColor(unpack(c.fill));frame:SetBackdropBorderColor(c.edge[1],c.edge[2],c.edge[3],1)
+ local c=Theme:ForFrame(frame):Colors();frame:SetBackdropColor(unpack(c.fill));frame:SetBackdropBorderColor(c.edge[1],c.edge[2],c.edge[3],1)
 end
 local function edge(frame)
  if not frame.SetBackdropBorderColor then return end
- local colors=Theme:Colors()
+ local colors=Theme:ForFrame(frame):Colors()
  local c=frame.themeHover and colors.hover or ((frame.themeSelected or frame.themeArrow and frame.themeOpen) and colors.gold or colors.edge)
  frame:SetBackdropBorderColor(c[1],c[2],c[3],1)
 end
@@ -171,6 +179,7 @@ function Theme:Menu(owner,width)
 end
 -- Joined choices (Published / Custom, Dungeons / Leveling / Raids / PvP); the selected one is gold.
 function Theme:Segmented(parent,labels,choose,copper,size)
+ local theme=self
  local group=CreateFrame('Frame',nil,parent);group.buttons={}
  local height=size and size.height or self.METRICS.buttonHeight
  local x=0
@@ -191,8 +200,8 @@ function Theme:Segmented(parent,labels,choose,copper,size)
   self.selected=selected
   for index,b in ipairs(self.buttons) do
    local active=index==selected
-   Theme:SetSelected(b,active)
-   if copper then Theme:CopperSurface(b,active and .87 or .68) end
+   theme:SetSelected(b,active)
+   if copper then theme:CopperSurface(b,active and .87 or .68) end
    if active and b.SetFrameLevel then b:SetFrameLevel((group:GetFrameLevel() or 1)+2) end
   end
  end
@@ -278,7 +287,7 @@ local function dressPapyrus(panel,style)
  local sheet=panel:CreateTexture(nil,'BACKGROUND')
  sheet:SetAllPoints(panel)
  sheet:SetTexture(root..'ProfessionsPapyrus.tga')
- if Theme:IsAlliance() then
+ if Theme:ForFrame(panel):IsAlliance() then
   sheet:SetDesaturated(true)
   sheet:SetVertexColor(.80,.90,1)
  end
@@ -301,7 +310,7 @@ local function addPapyrusRoll(doc,parent,top,inset,sheet,flecks,style)
  local current,desired,travel=0,0,0
  local turning=false
  local rows={}
- local alliance=Theme:IsAlliance()
+ local alliance=Theme:ForFrame(panel):IsAlliance()
  for i=1,16 do
   local t=(i-.5)/16
   local arc=math.sqrt(1-(2*t-1)^2)
@@ -433,6 +442,7 @@ function Theme:ScrollBar(parent,scroll)
  return bar
 end
 function Theme:Document(parent,top,kind)
+ local theme=self
  local style=self:ReadingStyle(kind)
  local panel=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  local inset=kind=='book' and 72 or kind=='papyrus' and 32 or 14
@@ -505,7 +515,7 @@ function Theme:Document(parent,top,kind)
    if row.title and offset>0 then
     offset=offset+10;dividerCount=dividerCount+1
     local divider=self.dividers[dividerCount]
-    if not divider then divider=self.content:CreateTexture(nil,'BACKGROUND');divider:SetTexture(WHITE);divider:SetVertexColor(unpack(Theme:Palette({.55,.43,.24,.3},{.46,.63,.85,.3})));self.dividers[dividerCount]=divider end
+    if not divider then divider=self.content:CreateTexture(nil,'BACKGROUND');divider:SetTexture(WHITE);divider:SetVertexColor(unpack(theme:Palette({.55,.43,.24,.3},{.46,.63,.85,.3})));self.dividers[dividerCount]=divider end
     divider:ClearAllPoints();divider:SetPoint('TOPLEFT',0,-offset+6);divider:SetSize(width,1);divider:Show()
    end
    local widget=row.widget;widget:ClearAllPoints();widget:SetPoint('TOPLEFT',0,-offset);widget:SetWidth(width)
@@ -558,10 +568,10 @@ function Theme:Document(parent,top,kind)
   if not group then
    -- Plain frames and textures avoid extra templates and button states.
    group=CreateFrame('Frame',nil,self.content)
-   local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture(WHITE);fill:SetVertexColor(unpack(Theme:Palette({.065,.052,.035,1},{.043,.075,.14,1})))
-   if kind~='book' and kind~='legacy' and kind~='papyrus' then Theme:CopperSurface(group,.74,38) end
-   local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture(WHITE);edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(unpack(Theme:Palette({.65,.49,.24,1},{.35,.53,.77,1})))
-   group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(unpack(Theme:Palette({1,.79,.4},Theme:Colors().gold)))
+   local fill=group:CreateTexture(nil,'BACKGROUND');fill:SetAllPoints(group);fill:SetTexture(WHITE);fill:SetVertexColor(unpack(theme:Palette({.065,.052,.035,1},{.043,.075,.14,1})))
+   if kind~='book' and kind~='legacy' and kind~='papyrus' then theme:CopperSurface(group,.74,38) end
+   local edge=group:CreateTexture(nil,'BORDER');edge:SetTexture(WHITE);edge:SetPoint('TOPLEFT');edge:SetPoint('BOTTOMLEFT');edge:SetWidth(2);edge:SetVertexColor(unpack(theme:Palette({.65,.49,.24,1},{.35,.53,.77,1})))
+   group.heading=group:CreateFontString(nil,'OVERLAY','GameFontNormalLarge');group.heading:SetPoint('TOPLEFT',14,-12);group.heading:SetTextColor(unpack(theme:Palette({1,.79,.4},theme:Colors().gold)))
    group.body=group:CreateFontString(nil,'OVERLAY','GameFontHighlight');group.body:SetTextColor(.82,.84,.86)
    if style then
     fill:SetVertexColor(unpack(style.fill));edge:SetVertexColor(unpack(style.accent))
@@ -641,7 +651,7 @@ function Theme:Document(parent,top,kind)
   end
   if fs.SetSpacing then fs:SetSpacing(2) end
   if style then fs:SetTextColor(unpack(tone=='caution' and style.warning or tone=='muted' and style.muted or title and style.title or style.ink))
-  elseif tone=='caution' then fs:SetTextColor(unpack(Theme:Palette({1,.55,.3},{.91,.77,1}))) elseif tone=='muted' then fs:SetTextColor(unpack(Theme.MUTED)) elseif title then fs:SetTextColor(unpack(Theme:Colors().gold)) else fs:SetTextColor(.88,.91,.94) end
+  elseif tone=='caution' then fs:SetTextColor(unpack(theme:Palette({1,.55,.3},{.91,.77,1}))) elseif tone=='muted' then fs:SetTextColor(unpack(theme.MUTED)) elseif title then fs:SetTextColor(unpack(theme:Colors().gold)) else fs:SetTextColor(.88,.91,.94) end
   fs:SetWordWrap(true);if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(true) end
   fs:SetJustifyH('LEFT');fs:SetJustifyV('TOP');fs:SetText(value or '')
   self.rows[#self.rows+1]={widget=fs,title=title}

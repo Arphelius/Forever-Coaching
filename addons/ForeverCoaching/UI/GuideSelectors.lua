@@ -96,7 +96,7 @@ end
 local ROW_H,ICON_ROW_H,VISIBLE=24,28,10
 local function rowHeight(entry) return (entry.class or entry.icon) and ICON_ROW_H or ROW_H end
 function FC:GuidePicker(parent,x,y,width,choose)
- local Theme=FC.ClassicTheme
+ local Theme=FC.ClassicTheme:ForFrame(parent)
  local function setIcon(texture,entry)
   if not entry then return false end
   if entry.class then return Theme:SetClassIcon(texture,entry.class) end

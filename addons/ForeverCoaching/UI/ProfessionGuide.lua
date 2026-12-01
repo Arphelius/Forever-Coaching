@@ -30,7 +30,7 @@ local function learnedProfession(rankings)
 end
 
 function FC:BuildProfessionGuidePage(parent)
- local theme,provider=self.ClassicTheme,self.ProfessionGuide
+ local theme,provider=self.ClassicTheme:ForFrame(parent),self.ProfessionGuide
  local document=theme:Document(parent,theme.METRICS.documentTop-34,'papyrus')
  local goal,profession='leveling'
  local goalPicker,professionPicker,views

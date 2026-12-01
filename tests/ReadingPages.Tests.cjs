@@ -523,6 +523,26 @@ for _,kind in ipairs({'book','legacy','faction'}) do
   assert(document.panel.color[4]==0 and group.copperSurface,'Alliance gear keeps the background visible behind its textured cards')
  end
 end
+for _,name in ipairs({'Resources','Professions','Tutorial'}) do
+ local page
+ for _,widget in ipairs(TestFrames) do
+  if widget.navigationIndex and widget.text==name then widget.scripts.OnClick(widget);break end
+ end
+ for _,widget in ipairs(TestFrames) do
+  if widget.sharedFactionStyle and widget:IsShown() then page=widget end
+ end
+ assert(page and not fc.ClassicTheme:ForFrame(page):IsAlliance(),name..' uses the shared style for Alliance')
+ local dropdown
+ for _,widget in ipairs(TestFrames) do
+  if widget.parent==page and widget.guideMenu then dropdown=widget;break end
+ end
+ if name~='Tutorial' then
+  assert(dropdown and dropdown.copperSurface.texture:find('CopperPatina.tga',1,true),name..' uses the shared picker artwork')
+ end
+end
+fc:OpenSetupTutorial()
+assert(ForeverCoachingSetupTutorial.color[1]>ForeverCoachingSetupTutorial.color[3],'The standalone tutorial uses the shared warm backdrop')
+ForeverCoachingSetupTutorial:Hide()
 rawset(_G,'UnitFactionGroup',function() return 'Horde' end)
 local horde=fc.ClassicTheme:Dropdown(parent,140)
 assert(horde.copperSurface.texture:find('CopperPatina.tga',1,true))
