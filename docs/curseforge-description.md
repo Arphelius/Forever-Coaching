@@ -1,10 +1,14 @@
 # Forever Coaching
 
+**Plan your build, prepare for dungeons, and learn from your runs in WoW Forever.**
+
+<!-- Add these badges once the destination URLs are ready.
+[![Join the Discord community](https://img.shields.io/badge/Discord-Join_the_community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](DISCORD_INVITE_URL) [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-Support_development-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000)](BUY_ME_A_COFFEE_URL)
+-->
+
 ## Beta status
 
 **Forever Coaching is still in public beta.** The full release is taking longer than planned. I’m taking more time to finish the features I promised, test them in game, and use your feedback to make the addon work well for more players. The beta is still available while that work continues. Thanks for your patience and for helping shape the addon.
-
-A compact class companion for World of Warcraft: Forever (1.60.1).
 
 - Talent builds, a custom talent calculator, and Wowhead Forever link import/export.
 - Class and specialization guides: abilities, scenarios, stat priorities, and professions.
