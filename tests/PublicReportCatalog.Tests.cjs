@@ -204,11 +204,21 @@ assert(page.analysis.damage==500 and page.analysis.duration==20,'Show trash tota
 page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
 local timeline=page.reportControls.timeline
-local slider,tailIndex
+local tailIndex
 for i,event in ipairs(timeline.events) do if event.name=='Tail combat action' then tailIndex=i;break end end
-for _,widget in ipairs(TestFrames) do if widget.parent==timeline and widget.frameType=='Slider' then slider=widget end end
-assert(tailIndex and slider and timeline.first==1)
-slider.scripts.OnValueChanged(slider,tailIndex)
+local opening
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==timeline and widget.event==timeline.events[1] then opening=widget end
+ assert(widget.parent~=timeline or widget.frameType~='Slider','The cast strip has no scrollbar')
+end
+assert(tailIndex and timeline.first==1 and opening.phase.text=='Start of fight' and tonumber(opening.count.text)>0)
+local cursor,oldCursor=0,GetCursorPosition
+GetCursorPosition=function()return cursor,0 end
+timeline.scripts.OnMouseDown(timeline,'LeftButton')
+cursor=-(tailIndex-1)*78
+timeline.scripts.OnUpdate(timeline)
+timeline.scripts.OnMouseUp(timeline,'LeftButton')
+GetCursorPosition=oldCursor
 local tailMarker=false
 for _,widget in ipairs(TestFrames) do
  if widget.parent==timeline and widget.event and widget:IsShown() then

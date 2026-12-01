@@ -109,56 +109,69 @@ local function newCastTimeline(parent)
  local spacing=78
  local rail=frame:CreateTexture(nil,'BACKGROUND')
  rail:SetHeight(4);rail:SetColorTexture(.38,.57,.79,.8)
- local slider=CreateFrame('Slider',nil,frame)
- slider:SetOrientation('HORIZONTAL');slider:SetHeight(10);slider:SetValueStep(1)
- slider:SetPoint('BOTTOMLEFT',frame,'BOTTOMLEFT',4,0);slider:SetPoint('BOTTOMRIGHT',frame,'BOTTOMRIGHT',-4,0)
- local track=slider:CreateTexture(nil,'BACKGROUND')
- track:SetAllPoints(slider);track:SetColorTexture(.16,.23,.33,1)
- local thumb=slider:CreateTexture(nil,'OVERLAY')
- thumb:SetSize(42,8);thumb:SetColorTexture(.45,.63,.82,1);slider:SetThumbTexture(thumb)
  local markers={}
  function frame:Layout()
   if not self.events then return end
   local visible=math.max(1,math.floor(self:GetWidth()/spacing))
   local maxFirst=math.max(1,#self.events-visible+1)
-  self.first=math.min(self.first,maxFirst)
-  slider:SetMinMaxValues(1,maxFirst);slider:SetShown(maxFirst>1)
+  self.maxFirst=maxFirst
+  self.first=math.max(1,math.min(self.first,maxFirst))
+  self:EnableMouse(maxFirst>1)
   local count=math.min(visible,#self.events-self.first+1)
   rail:ClearAllPoints()
-  rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-38)
+  rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-50)
   rail:SetWidth(math.max(1,(count-1)*spacing))
   for i=1,count do
    local marker=markers[i]
    if not marker then
     marker=CreateFrame('Frame',nil,self);marker:SetSize(spacing,80)
-    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(34,34);marker.icon:SetPoint('TOP',marker,'TOP',0,-23)
-    marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');marker.phase:SetPoint('BOTTOM',marker.icon,'TOP',0,4)
+    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(34,34);marker.icon:SetPoint('TOP',marker,'TOP',0,-33)
+    marker.count=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');marker.count:SetPoint('BOTTOM',marker.icon,'TOP',0,3)
+    marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');marker.phase:SetPoint('TOP',marker,'TOP',0,-1)
     marker.name=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
     marker.name:SetPoint('TOP',marker.icon,'BOTTOM',0,-4);marker.name:SetWidth(spacing-6);marker.name:SetWordWrap(true)
     if marker.name.SetMaxLines then marker.name:SetMaxLines(2) end
     markers[i]=marker
    end
-   local event=self.events[self.first+i-1]
+   local index=self.first+i-1
+   local event=self.events[index]
    marker.event=event
    marker:SetPoint('TOPLEFT',self,'TOPLEFT',(i-1)*spacing,0)
    marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
-   local atStart=event.at<=self.origin
-   local previous=self.events[self.first+i-2]
-   local startsPhase=i==1 or (previous.at<=self.origin)~=atStart
+   local atStart=index<=self.openerEnd
+   local startsPhase=i==1 or index==self.openerEnd+1
    marker.phase:SetText(startsPhase and (atStart and 'Start of fight' or 'During fight') or '')
-   marker.name:SetText(event.name..(event.count and event.count>1 and (' x'..event.count) or ''))
+   marker.count:SetText(tostring(self.counts[event.spellID or event.name]))
+   marker.name:SetText(event.name)
    marker:Show()
   end
   for i=count+1,#markers do markers[i]:Hide();markers[i].event=nil end
  end
  function frame:SetCasts(events,origin)
-  self.events=events;self.origin=origin;self.first=self.first or 1
-  self:Layout();slider:SetValue(self.first)
+  self.events=events;self.first=self.first or 1
+  self.counts={}
+  local prePull=0
+  for _,event in ipairs(events) do
+   local id=event.spellID or event.name
+   self.counts[id]=(self.counts[id] or 0)+(event.count or 1)
+   if event.at<origin then prePull=prePull+1 end
+  end
+  self.openerEnd=math.min(prePull+5,#events)
+  self:Layout()
  end
- slider:SetScript('OnValueChanged',function(_,value)
-  local first=math.floor(value+.5)
-  if first~=frame.first then frame.first=first;frame:Layout() end
+ local function stopDrag(self)self:SetScript('OnUpdate',nil)end
+ frame:SetScript('OnMouseDown',function(self,button)
+  if button~='LeftButton' then return end
+  local start=GetCursorPosition()
+  local first=self.first
+  self:SetScript('OnUpdate',function(strip)
+   local offset=(start-GetCursorPosition())/(spacing*strip:GetEffectiveScale())
+   local nextFirst=math.max(1,math.min(strip.maxFirst,first+math.floor(offset+.5)))
+   if nextFirst~=strip.first then strip.first=nextFirst;strip:Layout() end
+  end)
  end)
+ frame:SetScript('OnMouseUp',stopDrag)
+ frame:SetScript('OnHide',stopDrag)
  frame:SetScript('OnSizeChanged',frame.Layout)
  return frame
 end
