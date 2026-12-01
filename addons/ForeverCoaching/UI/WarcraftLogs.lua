@@ -103,10 +103,6 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  return report
 end
 
-local function timeLabel(seconds)
- return string.format('%d:%02d',math.floor(seconds/60),math.floor(seconds%60))
-end
-
 local function newCastTimeline(parent)
  local frame=CreateFrame('Frame',nil,parent)
  frame:SetHeight(99)
@@ -136,7 +132,7 @@ local function newCastTimeline(parent)
    if not marker then
     marker=CreateFrame('Frame',nil,self);marker:SetSize(spacing,80)
     marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(34,34);marker.icon:SetPoint('TOP',marker,'TOP',0,-23)
-    marker.time=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');marker.time:SetPoint('BOTTOM',marker.icon,'TOP',0,4)
+    marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');marker.phase:SetPoint('BOTTOM',marker.icon,'TOP',0,4)
     marker.name=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
     marker.name:SetPoint('TOP',marker.icon,'BOTTOM',0,-4);marker.name:SetWidth(spacing-6);marker.name:SetWordWrap(true)
     if marker.name.SetMaxLines then marker.name:SetMaxLines(2) end
@@ -146,7 +142,10 @@ local function newCastTimeline(parent)
    marker.event=event
    marker:SetPoint('TOPLEFT',self,'TOPLEFT',(i-1)*spacing,0)
    marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
-   marker.time:SetText(timeLabel(event.at-self.origin))
+   local atStart=event.at<=self.origin
+   local previous=self.events[self.first+i-2]
+   local startsPhase=i==1 or (previous.at<=self.origin)~=atStart
+   marker.phase:SetText(startsPhase and (atStart and 'Start of fight' or 'During fight') or '')
    marker.name:SetText(event.name..(event.count and event.count>1 and (' x'..event.count) or ''))
    marker:Show()
   end
@@ -178,17 +177,9 @@ function FC:NewReportControls(document,refresh)
    local perSecond=total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
    document:Line(label..' / '..short(total)..perSecond,true)
    local entries={}
-   local casts={}
-   for _,event in ipairs(report.events) do
-    if event.kind=='cast' and event.spellID then casts[event.spellID]=(casts[event.spellID] or 0)+(event.count or 1) end
-   end
-   for _,event in ipairs(report.castCounts or {}) do if event.spellID then casts[event.spellID]=event.count end end
    for _,spell in ipairs(report.spells[kind] or {}) do
     local share=total and total>0 and 100*spell.amount/total or 0
     local value=short(spell.amount)..(total and total>0 and string.format('  /  %.1f%%',share) or '')
-    if report.duration>0 then value=value..string.format('  /  %.1f per sec',spell.amount/report.duration) end
-    local count=kind~='damageTaken' and casts[spell.spellID]
-    if count and count>0 then value=value..string.format('  /  %d casts  /  %s per cast',count,short(spell.amount/count)) end
     entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share}
    end
    if #entries>0 then document:Meter('By ability',entries)
