@@ -231,8 +231,9 @@ local allianceReadingStyles={
 }
 local reportStyle={panel={.061,.075,.106,.98},border={.29,.37,.53,1},fill={.09,.113,.163,.98},accent={.40,.56,.81,1},
  title={.73,.85,1},ink={.90,.94,.98},muted={.69,.75,.84},warning={1,.72,.47}}
+local bronzeReportStyle=setmetatable({border=readingStyles.faction.border,accent=readingStyles.faction.accent},{__index=reportStyle})
 function Theme:ReadingStyle(kind)
- if kind=='report' then return reportStyle end
+ if kind=='report' then return self:Palette(bronzeReportStyle,reportStyle) end
  return self:Palette(readingStyles,allianceReadingStyles)[kind]
 end
 function Theme:AlliancePaper(frame)
