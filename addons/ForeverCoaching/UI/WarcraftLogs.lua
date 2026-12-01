@@ -178,14 +178,6 @@ local function newCastTimeline(parent)
     marker.count=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');marker.count:SetPoint('BOTTOM',marker.icon,'TOP',0,3)
     marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');marker.phase:SetPoint('TOP',marker,'TOP',0,-1)
     marker.phase:SetFont('Fonts\\FRIZQT__.TTF',12,'OUTLINE')
-    local branch=CreateFrame('Frame',nil,marker)
-    branch:SetSize(spacing-34,17);branch:SetPoint('BOTTOMLEFT',marker.icon,'CENTER',17,-1)
-    for _,side in ipairs({'TOP','LEFT','RIGHT'}) do
-     local stroke=branch:CreateTexture(nil,'BACKGROUND');stroke:SetPoint(side,branch,side)
-     stroke:SetSize(side=='TOP' and spacing-34 or 3,side=='TOP' and 3 or 17)
-     stroke:SetColorTexture(accent[1],accent[2],accent[3],.8)
-    end
-    marker.branch=branch
     marker.name=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
     marker.name:SetPoint('TOP',marker.icon,'BOTTOM',0,-4);marker.name:SetWidth(spacing-6);marker.name:SetWordWrap(true)
     if marker.name.SetMaxLines then marker.name:SetMaxLines(2) end
@@ -200,10 +192,7 @@ local function newCastTimeline(parent)
    local atStart=index<=self.openerEnd
    local startsPhase=i==1 or index==self.openerEnd+1 or index==self.timedEnd+1
    marker.phase:SetText(startsPhase and (event.untimed and 'Order unknown' or atStart and 'Start of fight' or 'During the fight') or '')
-   local id=event.spellID or event.name
-   local following=self.events[index+1]
-   marker.branch:SetShown(column<columns-1 and i<timedCount and index~=self.openerEnd and following and id==(following.spellID or following.name))
-   marker.count:SetText(event.untimed and (event.count and 'x'..event.count or '') or 'x'..self.counts[id])
+   marker.count:SetText(event.count and 'x'..event.count or '')
    marker.name:SetText(event.name)
    marker:Show()
   end
@@ -211,13 +200,10 @@ local function newCastTimeline(parent)
  end
  function frame:SetCasts(events,origin)
   self.events=events;self.first=self.first or 1
-  self.counts={}
   self.openerEnd=0;self.timedEnd=0
   for index,event in ipairs(events) do
    if event.untimed then break end
    self.timedEnd=index
-   local id=event.spellID or event.name
-   self.counts[id]=(self.counts[id] or 0)+(event.count or 1)
    if event.at<origin+3 then self.openerEnd=index end
   end
   self:Layout()
@@ -264,7 +250,7 @@ function FC:NewReportControls(document,refresh)
    for _,spell in ipairs(report.spells[kind] or {}) do
     local share=total and total>0 and 100*spell.amount/total or 0
     local value=short(spell.amount)..(total and total>0 and string.format('  /  %.1f%%',share) or '')
-    local index=positions and (positions.ids[spell.spellID] or positions.names[key(spell.name)])
+    local index=positions and (positions.ids[spell.spellID] or positions.names[spell.name:lower()])
     linked=linked or index~=nil
     entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share,
      onClick=index and function()jumpToCast(index)end or nil}
@@ -307,27 +293,33 @@ function FC:NewReportControls(document,refresh)
   timeline:Hide()
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
   local events={cast={},death={},dispel={},interrupt={}}
-  for _,event in ipairs(report.events) do
-   local list=events[event.kind]
-   if list then list[#list+1]=event end
-  end
   local positions={ids={},names={}}
-  for index,cast in ipairs(events.cast) do
-   if cast.spellID then positions.ids[cast.spellID]=positions.ids[cast.spellID] or index end
-   local name=key(cast.name)
-   positions.names[name]=positions.names[name] or index
+  for _,event in ipairs(report.events) do
+   if event.kind=='cast' then
+    local name=event.name:lower()
+    local index=positions.names[name]
+    if index then
+     local first=events.cast[index]
+     first.count=first.count+(event.count or 1)
+    else
+     index=#events.cast+1;positions.names[name]=index
+     events.cast[index]={name=event.name,spellID=event.spellID,at=event.at,count=event.count or 1}
+    end
+    if event.spellID then positions.ids[event.spellID]=positions.ids[event.spellID] or index end
+   else
+    local list=events[event.kind]
+    if list then list[#list+1]=event end
+   end
   end
   local linked
   if self.metric=='healing' then linked=drawBreakdown(report,'healing','Healing done','HPS',positions)
   else linked=drawBreakdown(report,'damage','Damage done','DPS',positions) end
-  if linked then document:Line('Select an ability to jump to its first recorded cast.',false,'muted') end
+  if linked then document:Line('Select an ability to find it in the cast sequence.',false,'muted') end
   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
-  local seen={}
-  for _,event in ipairs(events.cast) do seen[key(event.name)]=true end
   local function addUntimed(spell,name)
-   local id=key(name)
-   if seen[id] then return end
-   seen[id]=true
+   local id=name:lower()
+   if positions.names[id] then return end
+   positions.names[id]=#events.cast+1
    events.cast[#events.cast+1]={untimed=true,name=name,spellID=spell.spellID,count=spell.count}
   end
   for _,spell in ipairs(report.castCounts or {}) do addUntimed(spell,clean(spell.name)) end

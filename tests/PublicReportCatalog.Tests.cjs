@@ -226,7 +226,13 @@ assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact 
 assert(page.document.groups[1].meterRows[1].scripts.OnClick,'Damage rows with a recorded cast can jump to the timeline')
 local timeline=page.reportControls.timeline
 local tailIndex
-for i,event in ipairs(timeline.events) do if event.name=='Tail combat action' then tailIndex=i;break end end
+local shown,combined={}
+for i,event in ipairs(timeline.events) do
+ assert(not shown[event.name],'Each spell appears only once')
+ shown[event.name]=true
+ if event.name=='Tail combat action' then tailIndex=i;combined=event.count end
+end
+assert(combined==2,'Repeat casts contribute to the count on the single icon')
 local opening
 for _,widget in ipairs(TestFrames) do
  if widget.parent==timeline and widget.event==timeline.events[1] then opening=widget end
