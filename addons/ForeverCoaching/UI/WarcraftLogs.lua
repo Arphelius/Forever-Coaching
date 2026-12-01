@@ -3,6 +3,12 @@ local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
 local unpack=unpack or table.unpack
 local function key(text)return tostring(text or ''):lower():gsub('[^%w]','')end
 local function clean(text)return tostring(text or ''):gsub('[%c]',' '):gsub('|','||')end
+local function spellIcon(id)
+ if not id then return '' end
+ local texture=C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
+  or GetSpellTexture and GetSpellTexture(id)
+ return texture and ('|T'..texture..':15:15|t  ') or ''
+end
 local function short(value)
  if value==nil then return 'Unavailable' end
  if value>=1000000 then return string.format('%.1fm',value/1000000) end
@@ -12,7 +18,7 @@ end
 local metrics={
  {value='summary',label='Overview'},{value='damage',label='Damage done'},
  {value='healing',label='Healing done'},{value='damageTaken',label='Damage taken'},
- {value='cast',label='Casts'},{value='deaths',label='Deaths'},
+ {value='cast',label='Cast sequence'},{value='deaths',label='Deaths'},
  {value='dispels',label='Dispels'},{value='interrupts',label='Interrupts'},
 }
 local metricFields={damageTaken=true,dispels=true,interrupts=true,deaths=true}
@@ -22,7 +28,7 @@ local function sum(spells)
  for _,spell in ipairs(spells) do total=total+(spell.amount or 0) end
  return total
 end
-function FC:BuildReportAnalysis(run,scope,public)
+function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  if not run then return end
  scope=scope or 'overall'
  local report={events={},spells={damage={},healing={},damageTaken={}},duration=0,partial=false}
@@ -49,8 +55,9 @@ function FC:BuildReportAnalysis(run,scope,public)
  end
  for index,part in ipairs(parts or {}) do
   local selected=scope=='overall' or scope=='trash' and part.kind=='trash'
-   or scope=='pull:'..index or public and part.kind=='boss' and key(scope:sub(6))==key(part.name)
-  if selected then
+   or scope=='pull:'..index or scope:sub(1,5)=='boss:' and part.kind=='boss'
+    and (key(scope:sub(6))==key(part.name) or bossKeys and bossKeys[key(part.name)])
+  if selected and (not public or type(part.start)=='number' and type(part['end'])=='number') then
    local duration=public and part['end']-part.start or part.duration
    local offset=public and part.start or (part.started-run.started)/1000
    ranges[#ranges+1]={offset,offset+duration}
@@ -103,6 +110,8 @@ function FC:NewReportControls(document,refresh)
  row:SetHeight(26)
  local control={metric='summary',page=1}
  local picker=self:GuidePicker(row,0,0,142,function(value)control.metric=value;control.page=1;refresh()end)
+ local sequence=theme:NewButton(row,'Cast sequence',112);sequence:SetPoint('LEFT',picker,'RIGHT',8,0)
+ sequence:SetScript('OnClick',function()control.metric='cast';control.page=1;refresh()end)
  local previous=theme:NewButton(row,'Previous',72);previous:SetPoint('LEFT',picker,'RIGHT',8,0)
  local nextPage=theme:NewButton(row,'Next',54);nextPage:SetPoint('LEFT',previous,'RIGHT',4,0)
  local page=nextPage:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');page:SetPoint('LEFT',nextPage,'RIGHT',8,0)
@@ -115,6 +124,7 @@ function FC:NewReportControls(document,refresh)
   row:Show()
   document:AddWidget(row,26)
   previous:Hide();nextPage:Hide();page:Hide()
+  sequence:SetShown(kind=='summary' and report~=nil)
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
   if kind=='summary' then
    local function output(field,rate)
@@ -134,8 +144,18 @@ function FC:NewReportControls(document,refresh)
    local total=report[kind]
    document:Line(label..' / '..short(total),true)
    local entries={}
+   local casts={}
+   for _,event in ipairs(report.events) do
+    if event.kind=='cast' and event.spellID then casts[event.spellID]=(casts[event.spellID] or 0)+(event.count or 1) end
+   end
+   for _,event in ipairs(report.castCounts or {}) do if event.spellID then casts[event.spellID]=event.count end end
    for _,spell in ipairs(report.spells[kind] or {}) do
-    entries[#entries+1]={name=spell.name,value=short(spell.amount),share=total and total>0 and 100*spell.amount/total or 0}
+    local share=total and total>0 and 100*spell.amount/total or 0
+    local value=short(spell.amount)..(total and total>0 and string.format('  /  %.1f%%',share) or '')
+    if report.duration>0 then value=value..string.format('  /  %.1f per sec',spell.amount/report.duration) end
+    local count=kind~='damageTaken' and casts[spell.spellID]
+    if count and count>0 then value=value..string.format('  /  %d casts  /  %s per cast',count,short(spell.amount/count)) end
+    entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share}
    end
    if #entries>0 then document:Meter('By ability',entries)
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
@@ -157,8 +177,7 @@ function FC:NewReportControls(document,refresh)
    document:Line(report.partial and 'Recorded combat casts / grouped when applicable' or 'Time from start of run',false,'muted')
    for i=(self.page-1)*30+1,math.min(#events,self.page*30) do
     local event=events[i]
-    local icon=event.spellID and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(event.spellID)
-    local leading=icon and ('|T'..icon..':15:15|t  ') or ''
+    local leading=spellIcon(event.spellID)
     local suffix=event.count and event.count>1 and ('  ×'..event.count..' through '..string.format('%.1fs',event.last)) or ''
     document:Line(string.format('%02d:%06.3f  ',math.floor(event.at/60),event.at%60)..leading..event.name..suffix..
      (event.target and event.target~='' and ('  →  '..event.target) or '')..(event.effect and ('  /  '..event.effect) or ''))
@@ -179,7 +198,44 @@ local function journalEntry(journal,lookup,dungeon)
  local name=lookup[key(dungeon.name)]
  for _,alias in ipairs(dungeon.aliases or {}) do name=name or lookup[key(alias)] end
  if name then return journal.DB[name],journal.DUNGEON_HOME_ART and journal.DUNGEON_HOME_ART[name],
-  journal.DUNGEON_HOME_TEXCOORD and journal.DUNGEON_HOME_TEXCOORD[name] end
+  journal.DUNGEON_HOME_TEXCOORD and journal.DUNGEON_HOME_TEXCOORD[name],name end
+end
+function FC:GetReviewEncounterOptions(run,reference)
+ local journal,lookup=journalIndex()
+ local dungeon
+ for _,entry in ipairs(self.SupportedDungeons or {}) do
+  if entry.key==run.dungeonKey then dungeon=entry;break end
+ end
+ local record,_,_,dungeonName=journalEntry(journal,lookup,dungeon or {name=run.dungeonKey})
+ local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
+  {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+ local bosses,ordered={},{}
+ for _,boss in ipairs(record and record.bosses or {}) do
+  if type(boss.name)=='string' and not boss.trash and not boss.listHidden then
+   local name=boss.name
+   local entry={value='boss:'..name,label=clean(name),keys={[key(name)]=true},icon='Interface\\Icons\\INV_Misc_QuestionMark'}
+   if journal.SetBossPortrait then
+    entry.portrait=function(texture)return journal.SetBossPortrait(texture,dungeonName,boss) end
+   end
+   ordered[#ordered+1]=entry;bosses[key(name)]=entry
+   for _,alias in ipairs(boss.aliases or {}) do entry.keys[key(alias)]=true;bosses[key(alias)]=entry end
+  end
+ end
+ local function mark(parts)
+  for _,part in ipairs(parts or {}) do
+   if part.kind=='boss' then
+    local id=key(part.name)
+    if not bosses[id] then
+     bosses[id]={value='boss:'..part.name,label=clean(part.name),keys={[id]=true},icon='Interface\\Icons\\INV_Misc_QuestionMark'}
+     ordered[#ordered+1]=bosses[id]
+    end
+    bosses[id].recorded=true
+   end
+  end
+ end
+ mark(run.segments);mark(reference and reference.rotations)
+ for _,entry in ipairs(ordered) do if entry.recorded then options[#options+1]=entry end end
+ return options
 end
 local function raidJournal()
  local raids={}

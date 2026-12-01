@@ -14,6 +14,10 @@ function FC:BuildMyLogsPage(parent)
  toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(encounter,8);toolbar:SetFlexible(fight,180)
  view.sectionPicker=encounter
  local report=FC:NewReportControls(document,function()view.refresh()end)
+ local showExample=false
+ local sources=Theme:Segmented(document.content,{'Your run','Recorded example'},function(index)
+  showExample=index==2;report.page=1;view.refresh()
+ end)
  local categories=Theme:Segmented(parent,{'Import','Check latest review'},function(index)
   view.notice=nil
   if index==1 then FC.MyLogs:CloseReview()
@@ -51,6 +55,7 @@ function FC:BuildMyLogsPage(parent)
   importRow:SetShown(not reviewing)
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging')
   reference:Hide()
+  sources:Hide()
   if not reviewing then
    view.model=nil;document:Reset()
    if view.notice then document:Line(view.notice,false,'caution')end
@@ -65,23 +70,28 @@ function FC:BuildMyLogsPage(parent)
   document:Line(model.message,false,'muted')
   if model.ready then
    local run=model.fight
-   if view.lastRun~=run then scope='overall';view.lastRun=run;view.lastScope=nil end
-   local scopes={{value='overall',label='Overall dungeon'}}
-   local trash,trashCount=false,0
-   for index,pull in ipairs(run.segments or {}) do
-    if pull.kind=='trash' then
-     if not trash then scopes[#scopes+1]={value='trash',label='All trash'};trash=true end
-     trashCount=trashCount+1
-    end
-    local label=pull.kind=='trash' and ('Trash pull '..trashCount) or pull.name..(pull.kill and '' or ' / attempt')
-    scopes[#scopes+1]={value='pull:'..index,label=label:gsub('|','||')}
+   if view.lastRun~=run then scope='overall';showExample=false;view.lastRun=run;view.lastScope=nil end
+   if view.optionsRun~=run or view.optionsReference~=model.reference then
+    view.optionsRun=run;view.optionsReference=model.reference
+    view.options=FC:GetReviewEncounterOptions(run,model.reference)
    end
-   encounter:SetOptions(scopes,scope,'Choose encounter')
-   if view.lastScope~=scope then
-    view.analysis=FC:BuildReportAnalysis(run,scope,false);view.lastScope=scope;report.page=1
+   local selected=view.options[1]
+   for _,option in ipairs(view.options) do if option.value==scope then selected=option;break end end
+   scope=selected.value
+   encounter:SetOptions(view.options,scope,'Choose encounter')
+   sources:Show();sources:Select(showExample and 2 or 1)
+   document:AddWidget(sources,26)
+   local source=showExample and model.reference or not showExample and run
+   if view.lastScope~=scope or view.lastSource~=source then
+    view.analysis=FC:BuildReportAnalysis(source,scope,showExample,selected.keys)
+    view.lastScope=scope;view.lastSource=source;report.page=1
+   end
+   if showExample and model.referenceURL then
+    document:Line('Warcraft Logs reference',false,'muted')
+    reference:SetText(model.referenceURL);reference:Show();document:AddWidget(reference,28)
    end
    report:Draw(view.analysis)
-   if scope=='overall' and report.metric=='summary' and model.outputHeading then
+   if not showExample and scope=='overall' and report.metric=='summary' and model.outputHeading then
    if model.next then document:Group('Next Run Review',(model.observation and (model.observation..'\n') or '')..model.next,true)end
    document:Group(model.outputHeading,'You: '..model.yourOutput..(model.referenceOutput and ('\nTop matching catalog example: '..model.referenceOutput) or ''),true)
    if model.referenceURL then

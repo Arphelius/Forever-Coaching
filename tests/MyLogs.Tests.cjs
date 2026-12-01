@@ -61,7 +61,15 @@ run(`
 local fc=ForeverCoaching
 local run=fc.PersonalCombatLog.runs[1]
 local overall=fc:BuildReportAnalysis(run,'overall',false)
-local boss=fc:BuildReportAnalysis(run,'pull:2',false)
+local bossName=run.segments[2].name
+local old=ForeverDungeonJournal_NS
+ForeverDungeonJournal_NS={DB={['Blackfathom Deeps']={bosses={{name='Journal boss',aliases={bossName}}}}},
+ SetBossPortrait=function(texture,dungeon,boss) assert(dungeon=='Blackfathom Deeps' and boss.name=='Journal boss');return true end}
+local options=fc:GetReviewEncounterOptions(run,{rotations={{kind='boss',name=bossName}}})
+assert(#options==3 and options[1].value=='overall' and options[2].value=='trash' and options[3].label=='Journal boss')
+assert(options[3].portrait({}),'Use the Journal portrait and merge equivalent encounters')
+ForeverDungeonJournal_NS=old
+local boss=fc:BuildReportAnalysis(run,options[3].value,false,options[3].keys)
 local trash=fc:BuildReportAnalysis(run,'trash',false)
 assert(overall.damage==300 and boss.damage==200 and trash.damage==100,'Reloaded report totals: '..tostring(overall.damage)..' / '..tostring(boss.damage)..' / '..tostring(trash.damage))
 assert(boss.damageTaken==100 and boss.spells.damageTaken[1].amount==100,'The imported report keeps incoming damage and its spell')

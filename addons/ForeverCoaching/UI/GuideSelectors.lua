@@ -102,6 +102,7 @@ function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs)
  local Theme=FC.ClassicTheme:ForFrame(parent)
  local function setIcon(texture,entry)
   if not entry then return false end
+  if entry.portrait and entry.portrait(texture) then return true end
   if entry.class and not entry.icon then return Theme:SetClassIcon(texture,entry.class) end
   if not entry.icon then return false end
   texture:SetTexture(entry.icon);texture:SetTexCoord(.06,.94,.06,.94);texture:SetVertexColor(1,1,1,1)
