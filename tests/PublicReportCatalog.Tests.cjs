@@ -203,19 +203,20 @@ assert(#page.model.rows==1 and page.model.rows[1].meter[1].amount==500 and page.
 assert(page.analysis.damage==500 and page.analysis.duration==20,'Show trash totals across the union of pull durations')
 page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
-page.reportControls.page=3;page.refresh()
 local timeline=page.reportControls.timeline
-local laterStart=timeline.first
-page.reportControls.page=1;page.refresh()
+local slider,tailIndex
+for i,event in ipairs(timeline.events) do if event.name=='Tail combat action' then tailIndex=i;break end end
+for _,widget in ipairs(TestFrames) do if widget.parent==timeline and widget.frameType=='Slider' then slider=widget end end
+assert(tailIndex and slider and timeline.first==1)
+slider.scripts.OnValueChanged(slider,tailIndex)
 local tailMarker=false
 for _,widget in ipairs(TestFrames) do
- if widget.parent==timeline and widget.group and widget:IsShown() then
-  for _,event in ipairs(widget.group.events) do
-   if event.name=='Tail combat action' then tailMarker=true end
-  end
+ if widget.parent==timeline and widget.event and widget:IsShown() then
+  assert(not widget.scripts.OnEnter,'Cast markers have no tooltip')
+  if widget.event.name=='Tail combat action' then tailMarker=true end
  end
 end
-assert(timeline:IsShown() and timeline:GetHeight()==74 and timeline.last>timeline.first and laterStart>timeline.first,'Casts are plotted in a visible, sized and navigable horizontal time window')
+assert(timeline:IsShown() and timeline:GetHeight()==99 and timeline.first>1,'The cast strip can scroll through the recorded sequence')
 assert(tailMarker,'The timeline can reach late casts from recorded pulls')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')

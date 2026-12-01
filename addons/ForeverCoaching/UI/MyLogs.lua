@@ -16,7 +16,7 @@ function FC:BuildMyLogsPage(parent)
  local report=FC:NewReportControls(document,function()view.refresh()end)
  local showExample=false
  local sources=Theme:Segmented(document.content,{'Your run','Recorded example'},function(index)
-  showExample=index==2;report.page=1;view.refresh()
+  showExample=index==2;view.refresh()
  end)
  local categories=Theme:Segmented(parent,{'Import','Check latest review'},function(index)
   view.notice=nil
@@ -85,7 +85,7 @@ function FC:BuildMyLogsPage(parent)
    local source=showExample and model.reference or not showExample and run
    if view.lastScope~=scope or view.lastSource~=source then
     view.analysis=FC:BuildReportAnalysis(source,scope,showExample,selected.keys)
-    view.lastScope=scope;view.lastSource=source;report.page=1
+    view.lastScope=scope;view.lastSource=source
    end
    if showExample and model.referenceURL then
     document:Line('Warcraft Logs reference',false,'muted')

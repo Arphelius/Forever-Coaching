@@ -81,7 +81,6 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
   previousEnd=math.max(previousEnd,range[2])
  end
  report.timelineStart=scope~='overall' and ranges[1] and ranges[1][1] or 0
- report.timelineEnd=previousEnd
  for field in pairs(available) do report[field]=nil end
  if scope=='overall' then
   report.duration=run.duration or report.duration
@@ -110,101 +109,70 @@ end
 
 local function newCastTimeline(parent)
  local frame=CreateFrame('Frame',nil,parent)
- frame:SetHeight(74)
+ frame:SetHeight(99)
+ local spacing=78
  local rail=frame:CreateTexture(nil,'BACKGROUND')
- rail:SetPoint('LEFT',frame,'LEFT',16,-9);rail:SetPoint('RIGHT',frame,'RIGHT',-16,-9)
- rail:SetHeight(3);rail:SetColorTexture(.38,.57,.79,.8)
- local ticks,markers={},{}
- for i=1,5 do
-  local tick=frame:CreateTexture(nil,'ARTWORK')
-  tick:SetSize(1,13);tick:SetColorTexture(.48,.65,.82,.8)
-  ticks[i]={line=tick,label=frame:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')}
- end
+ rail:SetHeight(4);rail:SetColorTexture(.38,.57,.79,.8)
+ local slider=CreateFrame('Slider',nil,frame)
+ slider:SetOrientation('HORIZONTAL');slider:SetHeight(10);slider:SetValueStep(1)
+ slider:SetPoint('BOTTOMLEFT',frame,'BOTTOMLEFT',4,0);slider:SetPoint('BOTTOMRIGHT',frame,'BOTTOMRIGHT',-4,0)
+ local track=slider:CreateTexture(nil,'BACKGROUND')
+ track:SetAllPoints(slider);track:SetColorTexture(.16,.23,.33,1)
+ local thumb=slider:CreateTexture(nil,'OVERLAY')
+ thumb:SetSize(42,8);thumb:SetColorTexture(.45,.63,.82,1);slider:SetThumbTexture(thumb)
+ local markers={}
  function frame:Layout()
   if not self.events then return end
-  local width=math.max(100,(self:GetWidth() or 0)-32)
-  local span=self.last-self.first
-  for i,tick in ipairs(ticks) do
-   local fraction=(i-1)/4
-   tick.line:ClearAllPoints();tick.line:SetPoint('CENTER',self,'LEFT',16+width*fraction,-9)
-   tick.label:ClearAllPoints();tick.label:SetPoint('BOTTOM',tick.line,'TOP',0,15)
-   tick.label:SetText(timeLabel(self.first+span*fraction-self.origin))
-  end
-  local groups={}
-  for _,event in ipairs(self.events) do
-   if event.at>=self.first and (event.at<self.last or self.final and event.at==self.last) then
-    local x=width*(event.at-self.first)/span
-    local group=groups[#groups]
-    if not group or x-group.x>=29 then
-     group={x=x,events={},count=0};groups[#groups+1]=group
-    end
-    group.events[#group.events+1]=event
-    group.count=group.count+(event.count or 1)
-   end
-  end
-  for i,group in ipairs(groups) do
+  local visible=math.max(1,math.floor(self:GetWidth()/spacing))
+  local maxFirst=math.max(1,#self.events-visible+1)
+  self.first=math.min(self.first,maxFirst)
+  slider:SetMinMaxValues(1,maxFirst);slider:SetShown(maxFirst>1)
+  local count=math.min(visible,#self.events-self.first+1)
+  rail:ClearAllPoints()
+  rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-38)
+  rail:SetWidth(math.max(1,(count-1)*spacing))
+  for i=1,count do
    local marker=markers[i]
    if not marker then
-    marker=CreateFrame('Button',nil,self);marker:SetSize(25,25)
-    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetAllPoints(marker)
-    marker.badge=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall')
-    marker.badge:SetPoint('BOTTOMRIGHT',marker,'BOTTOMRIGHT',0,-2)
-    marker:SetScript('OnEnter',function(button)
-     GameTooltip:SetOwner(button,'ANCHOR_TOP')
-     GameTooltip:SetText(button.group.count==1 and 'Recorded cast' or (button.group.count..' recorded casts'))
-     for index=1,math.min(12,#button.group.events) do
-      local event=button.group.events[index]
-      local elapsed=event.at-button:GetParent().origin
-      local timing=string.format('%d:%06.3f',math.floor(elapsed/60),elapsed%60)
-      local count=event.count and event.count>1 and (' x'..event.count..' through '..timeLabel((event.last or event.at)-button:GetParent().origin)) or ''
-      GameTooltip:AddLine(timing..'  '..event.name..count..(event.target and event.target~='' and (' / '..event.target) or ''),1,1,1,true)
-     end
-     if #button.group.events>12 then GameTooltip:AddLine('Zoom in to separate nearby casts.') end
-     GameTooltip:Show()
-    end)
-    marker:SetScript('OnLeave',function()GameTooltip:Hide()end)
+    marker=CreateFrame('Frame',nil,self);marker:SetSize(spacing,80)
+    marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(34,34);marker.icon:SetPoint('TOP',marker,'TOP',0,-23)
+    marker.time=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');marker.time:SetPoint('BOTTOM',marker.icon,'TOP',0,4)
+    marker.name=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
+    marker.name:SetPoint('TOP',marker.icon,'BOTTOM',0,-4);marker.name:SetWidth(spacing-6);marker.name:SetWordWrap(true)
+    if marker.name.SetMaxLines then marker.name:SetMaxLines(2) end
     markers[i]=marker
    end
-   marker.group=group
-   marker:ClearAllPoints();marker:SetPoint('CENTER',self,'LEFT',16+group.x,-9)
-   marker.icon:SetTexture(spellTexture(group.events[1].spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
-   marker.badge:SetText(group.count>1 and tostring(group.count) or '')
+   local event=self.events[self.first+i-1]
+   marker.event=event
+   marker:SetPoint('TOPLEFT',self,'TOPLEFT',(i-1)*spacing,0)
+   marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
+   marker.time:SetText(timeLabel(event.at-self.origin))
+   marker.name:SetText(event.name..(event.count and event.count>1 and (' x'..event.count) or ''))
    marker:Show()
   end
-  for i=#groups+1,#markers do markers[i]:Hide();markers[i].group=nil end
-  return #groups
+  for i=count+1,#markers do markers[i]:Hide();markers[i].event=nil end
  end
+ function frame:SetCasts(events,origin)
+  self.events=events;self.origin=origin;self.first=self.first or 1
+  self:Layout();slider:SetValue(self.first)
+ end
+ slider:SetScript('OnValueChanged',function(_,value)
+  local first=math.floor(value+.5)
+  if first~=frame.first then frame.first=first;frame:Layout() end
+ end)
  frame:SetScript('OnSizeChanged',frame.Layout)
  return frame
 end
 
 function FC:NewReportControls(document,refresh)
  local theme=self.ClassicTheme
- local row=CreateFrame('Frame',nil,document.content)
- row:SetHeight(26)
- local control={metric='damage',page=1}
+ local control={metric='damage'}
  local timeline=newCastTimeline(document.content)
  control.timeline=timeline
- local windows={4,16,64,256}
- local zoom=2
  local tabs=theme:Segmented(document.content,{'Damage Done','Healing Done'},function(index)
   control.metric=index==2 and 'healing' or 'damage';refresh()
  end)
- local previous=theme:NewButton(row,'Previous',72);previous:SetPoint('LEFT',row,'LEFT',0,0)
- local nextPage=theme:NewButton(row,'Next',54);nextPage:SetPoint('LEFT',previous,'RIGHT',4,0)
- local zoomIn=theme:NewButton(row,'Zoom in',70);zoomIn:SetPoint('LEFT',nextPage,'RIGHT',12,0)
- local zoomOut=theme:NewButton(row,'Zoom out',76);zoomOut:SetPoint('LEFT',zoomIn,'RIGHT',4,0)
- local page=nextPage:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');page:SetPoint('LEFT',zoomOut,'RIGHT',8,0)
- local function changeZoom(delta)
-  local offset=(control.page-1)*windows[zoom]
-  zoom=zoom+delta
-  control.page=math.floor(offset/windows[zoom])+1;refresh()
- end
- zoomIn:SetScript('OnClick',function()changeZoom(-1)end)
- zoomOut:SetScript('OnClick',function()changeZoom(1)end)
- previous:SetScript('OnClick',function()control.page=control.page-1;refresh()end)
- nextPage:SetScript('OnClick',function()control.page=control.page+1;refresh()end)
- function control:Hide()tabs:Hide();row:Hide();timeline:Hide()end
+ function control:Hide()tabs:Hide();timeline:Hide()end
  local function drawBreakdown(report,kind,label,rate)
    local total=report[kind]
    local perSecond=total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
@@ -235,29 +203,11 @@ function FC:NewReportControls(document,refresh)
    if kind=='cast' or report[kind] and report[kind]>0 then document:Line('No timeline entries are available for this metric.',false,'muted') end
   else
    if kind=='cast' then
-    local origin=report.timelineStart
-    local ending=math.max(origin+1,report.timelineEnd,events[#events].at)
-    if origin==0 then ending=math.max(ending,report.duration) end
-    local span=windows[zoom]
-    local count=math.ceil((ending-origin)/span)
     if self.timelineEvents~=report.events then
-     self.timelineEvents=report.events
-     self.page=math.floor((events[1].at-origin)/span)+1
+     self.timelineEvents=report.events;timeline.first=1
     end
-    self.page=math.max(1,math.min(count,self.page))
-    local first=origin+(self.page-1)*span
-    local last=math.min(ending,first+span)
-    previous:SetEnabled(self.page>1);nextPage:SetEnabled(self.page<count)
-    zoomIn:SetEnabled(zoom>1);zoomOut:SetEnabled(zoom<#windows)
-    page:SetText(timeLabel(first-origin)..' – '..timeLabel(last-origin))
-    row:Show();document:AddWidget(row,26)
-    timeline.events=events;timeline.origin=origin;timeline.first=first;timeline.last=last;timeline.final=self.page==count
-    timeline:Show();document:AddWidget(timeline,74)
-    if timeline:Layout()==0 then
-     document:Line('This time window has no recorded casts. Use Previous or Next to move along the timeline.',false,'muted')
-    else
-     document:Line(report.partial and 'Hover over an icon for cast details. Some older casts are grouped.' or 'Hover over an icon for spell and target details.',false,'muted')
-    end
+    timeline:SetCasts(events,report.timelineStart)
+    timeline:Show();document:AddWidget(timeline,timeline:GetHeight())
     return
    end
    document:Line('Time from start of run',false,'muted')
@@ -272,7 +222,6 @@ function FC:NewReportControls(document,refresh)
  function control:Draw(report)
   tabs:Show();tabs:Select(self.metric=='healing' and 2 or 1)
   document:AddWidget(tabs,26)
-  row:Hide()
   timeline:Hide()
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
   if self.metric=='healing' then drawBreakdown(report,'healing','Healing done','HPS')
@@ -527,7 +476,6 @@ function FC:BuildOptimizationPage(parent)
    if view.lastRun~=model.referenceRun or view.lastScope~=selectedSection then
     view.lastRun=model.referenceRun;view.lastScope=selectedSection
     view.analysis=FC:BuildReportAnalysis(model.referenceRun,selectedSection,true)
-    report.page=1
    end
    report:Draw(view.analysis)
    local url=model.referenceRun and model.referenceRun.scenario and model.referenceRun.scenario.sourceURL
