@@ -162,7 +162,7 @@ for i,row in ipairs(healerPage.document.rows) do
  if label:find('Healing done / 1.2k',1,true) then healingRow=i end
  if label=='Cast sequence' then castRow=i end
 end
-assert(healerPage.analysis.healing==1200 and healingRow and castRow and healingRow<castRow,'Healing totals precede the shared fight details')
+assert(healerPage.analysis.healing==1200 and healingRow and not castRow,'Optimization opens only the selected report section')
 assert(w:SetPublicSection('trash'));healer=w:GetOptimizationModel();assert(healer.rows[1].totalHealing==400 and healer.rows[1].totalHPS==20 and healer.rows[1].reference:find('HPS',1,true) and not healer.rows[1].reference:find('DPS',1,true),'Trash healing is independent of boss healing')
 assert(w:SetPublicSpec('SHAMAN:enhancement'))
 local sample=TestCatalog.examples[1];local original=sample.scenario.sourceURL
@@ -230,6 +230,9 @@ for _,row in ipairs(page.document.groups[1].meterRows)do
  if row.name.text:find('Iron Grenade',1,true) then itemInMeter=true end
 end
 assert(itemInMeter,'Item damage stays in the meter')
+assert(not timeline:IsShown(),'The cast timeline is collapsed while Damage is selected')
+page.document.groups[1].meterRows[1].scripts.OnClick()
+assert(page.reportControls.section=='cast' and timeline:IsShown(),'Selecting an ability opens its cast sequence directly')
 local tailIndex
 local shown,combined={}
 for i,event in ipairs(timeline.events) do
@@ -252,7 +255,7 @@ for i=timeline.timedEnd+1,#timeline.events do
  if ability.name=='Trash damage ability' then untimedDamage=ability.untimed and not ability.at end
 end
 assert(untimedDamage,'Include damage abilities with no timing in the cast strip')
-assert(not visible('Abilities with cast timing') and visible('Damage taken / Trash / 0'),'Use the cast strip alone and label incoming damage by encounter')
+assert(not visible('Abilities with cast timing'),'Use the cast strip alone')
 timeline:SetSize(610,timeline:GetHeight());timeline:Layout()
 local visibleCasts=0
 for _,widget in ipairs(TestFrames) do if widget.parent==timeline and widget.event and widget:IsShown() then visibleCasts=visibleCasts+1 end end
@@ -273,6 +276,18 @@ for _,widget in ipairs(TestFrames) do
 end
 assert(timeline:IsShown() and timeline:GetHeight()==294 and timeline.first>1,'The cast strip can scroll through the recorded sequence')
 assert(tailMarker,'The timeline can reach late casts from recorded pulls')
+local picker=page.reportControls.sectionPicker
+local function displayed(label)
+ for _,row in ipairs(page.document.rows) do
+  if row.widget.text==label then return true end
+ end
+end
+picker.buttons[4].scripts.OnClick()
+assert(displayed('Damage taken / Trash / 0') and not timeline:IsShown(),'Damage Taken opens directly with the selected scope')
+picker.buttons[6].scripts.OnClick()
+assert(displayed('Dispels / 0') and not displayed('Damage taken / Trash / 0'),'Opening Dispels closes the previous section')
+picker.buttons[7].scripts.OnClick()
+assert(displayed('Interrupts / 0') and not displayed('Dispels / 0'),'Interrupts are one click away without scrolling through other sections')
 assert(w:SetPublicEncounter('dungeon:shapers-terrace'))
 assert(#page.model.rows==0 and page.model.selectedSection==nil,'Dungeon changes clear stale encounter content')
 assert(w:SetPublicSpec('SHAMAN:enhancement') and w:SetPublicEncounter('dungeon:ruins-of-lordaeron'))

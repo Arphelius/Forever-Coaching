@@ -262,16 +262,25 @@ local function newCastTimeline(parent)
  return frame
 end
 
-function FC:NewReportControls(document,refresh)
+function FC:NewReportControls(document,refresh,individualSections)
  local theme=self.ClassicTheme
  local control={metric='damage'}
  local timeline=newCastTimeline(document.content)
  control.timeline=timeline
- local tabs=theme:Segmented(document.content,{'Damage Done','Healing Done'},function(index)
-  control.metric=index==2 and 'healing' or 'damage';refresh()
+ local sections={'damage','healing','cast','damageTaken','deaths','dispels','interrupts'}
+ local labels=individualSections and {'Damage','Healing','Cast sequence','Damage taken','Deaths','Dispels','Interrupts'}
+  or {'Damage Done','Healing Done'}
+ local tabs=theme:Segmented(document.content,labels,function(index)
+  local selected=sections[index]
+  if index<=2 then control.metric=selected end
+  if individualSections then control.section=selected end
+  refresh()
+  if individualSections then document.scroll:SetVerticalScroll(0) end
  end)
+ if individualSections then control.sectionPicker=tabs end
  function control:Hide()tabs:Hide();timeline:Hide()end
  local function jumpToCast(index)
+  if individualSections and control.section~='cast' then control.section='cast';refresh() end
   timeline.first=index;timeline:Layout()
   local top,contentTop=timeline:GetTop(),document.content:GetTop()
   if top and contentTop then
@@ -325,10 +334,23 @@ function FC:NewReportControls(document,refresh)
   end
  end
  function control:Draw(report,selection)
-  tabs:Show();tabs:Select(self.metric=='healing' and 2 or 1)
+  local section=individualSections and (self.section or self.metric)
+  local active=1
+  for index,kind in ipairs(sections) do if kind==(section or self.metric) then active=index;break end end
+  tabs:Show();tabs:Select(active)
   document:AddWidget(tabs,26)
   timeline:Hide()
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
+  local incomingTitle=selection and ('Damage taken / '..selection) or 'Damage taken'
+  if section=='damageTaken' then drawBreakdown(report,section,incomingTitle);return end
+  local detailKinds={deaths={'death','Deaths'},dispels={'dispel','Dispels'},interrupts={'interrupt','Interrupts'}}
+  local detail=detailKinds[section]
+  if detail then
+   local selected={}
+   for _,event in ipairs(report.events) do if event.kind==detail[1] then selected[#selected+1]=event end end
+   drawEvents(self,report,selected,section,detail[2])
+   return
+  end
   local events={cast={},death={},dispel={},interrupt={}}
   local positions={ids={},names={}}
   local classCasts=report.classCasts
@@ -354,11 +376,14 @@ function FC:NewReportControls(document,refresh)
     if list then list[#list+1]=event end
    end
   end
-  local linked
-  if self.metric=='healing' then linked=drawBreakdown(report,'healing','Healing done','HPS',positions)
-  else linked=drawBreakdown(report,'damage','Damage done','DPS',positions) end
-  if linked then document:Line('Select an ability to find it in the cast sequence.',false,'muted') end
+  if section~='cast' then
+   local linked
+   if self.metric=='healing' then linked=drawBreakdown(report,'healing','Healing done','HPS',positions)
+   else linked=drawBreakdown(report,'damage','Damage done','DPS',positions) end
+   if linked then document:Line('Select an ability to find it in the cast sequence.',false,'muted') end
+  end
   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
+  if section and section~='cast' then return end
   local function addUntimed(spell,name)
    if not isClassCast(spell) then return end
    local id=name:lower()
@@ -378,7 +403,8 @@ function FC:NewReportControls(document,refresh)
   elseif #events.cast>0 and timeline.maxFirst>1 then
    document:Line('Drag the sequence left to see later casts.',false,'muted')
   end
-  drawBreakdown(report,'damageTaken',selection and ('Damage taken / '..selection) or 'Damage taken')
+  if section then return end
+  drawBreakdown(report,'damageTaken',incomingTitle)
   drawEvents(self,report,events.death,'deaths','Deaths')
   drawEvents(self,report,events.dispel,'dispels','Dispels')
   drawEvents(self,report,events.interrupt,'interrupts','Interrupts')
@@ -529,7 +555,7 @@ function FC:BuildOptimizationPage(parent)
  nextPage:SetScript('OnClick',function()catalogPage=catalogPage+1;drawCatalog()end)
  view.catalog=catalog;view.catalogRows=rows;view.catalogSearch=search
  drawCatalog()
- local report=FC:NewReportControls(document,function()view.refresh()end);view.reportControls=report
+ local report=FC:NewReportControls(document,function()view.refresh()end,true);view.reportControls=report
  local source=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate')
  source:SetAutoFocus(false);source:SetHeight(22)
  source:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
