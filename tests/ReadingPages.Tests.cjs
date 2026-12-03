@@ -762,11 +762,18 @@ assert(paper.anchor[3]<rolledBottom and paper.anchor[3]>14 and scroller:GetVerti
 scroller.scripts.OnMouseWheel(scroller,1);paper.scripts.OnUpdate(paper,.17)
 assert(math.abs(paper.anchor[3]-rolledBottom)<.01 and scroller:GetVerticalScroll()==0,
  'Upward scrolling returns the sheet to its original open position at the top')
-local profession=assert(find('1. Tailoring'));profession=profession.guideMenu and profession or profession.parent
+local profession
+for _,widget in ipairs(TestFrames) do
+ if widget.guideMenu and widget.text=='1. Tailoring' then profession=widget end
+end
+assert(profession and not profession:IsShown(),'Rankings hides the individual profession picker')
+local guideTab=assert(find('Profession guide'));guideTab.scripts.OnClick(guideTab)
+finishTurn()
+assert(profession:IsShown() and profession.text=='Tailoring','The guide restores the profession picker')
 profession.scripts.OnClick(profession)
 local leatherworking
 for _,f in ipairs(TestFrames) do
- if f:IsShown() and f.text and f.text:match('^%d%. Leatherworking$') and f.scripts.OnClick then leatherworking=f;break end
+ if f:IsShown() and f.text=='Leatherworking' and f.scripts.OnClick then leatherworking=f;break end
 end
 assert(leatherworking and leatherworking.icon:IsShown() and leatherworking.icon.texture:find('Trade_LeatherWorking',1,true))
 leatherworking.scripts.OnClick(leatherworking)
@@ -788,6 +795,7 @@ assert(rankings.height==28 and rankings:GetFontString().fontSize==13,'Profession
 rankings.scripts.OnClick(rankings)
 finishTurn()
 assert(find('Recommended pairs') and not find('Wowhead Forever'),'Rankings restores the comparison and hides the guide links')
+assert(not profession:IsShown(),'Returning to Rankings hides the picker again')
 local goal=assert(find('Leveling'))
 assert(goal.width==145,'The selected goal has room for its icon, text and arrow')
 goal.scripts.OnClick(goal)
@@ -799,6 +807,7 @@ assert(find('Top pick for Gold: Herbalism') and profession.text:find('Leatherwor
  'Changing goals updates the top recommendation while keeping the viewed profession')
 local preparation=assert(find('Preparation'));preparation.scripts.OnClick(preparation)
 finishTurn()
+assert(profession:IsShown(),'Preparation keeps the profession picker available')
 assert(find('Low-cost farming supplies') and not find('While leveling'))
 assert(find('Leatherworking preparation') and not find('Professions for this route'),'Gold preparation follows the viewed profession instead of the top pair')
 local goldGuide=fc.ProfessionGuide:ForBuild('MAGE',select(2,fc.GuideBrowser:GetContext()),'gold')
@@ -832,9 +841,9 @@ GetProfessionInfo=function(index)if index==1 then return 'Skinning',nil,300,nil,
 gear.scripts.OnClick(gear);tab.scripts.OnClick(tab)
 local learned
 for _,widget in ipairs(TestFrames) do
- if widget.guideMenu and widget:IsShown() and (widget.text or ''):find('Skinning',1,true) then learned=widget;break end
+ if widget.guideMenu and (widget.text or ''):find('Skinning',1,true) then learned=widget end
 end
-assert(learned,'The guide initially selects the player’s learned profession')
+assert(learned and not learned:IsShown(),'Rankings remembers the learned profession without showing its picker')
 local leveling=assert(find('Leveling'));leveling.scripts.OnClick(leveling);local raids=assert(find('Raids'));raids.scripts.OnClick(raids)
 finishTurn()
 assert(learned.text:find('Skinning',1,true) and find('Top pick for Raids: Alchemy'),'An automatic learned selection also survives goal changes')

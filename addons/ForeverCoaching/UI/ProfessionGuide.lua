@@ -108,15 +108,19 @@ function FC:BuildProfessionGuidePage(parent)
  end
 
  local _,toolbar=self:BuildGuideSelectors(parent,draw,175)
- local function turnPapyrus()
+ local function layoutToolbar()
   local isGuide=views.selected==2
+  local isRankings=views.selected==1
   goalPicker:SetShown(not isGuide)
+  professionPicker:SetShown(not isRankings)
+  toolbar:Layout()
   if isGuide then
    professionPicker:ClearAllPoints();professionPicker:SetPoint('TOPLEFT',goalPicker,'TOPLEFT',0,0)
-   crafted:ClearAllPoints();crafted:SetPoint('TOPLEFT',professionPicker,'TOPRIGHT',6,0)
-  else
-   toolbar:Layout()
   end
+  crafted:ClearAllPoints();crafted:SetPoint('TOPLEFT',isRankings and goalPicker or professionPicker,'TOPRIGHT',6,0)
+ end
+ local function turnPapyrus()
+  layoutToolbar()
   document:TurnPapyrus(draw)
  end
  goalPicker=self:GuidePicker(parent,0,0,145,function(value)
@@ -130,5 +134,6 @@ function FC:BuildProfessionGuidePage(parent)
  views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
  views:Select(1)
+ layoutToolbar()
  document:OpenPapyrus(draw)
 end
