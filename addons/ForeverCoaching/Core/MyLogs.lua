@@ -104,6 +104,10 @@ end
 function M:CloseReview()
  self.reviewOpen=nil
 end
+function M:RememberCompletedDungeon(visit)
+ local saved=state()
+ saved.pendingVisit=visit
+end
 function M:OpenLatestSavedReview()
  local saved,guid=state()
  local latest=availableRuns(saved,guid)[1]
@@ -131,13 +135,26 @@ end
 function M:ConsumeReviewReload()
  local saved,guid=state()
  local request=saved.openAfterReload
- if not request then return false end
+ if not request then
+  local visit=saved.pendingVisit
+  if not visit then return false end
+  for _,run in ipairs(availableRuns(saved,guid)) do
+   if matchesVisit(run,visit) then
+    saved.pendingVisit=nil;saved.dungeonReview=nil;saved.fight=run.id
+    if visit.spec then saved.spec=visit.spec end
+    self.reviewOpen=true
+    return true
+   end
+  end
+  return false
+ end
  saved.openAfterReload=nil
  local seen=type(request)=='table' and request.seen or {}
  self:CloseReview()
  for _,run in ipairs(availableRuns(saved,guid)) do
   if not seen[importKey(run)] and (not saved.dungeonReview or matchesVisit(run,saved.dungeonReview)) then
    saved.fight=run.id;saved.dungeonReview=nil
+   if saved.pendingVisit and matchesVisit(run,saved.pendingVisit) then saved.pendingVisit=nil end
    self.reviewOpen=true
    return true
   end
@@ -209,9 +226,21 @@ function M:GetModel(onIndexReady)
  -- Warcraft Logs difficulty 10 is a dungeon category, not client difficulty 10.
  -- Only normal client dungeons are supported here; the catalog does not verify
  -- exact client difficulty, so disclose that instead of equating the two IDs.
- for _,entry in ipairs(examples)do if entry.class==class and entry.specKey==model.selectedSpec and entry.dungeonKey==selected.dungeonKey and entry.difficulty==10 and (selected.reportRole or selected.difficulty==1) and entry.role==model.selectedRole and entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.performance and entry.key~=selected.id and (ownName=='' or normal(entry.player)~=ownName)then
-  if not chosen or entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key and chosen.key and entry.key<chosen.key then chosen=entry end
- end end
+ local function comparable(entry)
+  return entry and entry.class==class and entry.specKey==model.selectedSpec and entry.dungeonKey==selected.dungeonKey
+   and entry.difficulty==10 and (selected.reportRole or selected.difficulty==1) and entry.role==model.selectedRole
+   and entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.performance and entry.key~=selected.id
+   and (ownName=='' or normal(entry.player)~=ownName)
+ end
+ if source.SelectOptimizationRun then
+  local winner=source:SelectOptimizationRun(model.selectedSpec,selected.dungeonKey)
+  if comparable(winner) then chosen=winner end
+ else
+  for _,entry in ipairs(examples)do
+   if comparable(entry) and (not chosen or entry.performance>chosen.performance
+    or entry.performance==chosen.performance and entry.key and chosen.key and entry.key<chosen.key) then chosen=entry end
+  end
+ end
  local yourDamage=0;for _,spell in ipairs(selected.damage)do if finite(spell.amount) and spell.amount>=0 then yourDamage=yourDamage+spell.amount end end
  local healing=model.selectedRole=='healer';local yourTotal=selected.reportTotal or (healing and (selected.healing or 0) or yourDamage)
  model.outputHeading=healing and 'Dungeon healing and HPS' or 'Dungeon damage and DPS'

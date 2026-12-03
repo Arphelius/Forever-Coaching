@@ -75,6 +75,13 @@ assert(overall.damage==300 and boss.damage==200 and trash.damage==100,'Reloaded 
 assert(boss.damageTaken==100 and boss.spells.damageTaken[1].amount==100,'The imported report keeps incoming damage and its spell')
 assert(overall.damageTaken==100 and trash.damageTaken==0,'Incoming damage stays in its selected encounter')
 assert(boss.dispels==1 and boss.events[2].effect=='Fixture effect' and trash.dispels==0,'The dispel belongs to the boss pull')
+local reference={rotations={{kind='boss',name=bossName,start=3,['end']=8,damage={{name='Reference hit',amount=500}}}}}
+fc.WarcraftLogs={GetPublicEncounterReference=function(_,spec,dungeon,scope,metric)
+ assert(spec=='SHAMAN:enhancement' and dungeon=='blackfathom-deeps' and scope==options[3].value and metric=='dps')
+ return reference
+end}
+local used,analysis=fc:ResolveOptimizationReport(nil,'SHAMAN:enhancement','blackfathom-deeps',options[3].value,'dps',options[3].keys)
+assert(used==reference and analysis.damage==500,'The shared resolver uses the exact boss when the Overall reference lacks it')
 `);
 run(`
 local fc=ForeverCoaching
@@ -109,7 +116,7 @@ for _,case in ipairs(cases)do
  assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
  assert(view.loadLatestButton:GetParent():GetHeight()>=view.loadLatestButton:GetHeight(),'The scroll frame can display the full button inside its row')
- assert(view.document.groups[1].body:GetText():find('reloads the interface',1,true),'Explain the reload beside the import button')
+ assert(view.document.groups[1].body:GetText():find('opens automatically',1,true),'Explain automatic loading beside the manual import option')
  assert(view.model==nil and not view.fightPicker:IsShown(),'A saved run stays behind Check latest review')
  assert(view.categories.buttons[2]:GetText()=='Check latest review')
  view.categories.buttons[2]:GetScript('OnClick')()
@@ -164,6 +171,12 @@ run.started=2
 assert(f:ConsumeReviewReload() and f.reviewOpen,'A fresh run opens even when the helper reused a run ID')
 f:CloseReview();assert(not f.reviewOpen)
 assert(f:OpenLatestSavedReview() and f.reviewOpen,'Closing and checking latest never deletes the imported run')
+f:CloseReview()
+f:RememberCompletedDungeon(visit)
+assert(not f:ConsumeReviewReload() and not f.reviewOpen,'An older import waits for the matching visit')
+run.startedLocal='2026-11-29T12:01:00'
+assert(f:ConsumeReviewReload() and f.reviewOpen,'The matching prepared capture opens on load without clicking Import')
+assert(not f:ConsumeReviewReload(),'The completed visit is consumed exactly once')
 `);
 run(fs.readFileSync('addons/ForeverCoaching/UI/CombatNotification.lua','utf8'));
 run(`

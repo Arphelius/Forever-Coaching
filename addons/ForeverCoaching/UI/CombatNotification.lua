@@ -115,6 +115,7 @@ notice:SetScript("OnEvent",function(_,event)
     if event=="LFG_COMPLETION_REWARD" then FC.MyLogs:CompleteDungeon();return end
     local visit=FC.MyLogs:TrackDungeon()
     if visit then
+        if FC.MyLogs.RememberCompletedDungeon then FC.MyLogs:RememberCompletedDungeon(visit) end
         if UnitAffectingCombat and UnitAffectingCombat("player") then queuedDungeonReview=visit
         else FC:NotifyCombatAnalysisReady(nil,visit) end
     end

@@ -152,6 +152,24 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  return report
 end
 
+function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys)
+ local function resolve(section,aliases)
+  local analysis=self:BuildReportAnalysis(run,section,true,aliases)
+  if analysis then return run,analysis end
+  local source=self.WarcraftLogs
+  if section=='overall' or not source.GetPublicEncounterReference then return end
+  local fallback=source:GetPublicEncounterReference(spec,dungeon,section,metric,aliases)
+  analysis=self:BuildReportAnalysis(fallback,section,true,aliases)
+  if analysis then return fallback,analysis end
+ end
+ local selected,analysis=resolve(scope,bossKeys)
+ if not analysis and dungeon=='scarlet-monastery-cathedral' and key(scope:sub(6))=='scarletcommandermograine' then
+  selected,analysis=resolve('boss:high inquisitor whitemane')
+  return selected,analysis,analysis~=nil
+ end
+ return selected,analysis,false
+end
+
 local function newCastTimeline(parent)
  local frame=CreateFrame('Frame',nil,parent)
  local spacing,rowHeight,maxRows=82,98,3
@@ -621,22 +639,7 @@ function FC:BuildOptimizationPage(parent)
     view.lastRun=model.referenceRun;view.lastScope=selectedSection
     view.lastSpec=model.selectedSpec;view.lastDungeon=model.selectedEncounter
     local scope=selectedSection:gsub('^journal:','boss:')
-    view.reportRun=model.referenceRun;view.paired=false
-    view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true,bossKeys)
-    if not view.analysis and scope~='overall' then
-     view.reportRun=W:GetPublicEncounterReference(model.selectedSpec,dungeonKey,scope,metric,bossKeys)
-     view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true,bossKeys)
-    end
-    if not view.analysis and dungeonKey=='scarlet-monastery-cathedral' and key(scope:sub(6))=='scarletcommandermograine' then
-     scope='boss:high inquisitor whitemane'
-     view.reportRun=model.referenceRun
-     view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true)
-     if not view.analysis then
-      view.reportRun=W:GetPublicEncounterReference(model.selectedSpec,dungeonKey,scope,metric)
-      view.analysis=FC:BuildReportAnalysis(view.reportRun,scope,true)
-     end
-     view.paired=view.analysis~=nil
-    end
+    view.reportRun,view.analysis,view.paired=FC:ResolveOptimizationReport(model.referenceRun,model.selectedSpec,dungeonKey,scope,metric,bossKeys)
    end
    if view.paired then document:Line('Warcraft Logs records Mograine and Whitemane as a single encounter.',false,'muted') end
    if view.analysis and view.reportRun~=model.referenceRun then document:Line('This encounter uses another recorded run for the selected spec.',false,'muted') end

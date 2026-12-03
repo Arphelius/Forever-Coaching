@@ -682,6 +682,25 @@ function W:SetPublicEncounter(key)
  for _,option in ipairs(self:GetPublicReportModel(true).encounters)do if option.value==key then local selection=comparisonSelection();selection.publicEncounter=key;selection.publicDungeon=option.dungeonKey;if FC.RefreshCombatReview then FC:RefreshCombatReview()end;return true end end
  return false
 end
+local function optimizationWinner(spec,entries)
+ local preferHealer=spec and (spec:match(':restoration$') or spec:match(':holy$') or spec=='PRIEST:discipline')
+ local hasDPS,hasHPS=false,false
+ for _,entry in ipairs(entries or {})do
+  hasDPS=hasDPS or entry.metric=='dps'
+  hasHPS=hasHPS or entry.metric=='hps'
+ end
+ local metric=(preferHealer or hasHPS and not hasDPS) and 'hps' or 'dps'
+ local chosen
+ for _,entry in ipairs(entries or {})do
+  if entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.gameVersion and entry.performance and entry.metric==metric and entry.role~='unknown'
+   and (not chosen or entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key<chosen.key) then chosen=entry end
+ end
+ return chosen
+end
+function W:SelectOptimizationRun(spec,dungeon)
+ local groups=self:PublicRunIndex().bySpec[spec]
+ return groups and optimizationWinner(spec,groups[dungeon])
+end
 function W:GetPublicReportModel(skipDetails)
  local index=self:PublicRunIndex();local specs={};local selection=comparisonSelection();local current,class=liveSpec()
  for _,option in ipairs(index.specs)do specs[#specs+1]={value=option.value,class=option.class,label=option.label..(option.value==current and ' (current)' or '')}end
@@ -690,18 +709,7 @@ function W:GetPublicReportModel(skipDetails)
  local selected=selection.publicSpec or current or specs[1] and specs[1].value
  if selected~=current and not index.bySpec[selected]then selected=specs[1] and specs[1].value;selection.publicSpec=selected end
  local choices,encounters,groups,allDungeons={},{},index.bySpec[selected] or {},index.dungeons
- local function winner(entries)
-  local preferHealer=selected and (selected:match(':restoration$') or selected:match(':holy$') or selected=='PRIEST:discipline')
-  local hasDPS,hasHPS=false,false;for _,entry in ipairs(entries or {})do if entry.metric=='dps'then hasDPS=true elseif entry.metric=='hps'then hasHPS=true end end
-  preferHealer=preferHealer or hasHPS and not hasDPS
-  local metric=preferHealer and 'hps' or 'dps'
-  local chosen
-  for _,entry in ipairs(entries or {})do
-   if entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.gameVersion and entry.performance and entry.metric==metric and entry.role~='unknown'
-    and (not chosen or entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key<chosen.key)then chosen=entry end
-  end
-  return chosen
- end
+ local function winner(entries)return optimizationWinner(selected,entries)end
  local function rotationRows(chosen)
   local list={self:GetPublicRunDetails(chosen)}
   local rows,sections,sectionMap={},{},{}
