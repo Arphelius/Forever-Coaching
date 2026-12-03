@@ -646,7 +646,6 @@ end
 
 for i, tab in ipairs(tabs) do
     local button = Theme:Tab(header, tab.label)
-    if tab.name=="MyLogs" then Theme:OutlineOnHover(button) end
     button:SetScript("OnClick", function()
         ShowTab(tab.name)
     end)
