@@ -93,8 +93,8 @@ assert(c.scan.incomplete)`);
  winner.rotations[0].steps=Array.from({length:40},(_,i)=>({spellID:i%2?102:101,name:i===39?'Tail combat action':'Full combat action '+i,at:i*.3,end:i*.3,count:1}));winner.rotations[0].combatCasts=40;winner.rotations[1].name='Winner boss';
  delete winner.rotations[0].reportEvents;
  delete winner.castTimeline;
- winner.scenario.casts=[{spellID:5019,name:'Shoot',at:2},{spellID:101,name:'Already represented cast',at:3}];
- winner.rotations[0].damage=[{spellID:101,name:'Trash damage ability',amount:300}];
+ winner.scenario.casts=[{spellID:5019,name:'Shoot',at:2},{spellID:101,name:'Already represented cast',at:3},{spellID:4068,name:'Iron Grenade',at:4}];
+ winner.rotations[0].damage=[{spellID:101,name:'Trash damage ability',amount:300},{spellID:4068,name:'Iron Grenade',amount:0}];
  winner.rotations[1].damage=[{spellID:101,name:'Boss damage ability',amount:15000},{spellID:6603,name:'Melee',amount:5000},...Array.from({length:7},(_,i)=>({spellID:200+i,name:i===0?'Blood Fury':i===1?'Solid Dynamite':i===2?'Shadow Bolt':'Fixture effect '+i,amount:0}))];
  winner.rotations[1].steps[0].name='Blood Fury';
  winner.rotations.push({...structuredClone(winner.rotations[0]),start:1,end:19,damage:[{spellID:101,name:'Trash damage ability',amount:200}]});
@@ -182,7 +182,7 @@ for _,e in ipairs(TestCatalog.examples)do if not (e.class=='SHAMAN' and e.spec==
 fc.PublicReportCatalog=partial;assert(w:SetPublicSpec('SHAMAN:enhancement'));assert(w:SetPublicEncounter('dungeon:shadowfang-keep'))
 assert(w:GetPublicReportModel().status:find('other specs',1,true),'Distinguish other-spec reports from missing dungeon data')
 local otherLabel=false;for _,option in ipairs(w:GetPublicReportModel().encounters)do if option.value=='dungeon:shadowfang-keep'then otherLabel=option.label:find('other specs available',1,true)end end;assert(otherLabel)
-fc.ForeverSpellCatalog={classes={SHAMAN={spells={['Boss damage ability']={}}},WARLOCK={spells={['Shadow Bolt']={}}}}}
+fc.ForeverSpellCatalog={classes={SHAMAN={spells={['Boss damage ability']={ids={101,102}}}},WARLOCK={spells={['Shadow Bolt']={}}}}}
 fc.PublicReportCatalog=LongCatalog;assert(w:SetPublicSpec('SHAMAN:enhancement'));assert(w:SetPublicEncounter('dungeon:ruins-of-lordaeron'))
 local full=w:GetPublicReportModel();assert(full.selectedRun:find(':999',1,true) and full.rows[1].totalDamage==12000 and full.rows[1].totalDPS==200,'Overall uses whole-dungeon output and elapsed time, with highest output selected first')
 ForeverDungeonJournal_NS={
@@ -225,10 +225,16 @@ page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
 assert(page.document.groups[1].meterRows[1].scripts.OnClick,'Damage rows with a recorded cast can jump to the timeline')
 local timeline=page.reportControls.timeline
+local itemInMeter=false
+for _,row in ipairs(page.document.groups[1].meterRows)do
+ if row.name.text:find('Iron Grenade',1,true) then itemInMeter=true end
+end
+assert(itemInMeter,'Item damage stays in the meter')
 local tailIndex
 local shown,combined={}
 for i,event in ipairs(timeline.events) do
  assert(not shown[event.name],'Each spell appears only once')
+ assert(event.name~='Iron Grenade','Item use stays out of the cast sequence')
  shown[event.name]=true
  if event.name=='Tail combat action' then tailIndex=i;combined=event.count end
 end

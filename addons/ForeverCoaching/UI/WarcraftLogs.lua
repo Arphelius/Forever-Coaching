@@ -19,6 +19,24 @@ local function short(value)
  return string.format('%.0f',value)
 end
 local metricFields={damageTaken=true,dispels=true,interrupts=true,deaths=true}
+local classCastIndexes={}
+local function classCastIndex(class)
+ local catalog=FC.ForeverSpellCatalog
+ local book=class and catalog and catalog.classes and catalog.classes[class]
+ if not book then return end
+ if classCastIndexes[book] then return classCastIndexes[book] end
+ local index={names={},ids={}}
+ for _,entries in ipairs({book.spells or {},book.talents or {}}) do
+  for name,spell in pairs(entries) do
+   if not spell.passive then
+    index.names[key(name)]=true
+    for _,id in ipairs(spell.ids or {}) do index.ids[id]=true end
+   end
+  end
+ end
+ classCastIndexes[book]=index
+ return index
+end
 local function sum(spells)
  if not spells then return end
  local total=0
@@ -29,6 +47,7 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  if not run then return end
  scope=scope or 'overall'
  local report={events={},spells={damage={},healing={},damageTaken={}},duration=0,partial=false}
+ report.classCasts=classCastIndex(public and run.class or not public and select(2,UnitClass('player')))
  local parts=public and run.rotations or run.segments
  local castTimeline=public and run.castTimeline
  local savedCasts=public and run.scenario and run.scenario.casts or {}
@@ -294,8 +313,14 @@ function FC:NewReportControls(document,refresh)
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
   local events={cast={},death={},dispel={},interrupt={}}
   local positions={ids={},names={}}
+  local classCasts=report.classCasts
+  local function isClassCast(spell)
+   return not classCasts or classCasts.ids[spell.spellID] or classCasts.names[key(spell.name)]
+  end
+  local timedClassCasts=0
   for _,event in ipairs(report.events) do
-   if event.kind=='cast' then
+   if event.kind=='cast' and isClassCast(event) then
+    timedClassCasts=timedClassCasts+(event.count or 1)
     local name=event.name:lower()
     local index=positions.names[name]
     if index then
@@ -306,7 +331,7 @@ function FC:NewReportControls(document,refresh)
      events.cast[index]={name=event.name,spellID=event.spellID,at=event.at,count=event.count or 1}
     end
     if event.spellID then positions.ids[event.spellID]=positions.ids[event.spellID] or index end
-   else
+   elseif event.kind~='cast' then
     local list=events[event.kind]
     if list then list[#list+1]=event end
    end
@@ -317,6 +342,7 @@ function FC:NewReportControls(document,refresh)
   if linked then document:Line('Select an ability to find it in the cast sequence.',false,'muted') end
   if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
   local function addUntimed(spell,name)
+   if not isClassCast(spell) then return end
    local id=name:lower()
    if positions.names[id] then return end
    positions.names[id]=#events.cast+1
@@ -328,7 +354,7 @@ function FC:NewReportControls(document,refresh)
   end
   drawEvents(self,report,events.cast,'cast','Cast sequence')
   if report.recordedCastCount and report.recordedCastCount>0 then
-   local caption=report.recordedCastCount..' recorded casts'
+   local caption=timedClassCasts..' recorded class casts'
    if timeline.maxFirst>1 then caption=caption..'. Drag the sequence left to see later casts.' end
    document:Line(caption,false,'muted')
   elseif #events.cast>0 and timeline.maxFirst>1 then
