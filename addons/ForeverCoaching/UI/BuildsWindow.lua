@@ -404,11 +404,6 @@ function FC:BuildPresetTalentPage(parent)
     routeNote:SetPoint("TOPRIGHT",-14,-10);routeNote:SetHeight(14);routeNote:SetMaxLines(1);routeNote:SetWordWrap(false);routeNote:SetJustifyH("RIGHT")
     local routeList=CreateFrame("Frame",nil,routeWindow);routeList:SetPoint("TOPLEFT",14,-25);routeList:SetSize(DETAIL_W-28,1)
     local routeRows={}
-    local routeLink=button(parent,"Scroll for talent progression",0,0,190,function()
-        if buildScroll.UpdateScrollChildRect then buildScroll:UpdateScrollChildRect() end
-        buildScroll:SetVerticalScroll(buildScroll:GetVerticalScrollRange())
-    end)
-    routeLink:ClearAllPoints();routeLink:SetPoint("BOTTOMLEFT",RIGHT_X,8)
     local function showRoute()
         local build=current();if not build then return end
         for _,row in ipairs(routeRows) do row:Hide() end
@@ -469,7 +464,7 @@ function FC:BuildPresetTalentPage(parent)
         end
     end)
     refresh=function()
-        routeLink:Hide();routeBar:Hide();detail:SetHeight(327);buildScroll:SetVerticalScroll(0)
+        routeBar:Hide();detail:SetHeight(327);buildScroll:SetVerticalScroll(0)
         popup.box:ClearFocus();popup:Hide()
         local color=RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         accent=color and {color.r,color.g,color.b} or GOLD
@@ -638,7 +633,6 @@ function FC:BuildPresetTalentPage(parent)
             panel.total:SetText(total)
         end
         footnote:SetText("")
-        routeLink:Show()
         routeBar:Show()
     end
     local events=CreateFrame("Frame",nil,parent)

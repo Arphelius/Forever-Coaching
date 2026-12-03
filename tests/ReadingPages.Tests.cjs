@@ -439,10 +439,8 @@ for index=1,9 do
   assert(scrollbar and scrollbar:IsShown(),'A visible scrollbar controls the talent route on the right')
   scrollbar.scripts.OnValueChanged(scrollbar,10);assert(scroll:GetVerticalScroll()==10)
   scroll:SetHeight(viewport)
-  local jump
-  for _,widget in ipairs(TestFrames)do if widget.parent==scroll.parent and widget.caption and widget.caption.text=='Scroll for talent progression' then jump=widget end end
-  assert(jump and jump:IsShown(),'Progression has a visible scroll prompt')
-  jump.scripts.OnClick(jump);assert(scroll:GetVerticalScroll()==scroll:GetVerticalScrollRange() and scroll:GetVerticalScroll()>0)
+  scrollbar.scripts.OnValueChanged(scrollbar,scroll:GetVerticalScrollRange())
+  assert(scroll:GetVerticalScroll()==scroll:GetVerticalScrollRange() and scroll:GetVerticalScroll()>0,'The scrollbar reaches the end of the progression')
   assert(choices[1].icon and choices[1].icon.texture,'Build choices display a specialization icon')
   local occupied={}
   for _,square in ipairs(squares)do
