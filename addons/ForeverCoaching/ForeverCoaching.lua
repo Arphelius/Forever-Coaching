@@ -811,15 +811,15 @@ local function buildSetupTutorial()
     skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
 
     local steps={
-        {"Record dungeon runs","Install Archon, sign in to Warcraft Logs, and select WoW: Forever. Keep Auto Log and the dungeon upload rule enabled. Confirm ArchonLogger is enabled in WoW.","https://www.archon.gg/download"},
-        {"Optional full combat logs","On Windows, open WoW Forever > Interface > AddOns > ForeverCoaching > Helpers. Double-click Watch-MyLogs.cmd and leave its window open to prepare full log reviews. The helper requires Node.js.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
+        {"Automatic dungeon reviews","Finish a dungeon and leave the instance. My Logs opens an in-game review and compares the data WoW provides with a matching example from Optimization. Quick reviews work without Archon, a helper, or a UI reload."},
+        {"Optional: record a full combat log","Full logs can show damage taken, dispels, and interrupts by encounter. Enable combat logging below, or use Archon Auto Log for WoW: Forever with ArchonLogger enabled.","https://www.archon.gg/download",logging=true},
+        {"Optional: import full encounter details","On Windows, open the Helpers folder below and run Watch-MyLogs.cmd before playing. It requires Node.js. After a dungeon, wait for Dungeon review prepared, then click Import logs in My Logs.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
         {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
-        {"Review your run","An in-game review opens after you leave a completed dungeon. If you also use the optional helper, wait for Dungeon review prepared and click Import logs in My Logs to see the full log."},
         {"Talent Builds","Pick a class, specialization, and activity. Hover over talents to see what they do, then scroll down for the level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a situation, such as a single target, an AoE pull, or an interrupt. Turn the pages to follow the recommended cast order.",tab="Scenarios"},
         {"Optimization","Choose a spec and dungeon from the catalog. Pick Overall, Trash, or a boss, then review the damage, healing, and spell use in a public example.",tab="Rotation"},
-        {"My Logs","Click Import logs when the helper has prepared your run. Use Check latest review to reopen it, then choose Overall, Trash, or a boss.",tab="MyLogs"},
+        {"My Logs","Use Check latest review to reopen your automatic review. Choose Overall or a recorded encounter to compare with Optimization. Import logs loads a full log prepared by the optional helper.",tab="MyLogs"},
         {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
@@ -859,11 +859,11 @@ local function buildSetupTutorial()
         local format=FC.Text and FC:Text("Step %d of %d") or "Step %d of %d"
         progress:SetText(string.format(format,step,#steps))
         heading:SetText(page[1]);body:SetText(page[2])
-        local logging=step==1 and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
+        local logging=page.logging and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
         copyField:ClearFocus()
         copyValue=page[3] or "";copyField:SetText(copyValue);copyField:SetShown(page[3]~=nil)
         status:SetText(message or (logging and "Combat logging is active." or page[3] and "Select the field and press Ctrl+C to copy." or ""))
-        action:SetShown(step==1 and FC.WarcraftLogs~=nil and not logging)
+        action:SetShown(page.logging==true and FC.WarcraftLogs~=nil and not logging)
         back:SetShown(step>1)
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
@@ -888,7 +888,7 @@ local function buildSetupTutorial()
         end
     end)
     action:SetScript("OnClick",function()
-        if step==1 and FC.WarcraftLogs then
+        if steps[step].logging and FC.WarcraftLogs then
             local ok,message=FC.WarcraftLogs:SetLogging(true)
             if ok then render() else render(message) end
         end
