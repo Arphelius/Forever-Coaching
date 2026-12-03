@@ -812,10 +812,10 @@ local function buildSetupTutorial()
 
     local steps={
         {"Automatic dungeon reviews","Finish a dungeon and leave the instance. My Logs opens an in-game review and compares the data WoW provides with a matching example from Optimization. Quick reviews work without Archon, a helper, or a UI reload."},
-        {"Optional: record a full combat log","Full logs can show damage taken, dispels, and interrupts by encounter. Enable combat logging below, or use Archon Auto Log for WoW: Forever with ArchonLogger enabled.","https://www.archon.gg/download",logging=true},
-        {"Optional: import full encounter details","On Windows, open the Helpers folder below and run Watch-MyLogs.cmd before playing. It requires Node.js. After a dungeon, wait for Dungeon review prepared, then click Import logs in My Logs.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
-        {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
-        {"Talent Builds","Pick a class, specialization, and activity. Hover over talents to see what they do, then scroll down for the level-by-level route.",tab="Talents"},
+        {"Optional: turn on combat logging","Click Start logging manually before your dungeon. If you already use Archon, select WoW: Forever, enable Auto Log, and make sure ArchonLogger is enabled in the WoW AddOns list.","https://www.archon.gg/download",logging=true},
+        {"Optional: start Watch My Logs","1. On Windows, install Node.js from nodejs.org if needed.\n2. Open your WoW Forever game folder and follow the path below. Double-click Watch-MyLogs.cmd.\n3. Keep the helper window open while you play.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
+        {"Optional: import the full review","Finish the dungeon and leave the instance. Wait for Dungeon review prepared in the helper window. In My Logs, click Import logs. WoW reloads the UI and opens the full review, including recorded damage taken, dispels, and interrupts by encounter."},
+        {"Talent Builds","Pick a class, specialization, and activity. Select Use this build for talent-point guidance, or scroll down to browse its level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a situation, such as a single target, an AoE pull, or an interrupt. Turn the pages to follow the recommended cast order.",tab="Scenarios"},
         {"Optimization","Choose a spec and dungeon from the catalog. Pick Overall, Trash, or a boss, then review the damage, healing, and spell use in a public example.",tab="Rotation"},
