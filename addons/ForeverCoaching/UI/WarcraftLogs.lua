@@ -282,7 +282,7 @@ function FC:NewReportControls(document,refresh)
  local function drawBreakdown(report,kind,label,rate,positions)
    local total=report[kind]
    local perSecond=total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
-   document:Line(label..' / '..short(total)..perSecond,true)
+   document:ReportHeading(label..' / '..short(total)..perSecond)
    local entries,linked={},false
    for _,spell in ipairs(report.spells[kind] or {}) do
     local share=total and total>0 and 100*spell.amount/total or 0
@@ -298,7 +298,7 @@ function FC:NewReportControls(document,refresh)
    return linked
  end
  local function drawEvents(self,report,events,kind,label)
-  document:Line(label..(kind~='cast' and (' / '..short(report[kind])) or ''),true)
+  document:ReportHeading(label..(kind~='cast' and (' / '..short(report[kind])) or ''))
   if #events==0 then
    if kind~='cast' and report[kind]==0 then
     local empty={deaths='The player survived this selection.',dispels='No dispels were recorded in this selection.',interrupts='No interrupts were recorded in this selection.'}
@@ -632,7 +632,7 @@ function FC:BuildOptimizationPage(parent)
   document:Line(model.metrics,true)
   document:Line(model.status,false,'muted')
   local sectionLabel,bossKeys
-  for _,section in ipairs(sections) do if section.value==selectedSection then sectionLabel=section.label;bossKeys=section.keys;document:Line(sectionLabel,true);break end end
+  for _,section in ipairs(sections) do if section.value==selectedSection then sectionLabel=section.label;bossKeys=section.keys;document:ReportHeading(sectionLabel);break end end
   if model.referenceRun or view.unrecorded or selectedSection~='overall' then
    if view.lastRun~=model.referenceRun or view.lastScope~=selectedSection or view.lastSpec~=model.selectedSpec or view.lastDungeon~=model.selectedEncounter then
     view.lastRun=model.referenceRun;view.lastScope=selectedSection

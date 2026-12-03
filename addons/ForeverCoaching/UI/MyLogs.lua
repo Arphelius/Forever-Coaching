@@ -105,7 +105,7 @@ function FC:BuildMyLogsPage(parent)
     view.lastScope=scope;view.lastReference=model.reference;view.lastSpec=model.selectedSpec
    end
    local healing=model.selectedRole=='healer'
-   document:Line(selected.label..' comparison',true)
+   document:ReportHeading(selected.label..' comparison')
    document:Tiles({
     {name='Your run',why=output(view.yourAnalysis,healing)},
     {name='Optimization reference',why=output(view.referenceAnalysis,healing)},

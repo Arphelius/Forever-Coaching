@@ -704,6 +704,11 @@ function Theme:Document(parent,top,kind)
   self.rows[#self.rows+1]={widget=fs,title=title}
   return fs
  end
+ function doc:ReportHeading(value)
+  local heading=self:Line(value,true)
+  heading:SetFont('Fonts\\FRIZQT__.TTF',18,'THICKOUTLINE')
+  return heading
+ end
  function doc:AddWidget(widget,height)self.rows[#self.rows+1]={widget=widget,height=height,measureWidget=height==nil} end
  function doc:Finish()
   for i=self.used+1,#self.pool do self.pool[i]:Hide() end
