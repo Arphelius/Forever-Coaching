@@ -580,6 +580,11 @@ end
 assert(skip and skip:IsShown(),'Skip is available on the first step')
 skip.scripts.OnClick(skip)
 assert(not tutorial:IsShown() and not tutorial.overlay:IsShown() and ForeverCoachingDB.setupTutorialRevision==2,'Skip dismisses the tutorial and prevents the same startup tour from replaying')
+ForeverCoachingDB.setupTutorialRevision=oldRevision
+fc:OpenSetupTutorial()
+assert(tutorial.closeButton:IsShown(),'The standalone tutorial has a close button on startup')
+tutorial.closeButton.scripts.OnClick(tutorial.closeButton)
+assert(not tutorial:IsShown() and not tutorial.overlay:IsShown() and ForeverCoachingDB.setupTutorialRevision==2,'Close dismisses the same startup tour just like Skip')
 rawset(_G,'UnitFactionGroup',function() return 'Horde' end)
 local hordeReport=fc.ClassicTheme:ReadingStyle('report')
 assert(hordeReport.border[1]>hordeReport.border[3] and hordeReport.accent[1]>hordeReport.accent[3],'Horde report outlines are bronze')

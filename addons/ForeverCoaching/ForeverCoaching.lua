@@ -748,6 +748,9 @@ local function buildSetupTutorial()
     MakeBackdrop(window,{.105,.075,.045,.97},{.62,.46,.25})
     window:SetClampedToScreen(true)
     window.overlay=overlay
+    local close=CreateFrame("Button",nil,window,"UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT",window,"TOPRIGHT",-4,-4)
+    window.closeButton=close
     local targetOutline=CreateFrame("Frame",nil,overlay,"BackdropTemplate")
     targetOutline:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2})
     targetOutline:SetBackdropBorderColor(1,.17,.12,1)
@@ -869,6 +872,7 @@ local function buildSetupTutorial()
         window:Hide()
     end
     skip:SetScript("OnClick",finishTutorial)
+    close:SetScript("OnClick",finishTutorial)
     nextButton:SetScript("OnClick",function()
         if step==#steps then
             finishTutorial()
