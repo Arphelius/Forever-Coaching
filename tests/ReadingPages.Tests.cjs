@@ -562,8 +562,7 @@ local function nextTutorialStep()
  end
  error('Missing tutorial navigation')
 end
-for i=1,3 do nextTutorialStep() end
-for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','Gear','Professions','Resources','Tutorial'}) do
+for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Resources','Tutorial'}) do
  nextTutorialStep()
  local selected
  for _,widget in ipairs(TestFrames) do

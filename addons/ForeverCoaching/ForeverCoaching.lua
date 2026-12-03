@@ -811,15 +811,15 @@ local function buildSetupTutorial()
     skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
 
     local steps={
-        {"Automatic dungeon reviews","Finish a dungeon and leave the instance. My Logs opens an in-game review and compares the data WoW provides with a matching example from Optimization. Quick reviews work without Archon, a helper, or a UI reload."},
-        {"Optional: turn on combat logging","Click Start logging manually before your dungeon. If you already use Archon, select WoW: Forever, enable Auto Log, and make sure ArchonLogger is enabled in the WoW AddOns list.","https://www.archon.gg/download",logging=true},
-        {"Optional: start Watch My Logs","1. On Windows, install Node.js from nodejs.org if needed.\n2. Open your WoW Forever game folder and follow the path below. Double-click Watch-MyLogs.cmd.\n3. Keep the helper window open while you play.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
-        {"Optional: import the full review","Finish the dungeon and leave the instance. Wait for Dungeon review prepared in the helper window. In My Logs, click Import logs. WoW reloads the UI and opens the full review, including recorded damage taken, dispels, and interrupts by encounter."},
+        {"Guided tour","Select Next to visit each tab. You can skip the tour and restart it from the Tutorial tab at any time."},
         {"Talent Builds","Pick a class, specialization, and activity. Select Use this build for talent-point guidance, or scroll down to browse its level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a situation, such as a single target, an AoE pull, or an interrupt. Turn the pages to follow the recommended cast order.",tab="Scenarios"},
         {"Optimization","Choose a spec and dungeon from the catalog. Pick Overall, Trash, or a boss, then review the damage, healing, and spell use in a public example.",tab="Rotation"},
-        {"My Logs","Use Check latest review to reopen your automatic review. Choose Overall or a recorded encounter to compare with Optimization. Import logs loads a full log prepared by the optional helper.",tab="MyLogs"},
+        {"My Logs: automatic dungeon reviews","After you finish a dungeon and leave, My Logs opens a review using the data WoW provides. Compare it with Optimization or reopen it with Check latest review. Archon, the helper, and a UI reload are optional for these reviews.",tab="MyLogs",setup=true},
+        {"Optional: turn on combat logging","Click Start logging manually before your dungeon. If you already use Archon, select WoW: Forever, enable Auto Log, and make sure ArchonLogger is enabled in the WoW AddOns list.","https://www.archon.gg/download",tab="MyLogs",setup=true,logging=true},
+        {"Optional: start Watch My Logs","1. On Windows, install Node.js from nodejs.org if needed.\n2. Open your WoW Forever game folder and follow the path below. Double-click Watch-MyLogs.cmd.\n3. Keep the helper window open while you play.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd",tab="MyLogs",setup=true},
+        {"Optional: import the full review","Finish the dungeon and leave the instance. Wait for Dungeon review prepared in the helper window. In My Logs, click Import logs. WoW reloads the UI and opens the full review, including recorded damage taken, dispels, and interrupts by encounter.",tab="MyLogs",setup=true},
         {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
@@ -830,12 +830,14 @@ local function buildSetupTutorial()
         local page=steps[step]
         guidedTab=page.tab
         local target=guidedTab and navButtons[guidedTab]
+        local compact=target and not page.setup
         frame:SetMovable(not target)
         window:ClearAllPoints()
-        window:SetSize(target and tourWidth or setupWidth,target and tourHeight or setupHeight)
-        body:SetWidth((target and tourWidth or setupWidth)-36)
+        window:SetSize(compact and tourWidth or setupWidth,compact and tourHeight or setupHeight)
+        body:SetWidth((compact and tourWidth or setupWidth)-36)
         if target then
-            ShowTab(guidedTab);frame:Show()
+            if currentTab~=guidedTab then ShowTab(guidedTab) end
+            frame:Show()
             -- Keep the standalone window anchored to its own UIParent family.
             local x=target.GetCenter and target:GetCenter()
             local y=target.GetBottom and target:GetBottom()
