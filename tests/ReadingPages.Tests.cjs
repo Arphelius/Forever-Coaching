@@ -547,6 +547,7 @@ end
 fc:OpenSetupTutorial()
 assert(ForeverCoachingSetupTutorial.color[1]>ForeverCoachingSetupTutorial.color[3],'The standalone tutorial uses the shared warm backdrop')
 local tutorial=ForeverCoachingSetupTutorial
+assert(tutorial:GetParent()==UIParent and tutorial.overlay:GetParent()==ForeverCoachingFrame,'The tutorial has an independent anchor and dims only the dashboard')
 local oldRevision=ForeverCoachingDB.setupTutorialRevision
 for _,name in ipairs(UISpecialFrames) do assert(name~='ForeverCoachingSetupTutorial','Escape must not dismiss setup') end
 tutorial:Hide()
@@ -570,6 +571,15 @@ for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Lo
 end
 nextTutorialStep()
 assert(not tutorial:IsShown() and not tutorial.overlay:IsShown() and ForeverCoachingDB.setupTutorialRevision==2,'Done records completion and clears the dimmer')
+ForeverCoachingDB.setupTutorialRevision=oldRevision
+fc:OpenSetupTutorial()
+local skip
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==tutorial and widget.text=='Skip tutorial' then skip=widget;break end
+end
+assert(skip and skip:IsShown(),'Skip is available on the first step')
+skip.scripts.OnClick(skip)
+assert(not tutorial:IsShown() and not tutorial.overlay:IsShown() and ForeverCoachingDB.setupTutorialRevision==2,'Skip dismisses the tutorial and prevents the same startup tour from replaying')
 rawset(_G,'UnitFactionGroup',function() return 'Horde' end)
 local hordeReport=fc.ClassicTheme:ReadingStyle('report')
 assert(hordeReport.border[1]>hordeReport.border[3] and hordeReport.accent[1]>hordeReport.accent[3],'Horde report outlines are bronze')

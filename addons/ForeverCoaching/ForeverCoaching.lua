@@ -731,12 +731,13 @@ local function markSetupSeen()
     ForeverCoachingDB.setupTutorialRevision=setupTutorialRevision
 end
 local function buildSetupTutorial()
-    local overlay=CreateFrame("Frame",nil,UIParent)
-    overlay:SetAllPoints(UIParent);overlay:SetFrameStrata("FULLSCREEN_DIALOG")
-    overlay:EnableMouse(true);overlay:EnableMouseWheel(true);overlay:Hide()
+    local overlay=CreateFrame("Frame",nil,frame)
+    overlay:SetAllPoints(frame);overlay:SetFrameStrata("FULLSCREEN_DIALOG")
+    overlay:EnableMouse(false);overlay:EnableMouseWheel(false);overlay:Hide()
     local shade=overlay:CreateTexture(nil,"BACKGROUND")
     shade:SetAllPoints(overlay);shade:SetColorTexture(0,0,0,.62)
-    local window=CreateFrame("Frame","ForeverCoachingSetupTutorial",overlay,"BackdropTemplate")
+    local window=CreateFrame("Frame","ForeverCoachingSetupTutorial",UIParent,"BackdropTemplate")
+    window:SetFrameStrata("FULLSCREEN_DIALOG")
     window:SetFrameLevel(overlay:GetFrameLevel()+2)
     window:Hide()
     window.sharedFactionStyle=true
@@ -801,6 +802,8 @@ local function buildSetupTutorial()
     nextButton:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",-18,16)
     local back=NewButton(window,"Back",64)
     back:SetPoint("RIGHT",nextButton,"LEFT",-8,0)
+    local skip=NewButton(window,"Skip tutorial",100)
+    skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
 
     local steps={
         {"Record dungeon runs","Install Archon, sign in to Warcraft Logs, and select WoW: Forever. Keep Auto Log and the dungeon upload rule enabled. Confirm ArchonLogger is enabled in WoW.","https://www.archon.gg/download"},
@@ -827,15 +830,23 @@ local function buildSetupTutorial()
         body:SetWidth((target and tourWidth or setupWidth)-36)
         if target then
             ShowTab(guidedTab);frame:Show()
-            window:SetPoint("TOP",target,"BOTTOM",0,-28)
+            -- Keep the standalone window anchored to its own UIParent family.
+            local x=target.GetCenter and target:GetCenter()
+            local y=target.GetBottom and target:GetBottom()
+            if x and y then
+                local scale=target:GetEffectiveScale()/window:GetEffectiveScale()
+                window:SetPoint("TOP",UIParent,"BOTTOMLEFT",x*scale,(y-28)*scale)
+            else
+                window:SetPoint("CENTER")
+            end
             targetOutline:ClearAllPoints();targetOutline:SetAllPoints(target)
-            pointer[1]:SetStartPoint("TOP",window,0,0);pointer[1]:SetEndPoint("BOTTOM",target,0,-2)
+            pointer[1]:SetStartPoint("BOTTOM",target,0,-28);pointer[1]:SetEndPoint("BOTTOM",target,0,-2)
             for i=2,3 do
                 pointer[i]:SetStartPoint("BOTTOM",target,0,-2)
                 pointer[i]:SetEndPoint("BOTTOM",target,i==2 and -7 or 7,-11)
             end
         else
-            window:SetPoint("CENTER",UIParent,"CENTER",0,-setupIconSpace/2)
+            window:SetPoint("CENTER",0,-setupIconSpace/2)
         end
         targetOutline:SetShown(target~=nil);icon:SetShown(not target)
         for _,line in ipairs(pointer) do line:SetShown(target~=nil) end
@@ -853,10 +864,14 @@ local function buildSetupTutorial()
     window:SetScript("OnShow",function() step=1;render() end)
     window:SetScript("OnHide",function() guidedTab=nil;overlay:Hide() end)
     back:SetScript("OnClick",function() if step>1 then step=step-1;render() end end)
+    local function finishTutorial()
+        markSetupSeen()
+        window:Hide()
+    end
+    skip:SetScript("OnClick",finishTutorial)
     nextButton:SetScript("OnClick",function()
         if step==#steps then
-            markSetupSeen()
-            window:Hide()
+            finishTutorial()
         else
             step=step+1;render()
         end
@@ -882,7 +897,9 @@ end
 
 function FC:BuildSetupTutorialPage(parent)
     AddSection(parent,"Tutorial","Replay the setup steps and learn how to use each tab.")
-    local start=NewButton(parent,"Start guided tutorial",158)
+    local start=NewButton(parent,"Start guided tutorial",226)
+    start:GetFontString():SetFont("Fonts\\FRIZQT__.TTF",15,"")
+    start:SetHeight(34)
     start:SetPoint("TOPLEFT",parent,"TOPLEFT",M.pagePadding,M.toolbarTop)
     start:SetScript("OnClick",function() FC:OpenSetupTutorial() end)
 end
