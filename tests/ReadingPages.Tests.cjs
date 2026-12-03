@@ -547,6 +547,9 @@ end
 fc:OpenSetupTutorial()
 assert(ForeverCoachingSetupTutorial.color[1]>ForeverCoachingSetupTutorial.color[3],'The standalone tutorial uses the shared warm backdrop')
 local tutorial=ForeverCoachingSetupTutorial
+local movable=true
+local setMovable=ForeverCoachingFrame.SetMovable
+ForeverCoachingFrame.SetMovable=function(self,value) movable=value;setMovable(self,value) end
 assert(tutorial:GetParent()==UIParent and tutorial.overlay:GetParent()==ForeverCoachingFrame,'The tutorial has an independent anchor and dims only the dashboard')
 local oldRevision=ForeverCoachingDB.setupTutorialRevision
 for _,name in ipairs(UISpecialFrames) do assert(name~='ForeverCoachingSetupTutorial','Escape must not dismiss setup') end
@@ -567,10 +570,12 @@ for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Lo
   if widget.navigationIndex and widget.underline:IsShown() then selected=widget.text;break end
  end
  assert(selected==label and tutorial.overlay:IsShown(),'Tour opens and highlights '..label)
+ assert(not movable,'The dashboard stays fixed while the tour points at a tab')
  assert(ForeverCoachingDB.setupTutorialRevision==oldRevision,'Every step precedes completion')
 end
 nextTutorialStep()
 assert(not tutorial:IsShown() and not tutorial.overlay:IsShown() and ForeverCoachingDB.setupTutorialRevision==2,'Done records completion and clears the dimmer')
+assert(movable,'Finishing the tour restores dashboard dragging')
 ForeverCoachingDB.setupTutorialRevision=oldRevision
 fc:OpenSetupTutorial()
 local skip
@@ -585,6 +590,7 @@ fc:OpenSetupTutorial()
 assert(tutorial.closeButton:IsShown(),'The standalone tutorial has a close button on startup')
 tutorial.closeButton.scripts.OnClick(tutorial.closeButton)
 assert(not tutorial:IsShown() and not tutorial.overlay:IsShown() and ForeverCoachingDB.setupTutorialRevision==2,'Close dismisses the same startup tour just like Skip')
+ForeverCoachingFrame.SetMovable=setMovable
 rawset(_G,'UnitFactionGroup',function() return 'Horde' end)
 local hordeReport=fc.ClassicTheme:ReadingStyle('report')
 assert(hordeReport.border[1]>hordeReport.border[3] and hordeReport.accent[1]>hordeReport.accent[3],'Horde report outlines are bronze')

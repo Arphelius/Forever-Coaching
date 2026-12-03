@@ -135,7 +135,9 @@ frame:SetFrameStrata("DIALOG")
 frame:SetMovable(true)
 frame:EnableMouse(true)
 frame:RegisterForDrag("LeftButton")
-frame:SetScript("OnDragStart", frame.StartMoving)
+frame:SetScript("OnDragStart", function(self)
+    if self:IsMovable() then self:StartMoving() end
+end)
 frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
 frame:SetClampedToScreen(true)
 -- Let Blizzard's standard Escape handling close the dashboard.
@@ -828,6 +830,7 @@ local function buildSetupTutorial()
         local page=steps[step]
         guidedTab=page.tab
         local target=guidedTab and navButtons[guidedTab]
+        frame:SetMovable(not target)
         window:ClearAllPoints()
         window:SetSize(target and tourWidth or setupWidth,target and tourHeight or setupHeight)
         body:SetWidth((target and tourWidth or setupWidth)-36)
@@ -865,7 +868,11 @@ local function buildSetupTutorial()
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
     window:SetScript("OnShow",function() step=1;render() end)
-    window:SetScript("OnHide",function() guidedTab=nil;overlay:Hide() end)
+    window:SetScript("OnHide",function()
+        guidedTab=nil
+        frame:SetMovable(true)
+        overlay:Hide()
+    end)
     back:SetScript("OnClick",function() if step>1 then step=step-1;render() end end)
     local function finishTutorial()
         markSetupSeen()
