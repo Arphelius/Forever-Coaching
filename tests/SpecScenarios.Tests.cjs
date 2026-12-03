@@ -1,5 +1,7 @@
 const fs=require('fs'),path=require('path');
-const {lua,lauxlib,lualib,to_luastring,to_jsstring}=require(path.join(require('os').tmpdir(),'fc-lua-test-runtime/node_modules/fengari'));
+const localRuntime=path.join(__dirname,'../tools/preview-runtime/node_modules/fengari');
+const fallbackRuntime=path.join(require('os').tmpdir(),'fc-lua-test-runtime/node_modules/fengari');
+const {lua,lauxlib,lualib,to_luastring,to_jsstring}=require(fs.existsSync(localRuntime) ? localRuntime : fallbackRuntime);
 const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
 for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/LevelingBuilds.lua','addons/ForeverCoaching/Data/Level60Builds.lua','addons/ForeverCoaching/Core/BuildPlanner.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/ScenarioActions.lua','addons/ForeverCoaching/Data/CombatSituations.lua','addons/ForeverCoaching/Core/SpecScenarios.lua'])if(lauxlib.luaL_dostring(L,to_luastring(fs.readFileSync(file,'utf8')))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));
 const test=`
