@@ -109,7 +109,7 @@ end
 local function edge(frame)
  if not frame.SetBackdropBorderColor then return end
  local colors=Theme:ForFrame(frame):Colors()
- local c=frame.themeHover and colors.hover or ((frame.themeSelected or frame.themeArrow and frame.themeOpen) and colors.gold or colors.edge)
+ local c=frame.themeHover and not frame.themeStaticHover and colors.hover or ((frame.themeSelected or frame.themeArrow and frame.themeOpen) and colors.gold or colors.edge)
  frame:SetBackdropBorderColor(c[1],c[2],c[3],1)
 end
 local function hover(frame)
@@ -229,12 +229,29 @@ local allianceReadingStyles={
  papyrus={panel={.69,.76,.80,.99},border={.33,.46,.57,1},fill={.25,.38,.49,.14},accent={.20,.35,.47,.57},
   title={.09,.19,.28},ink={.08,.15,.23},muted={.18,.28,.38},warning={.32,.15,.33}},
 }
-local reportStyle={panel={.061,.075,.106,.98},border={.29,.37,.53,1},fill={.09,.113,.163,.98},accent={.40,.56,.81,1},
- title={.73,.85,1},ink={.90,.94,.98},muted={.69,.75,.84},warning={1,.72,.47}}
-local bronzeReportStyle=setmetatable({border=readingStyles.faction.border,accent=readingStyles.faction.accent},{__index=reportStyle})
+local reportStyle={panel={.045,.105,.093,1},border={.44,.63,.67,1},fill={.065,.16,.135,.97},accent={.62,.83,.76,1},
+ title={.78,.93,.84},ink={.93,.96,.90},muted={.72,.83,.77},warning={1,.77,.53}}
+local bronzeReportStyle=setmetatable({border={.66,.47,.29,1},accent={.80,.65,.41,1}},{__index=reportStyle})
 function Theme:ReadingStyle(kind)
  if kind=='report' then return self:Palette(bronzeReportStyle,reportStyle) end
  return self:Palette(readingStyles,allianceReadingStyles)[kind]
+end
+function Theme:DressReportJournal(panel,catalog)
+ local style=self:ReadingStyle('report')
+ panel:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=3})
+ panel:SetBackdropColor(unpack(style.panel))
+ panel:SetBackdropBorderColor(unpack(style.border))
+ local mist=panel:CreateTexture(nil,'BORDER',nil,-2)
+ mist:SetPoint('TOPLEFT',4,-4);mist:SetPoint('BOTTOMRIGHT',-4,4)
+ mist:SetTexture(root..'JadeMistJournal.tga')
+ if catalog then mist:SetTexCoord(.31,.69,0,1) end
+ mist:SetAlpha(catalog and .60 or .80)
+ for _,side in ipairs({'TOP','BOTTOM'}) do
+  local rule=panel:CreateTexture(nil,'BORDER')
+  local y=side=='TOP' and -5 or 5
+  rule:SetPoint(side..'LEFT',5,y);rule:SetPoint(side..'RIGHT',-5,y)
+  rule:SetHeight(1);rule:SetColorTexture(style.accent[1],style.accent[2],style.accent[3],.66)
+ end
 end
 function Theme:AlliancePaper(frame)
  if self:IsAlliance() then self:CopperSurface(frame,.23) end
@@ -458,6 +475,7 @@ function Theme:Document(parent,top,kind)
   panel:SetBackdropColor(unpack(style.panel));panel:SetBackdropBorderColor(unpack(style.border))
  end
  if kind=='faction' then panel:SetBackdropBorderColor(0,0,0,0) end
+ if kind=='report' then self:DressReportJournal(panel) end
  local useBronzeScroll=kind=='legacy' or kind=='faction' or kind=='papyrus' or kind=='report'
  local scroll=CreateFrame('ScrollFrame',nil,panel,not useBronzeScroll and 'UIPanelScrollFrameTemplate' or nil)
  local gutter=kind=='book' and 54 or kind=='papyrus' and 59 or 16

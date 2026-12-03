@@ -7,6 +7,12 @@ The Classic backdrop and talent-tree art use the original sources listed below.
 - `.tga` files contain the same artwork resized to power-of-two dimensions and converted to uncompressed BGRA for the game client. `tools/Convert-ClassicTheme.ps1` reproduces the conversion. Fading is applied by the UI, not painted into the images.
 - Native buttons reference the client's `Interface\Buttons\UI-Panel-Button-Up`, `Down`, and `Highlight` textures. Browser buttons approximate these controls with CSS bevels and red/gold colors.
 
+## Jade mist journal
+
+The built-in ImageGen tool generated the original backdrop for My Logs and Optimization. `JadeMistJournal.tga` is the 1024 × 512 BGRA game texture.
+
+> Original atmospheric raster texture for a fantasy MMORPG dungeon journal interior, wide 3:2. East Asian ink-wash paper landscape, pale celadon wisps of mist curling around dark ink-green distant mountain silhouettes near the lower corners. Jade-black and green-black atmospheric negative space at the center and upper half for bright text on top. Restrained soft contrast, subdued emerald and desaturated celadon, no blue or orange, subtle paper tooth. No characters, architecture, borders, lettering, UI, logos, or identifiable franchise assets. Entire image is one continuous backdrop, attractive as a narrow vertical crop as well as a landscape pane. Full-bleed.
+
 ## Professions papyrus
 
 - `ProfessionsPapyrus.tga` is an original texture generated with the built-in ImageGen tool and converted to 1024 × 512 BGRA with transparent tears.
