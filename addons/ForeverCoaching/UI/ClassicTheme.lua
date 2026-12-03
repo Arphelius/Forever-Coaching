@@ -136,6 +136,28 @@ function Theme:SetSelected(button,selected)
  local label=button.GetFontString and button:GetFontString()
  if label and label.SetTextColor then local c=self:Colors();label:SetTextColor(unpack(selected and c.gold or c.text)) end
 end
+function Theme:OutlineOnHover(button)
+ for _,side in ipairs({'TOP','BOTTOM','LEFT','RIGHT'}) do
+  local line=button:CreateTexture(nil,'HIGHLIGHT')
+  line:SetColorTexture(.74,1,.87,1)
+  if side=='TOP' or side=='BOTTOM' then
+   line:SetPoint(side..'LEFT');line:SetPoint(side..'RIGHT');line:SetHeight(3)
+  else
+   line:SetPoint('TOP'..side);line:SetPoint('BOTTOM'..side);line:SetWidth(3)
+  end
+ end
+end
+function Theme:OutlineOnHover(button)
+ for _,side in ipairs({'TOP','BOTTOM','LEFT','RIGHT'}) do
+  local line=button:CreateTexture(nil,'HIGHLIGHT')
+  line:SetColorTexture(.74,1,.87,1)
+  if side=='TOP' or side=='BOTTOM' then
+   line:SetPoint(side..'LEFT');line:SetPoint(side..'RIGHT');line:SetHeight(3)
+  else
+   line:SetPoint('TOP'..side);line:SetPoint('BOTTOM'..side);line:SetWidth(3)
+  end
+ end
+end
 function Theme:Tab(parent,label)
  local b=self:NewButton(parent,label,false)
  b:SetHeight(self.METRICS.tabHeight)

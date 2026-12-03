@@ -47,6 +47,7 @@ function FC:BuildMyLogsPage(parent)
  local import=Theme:NewButton(importRow,'Import logs',200)
  import:SetHeight(36);import:SetNormalFontObject('GameFontHighlightLarge');import:SetHighlightFontObject('GameFontHighlightLarge')
  import.themeStaticHover=true
+ Theme:OutlineOnHover(import)
  importRow:SetHeight(import:GetHeight())
  import:SetPoint('TOPLEFT',importRow,'TOPLEFT',0,0)
  Theme:SetSelected(import,true)
