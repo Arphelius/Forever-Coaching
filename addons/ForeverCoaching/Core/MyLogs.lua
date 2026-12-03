@@ -30,6 +30,7 @@ local function availableRuns(saved,guid)
  local runs={}
  if not guid then return runs end
  for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then runs[#runs+1]=run end end
+ for _,run in ipairs(saved.quickRuns or {})do if run.guid==guid then runs[#runs+1]=run end end
  if catalog and catalog.schema==1 and type(catalog.runs)=='table' then
   for _,run in ipairs(catalog.runs)do
    if run.guid==guid and run.kind=='run' and run.kill and type(run.id)=='string' and finite(run.duration) and run.duration>0 and finite(run.difficulty) and type(run.damage)=='table' and type(run.casts)=='table'then
@@ -45,7 +46,7 @@ local function availableRuns(saved,guid)
  return runs
 end
 local function matchesVisit(fight,visit)
- return fight.kind=='run' and fight.difficulty==visit.difficulty and normal(fight.zoneName)==normal(visit.name)
+ return not fight.quickReview and fight.kind=='run' and fight.difficulty==visit.difficulty and normal(fight.zoneName)==normal(visit.name)
   and type(fight.startedLocal)=='string' and type(fight.endedLocal)=='string'
   and fight.startedLocal>=visit.entered and fight.endedLocal<=visit.exited
 end
@@ -104,9 +105,75 @@ end
 function M:CloseReview()
  self.reviewOpen=nil
 end
-function M:RememberCompletedDungeon(visit)
+local function completeQuickReview(visit)
+ local ready=visit.quickReady
+ if not ready or (visit.pendingPulls or 0)>0 then return end
+ visit.quickReady=nil
+ local source=FC.WarcraftLogs
+ local dungeon=source and source.ResolvePublicDungeon and source:ResolvePublicDungeon(visit.name,visit.name)
+ local parts=visit.pulls or {}
+ local saved,guid=state()
+ if not dungeon or not guid or #parts==0 then ready();return end
+ table.sort(parts,function(a,b)return a.started<b.started end)
+ local first=parts[1].started
+ local finished=parts[#parts].started+parts[#parts].duration
+ local started=math.floor(((time and time() or 0)-(GetTime()-first))*1000)
+ local id='quick-'..started
+ for _,part in ipairs(parts) do part.started=started+(part.started-first)*1000 end
+ local run={id=id,guid=guid,character=UnitName('player'),dungeonKey=dungeon.key,kind='run',
+  name='In-game review',started=started,duration=finished-first,difficulty=visit.difficulty,
+  kill=true,damage={},casts={},segments=parts,quickReview=true}
+ saved.quickRuns=saved.quickRuns or {}
+ table.insert(saved.quickRuns,1,run)
+ while #saved.quickRuns>10 do table.remove(saved.quickRuns) end
+ saved.fight=id;saved.dungeonReview=nil
+ if visit.spec then saved.spec=visit.spec end
+ ready(run)
+end
+function M:RememberCompletedDungeon(visit,ready)
  local saved=state()
- saved.pendingVisit=visit
+ saved.pendingVisit={name=visit.name,difficulty=visit.difficulty,entered=visit.entered,exited=visit.exited,spec=visit.spec}
+ visit.quickReady=ready
+ completeQuickReview(visit)
+end
+function M:CaptureQuickPull(visit,session,timeline,boss,healing,spellName)
+ local part={kind=boss and 'boss' or 'combat',name=boss or 'Combat',
+  started=session.started,duration=session.ended-session.started}
+ if session.damageMeterAvailable then
+  part.damage={}
+  for _,row in pairs(session.damage)do
+   if row.damage>0 then part.damage[#part.damage+1]={spellID=row.spellID,name=row.name,amount=row.damage} end
+  end
+ end
+ if healing then
+  part.healing=0;part.healingBySpell={}
+  for id,amount in pairs(healing)do
+   part.healing=part.healing+amount
+   part.healingBySpell[#part.healingBySpell+1]={spellID=id,name=spellName and spellName(id) or 'Spell '..id,amount=amount}
+  end
+ end
+ if timeline and math.abs(timeline.started-session.started)<=1
+  and (not session.characterGUID or timeline.character==session.characterGUID) then
+  part.events={}
+  if not timeline.truncated and not (timeline.missing and timeline.missing.events) then part.deaths=0 end
+  for _,event in ipairs(timeline.events) do
+   local at=event.time+timeline.started-session.started
+   if event.unit=='player' and at>=0 and at<=part.duration then
+    if event.kind=='cast_succeeded' and event.spellID and event.spellName then
+     part.events[#part.events+1]={kind='cast',at=at,spellID=event.spellID,name=event.spellName}
+    elseif event.kind=='death' then
+     if part.deaths then part.deaths=part.deaths+1 end
+     part.events[#part.events+1]={kind='death',at=at,name='Player death'}
+    end
+   end
+  end
+ end
+ if part.duration>0 then
+  visit.pulls=visit.pulls or {}
+  visit.pulls[#visit.pulls+1]=part
+ end
+ visit.pendingPulls=math.max(0,(visit.pendingPulls or 1)-1)
+ completeQuickReview(visit)
 end
 function M:OpenLatestSavedReview()
  local saved,guid=state()
@@ -176,7 +243,8 @@ function M:TrackDungeon()
   self.dungeonVisit=nil
  end
  if previous and previous.completed then
-  return {name=previous.name,difficulty=previous.difficulty,entered=previous.entered,exited=now,spec=previous.spec}
+  previous.exited=now
+  return previous
  end
 end
 function M:CompleteDungeon()
@@ -191,7 +259,7 @@ function M:GetModel(onIndexReady)
  local selected
  for _,fight in ipairs(available)do
   local dungeon=fight.dungeonKey;for _,d in ipairs(FC.SupportedDungeons or {})do if d.key==dungeon then dungeon=d.name;break end end
-  local runLabel=fight.reportRole and ('Report fight '..(fight.id:match(':(%d+):') or '')) or ('Run '..fight.id:gsub('^run%-',''))
+  local runLabel=fight.quickReview and 'In-game review' or fight.reportRole and ('Report fight '..(fight.id:match(':(%d+):') or '')) or ('Run '..fight.id:gsub('^run%-',''))
   model.fights[#model.fights+1]={value=fight.id,label=plain(dungeon)..' / '..runLabel}
   if not selected and (saved.dungeonReview and matchesVisit(fight,saved.dungeonReview) or fight.id==saved.fight)then selected=fight end
  end
@@ -244,13 +312,16 @@ function M:GetModel(onIndexReady)
  local yourDamage=0;for _,spell in ipairs(selected.damage)do if finite(spell.amount) and spell.amount>=0 then yourDamage=yourDamage+spell.amount end end
  local healing=model.selectedRole=='healer';local yourTotal=selected.reportTotal or (healing and (selected.healing or 0) or yourDamage)
  model.outputHeading=healing and 'Dungeon healing and HPS' or 'Dungeon damage and DPS'
- model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'
+ if not selected.quickReview then
+  model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'
+ end
  if not chosen then model.missing='No overall dungeon reference matches this spec, role, dungeon and difficulty in the current catalog.';return model end
  if source.GetPublicRunDetails then chosen=source:GetPublicRunDetails(chosen) end
  model.difficultyNotice='The catalog uses a general dungeon category; the reference\'s exact client difficulty cannot be verified.'
  model.reference=chosen
  local code,fightID,actorID=(chosen.key or ''):match('^(%w+):(%d+):(%d+)$')
  if code and #code==16 then model.referenceURL='https://forever.warcraftlogs.com/reports/'..code..'#fight='..fightID..'&source='..actorID end
+ if selected.quickReview then return model end
  local referenceTime=chosen.duration
  if not finite(referenceTime) or referenceTime<=0 then model.missing='The reference run duration is unavailable.';return model end
  if not selected.reportRole then model.runNotice='Your recorded window combines trash and bosses from the first captured combat through the last recorded boss kill. Warcraft Logs uses its full run window.' end

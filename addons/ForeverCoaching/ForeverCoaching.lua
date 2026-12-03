@@ -812,9 +812,9 @@ local function buildSetupTutorial()
 
     local steps={
         {"Record dungeon runs","Install Archon, sign in to Warcraft Logs, and select WoW: Forever. Keep Auto Log and the dungeon upload rule enabled. Confirm ArchonLogger is enabled in WoW.","https://www.archon.gg/download"},
-        {"Set up the log helper","On Windows, open WoW Forever > Interface > AddOns > ForeverCoaching > Helpers. Double-click Watch-MyLogs.cmd and leave its window open while you play. The helper requires Node.js.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
+        {"Optional full combat logs","On Windows, open WoW Forever > Interface > AddOns > ForeverCoaching > Helpers. Double-click Watch-MyLogs.cmd and leave its window open to prepare full log reviews. The helper requires Node.js.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd"},
         {"Choose a build","Open Talent Builds, pick your class and spec, then choose a build for Dungeons or Raids. Select Use this build if you want talent-point guidance."},
-        {"Review your run","After leaving a dungeon, wait for Dungeon review prepared in the helper window. Open My Logs and click Import logs to see your combined trash and boss results."},
+        {"Review your run","An in-game review opens after you leave a completed dungeon. If you also use the optional helper, wait for Dungeon review prepared and click Import logs in My Logs to see the full log."},
         {"Talent Builds","Pick a class, specialization, and activity. Hover over talents to see what they do, then scroll down for the level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a situation, such as a single target, an AoE pull, or an interrupt. Turn the pages to follow the recommended cast order.",tab="Scenarios"},

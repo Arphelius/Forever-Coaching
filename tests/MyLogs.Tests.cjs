@@ -116,7 +116,7 @@ for _,case in ipairs(cases)do
  assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
  assert(view.loadLatestButton:GetParent():GetHeight()>=view.loadLatestButton:GetHeight(),'The scroll frame can display the full button inside its row')
- assert(view.document.groups[1].body:GetText():find('opens automatically',1,true),'Explain automatic loading beside the manual import option')
+ assert(view.document.groups[1].body:GetText():find('opens automatically',1,true),'Explain the automatic in-game review beside the optional import')
  assert(view.model==nil and not view.fightPicker:IsShown(),'A saved run stays behind Check latest review')
  assert(view.categories.buttons[2]:GetText()=='Check latest review')
  view.categories.buttons[2]:GetScript('OnClick')()
@@ -177,6 +177,18 @@ assert(not f:ConsumeReviewReload() and not f.reviewOpen,'An older import waits f
 run.startedLocal='2026-11-29T12:01:00'
 assert(f:ConsumeReviewReload() and f.reviewOpen,'The matching prepared capture opens on load without clicking Import')
 assert(not f:ConsumeReviewReload(),'The completed visit is consumed exactly once')
+fc.WarcraftLogs.ResolvePublicDungeon=function()return {key='blackfathom-deeps'} end
+local quick
+visit.pendingPulls=1
+f:RememberCompletedDungeon(visit,function(capture)quick=capture end)
+assert(not quick,'Wait for the final post-combat capture before opening')
+f:CaptureQuickPull(visit,{started=10,ended=20,damageMeterAvailable=true,damage={{spellID=1,name='Fixture class ability',damage=150}}},
+ {started=10,events={{time=1,kind='cast_succeeded',unit='player',spellID=1,spellName='Fixture class ability'}}},'Fixture boss',{[2]=45})
+assert(quick and quick.quickReview and f:GetModel().fight==quick,'The completed visit produces a review without reloading')
+local captured=fc:BuildReportAnalysis(quick,'overall',false)
+assert(captured.damage==150 and captured.healing==45 and captured.events[1].kind=='cast','Keep readable output and cast events')
+assert(captured.interrupts==nil and captured.dispels==nil,'Unrecorded combat metrics are unavailable')
+assert(fc:BuildReportAnalysis(quick,'boss:fixture boss',false).damage==150,'Keep boss-scoped damage when WoW identified the encounter')
 `);
 run(fs.readFileSync('addons/ForeverCoaching/UI/CombatNotification.lua','utf8'));
 run(`

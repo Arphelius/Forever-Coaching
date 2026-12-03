@@ -138,8 +138,8 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
    report.healing=run.totalHealing or (run.metric=='hps' and run.performance and run.performance*report.duration) or report.healing
    report.deaths=run.recordedDeaths or report.deaths
   else
-   report.damage=run.reportRole~='healer' and run.reportTotal or not run.reportRole and sum(run.damage) or report.damage
-   report.healing=run.reportRole=='healer' and run.reportTotal or run.healing
+   report.damage=run.reportRole~='healer' and run.reportTotal or not run.reportRole and not run.quickReview and sum(run.damage) or report.damage
+   report.healing=run.reportRole=='healer' and run.reportTotal or run.healing or report.healing
    report.deaths=run.deaths or report.deaths
    if #ranges==0 then addSpells('damage',run.damage) end
    if not run.segments then report.castCounts=run.casts end
@@ -408,6 +408,7 @@ function FC:GetReviewEncounterOptions(run,reference)
  local record,_,_,dungeonName=journalEntry(journal,lookup,dungeon or {name=run.dungeonKey})
  local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
   {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+ if run.quickReview then table.remove(options,2) end
  local bosses,ordered={},{}
  for _,boss in ipairs(record and record.bosses or {}) do
   if type(boss.name)=='string' and not boss.trash and not boss.listHidden then

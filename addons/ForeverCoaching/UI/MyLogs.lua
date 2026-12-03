@@ -66,8 +66,8 @@ function FC:BuildMyLogsPage(parent)
   if not reviewing then
    view.model=nil;document:Reset()
    if view.notice then document:Line(view.notice,false,'caution')end
-   document:Group('Load your dungeon review','Keep Watch My Logs running while you play. After you leave a completed dungeon, the helper prepares your review. It opens automatically the next time WoW loads the addon.')
-   document:Line('To see a prepared review now, click Import logs. WoW reloads the interface and opens the new review.',false,'muted')
+   document:Group('Dungeon reviews','An in-game review opens automatically after you leave a completed dungeon. It uses the data WoW makes available after combat.')
+   document:Line('For a full combat log, use Watch My Logs and click Import logs when the helper has prepared the review. WoW reloads the interface to read the file.',false,'muted')
    document:AddWidget(importRow,importRow:GetHeight())
    document:Line('Already imported a run? Open Check latest review to see Overall, Trash, bosses, and the cast sequence.',false,'muted')
    document:Finish()
@@ -79,6 +79,9 @@ function FC:BuildMyLogsPage(parent)
   document:Line(model.message,false,'muted')
   if model.ready then
    local run=model.fight
+   if run.quickReview then
+    document:Line('In-game capture. The Overall rate uses the span between the first and last captured pulls. Detailed events may be unavailable.',false,'muted')
+   end
    if view.lastRun~=run then scope='overall';showExample=false;view.lastRun=run;view.lastScope=nil end
    if view.optionsRun~=run or view.optionsReference~=model.reference then
     view.optionsRun=run;view.optionsReference=model.reference
@@ -115,7 +118,7 @@ function FC:BuildMyLogsPage(parent)
    end
    view.analysis=showExample and view.referenceAnalysis or not showExample and view.yourAnalysis or nil
    report:Draw(view.analysis,selected.label)
-   if not showExample and scope=='overall' and model.outputHeading then
+   if not run.quickReview and not showExample and scope=='overall' and model.outputHeading then
    if model.next then document:Group('Next Run Review',(model.observation and (model.observation..'\n') or '')..model.next,true)end
    if model.difficultyNotice then document:Line(model.difficultyNotice,false,'caution')end
    if model.runNotice then document:Line(model.runNotice,false,'muted')end

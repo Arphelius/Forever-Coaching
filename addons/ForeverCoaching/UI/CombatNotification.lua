@@ -99,25 +99,43 @@ end
 
 -- Never leave a post-fight popup covering the next combat.
 notice:RegisterEvent("PLAYER_REGEN_DISABLED")
-for _,event in ipairs({"PLAYER_ENTERING_WORLD","ZONE_CHANGED_NEW_AREA","LFG_COMPLETION_REWARD","PLAYER_REGEN_ENABLED"})do
+for _,event in ipairs({"PLAYER_ENTERING_WORLD","ZONE_CHANGED_NEW_AREA","LFG_COMPLETION_REWARD","PLAYER_REGEN_ENABLED","ENCOUNTER_START"})do
     pcall(notice.RegisterEvent,notice,event)
 end
-notice:SetScript("OnEvent",function(_,event)
+notice:SetScript("OnEvent",function(_,event,...)
     if event=="PLAYER_REGEN_DISABLED" then FC:HideCombatAnalysisNotice();return end
     if event=="PLAYER_REGEN_ENABLED" then
         if queuedDungeonReview then
-            FC:NotifyCombatAnalysisReady(nil,queuedDungeonReview)
+            local show=queuedDungeonReview
             queuedDungeonReview=nil
+            show()
         end
         return
     end
     if not FC.MyLogs then return end
+    if event=="ENCOUNTER_START" then
+        local _,name=...
+        local visit=FC.MyLogs.dungeonVisit
+        if visit and not (issecretvalue and issecretvalue(name)) and type(name)=="string" then visit.pullBoss=name end
+        return
+    end
     if event=="LFG_COMPLETION_REWARD" then FC.MyLogs:CompleteDungeon();return end
     local visit=FC.MyLogs:TrackDungeon()
     if visit then
-        if FC.MyLogs.RememberCompletedDungeon then FC.MyLogs:RememberCompletedDungeon(visit) end
-        if UnitAffectingCombat and UnitAffectingCombat("player") then queuedDungeonReview=visit
-        else FC:NotifyCombatAnalysisReady(nil,visit) end
+        local function ready(run)
+            local function show()
+                if FC.CombatReview and not FC.CombatReview:GetReadyNoticeEnabled() then return end
+                if run and FC.OpenMyLogs then
+                    FC.MyLogs.reviewOpen=true
+                    FC:OpenMyLogs()
+                else
+                    FC:NotifyCombatAnalysisReady(nil,visit)
+                end
+            end
+            local combat=UnitAffectingCombat and UnitAffectingCombat("player")
+            if (issecretvalue and issecretvalue(combat)) or combat then queuedDungeonReview=show else show() end
+        end
+        if FC.MyLogs.RememberCompletedDungeon then FC.MyLogs:RememberCompletedDungeon(visit,ready) else ready() end
     end
 end)
 if not SlashCmdList then SlashCmdList = {} end

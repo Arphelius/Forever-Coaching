@@ -247,6 +247,7 @@ local function beginCombat()
         failedAttempts = {},
         damage = {},
         totalDamage = 0,
+        dungeonVisit = FC.MyLogs and FC.MyLogs.dungeonVisit,
     }
     if UnitClass then
         local ok,_,class=pcall(UnitClass,'player')
@@ -326,9 +327,9 @@ local function recordCast(spellID, shownRecommendation, hasSentSnapshot, decisio
     end
 end
 
-local function readDamageMeterSpellDamage(reviewSession)
+local function readDamageMeterSpells(metric)
     local meter = C_DamageMeter
-    local meterType = Enum and Enum.DamageMeterType and Enum.DamageMeterType.DamageDone
+    local meterType = Enum and Enum.DamageMeterType and Enum.DamageMeterType[metric]
     local sessionType = Enum and Enum.DamageMeterSessionType and Enum.DamageMeterSessionType.Expired
     if not meter or not meter.GetCombatSessionFromType or not meter.GetCombatSessionSourceFromType
         or meterType == nil or sessionType == nil then
@@ -341,7 +342,7 @@ local function readDamageMeterSpellDamage(reviewSession)
     if not sessionOK or not meterSession or not meterSession.combatSources then return false end
     local playerSource
     for _, source in ipairs(meterSession.combatSources) do
-        if source.isLocalPlayer == true then
+        if not isSecret(source.isLocalPlayer) and source.isLocalPlayer == true then
             playerSource = source
             break
         end
@@ -364,6 +365,12 @@ local function readDamageMeterSpellDamage(reviewSession)
     end
     if not next(totals) then return false end
 
+    return totals
+end
+
+local function readDamageMeterSpellDamage(reviewSession)
+    local totals=readDamageMeterSpells("DamageDone")
+    if not totals then return false end
     local totalDamage = 0
     for spellID, amount in pairs(totals) do
         totalDamage = totalDamage + amount
@@ -846,6 +853,12 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" and session then
         local finishedSession = session
         finishedSession.ended = GetTime()
+        local visit=finishedSession.dungeonVisit
+        local boss=visit and visit.pullBoss
+        if visit then
+            visit.pendingPulls=(visit.pendingPulls or 0)+1
+            visit.pullBoss=nil
+        end
         session = nil
         pendingRecommendations = {}
         pendingDecisions = {}
@@ -857,7 +870,13 @@ events:SetScript("OnEvent", function(_, event, ...)
                 finishedSession.encounterCoaching=FC.EncounterCoach.last
             end
             finishedSession.character = finishedSession.character or characterKey()
-            pcall(readDamageMeterSpellDamage, finishedSession)
+            local canReadMeter=not visit or (not session and FC.MyLogs.dungeonVisit==visit)
+            if canReadMeter then pcall(readDamageMeterSpellDamage, finishedSession) end
+            if visit and FC.MyLogs then
+                local ok,healing
+                if canReadMeter then ok,healing=pcall(readDamageMeterSpells,"HealingDone") end
+                FC.MyLogs:CaptureQuickPull(visit,finishedSession,timeline,boss,ok and healing or nil,spellName)
+            end
             local reportOK, report = pcall(buildReport, finishedSession)
             if not reportOK then
                 ensureSavedData()
