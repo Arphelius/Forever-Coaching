@@ -646,6 +646,16 @@ end
 
 for i, tab in ipairs(tabs) do
     local button = Theme:Tab(header, tab.label)
+    if tab.name=="MyLogs" then
+        local outline=CreateFrame("Frame",nil,button,"BackdropTemplate")
+        outline:SetAllPoints(button)
+        outline:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2})
+        outline:SetBackdropBorderColor(.65,.87,.75,1)
+        outline:Hide()
+        button:HookScript("OnEnter",function() outline:Show() end)
+        button:HookScript("OnLeave",function() outline:Hide() end)
+        button:HookScript("OnHide",function() outline:Hide() end)
+    end
     button:SetScript("OnClick", function()
         ShowTab(tab.name)
     end)
