@@ -490,9 +490,24 @@ ForeverCoachingDB.journeyMilestoneNotices=oldMilestoneNotices
 ForeverCoachingFrame:Show()
 local journeyButton
 for _,widget in ipairs(TestFrames) do
- if widget.text=='Journey Guide' and widget.scripts.OnClick then journeyButton=widget end
+ if widget.text=='My Journey' and widget.scripts.OnClick then journeyButton=widget end
 end
-assert(journeyButton).scripts.OnClick(journeyButton)
+local journeyFaction=rawget(_G,'UnitFactionGroup')
+local function checkJourneyFaction(faction,icon)
+ rawset(_G,'UnitFactionGroup',function()return faction end)
+ local first=#TestFrames+1
+ assert(journeyButton).scripts.OnClick(journeyButton)
+ assert(ForeverCoachingFrame.width>820 and ForeverCoachingFrame.height>540,'My Journey uses the larger dashboard')
+ local crests=0
+ for i=first,#TestFrames do
+  local widget=TestFrames[i]
+  if type(widget.texture)=='string' and widget.texture:find(icon,1,true) then crests=crests+1 end
+ end
+ assert(crests==2,faction..' gets both faction crests')
+end
+checkJourneyFaction('Alliance','Ability_Mount_Gryphon_01')
+checkJourneyFaction('Horde','Ability_Mount_SwiftRedWindRider')
+rawset(_G,'UnitFactionGroup',journeyFaction)
 local journeyPoints
 for _,widget in ipairs(TestFrames) do
  if type(widget.text)=='string' and widget.text:match('^%d+ / %d+ points$') and widget:IsShown() then journeyPoints=widget end
@@ -750,11 +765,11 @@ local function nextTutorialStep()
  end
  error('Missing tutorial navigation')
 end
-for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Resources','Journey Guide','Tutorial'}) do
+for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Resources','My Journey','Tutorial'}) do
  nextTutorialStep()
  local selected
  for _,widget in ipairs(TestFrames) do
-  if (widget.navigationIndex or widget.text=='Journey Guide') and widget.underline and widget.underline:IsShown() then selected=widget.text;break end
+  if (widget.navigationIndex or widget.text=='My Journey') and widget.underline and widget.underline:IsShown() then selected=widget.text;break end
  end
  assert(selected==label and tutorial.overlay:IsShown(),'Tour opens and highlights '..label)
  assert(not movable,'The dashboard stays fixed while the tour points at a tab')

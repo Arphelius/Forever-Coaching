@@ -316,7 +316,7 @@ end
 -- External tool URLs are selectable in the addon so they can be copied without chat.
 local pages = {
     Journey = {
-        heading = "Journey Guide",
+        heading = "My Journey",
         description = "Browse milestones for your character.",
         cards = {},
     },
@@ -991,35 +991,51 @@ local function JourneyPointTotals(level, learned)
     return earned, total
 end
 
+local journeyWidth, journeyHeight = 960, 664
 local function BuildJourneyPage(parent)
     local theme = Theme:ForFrame(parent)
     local accent = theme:Palette({1,.72,.20}, GOLD)
-    local width = M.width - 100
+    local width = journeyWidth - 100
+    local trackWidth = width - 152
+    local creature = theme:Palette("Ability_Mount_SwiftRedWindRider", "Ability_Mount_Gryphon_01")
+    local metal = theme:Palette({.72,.38,.18}, {.48,.67,.91})
     local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     panel:SetPoint("TOPLEFT", 28, -36)
-    panel:SetSize(width + 44, 108)
+    panel:SetSize(width + 44, 138)
     parent.journeyProgressPanel = panel
-    MakeBackdrop(panel, {.08,.055,.036,.94}, accent, theme)
-    Theme:CopperSurface(panel,.50,40)
+    MakeBackdrop(panel, {.12,.065,.037,.97}, metal, theme)
+    Theme:CopperSurface(panel,.75,136)
 
-    local trackTitle = AddText(panel, "Journey Points", 17, TEXT)
-    trackTitle:SetPoint("TOPLEFT", 22, -12)
-    local pointsText = AddText(panel, "", 17, accent)
-    pointsText:SetPoint("TOPRIGHT", -22, -12)
+    for _, side in ipairs({"LEFT", "RIGHT"}) do
+        local crest = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+        crest:SetSize(72, 72)
+        crest:SetPoint(side, panel, side, side == "LEFT" and 14 or -14, 0)
+        MakeBackdrop(crest, {.10,.055,.032,1}, metal, theme)
+        local portrait = crest:CreateTexture(nil, "ARTWORK")
+        portrait:SetPoint("TOPLEFT", 5, -5)
+        portrait:SetPoint("BOTTOMRIGHT", -5, 5)
+        portrait:SetTexture("Interface\\Icons\\" .. creature)
+        if side == "LEFT" then portrait:SetTexCoord(.93,.07,.07,.93)
+        else portrait:SetTexCoord(.07,.93,.07,.93) end
+    end
+    local trackTitle = AddText(panel, "Journey Points", 23, TEXT)
+    trackTitle:SetPoint("TOPLEFT", 98, -17)
+    local pointsText = AddText(panel, "", 21, accent)
+    pointsText:SetPoint("TOPRIGHT", -98, -18)
     local track = CreateFrame("Frame", nil, panel)
-    track:SetPoint("TOPLEFT", 22, -40)
-    track:SetSize(width, 16)
+    track:SetPoint("TOPLEFT", 98, -55)
+    track:SetSize(trackWidth, 20)
     local background = track:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
-    background:SetColorTexture(.23, .24, .26, 1)
+    background:SetColorTexture(unpack(theme:Palette({.24,.13,.08,1}, {.11,.20,.34,1})))
     local fill = track:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT")
-    fill:SetHeight(16)
+    fill:SetHeight(20)
     fill:SetColorTexture(accent[1], accent[2], accent[3], 1)
 
     local markers = {}
     for i = 1, 4 do
-        local x = width * i / 4
+        local x = trackWidth * i / 4
         local mark = track:CreateTexture(nil, "OVERLAY")
         mark:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
         mark:SetSize(i == 4 and 13 or 9, i == 4 and 13 or 9)
@@ -1029,17 +1045,18 @@ local function BuildJourneyPage(parent)
         markers[i] = {mark, label}
     end
     local nextText = AddText(panel, "", 13, TEXT)
-    nextText:SetPoint("BOTTOMLEFT", 22, 7)
+    nextText:SetPoint("BOTTOMLEFT", 98, 11)
 
     local category, level = "Leveling", 1
     local sidebar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     sidebar:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -10)
-    sidebar:SetSize(170, 272)
-    MakeBackdrop(sidebar, {.10,.07,.045,.92}, EDGE, theme)
+    sidebar:SetSize(188, 346)
+    MakeBackdrop(sidebar, {.14,.075,.039,.93}, metal, theme)
+    Theme:CopperSurface(sidebar,.42)
     local list = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     list:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 10, 0)
-    list:SetSize(width - 136, 272)
-    MakeBackdrop(list, {.10,.07,.045,.88}, EDGE, theme)
+    list:SetSize(width - 154, 346)
+    MakeBackdrop(list, {.10,.055,.035,.94}, metal, theme)
     local listTitle = AddText(list, "", 16, accent)
     listTitle:SetPoint("TOPLEFT", 12, -9)
     local professionHeader = CreateFrame("Frame", nil, list)
@@ -1055,7 +1072,7 @@ local function BuildJourneyPage(parent)
     scroll:SetPoint("BOTTOMRIGHT", -24, 8)
     if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
     local contents = CreateFrame("Frame", nil, scroll)
-    contents:SetSize(width - 170, 1)
+    contents:SetSize(width - 188, 1)
     scroll:SetScrollChild(contents)
     theme:ScrollBar(list, scroll)
     scroll:EnableMouseWheel(true)
@@ -1066,9 +1083,9 @@ local function BuildJourneyPage(parent)
     local rows, filters, categoryIcons = {}, {}, {}
     local function NewRow()
         local card = CreateFrame("Button", nil, contents, "BackdropTemplate")
-        card:SetSize(width - 170, 49)
+        card:SetSize(width - 188, 53)
         MakeBackdrop(card, {.19,.12,.07,.95}, EDGE, theme)
-        Theme:CopperSurface(card,.60,48)
+        Theme:CopperSurface(card,.66,52)
         local icon = card:CreateTexture(nil, "ARTWORK")
         icon:SetPoint("LEFT", 9, 0)
         icon:SetSize(26, 26)
@@ -1130,7 +1147,7 @@ local function BuildJourneyPage(parent)
             if signature then
                 goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status, rarity=journeyCoreAwards.capstone, destination={tab="Talents", talent=signature.name, tree=context.tree}}
             else
-                goals[2] = {"Choose your specialization", "Spend talent points so Journey Guide can identify your active tree."}
+                goals[2] = {"Choose your specialization", "Spend talent points so My Journey can identify your active tree."}
             end
             return goals
         end
@@ -1152,7 +1169,7 @@ local function BuildJourneyPage(parent)
     local function DrawGoals(resetScroll)
         local professions = ReadProfessions()
         local earned, total = JourneyPointTotals(level, professions)
-        fill:SetWidth(math.max(1, width * earned / total))
+        fill:SetWidth(math.max(1, trackWidth * earned / total))
         fill:SetShown(earned > 0)
         pointsText:SetText(("%d / %d points"):format(earned, total))
         nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
@@ -1219,7 +1236,7 @@ local function BuildJourneyPage(parent)
             row[1]:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
             row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(accent[1], accent[2], accent[3], 1) end)
             row[1]:SetScript("OnLeave", function(button) MakeBackdrop(button, {.19,.12,.07,.95}, EDGE, theme) end)
-            offset = offset + 57
+            offset = offset + 62
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
         contents:SetHeight(math.max(1, offset))
@@ -1231,7 +1248,7 @@ local function BuildJourneyPage(parent)
         categoryIcons[name] = "Interface\\Icons\\" .. icon
         local filter = Theme:Tab(sidebar, name)
         filter:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 36)
-        filter:SetSize(154, 30)
+        filter:SetSize(172, 33)
         local picture = filter:CreateTexture(nil, "ARTWORK")
         picture:SetPoint("LEFT", 6, 0)
         picture:SetSize(19, 19)
@@ -1338,8 +1355,10 @@ ShowTab = function(tabName, destination)
 
     currentTab = tabName
     reviewWidgets=nil
-    frame:SetSize(M.width,M.height)
-    frame:SetScale(math.min(1,((UIParent:GetWidth() or 800)-40)/M.width,((UIParent:GetHeight() or 600)-40)/M.height))
+    local width, height = M.width, M.height
+    if tabName == "Journey" then width, height = journeyWidth, journeyHeight end
+    frame:SetSize(width,height)
+    frame:SetScale(math.min(1,((UIParent:GetWidth() or 800)-40)/width,((UIParent:GetHeight() or 600)-40)/height))
 
     if currentPage then
         currentPage:Hide()
@@ -1551,9 +1570,10 @@ for i, tab in ipairs(tabs) do
     button.navigationIndex=i
 end
 LayoutTabs()
-local journeyButton = Theme:Tab(header, "Journey Guide")
+local journeyButton = Theme:Tab(header, "My Journey")
 journeyButton:SetPoint("TOP", header, "TOP", 0, -4)
-Theme:FitButton(journeyButton, 104, 12)
+journeyButton:SetSize(150, 23)
+journeyButton:GetFontString():SetFont("Fonts\\FRIZQT__.TTF", 15, "")
 journeyButton:SetScript("OnClick", function() ShowTab("Journey") end)
 navButtons.Journey = journeyButton
 
@@ -1725,7 +1745,7 @@ local function buildSetupTutorial()
         {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
-        {"Journey Guide","The top track shows your Journey Points. Open a category to see each milestone's rarity and point reward. Complete every points milestone to reach the finish line.",tab="Journey"},
+        {"My Journey","The top track shows your Journey Points. Open a category to see each milestone's rarity and point reward. Complete every points milestone to reach the finish line.",tab="Journey"},
         {"Tutorial","Open this tab any time to replay the setup and guided tour. Select Done to finish.",tab="Tutorial"},
     }
     local step=1
