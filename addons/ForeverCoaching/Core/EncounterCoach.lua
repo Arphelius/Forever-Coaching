@@ -136,7 +136,7 @@ function Coach:GetCombatContext()
 end
 function Coach:Begin()
  self:RefreshLessons();self.opportunities={};self.history={};self.casts={};self.movement={};self.truncated=false;self.current=nil;self.currentOffers={};self.started=now();self.active=true;self.wasMoving=nil
- self.build=self:GetCombatContext();self.combatContext=self.build
+ self.build=self:GetCombatContext();self.combatContext=self.build;self.practiceSample=nil
 end
 function Coach:Offer(key,kind,unit,lesson,reason,expires,detail)
  local opportunity=self.opportunities[key]
@@ -165,11 +165,12 @@ function Coach:Sample()
   offer("mana","resource recovery","player",nil,"Mana is below 20%. Use efficient actions; recover between pulls when safe. This threshold is coaching policy.",nil,{mana=mana,maxMana=maxMana})
  end
  local enemies={'target','focus','boss1','boss2','boss3','boss4','boss5'};for i=1,40 do enemies[#enemies+1]='nameplate'..i end
- local enemySeen={}
+ local enemySeen,engaged={},0
  for _,unit in ipairs(enemies)do
   local guid=read(UnitGUID,unit)
   if guid and not enemySeen[guid] and read(UnitCanAttack,'player',unit)==true then
    enemySeen[guid]=true
+   if read(UnitAffectingCombat,unit)==true and read(UnitIsDeadOrGhost,unit)==false then engaged=engaged+1 end
    local cast,_,_,startTime,endTime,_,castID,notInterruptible,enemySpell=read(UnitCastingInfo,unit)
    if not cast then local name,_,_,start,ending,_,blocked,id=read(UnitChannelInfo,unit);cast,startTime,endTime,notInterruptible,enemySpell=name,start,ending,blocked,id end
    if cast and notInterruptible==false and type(endTime)=='number' and endTime/1000>now() then
@@ -181,12 +182,13 @@ function Coach:Sample()
  end
  local units={"player","party1","party2","party3","party4"}
  for i=1,40 do if read(UnitExists,"raid"..i)==true then units[#units+1]="raid"..i end end
- local seen={}
+ local seen,injured={},0
  for _,unit in ipairs(units) do
   local guid=read(UnitGUID,unit)
   if guid and not seen[guid] and read(UnitIsDeadOrGhost,unit)==false and read(UnitCanAssist,"player",unit)==true then
    seen[guid]=true
    local health,maxHealth=read(UnitHealth,unit),read(UnitHealthMax,unit)
+   if type(health)=="number" and type(maxHealth)=="number" and maxHealth>0 and health/maxHealth<.9 then injured=injured+1 end
    if type(health)=="number" and type(maxHealth)=="number" and maxHealth>0 and health/maxHealth<.35 and (unit=='player' or self.build.role=='healer') then
     for _,lesson in ipairs(self.lessons) do if lesson.kind=="heal" and not lesson.periodicOnly and ready(lesson.spellID,unit) then
      offer("heal:"..guid,"healing",unit,lesson,(read(UnitName,unit) or unit).." is below 35% health. Consider a safe heal if this is your responsibility.",nil,{health=health,maxHealth=maxHealth});break
@@ -210,6 +212,7 @@ function Coach:Sample()
  table.sort(offers,function(a,b) return (priority[a.kind] or 9)<(priority[b.kind] or 9) end)
  self.current=offers[1]
  self.currentOffers=offers
+ self.practiceSample={at=now(),targets=self.build.role=='healer' and injured or engaged}
  -- End old opportunities without labeling them mistakes: a target can become
  -- unreachable, a teammate may act, or the underlying mechanic may change.
  for key,o in pairs(self.opportunities) do if o.expires<now() then self.opportunities[key]=nil end end
@@ -225,7 +228,11 @@ end
 function Coach:RecordCast(spellID,targetGUID)
  if not self.active then return end
  if type(spellID)~="number" then return end
- if #self.casts<5000 then self.casts[#self.casts+1]={at=now(),spellID=spellID,targetGUID=targetGUID,mana=read(UnitPower,"player",0),speed=read(GetUnitSpeed,"player")} end
+ if #self.casts<5000 then
+  local at,sample=now(),self.practiceSample
+  self.casts[#self.casts+1]={at=at,spellID=spellID,targetGUID=targetGUID,mana=read(UnitPower,"player",0),speed=read(GetUnitSpeed,"player"),
+   practiceTargets=sample and at-sample.at<=1 and sample.targets or nil}
+ else self.truncated=true end
  for _,o in pairs(self.opportunities) do
   if o.spellID==spellID and o.expires>=now() and o.status=="observed" and targetGUID and o.targetGUID==targetGUID then
    o.status="responded";o.respondedAt=now();o.responseSpellID=spellID
@@ -248,6 +255,7 @@ function Coach:Finish()
   progress[key].observed=progress[key].observed+1
   if o.status=="responded" then progress[key].responded=progress[key].responded+1 end
  end
+ if FC.RecordJourneyRotationPractice and read(UnitIsDeadOrGhost,'player')==false then FC:RecordJourneyRotationPractice(result) end
  return result
 end
 function Coach:Summarize(result)

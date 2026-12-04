@@ -407,7 +407,7 @@ local journeyRarityOrder = {"Common", "Uncommon", "Rare", "Epic", "Legendary"}
 local journeyCoreAwards = {
     firstTalent="Uncommon", capstone="Epic", spellQuiz="Rare",
     firstDungeon="Common", improvedDungeonAllMetrics="Rare", beatDungeonReference="Legendary",
-    learnPractice="Common", scenarioPractice="Common", professionRecipe="Legendary",
+    learnRotationPractice="Common", scenarioRotationPractice="Uncommon", professionRecipe="Legendary",
     ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
 }
 local function LevelRarity(level)
@@ -528,40 +528,76 @@ local function ReadProfessions()
     return learned
 end
 
-local practiceSpells = {learn={}, single={}, aoe={}}
-local practicedScenario = {single={}, aoe={}}
-local practiceEvents = CreateFrame("Frame", "ForeverCoachingJourneyPracticeEvents")
-practiceEvents:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+local practiceTargets = {single=1, cleave=2, aoe=3, burst=0}
 
-function FC:TrackJourneyPracticePage(mode, class, ids)
-    local _, playerClass = UnitClass("player")
-    local spells = practiceSpells[mode]
-    if not spells or playerClass ~= class then return end
-    for _, id in ipairs(ids) do spells[id] = true end
-end
-
-practiceEvents:SetScript("OnEvent", function(_, _, unit, _, spellID)
-    if unit ~= "player" or (issecretvalue and issecretvalue(spellID)) or type(spellID) ~= "number" then return end
-    local awards = JourneyAwards() or {}
-    if not awards.learnPractice and practiceSpells.learn[spellID] then
-        JourneyAward("learnPractice", journeyCoreAwards.learnPractice)
-        AnnounceJourneyMilestone("learnPractice", "Practiced a spell from Learn", "Spell_Nature_Lightning")
-    end
-    if not awards.scenarioPractice then
-        for _, mode in ipairs({"single", "aoe"}) do
-            if practiceSpells[mode][spellID] then practicedScenario[mode][spellID] = true end
-        end
-        for id in pairs(practicedScenario.single) do
-            for other in pairs(practicedScenario.aoe) do
-                if id ~= other then
-                    JourneyAward("scenarioPractice", journeyCoreAwards.scenarioPractice)
-                    AnnounceJourneyMilestone("scenarioPractice", "Practiced single-target and AoE spells", "Spell_Nature_Lightning")
-                    return
+local function MatchesPracticeRotation(steps, spells, casts, targetCount)
+    local positions, sequence, previousName = {}, {}, nil
+    for _, step in ipairs(steps or {}) do
+        local name = step.spell
+        if name == "Judgment" then name = "Judgement" elseif name == "Swipe (Bear)" then name = "Swipe" end
+        if name then
+            local spell = spells[name]
+            if not spell or not spell.ids or #spell.ids == 0 then return false end
+            if name ~= previousName then
+                local stepIDs = {}
+                sequence[#sequence+1] = stepIDs
+                previousName = name
+                for _, id in ipairs(spell.ids) do
+                    stepIDs[id] = true
+                    positions[id] = #sequence
                 end
             end
         end
     end
-end)
+    local length = #sequence
+    if length == 0 then return false end
+    if length == 1 then sequence[2] = sequence[1] end
+    local expected = 1
+    for _, cast in ipairs(casts) do
+        local position, targets = positions[cast.spellID], cast.practiceTargets
+        local matchesTargets = targets and (targetCount==3 and targets>=3 or targetCount==0 and targets>0 or targets==targetCount)
+        if not matchesTargets then
+            if position then expected = 1 end
+        elseif sequence[expected][cast.spellID] then
+            expected = expected + 1
+            if expected > math.max(2, length) then return true end
+        elseif position and position > expected then
+            expected = sequence[1][cast.spellID] and 2 or 1
+        end
+    end
+    return false
+end
+
+function FC:RecordJourneyRotationPractice(result)
+    local context, casts = result.build, result.casts
+    if result.truncated or not context or not context.tree or not casts or #casts < 2 then return end
+    local awards = JourneyAwards(true)
+    if not awards or awards.scenarioRotationPractice then return end
+    local catalog = FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[context.class]
+    local model = catalog and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context)
+    if not model or not model.available or model.treeIndex ~= context.tree or model.role ~= context.role then return end
+    local key = context.class .. ":" .. context.tree .. ":" .. context.role .. ":" .. model.spec
+    ForeverCoachingDB.journeyRotationPractice = ForeverCoachingDB.journeyRotationPractice or {}
+    local records = ForeverCoachingDB.journeyRotationPractice
+    local guid = UnitGUID("player")
+    records[guid] = records[guid] or {}
+    local progress = records[guid][key] or {}
+    records[guid][key] = progress
+    for _, scenario in ipairs(model.scenarios) do
+        local targets = practiceTargets[scenario.id]
+        if targets and not progress[scenario.id] and MatchesPracticeRotation(scenario.steps, catalog.spells, casts, targets) then
+            progress[scenario.id] = true
+        end
+    end
+    if progress.single and not awards.learnRotationPractice then
+        JourneyAward("learnRotationPractice", journeyCoreAwards.learnRotationPractice)
+        AnnounceJourneyMilestone("learnRotationPractice", "Completed your core rotation", "Spell_Nature_Lightning")
+    end
+    if progress.single and progress.cleave and progress.aoe and progress.burst then
+        JourneyAward("scenarioRotationPractice", journeyCoreAwards.scenarioRotationPractice)
+        AnnounceJourneyMilestone("scenarioRotationPractice", "Completed your scenario rotations", "Spell_Nature_Lightning")
+    end
+end
 
 local function JourneyCapstone(context)
     local layouts = FC.WowheadTalentLayouts and FC.WowheadTalentLayouts.classes
@@ -1130,8 +1166,8 @@ local journeyGoals = {
         {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10, rarity=journeyCoreAwards.firstTalent},
     },
     ["Spell practice"] = {
-        {"Practice a new trainer spell", "Open a spell lesson from this milestone, then cast the spell successfully.", destination={tab="Learn", latestSpell=true, practice=true}},
-        {"Practice single-target and AoE priorities", "Read a spell page in each scenario, then successfully cast a different spell from each.", destination={tab="Scenarios", scenario="single", practice=true}},
+        {"Complete your core rotation", "Match the full learned single-target sequence in combat."},
+        {"Complete every scenario rotation", "Match your single-target, cleave, AoE and burst sequences in combat for the same spec."},
         {"Test your spell knowledge", "Answer 20 questions about your class and specialization.", destination={quiz=true}},
     },
 }
@@ -1398,7 +1434,7 @@ local function BuildJourneyPage(parent)
             local quiz = goals[3]
             local awards = JourneyAwards() or {}
             local practice = {}
-            for i, award in ipairs({"learnPractice", "scenarioPractice"}) do
+            for i, award in ipairs({"learnRotationPractice", "scenarioRotationPractice"}) do
                 local goal = goals[i]
                 practice[i] = {goal[1], goal[2], nil, awards[award] and "Reached" or "Upcoming", rarity=journeyCoreAwards[award], destination=goal.destination}
             end
@@ -1503,7 +1539,7 @@ local function BuildJourneyPage(parent)
             Theme:CopperSurface(row[1],completed and .19 or .66,52)
             row[1].copperSurface:SetDesaturated(completed)
             local hover = completed and {.52,.52,.52} or accent
-            local clickable = category ~= "Leveling"
+            local clickable = category ~= "Leveling" and (category ~= "Spell practice" or goal.destination ~= nil)
             row[1]:EnableMouse(clickable)
             row[1]:SetScript("OnClick", clickable and function() OpenJourneyGoal(category, goal) end or nil)
             row[1]:SetScript("OnEnter", clickable and function(button) button:SetBackdropBorderColor(hover[1], hover[2], hover[3], 1) end or nil)

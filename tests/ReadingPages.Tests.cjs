@@ -528,7 +528,7 @@ for _,label in ipairs({'Common','Uncommon','Rare','Epic','Legendary','25 pts','4
  assert(keyLabels[label],'The shared rarity key includes '..label)
 end
 local journeyTotal=tonumber(journeyPoints.text:match('/ (%d+) points$'))
-assert(journeyTotal==1685,'The finish line includes the two practice awards and the Legendary recipe')
+assert(journeyTotal==1700,'The finish line includes the two practice awards and the Legendary recipe')
 local roundLabels, firstCheckpoint={}
 for _,widget in ipairs(TestFrames) do
  if widget.parent==journeyPanel and type(widget.text)=='string' and widget.text:match('^%d+$') and widget:IsShown() then
@@ -581,7 +581,7 @@ assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==c
  'The completed card background is neutral gray across all channels')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
-local finishAwards={capstone='Epic',spellQuiz='Rare',learnPractice='Common',scenarioPractice='Common',professionRecipe='Legendary',
+local finishAwards={capstone='Epic',spellQuiz='Rare',learnRotationPractice='Common',scenarioRotationPractice='Uncommon',professionRecipe='Legendary',
  improvedDungeonAllMetrics='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary',
  ['profession:75']='Common',['profession:150']='Rare',['profession:225']='Rare',['profession:300']='Epic'}
 ForeverCoachingDB.journeyAwards={[journeyGuid]=finishAwards}
@@ -592,7 +592,7 @@ local earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
 assert(tonumber(total)-tonumber(earned)==25,'The Common first dungeon review is required to finish the points track')
 local finishText, finishGlow
 for _,widget in ipairs(TestFrames) do
- if widget.parent==journeyPanel and widget.text=='1685' and widget:IsShown() then finishText=widget end
+ if widget.parent==journeyPanel and widget.text=='1700' and widget:IsShown() then finishText=widget end
 end
 for _,widget in ipairs(TestFrames) do
  if widget.parent==finishText.anchor[2] and widget.width==23 and widget.height==23
@@ -668,18 +668,29 @@ recipeEvents.scripts.OnEvent(recipeEvents,'TRADE_SKILL_SHOW')
 gearObserver.scripts.OnUpdate(gearObserver,1)
 assert(ForeverCoachingDB.journeyAwards[journeyGuid].professionRecipe=='Legendary','A learned recipe whose output is a SimGear recommendation earns Legendary')
 C_TradeSkillUI=oldTradeAPI
-local practiceEvents=ForeverCoachingJourneyPracticeEvents
-local _,actualClass=UnitClass('player')
-ForeverCoaching:TrackJourneyPracticePage('learn',actualClass,{172})
-ForeverCoaching:TrackJourneyPracticePage('single',actualClass,{172})
-ForeverCoaching:TrackJourneyPracticePage('aoe',actualClass,{172,1949})
-practiceEvents.scripts.OnEvent(practiceEvents,'UNIT_SPELLCAST_SUCCEEDED','party1',nil,172)
-assert(not ForeverCoachingDB.journeyAwards[journeyGuid].learnPractice,'Another player cannot earn your practice milestone')
-practiceEvents.scripts.OnEvent(practiceEvents,'UNIT_SPELLCAST_SUCCEEDED','player',nil,172)
-assert(ForeverCoachingDB.journeyAwards[journeyGuid].learnPractice=='Common' and not ForeverCoachingDB.journeyAwards[journeyGuid].scenarioPractice,
- 'A Learn cast counts but a single spell cannot qualify for both scenarios')
-practiceEvents.scripts.OnEvent(practiceEvents,'UNIT_SPELLCAST_SUCCEEDED','player',nil,1949)
-assert(ForeverCoachingDB.journeyAwards[journeyGuid].scenarioPractice=='Common','Different spells from both scenarios earn Common')
+local oldForCurrent=ForeverCoaching.SpecScenarios.ForCurrent
+ForeverCoaching.SpecScenarios.ForCurrent=function()
+ local scenarios={}
+ for _,id in ipairs({'single','cleave','aoe','burst'}) do
+  local steps=id=='burst' and {{spell='Immolate'},{spell='Shadow Bolt'}} or {{spell='Corruption'},{spell='Shadow Bolt'}}
+  scenarios[#scenarios+1]={id=id,steps=steps}
+ end
+ return {available=true,class='WARLOCK',treeIndex=1,role='damage',spec='Affliction',scenarios=scenarios}
+end
+local function practice(targets,first,second)
+ ForeverCoaching:RecordJourneyRotationPractice({build={class='WARLOCK',tree=1,role='damage'},casts={
+  {spellID=first,practiceTargets=targets},{spellID=second,practiceTargets=targets}}})
+end
+practice(1,686,172)
+assert(not ForeverCoachingDB.journeyAwards[journeyGuid].learnRotationPractice,'Reversed casts do not earn the milestone')
+practice(1,172,686)
+assert(ForeverCoachingDB.journeyAwards[journeyGuid].learnRotationPractice=='Common','A matched single-target sequence earns Common')
+practice(2,172,686)
+practice(3,172,686)
+assert(not ForeverCoachingDB.journeyAwards[journeyGuid].scenarioRotationPractice,'Burst still needs to be matched')
+practice(1,348,686)
+assert(ForeverCoachingDB.journeyAwards[journeyGuid].scenarioRotationPractice=='Uncommon','All four matched scenarios earn Uncommon')
+ForeverCoaching.SpecScenarios.ForCurrent=oldForCurrent
 C_AddOns,UnitLevel,SimGearForeverPanel=oldAddOns,oldLevel,oldSimGear
 ForeverCoachingDB.journeyGearReviews=oldGearReviews
 local function journeyFilter(label)
@@ -700,7 +711,7 @@ local tailoring,rankLabel,finishLabel
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
- if widget.parent==journeyPanel and widget.text=='1685' and widget:IsShown() then finishLabel=widget end
+ if widget.parent==journeyPanel and widget.text=='1700' and widget:IsShown() then finishLabel=widget end
 end
 assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The finish marker leaves space for future checkpoints')
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')
@@ -732,19 +743,9 @@ journeyButton.scripts.OnClick(journeyButton)
 journeyFilter('Spell practice')
 local trainerGoal
 for _,widget in ipairs(TestFrames) do
- if widget.text=='Practice a new trainer spell' and widget:IsShown() then trainerGoal=widget end
+ if widget.text=='Complete your core rotation' and widget:IsShown() then trainerGoal=widget end
 end
-local oldHistory=ForeverCoachingDB.journeyLearnedSpells
-ForeverCoachingDB.journeyLearnedSpells={[UnitGUID('player')]={172}}
-firstNewFrame=#TestFrames+1
-assert(trainerGoal).parent.scripts.OnClick(trainerGoal.parent)
-local spellPage
-for i=firstNewFrame,#TestFrames do
- local widget=TestFrames[i]
- if widget.text=='Corruption' and widget:IsShown() then spellPage=widget end
-end
-assert(spellPage,'The trainer milestone opens Learn at the recorded Corruption page')
-ForeverCoachingDB.journeyLearnedSpells=oldHistory
+assert(trainerGoal and not trainerGoal.parent.scripts.OnClick,'Core rotation milestone is passive')
 journeyButton.scripts.OnClick(journeyButton)
 journeyFilter('Spell practice')
 local quizCard

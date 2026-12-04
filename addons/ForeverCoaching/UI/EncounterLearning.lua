@@ -700,24 +700,6 @@ local function buildLessonBook(owner,parent,mode)
    if page and page.url then sourceLink:SetText(page.url) end
   end
   for _,row in ipairs(alternatives) do row.icon:SetShown(paired);row.title:SetShown(paired);row.body:SetShown(paired) end
-  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
-  local route=parent.journeyDestination
-  local practiceMode=isScenario and selectedScenario or category=='rotation' and 'learn' or nil
-  if item and catalog and not sourcesOpen and FC.TrackJourneyPracticePage and practiceMode
-   and (not isScenario or rotationPage) and ((route and route.practice) or (parent.IsVisible and parent:IsVisible())) then
-   local ids={}
-   local function addPracticeSpell(lesson)
-    local spell=catalog.spells[canonicalSpellName(lesson.name)]
-    for _,id in ipairs(spell and spell.ids or {}) do ids[#ids+1]=id end
-    for id in pairs(lesson.spellIDs or {}) do if tonumber(id) then ids[#ids+1]=tonumber(id) end end
-   end
-   if paired then
-    for _,choice in ipairs(page.choices) do addPracticeSpell(choice.item) end
-   else
-    addPracticeSpell(item)
-   end
-   FC:TrackJourneyPracticePage(practiceMode,activeClass,ids)
-  end
   name:ClearAllPoints()
   if paired then
    name:SetPoint('TOPLEFT',47,-49);name:SetText(prefix..page.title)
