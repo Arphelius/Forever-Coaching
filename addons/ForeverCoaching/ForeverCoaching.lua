@@ -407,14 +407,17 @@ local journeyRarityOrder = {"Common", "Uncommon", "Rare", "Epic", "Legendary"}
 local journeyCoreAwards = {
     firstTalent="Uncommon", capstone="Epic", spellQuiz="Rare",
     firstDungeon="Common", improvedDungeon="Rare", beatDungeonReference="Legendary",
+    learnPractice="Common", scenarioPractice="Common", professionRecipe="Legendary",
     ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
 }
 local function LevelRarity(level)
     if level == 60 then return "Legendary" end
-    if level == 40 then return "Epic" end
-    return "Uncommon"
+    if level == 50 then return "Epic" end
+    if level == 40 then return "Rare" end
+    if level == 25 then return "Uncommon" end
+    return "Common"
 end
-local professionRarities = {[75]="Common", [150]="Rare", [225]="Rare", [300]="Epic"}
+local professionRarities = {[75]="Common", [150]="Uncommon", [225]="Rare", [300]="Epic"}
 
 local function JourneyAwards(create)
     local guid = UnitGUID("player")
@@ -525,6 +528,41 @@ local function ReadProfessions()
     return learned
 end
 
+local practiceSpells = {learn={}, single={}, aoe={}}
+local practicedScenario = {single={}, aoe={}}
+local practiceEvents = CreateFrame("Frame", "ForeverCoachingJourneyPracticeEvents")
+practiceEvents:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+
+function FC:TrackJourneyPracticePage(mode, class, ids)
+    local _, playerClass = UnitClass("player")
+    local spells = practiceSpells[mode]
+    if not spells or playerClass ~= class then return end
+    for _, id in ipairs(ids) do spells[id] = true end
+end
+
+practiceEvents:SetScript("OnEvent", function(_, _, unit, _, spellID)
+    if unit ~= "player" or (issecretvalue and issecretvalue(spellID)) or type(spellID) ~= "number" then return end
+    local awards = JourneyAwards() or {}
+    if not awards.learnPractice and practiceSpells.learn[spellID] then
+        JourneyAward("learnPractice", journeyCoreAwards.learnPractice)
+        AnnounceJourneyMilestone("learnPractice", "Practiced a spell from Learn", "Spell_Nature_Lightning")
+    end
+    if not awards.scenarioPractice then
+        for _, mode in ipairs({"single", "aoe"}) do
+            if practiceSpells[mode][spellID] then practicedScenario[mode][spellID] = true end
+        end
+        for id in pairs(practicedScenario.single) do
+            for other in pairs(practicedScenario.aoe) do
+                if id ~= other then
+                    JourneyAward("scenarioPractice", journeyCoreAwards.scenarioPractice)
+                    AnnounceJourneyMilestone("scenarioPractice", "Practiced single-target and AoE spells", "Spell_Nature_Lightning")
+                    return
+                end
+            end
+        end
+    end
+end)
+
 local function JourneyCapstone(context)
     local layouts = FC.WowheadTalentLayouts and FC.WowheadTalentLayouts.classes
     local trees = context and layouts and layouts[context.class]
@@ -624,6 +662,62 @@ local function GearMilestones(create)
     return records and records[guid]
 end
 
+local learnedCraftOutputs = {}
+local function RememberLearnedRecipeOutputs()
+    local api = C_TradeSkillUI
+    local linked = api and api.IsTradeSkillLinked or IsTradeSkillLinked
+    if linked and linked() then return end
+    if api and api.GetAllRecipeIDs and api.GetRecipeInfo and api.GetRecipeSchematic then
+        local ok, recipes = pcall(api.GetAllRecipeIDs)
+        if ok and type(recipes) == "table" and #recipes > 0 then
+            for _, recipeID in ipairs(recipes) do
+                local found, info = pcall(api.GetRecipeInfo, recipeID)
+                if found and info and info.learned == true then
+                    local read, schematic = pcall(api.GetRecipeSchematic, recipeID, false)
+                    local output = read and schematic and schematic.outputItemID
+                    if type(output) == "number" and output > 0 then learnedCraftOutputs[output] = true end
+                end
+            end
+            return
+        end
+    end
+    if GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillItemLink then
+        for i = 1, GetNumTradeSkills() or 0 do
+            local _, kind = GetTradeSkillInfo(i)
+            if kind and kind ~= "header" and kind ~= "subheader" and kind ~= "unavailable" then
+                local link = GetTradeSkillItemLink(i)
+                local output = link and tonumber(link:match("item:(%d+)"))
+                if output then learnedCraftOutputs[output] = true end
+            end
+        end
+    end
+end
+
+local recipeEvents = CreateFrame("Frame", "ForeverCoachingJourneyRecipeEvents")
+for _, event in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE"}) do
+    pcall(recipeEvents.RegisterEvent, recipeEvents, event)
+end
+recipeEvents:SetScript("OnEvent", RememberLearnedRecipeOutputs)
+
+local function CheckSimGearRecipe(panel, recommendation)
+    if (JourneyAwards() or {}).professionRecipe then return end
+    local spec = panel.specButton
+    local label = spec and spec.label and spec.label:GetText()
+    if not label or not label:find(" (auto)", 1, true) or spec.scoringSpec then return end
+    for _, slot in ipairs(recommendation.slots) do
+        local pick = slot.pick
+        if pick and learnedCraftOutputs[pick.id] then
+            for _, source in ipairs(pick.sources or {}) do
+                if source.type == "crafted" and source.learn == "recipe" then
+                    JourneyAward("professionRecipe", journeyCoreAwards.professionRecipe)
+                    AnnounceJourneyMilestone("professionRecipe", "Learned a BiS recipe for your spec", "Trade_Engineering")
+                    return
+                end
+            end
+        end
+    end
+end
+
 local function ObserveSimGear()
     local panel = _G.SimGearForeverPanel
     if not panel or not panel:IsVisible() or SimGearStatus() ~= "Ready" then return end
@@ -647,10 +741,12 @@ local function ObserveSimGear()
         end
         return
     end
-    if level ~= 60 or not panel.viewTabs or not panel.viewTabs.best then return end
+    if not panel.viewTabs or not panel.viewTabs.best then return end
     -- Best at 60 builds its results in a visible child once the outfit calculation finishes.
     for _, child in ipairs({panel:GetChildren()}) do
         if child.strip and child.rows and child.slots and child.header and child:IsVisible() then
+            CheckSimGearRecipe(panel, child)
+            if level ~= 60 then return end
             -- SimGearForever 0.19 has English and Romanian outfit verdicts.
             local verdict = (child.header:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
             if verdict:find("What you wear is the best outfit SimGear knows.", 1, true) == 1
@@ -957,8 +1053,8 @@ local journeyGoals = {
         {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10, rarity=journeyCoreAwards.firstTalent},
     },
     ["Spell practice"] = {
-        {"Practice a new trainer spell", "Check your trainer at even levels. Open the newest recorded spell in your spec's rotation.", destination={tab="Learn", latestSpell=true}},
-        {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join.", destination={tab="Scenarios", scenario="aoe"}},
+        {"Practice a new trainer spell", "Open a spell lesson from this milestone, then cast the spell successfully.", destination={tab="Learn", latestSpell=true, practice=true}},
+        {"Practice single-target and AoE priorities", "Read a spell page in each scenario, then successfully cast a different spell from each.", destination={tab="Scenarios", scenario="single", practice=true}},
         {"Test your spell knowledge", "Answer 20 questions about your class and specialization.", destination={quiz=true}},
     },
 }
@@ -1201,7 +1297,8 @@ local function BuildJourneyPage(parent)
                 local detail = reached and profession.rank < target and "Points already earned with another profession." or "Reach this skill in any primary profession. Earn points once."
                 goals[#goals+1] = {"Reach skill " .. target, detail, nil, reached and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
             end
-            goals[#goals+1] = {"Learn a rare recipe for your spec", "Open the profession guide to see useful recipes and crafted gear.", nil, nil, icon, destination=destination}
+            local recipeStatus = awards.professionRecipe and "Reached" or SimGearStatus() == "Ready" and "Upcoming" or SimGearStatus()
+            goals[#goals+1] = {"Learn a rare recipe for your spec", "Open your profession and SimGearForever's Best at 60 to verify a learned recipe for a recommended item.", nil, recipeStatus, icon, rarity=journeyCoreAwards.professionRecipe, destination={tab="Gear", simGear="best"}}
             return goals
         end
         if category == "Talents" then
@@ -1222,7 +1319,14 @@ local function BuildJourneyPage(parent)
             local _, _, _, key = QuizIdentity(coach and coach.GetCombatContext and coach:GetCombatContext())
             local records = QuizRecords()
             local quiz = goals[3]
-            return {goals[1], goals[2], {quiz[1], quiz[2], nil, records and records[key] and "Reached" or "Goal", rarity=journeyCoreAwards.spellQuiz, destination=quiz.destination}}
+            local awards = JourneyAwards() or {}
+            local practice = {}
+            for i, award in ipairs({"learnPractice", "scenarioPractice"}) do
+                local goal = goals[i]
+                practice[i] = {goal[1], goal[2], nil, awards[award] and "Reached" or "Upcoming", rarity=journeyCoreAwards[award], destination=goal.destination}
+            end
+            practice[3] = {quiz[1], quiz[2], nil, records and records[key] and "Reached" or "Goal", rarity=journeyCoreAwards.spellQuiz, destination=quiz.destination}
+            return practice
         end
         if category == "Dungeon reviews" then
             local goals, awards = {}, JourneyAwards() or {}

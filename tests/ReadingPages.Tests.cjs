@@ -528,7 +528,7 @@ for _,label in ipairs({'Common','Uncommon','Rare','Epic','Legendary','25 pts','4
  assert(keyLabels[label],'The shared rarity key includes '..label)
 end
 local journeyTotal=tonumber(journeyPoints.text:match('/ (%d+) points$'))
-assert(journeyTotal==1450,'The finish line is fixed at 1450 points')
+assert(journeyTotal==1685,'The finish line includes the two practice awards and the Legendary recipe')
 local roundLabels, firstCheckpoint={}
 for _,widget in ipairs(TestFrames) do
  if widget.parent==journeyPanel and type(widget.text)=='string' and widget.text:match('^%d+$') and widget:IsShown() then
@@ -581,7 +581,8 @@ assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==c
  'The completed card background is neutral gray across all channels')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
-local finishAwards={capstone='Epic',spellQuiz='Rare',improvedDungeon='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary',
+local finishAwards={capstone='Epic',spellQuiz='Rare',learnPractice='Common',scenarioPractice='Common',professionRecipe='Legendary',
+ improvedDungeon='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary',
  ['profession:75']='Common',['profession:150']='Rare',['profession:225']='Rare',['profession:300']='Epic'}
 ForeverCoachingDB.journeyAwards={[journeyGuid]=finishAwards}
 local oldRankReader=ForeverCoaching.CraftedItems.GetProfessionRank
@@ -591,7 +592,7 @@ local earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
 assert(tonumber(total)-tonumber(earned)==25,'The Common first dungeon review is required to finish the points track')
 local finishText, finishGlow
 for _,widget in ipairs(TestFrames) do
- if widget.parent==journeyPanel and widget.text=='1450' and widget:IsShown() then finishText=widget end
+ if widget.parent==journeyPanel and widget.text=='1685' and widget:IsShown() then finishText=widget end
 end
 for _,widget in ipairs(TestFrames) do
  if widget.parent==finishText.anchor[2] and widget.width==23 and widget.height==23
@@ -652,6 +653,33 @@ assert(not gearRecord.bisGearAt60,'A level 60 review with available upgrades doe
 verdict='What you wear is the best outfit SimGear knows.'
 gearObserver.scripts.OnUpdate(gearObserver,1)
 assert(gearRecord.bisGearAt60,'SimGear confirming the equipped outfit completes the level 60 milestone')
+local oldTradeAPI=C_TradeSkillUI
+local knownRecipe=false
+C_TradeSkillUI={GetAllRecipeIDs=function()return {17}end,GetRecipeInfo=function()return {learned=knownRecipe}end,
+ GetRecipeSchematic=function()return {outputItemID=42}end}
+SimGearForeverPanel.specButton={label={GetText=function()return 'Fire (auto)' end}}
+bestView.slots={{pick={id=42,sources={{type='crafted',learn='recipe'}}}}}
+local recipeEvents=ForeverCoachingJourneyRecipeEvents
+recipeEvents.scripts.OnEvent(recipeEvents,'TRADE_SKILL_SHOW')
+gearObserver.scripts.OnUpdate(gearObserver,1)
+assert(not ForeverCoachingDB.journeyAwards[journeyGuid].professionRecipe,'A recommended craft without a learned recipe earns nothing')
+knownRecipe=true
+recipeEvents.scripts.OnEvent(recipeEvents,'TRADE_SKILL_SHOW')
+gearObserver.scripts.OnUpdate(gearObserver,1)
+assert(ForeverCoachingDB.journeyAwards[journeyGuid].professionRecipe=='Legendary','A learned recipe whose output is a SimGear recommendation earns Legendary')
+C_TradeSkillUI=oldTradeAPI
+local practiceEvents=ForeverCoachingJourneyPracticeEvents
+local _,actualClass=UnitClass('player')
+ForeverCoaching:TrackJourneyPracticePage('learn',actualClass,{172})
+ForeverCoaching:TrackJourneyPracticePage('single',actualClass,{172})
+ForeverCoaching:TrackJourneyPracticePage('aoe',actualClass,{172,1949})
+practiceEvents.scripts.OnEvent(practiceEvents,'UNIT_SPELLCAST_SUCCEEDED','party1',nil,172)
+assert(not ForeverCoachingDB.journeyAwards[journeyGuid].learnPractice,'Another player cannot earn your practice milestone')
+practiceEvents.scripts.OnEvent(practiceEvents,'UNIT_SPELLCAST_SUCCEEDED','player',nil,172)
+assert(ForeverCoachingDB.journeyAwards[journeyGuid].learnPractice=='Common' and not ForeverCoachingDB.journeyAwards[journeyGuid].scenarioPractice,
+ 'A Learn cast counts but a single spell cannot qualify for both scenarios')
+practiceEvents.scripts.OnEvent(practiceEvents,'UNIT_SPELLCAST_SUCCEEDED','player',nil,1949)
+assert(ForeverCoachingDB.journeyAwards[journeyGuid].scenarioPractice=='Common','Different spells from both scenarios earn Common')
 C_AddOns,UnitLevel,SimGearForeverPanel=oldAddOns,oldLevel,oldSimGear
 ForeverCoachingDB.journeyGearReviews=oldGearReviews
 local function journeyFilter(label)
@@ -672,7 +700,7 @@ local tailoring,rankLabel,finishLabel
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
- if widget.parent==journeyPanel and widget.text=='1450' and widget:IsShown() then finishLabel=widget end
+ if widget.parent==journeyPanel and widget.text=='1685' and widget:IsShown() then finishLabel=widget end
 end
 assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The finish marker leaves space for future checkpoints')
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')
