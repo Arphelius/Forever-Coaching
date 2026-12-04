@@ -481,6 +481,11 @@ milestoneToast.scripts.OnUpdate(milestoneToast,5)
 assert(milestoneToast.title.text=='Reached level 15','The next toast is queued after the first; duplicates are skipped')
 milestoneToast.scripts.OnUpdate(milestoneToast,5)
 assert(not milestoneToast:IsShown(),'The toast dismisses itself after the queue is empty')
+local previewNotices=ForeverCoachingDB.journeyMilestoneNotices
+SlashCmdList.FOREVERCOACHINGTOAST()
+assert(milestoneToast:IsShown() and milestoneToast.title.text:find('Preview',1,true),'The preview command opens the real toast')
+assert(ForeverCoachingDB.journeyMilestoneNotices==previewNotices and not previewNotices[UnitGUID('player')]['level:40'],'The preview never records a milestone')
+milestoneToast.scripts.OnUpdate(milestoneToast,5)
 ForeverCoachingDB.journeyMilestoneNotices=oldMilestoneNotices
 ForeverCoachingFrame:Show()
 local journeyButton

@@ -409,16 +409,7 @@ local function ShowNextJourneyToast()
     toast:Show()
 end
 
-local function AnnounceJourneyMilestone(key, title, icon)
-    local guid = UnitGUID("player")
-    if (issecretvalue and issecretvalue(guid)) or not guid then return end
-    ForeverCoachingDB = ForeverCoachingDB or {}
-    local notices = ForeverCoachingDB.journeyMilestoneNotices or {}
-    ForeverCoachingDB.journeyMilestoneNotices = notices
-    local character = notices[guid] or {}
-    notices[guid] = character
-    if character[key] then return end
-    character[key] = true
+local function QueueJourneyToast(title, icon)
     toastQueue[#toastQueue+1] = {title, icon}
     if not toast then
         toast = CreateFrame("Frame", "ForeverCoachingJourneyMilestoneToast", UIParent, "BackdropTemplate")
@@ -447,6 +438,24 @@ local function AnnounceJourneyMilestone(key, title, icon)
         end)
     end
     if not toast:IsShown() then ShowNextJourneyToast() end
+end
+
+local function AnnounceJourneyMilestone(key, title, icon)
+    local guid = UnitGUID("player")
+    if (issecretvalue and issecretvalue(guid)) or not guid then return end
+    ForeverCoachingDB = ForeverCoachingDB or {}
+    local notices = ForeverCoachingDB.journeyMilestoneNotices or {}
+    ForeverCoachingDB.journeyMilestoneNotices = notices
+    local character = notices[guid] or {}
+    notices[guid] = character
+    if character[key] then return end
+    character[key] = true
+    QueueJourneyToast(title, icon)
+end
+
+SLASH_FOREVERCOACHINGTOAST1 = "/fctesttoast"
+SlashCmdList.FOREVERCOACHINGTOAST = function()
+    QueueJourneyToast("Preview · Reached level 40", "INV_Misc_Book_11")
 end
 
 local function ReadProfessions()
