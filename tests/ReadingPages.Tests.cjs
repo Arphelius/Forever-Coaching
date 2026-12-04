@@ -497,6 +497,20 @@ local function journeyFilter(label)
  error('Missing Journey filter '..label)
 end
 local journeyFC=ForeverCoaching
+local originalProfessionRank=journeyFC.CraftedItems.GetProfessionRank
+journeyFC.CraftedItems.GetProfessionRank=function(_,id)
+ if id==333 then return 120 elseif id==197 then return 174 end
+end
+journeyFilter('Professions')
+local tailoring,rankLabel
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
+ if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
+end
+assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')
+tailoring.scripts.OnClick(tailoring)
+assert(rankLabel.text=='Skill 174 / 300' and tailoring.underline:IsShown(),'Selecting Tailoring switches the active profession and its rank')
+journeyFC.CraftedItems.GetProfessionRank=originalProfessionRank
 local originalContext=journeyFC.EncounterCoach.GetCombatContext
 journeyFC.EncounterCoach.GetCombatContext=function()return {class='WARLOCK',tree=1,spec='Affliction',role='damage'}end
 journeyFilter('Talents')

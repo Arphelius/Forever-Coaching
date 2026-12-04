@@ -501,6 +501,13 @@ local function BuildJourneyPage(parent)
     MakeBackdrop(list, {.10,.07,.045,.88}, EDGE, theme)
     local listTitle = AddText(list, "", 16, accent)
     listTitle:SetPoint("TOPLEFT", 12, -9)
+    local professionHeader = CreateFrame("Frame", nil, list)
+    professionHeader:SetPoint("TOPLEFT", 12, -34)
+    professionHeader:SetPoint("TOPRIGHT", -12, -34)
+    professionHeader:SetHeight(30)
+    local professionRank = AddText(professionHeader, "", 13, accent)
+    professionRank:SetPoint("RIGHT", -4, 0)
+    local professionTabs, selectedProfession = {}, nil
 
     local scroll = CreateFrame("ScrollFrame", nil, list)
     scroll:SetPoint("TOPLEFT", 10, -33)
@@ -518,16 +525,16 @@ local function BuildJourneyPage(parent)
     local rows, filters, categoryIcons = {}, {}, {}
     local function NewRow()
         local card = CreateFrame("Button", nil, contents, "BackdropTemplate")
-        card:SetSize(width - 170, 47)
+        card:SetSize(width - 170, 49)
         MakeBackdrop(card, {.19,.12,.07,.95}, EDGE, theme)
-        Theme:CopperSurface(card,.60,46)
+        Theme:CopperSurface(card,.60,48)
         local icon = card:CreateTexture(nil, "ARTWORK")
         icon:SetPoint("LEFT", 9, 0)
         icon:SetSize(26, 26)
         local title = AddText(card, "", 13, TEXT)
         title:SetPoint("TOPLEFT", 43, -7)
-        local detail = AddText(card, "", 10, TEXT)
-        detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        local detail = AddText(card, "", 11, TEXT)
+        detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
         detail:SetPoint("RIGHT", card, "RIGHT", -10, 0)
         detail:SetJustifyH("LEFT")
         local status = AddText(card, "", 11, accent)
@@ -535,7 +542,20 @@ local function BuildJourneyPage(parent)
         return {card, title, detail, status, icon}
     end
 
-    local function Goals()
+    local function ReadProfessions()
+        local learned = {}
+        for name, skill in pairs(FC.ProfessionSkills or {}) do
+            local rank = FC.CraftedItems and FC.CraftedItems:GetProfessionRank(skill[1], skill[2])
+            if rank and rank > 0 then
+                local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
+                learned[#learned+1] = {name=name, rank=rank, icon=icon and ("Interface\\Icons\\" .. icon)}
+            end
+        end
+        table.sort(learned, function(a, b) return a.name < b.name end)
+        return learned
+    end
+
+    local function Goals(profession)
         if category == "Leveling" then
             local goals = {}
             for i, milestone in ipairs(journeyMilestones) do
@@ -545,24 +565,15 @@ local function BuildJourneyPage(parent)
             return goals
         end
         if category == "Professions" then
-            local goals, learned = {}, {}
-            for name in pairs(FC.ProfessionSkills or {}) do learned[#learned+1] = name end
-            table.sort(learned)
-            for _, name in ipairs(learned) do
-                local skill = FC.ProfessionSkills[name]
-                local rank = FC.CraftedItems and FC.CraftedItems:GetProfessionRank(skill[1], skill[2])
-                if rank and rank > 0 then
-                    local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
-                    local texture = icon and ("Interface\\Icons\\" .. icon)
-                    local destination = {tab="Professions", profession=name}
-                    goals[#goals+1] = {name, "", nil, "Skill " .. rank, texture, true, destination=destination}
-                    for _, target in ipairs({75, 150, 225, 300}) do
-                        goals[#goals+1] = {name .. " at " .. target, "See Profession guide for recipes and trainers.", nil, rank >= target and "Reached" or "Upcoming", texture, destination=destination}
-                    end
-                end
+            if not profession then
+                return {{"Train a primary profession", "Skill milestones appear when your profession rank can be read."}}
             end
-            if #goals == 0 then goals[1] = {"Train a primary profession", "Skill milestones appear when your profession rank can be read."} end
-            goals[#goals+1] = {"Learn a rare recipe for your spec", "Check Profession guide for useful recipes and crafted gear."}
+            local goals = {}
+            local destination = {tab="Professions", profession=profession.name}
+            for _, target in ipairs({75, 150, 225, 300}) do
+                goals[#goals+1] = {"Reach skill " .. target, "Open the profession guide for recipes and trainers.", nil, profession.rank >= target and "Reached" or "Upcoming", profession.icon, destination=destination}
+            end
+            goals[#goals+1] = {"Learn a rare recipe for your spec", "Open the profession guide to see useful recipes and crafted gear.", nil, nil, profession.icon, destination=destination}
             return goals
         end
         if category == "Talents" then
@@ -595,30 +606,60 @@ local function BuildJourneyPage(parent)
     end
 
     local function DrawGoals(resetScroll)
-        local goals = Goals()
+        local learned = category == "Professions" and ReadProfessions() or {}
+        local active = learned[1]
+        for _, profession in ipairs(learned) do
+            if profession.name == selectedProfession then active = profession; break end
+        end
+        professionHeader:SetShown(active ~= nil)
+        if active then
+            selectedProfession = active.name
+            professionRank:SetText(("Skill %d / 300"):format(active.rank))
+        end
+        for i, profession in ipairs(learned) do
+            local button = professionTabs[i]
+            if not button then
+                button = Theme:Tab(professionHeader, profession.name)
+                button:SetSize(146, 28)
+                button:SetPoint("LEFT", (i - 1) * 152, 0)
+                button.icon = button:CreateTexture(nil, "ARTWORK")
+                button.icon:SetSize(19, 19)
+                button.icon:SetPoint("LEFT", 8, 0)
+                local label = button:GetFontString()
+                label:ClearAllPoints()
+                label:SetPoint("LEFT", button.icon, "RIGHT", 7, 0)
+                professionTabs[i] = button
+            end
+            button:SetText(profession.name)
+            button.icon:SetTexture(profession.icon)
+            button:SetScript("OnClick", function() selectedProfession = profession.name; DrawGoals(true) end)
+            Theme:SelectTab(button, profession == active)
+            button:Show()
+        end
+        for i = #learned + 1, #professionTabs do professionTabs[i]:Hide() end
+        scroll:ClearAllPoints()
+        scroll:SetPoint("TOPLEFT", 10, active and -74 or -33)
+        scroll:SetPoint("BOTTOMRIGHT", -24, 8)
+        local goals = Goals(active)
         listTitle:SetText(category .. " milestones")
         local offset = 0
         for i, goal in ipairs(goals) do
             local row = rows[i] or NewRow()
             rows[i] = row
-            local heading = goal[6]
-            local height = heading and 33 or 47
             row[1]:ClearAllPoints()
             row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
-            row[1]:SetHeight(height)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
             row[2]:SetText(goal[1])
-            row[2]:SetTextColor(unpack(heading and accent or TEXT))
             row[3]:SetText(goal[2])
             row[4]:SetText(status)
             row[5]:SetTexture(goal[5] or categoryIcons[category])
-            local color = (heading or status == "Reached") and accent or theme.MUTED
+            local color = status == "Reached" and accent or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
             row[1]:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
             row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(accent[1], accent[2], accent[3], 1) end)
             row[1]:SetScript("OnLeave", function(button) MakeBackdrop(button, {.19,.12,.07,.95}, EDGE, theme) end)
-            offset = offset + height + 4
+            offset = offset + 57
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
         contents:SetHeight(math.max(1, offset))
