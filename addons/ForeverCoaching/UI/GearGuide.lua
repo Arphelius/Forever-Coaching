@@ -23,8 +23,12 @@ function FC:BuildGearGuidePage(parent)
  local bannerTitle=insignia:CreateFontString(nil,'OVERLAY','GameFontNormalLarge')
  bannerTitle:SetPoint('LEFT',emblem,'RIGHT',12,0)
  local draw,levelPicker
- local simGearButton=theme:NewButton(document.content,'SimGearForever',182)
- simGearButton:SetHeight(29)
+ local simGearRow=CreateFrame('Frame',nil,document.content)
+ simGearRow:SetHeight(54)
+ local simGearButton=theme:NewButton(simGearRow,'SimGearForever',240)
+ simGearButton:SetSize(240,44)
+ simGearButton:SetPoint('CENTER',0,2)
+ simGearButton:GetFontString():SetFont('Fonts\\FRIZQT__.TTF',18,'')
  theme:CopperSurface(simGearButton,.8)
  simGearButton:SetScript('OnClick',function()
   showSimGear=not showSimGear
@@ -44,7 +48,7 @@ function FC:BuildGearGuidePage(parent)
    insignia:Show();document:AddWidget(insignia,47)
   end
   theme:SetSelected(simGearButton,showSimGear)
-  simGearButton:Show();document:AddWidget(simGearButton,35)
+  simGearRow:Show();document:AddWidget(simGearRow,54)
   if showSimGear then
    document:Line('SimGearForever on CurseForge. Select the link and press Ctrl+C to copy it.',false,'muted')
    link:SetText(provider.url);link:Show();document:AddWidget(link,32)
