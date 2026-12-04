@@ -549,7 +549,7 @@ assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==c
  'The completed card background is neutral gray across all channels')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
-local finishAwards={capstone='Epic',spellQuiz='Rare',['gear:review']='Uncommon',['gear:best']='Epic'}
+local finishAwards={capstone='Epic',spellQuiz='Rare',['gear:stats']='Epic',['gear:equipped']='Legendary'}
 ForeverCoachingDB.journeyAwards={[journeyGuid]=finishAwards}
 local oldRankReader=ForeverCoaching.CraftedItems.GetProfessionRank
 ForeverCoaching.CraftedItems.GetProfessionRank=function()end
@@ -570,18 +570,21 @@ end
 assert(gearFilter).scripts.OnClick(gearFilter)
 local gearGoal
 for _,widget in ipairs(TestFrames) do
- if widget.text=='Review Best at 60' and widget:IsShown() then gearGoal=widget end
+ if widget.text=='Get BiS gear at level 60' and widget:IsShown() then gearGoal=widget end
 end
 assert(gearGoal,'The Gear filter shows gear milestones')
 local gearObserver=ForeverCoachingJourneyGearObserver
 local oldAddOns,oldLevel,oldSimGear=C_AddOns,UnitLevel,SimGearForeverPanel
 local preview,bestVisible=false,false
+local score,verdict=99,"Best outfit: +12% over what you wear"
 C_AddOns={IsAddOnLoaded=function(name)return name=='SimGearForever' end}
 UnitLevel=function()return 40 end
 local function shown(flag)return {IsShown=flag}end
-local bestView={strip={},rows={},slots={{pick={}}},IsVisible=function()return bestVisible end}
+local bestView={strip={},rows={},slots={},header={GetText=function()return verdict end},IsVisible=function()return bestVisible end}
 SimGearForeverPanel={IsVisible=function()return true end, mine=shown(function()return false end),
  left=shown(function()return not bestVisible end),now=shown(function()return preview end),
+ subtitle={GetText=function()return 'Your gear: '..score..'% of the top picks at level 40' end},
+ banner={IsShown=function()return true end,GetAlpha=function()return 1 end},
  viewTabs={best={}},weightSet={},list={},GetChildren=function()return bestView end}
 local oldGearReviews=ForeverCoachingDB.journeyGearReviews
 ForeverCoachingDB.journeyGearReviews=nil
@@ -590,14 +593,22 @@ gearObserver.scripts.OnUpdate(gearObserver,1)
 assert(not ForeverCoachingDB.journeyGearReviews,'A preview must not satisfy the live gear milestone')
 preview=false
 gearObserver.scripts.OnUpdate(gearObserver,1)
+assert(not ForeverCoachingDB.journeyGearReviews,'Opening a gear review without BiS stats awards nothing')
+score=100
+gearObserver.scripts.OnUpdate(gearObserver,1)
 local gearRecord=ForeverCoachingDB.journeyGearReviews[UnitGUID('player')]
-assert(gearRecord.gearLevel==40,'A rendered Gear view records the live level')
+assert(gearRecord.bisStatsLevel==40,'A live 100% Gear score records the BiS stat milestone')
 bestVisible=true
+verdict='What you wear is the best outfit SimGear knows.'
 gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(not gearRecord.bestAt60,'Previewing Best at 60 below 60 cannot finish the milestone')
+assert(not gearRecord.bisGearAt60,'Previewing Best at 60 below 60 cannot finish the milestone')
 UnitLevel=function()return 60 end
+verdict='Best outfit: +12% over what you wear'
 gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(gearRecord.bestAt60,'A rendered Best at 60 comparison at level 60 completes the milestone')
+assert(not gearRecord.bisGearAt60,'A level 60 review with available upgrades does not count as BiS gear')
+verdict='What you wear is the best outfit SimGear knows.'
+gearObserver.scripts.OnUpdate(gearObserver,1)
+assert(gearRecord.bisGearAt60,'SimGear confirming the equipped outfit completes the level 60 milestone')
 C_AddOns,UnitLevel,SimGearForeverPanel=oldAddOns,oldLevel,oldSimGear
 ForeverCoachingDB.journeyGearReviews=oldGearReviews
 local function journeyFilter(label)
@@ -618,9 +629,9 @@ local tailoring,rankLabel,finishLabel
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
- if widget.parent==journeyPanel and widget.text=='1450' and widget:IsShown() then finishLabel=widget end
+ if widget.parent==journeyPanel and widget.text=='1610' and widget:IsShown() then finishLabel=widget end
 end
-assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The 1450-point marker leaves space for future checkpoints')
+assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The finish marker leaves space for future checkpoints')
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')
 tailoring.scripts.OnClick(tailoring)
 assert(rankLabel.text=='Skill 174 / 300' and tailoring.underline:IsShown(),'Selecting Tailoring switches the active profession and its rank')

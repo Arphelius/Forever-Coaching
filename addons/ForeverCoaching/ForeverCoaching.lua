@@ -405,7 +405,7 @@ local journeyRarities = {
 }
 local journeyCoreAwards = {
     firstTalent="Common", capstone="Epic", spellQuiz="Rare",
-    firstDungeon="Rare", ["gear:review"]="Uncommon", ["gear:best"]="Epic",
+    firstDungeon="Rare", ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
 }
 local function LevelRarity(level)
     if level == 60 then return "Legendary" end
@@ -619,32 +619,36 @@ local function ObserveSimGear()
     -- The companion publishes these fields on its named panel after drawing the live gear list.
     if panel.left and panel.left:IsShown() and panel.now and not panel.now:IsShown()
         and panel.weightSet and type(panel.list) == "table" then
-        local review = GearMilestones(true)
-        if review then
-            local checkpoint = math.floor(level / 5) * 5
-            if (review.gearLevel or 0) < 10 then
-                JourneyAward("gear:review", "Uncommon")
-                AnnounceJourneyMilestone("gear:" .. checkpoint, "Reviewed gear at level " .. checkpoint, "INV_Chest_Chain_05")
+        -- SimGear rounds this score down. A live 100% requires no positive upgrade in its active pool.
+        local score = panel.subtitle and panel.subtitle:GetText()
+        local banner = panel.banner
+        if score and score:match(":%s*100%%") and banner and banner:IsShown()
+            and banner:GetAlpha() == 1 and not banner.entry then
+            local review = GearMilestones(true)
+            if review and not review.bisStatsLevel then
+                review.bisStatsLevel = level
+                JourneyAward("gear:stats", journeyCoreAwards["gear:stats"])
+                AnnounceJourneyMilestone("gear:stats", "Reached BiS stats at level " .. level, "INV_Chest_Chain_05")
             end
-            review.gearLevel = math.max(review.gearLevel or 0, level)
         end
         return
     end
     if level ~= 60 or not panel.viewTabs or not panel.viewTabs.best then return end
     -- Best at 60 builds its results in a visible child once the outfit calculation finishes.
     for _, child in ipairs({panel:GetChildren()}) do
-        if child.strip and child.rows and child.slots and child:IsVisible() then
-            for _, slot in ipairs(child.slots) do
-                if slot.pick then
-                    local review = GearMilestones(true)
-                    if review and not review.bestAt60 then
-                        review.bestAt60 = true
-                        JourneyAward("gear:best", "Epic")
-                        AnnounceJourneyMilestone("gear:best", "Reviewed Best at 60", "INV_Chest_Chain_05")
-                    end
-                    return
+        if child.strip and child.rows and child.slots and child.header and child:IsVisible() then
+            -- SimGearForever 0.19 has English and Romanian outfit verdicts.
+            local verdict = (child.header:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            if verdict:find("What you wear is the best outfit SimGear knows.", 1, true) == 1
+                or verdict:find("Ce porți e cel mai bun echipament pe care îl știe SimGear.", 1, true) == 1 then
+                local review = GearMilestones(true)
+                if review and not review.bisGearAt60 then
+                    review.bisGearAt60 = true
+                    JourneyAward("gear:equipped", journeyCoreAwards["gear:equipped"])
+                    AnnounceJourneyMilestone("gear:equipped", "Reached BiS gear at level 60", "INV_Chest_Chain_05")
                 end
             end
+            return
         end
     end
 end
@@ -980,8 +984,8 @@ local function JourneyPointTotals(level, learned)
         if passed then awards.spellQuiz = journeyCoreAwards.spellQuiz; break end
     end
     local gear = GearMilestones() or {}
-    if (gear.gearLevel or 0) >= 10 then awards["gear:review"] = journeyCoreAwards["gear:review"] end
-    if gear.bestAt60 then awards["gear:best"] = journeyCoreAwards["gear:best"] end
+    if gear.bisStatsLevel then awards["gear:stats"] = journeyCoreAwards["gear:stats"] end
+    if gear.bisGearAt60 then awards["gear:equipped"] = journeyCoreAwards["gear:equipped"] end
     local earned, total = 0, 0
     for key, rarity in pairs(catalog) do
         local points = journeyRarities[rarity][1]
@@ -1110,15 +1114,13 @@ local function BuildJourneyPage(parent)
             return goals
         end
         if category == "Gear" then
-            local checkpoint = math.max(10, math.floor(level / 5) * 5)
             local record = GearMilestones() or {}
             local state = SimGearStatus()
-            local gearReached = (record.gearLevel or 0) >= 10
-            local gearStatus = gearReached and "Reached" or level < 10 and "At level 10" or state == "Ready" and "Review gear" or state
-            local bestStatus = record.bestAt60 and "Reached" or level < 60 and "At level 60" or state == "Ready" and "Review outfit" or state
+            local gearStatus = record.bisStatsLevel and "Reached" or level < 10 and "At level 10" or state == "Ready" and "Upcoming" or state
+            local bestStatus = record.bisGearAt60 and "Reached" or level < 60 and "At level 60" or state == "Ready" and "Upcoming" or state
             return {
-                {"Review gear at a leveling checkpoint", gearReached and ("Reviewed at level " .. record.gearLevel .. ".") or ("Next checkpoint: level " .. checkpoint .. ". Open SimGearForever's Gear view."), nil, gearStatus, rarity=journeyCoreAwards["gear:review"], destination={tab="Gear", simGear="gear"}},
-                {"Review Best at 60", "Open SimGearForever's Best at 60 view at level 60 and let the outfit comparison load.", nil, bestStatus, rarity=journeyCoreAwards["gear:best"], destination={tab="Gear", simGear="best"}},
+                {"Get BiS stats at some point in your journey", record.bisStatsLevel and ("Reached at level " .. record.bisStatsLevel .. ".") or "Reach 100% of SimGearForever's top stat-weighted picks for your enabled sources at your actual level.", nil, gearStatus, rarity=journeyCoreAwards["gear:stats"], destination={tab="Gear", simGear="gear"}},
+                {"Get BiS gear at level 60", "At level 60, equip an outfit SimGearForever's Best at 60 considers its best known set.", nil, bestStatus, rarity=journeyCoreAwards["gear:equipped"], destination={tab="Gear", simGear="best"}},
             }
         end
         if category == "Professions" then
