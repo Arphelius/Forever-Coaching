@@ -34,7 +34,7 @@ end
 function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme:ForFrame(parent),self.ProfessionGuide
  local document=theme:Document(parent,theme.METRICS.documentTop-34,'papyrus')
- local goal,profession='leveling'
+ local goal,profession='leveling',parent.journeyDestination and parent.journeyDestination.profession
  local goalPicker,professionPicker,views
  local links={}
  for i=1,2 do
@@ -135,7 +135,7 @@ function FC:BuildProfessionGuidePage(parent)
  toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
  views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
- views:Select(1)
+ views:Select(profession and 2 or 1)
  layoutToolbar()
  document:OpenPapyrus(draw)
 end

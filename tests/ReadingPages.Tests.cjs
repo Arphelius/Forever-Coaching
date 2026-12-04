@@ -500,12 +500,23 @@ local journeyFC=ForeverCoaching
 local originalContext=journeyFC.EncounterCoach.GetCombatContext
 journeyFC.EncounterCoach.GetCombatContext=function()return {class='WARLOCK',tree=1,spec='Affliction',role='damage'}end
 journeyFilter('Talents')
-journeyFC.EncounterCoach.GetCombatContext=originalContext
 local capstone
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Unlock Wrack' and widget:IsShown() then capstone=widget end
 end
 assert(capstone,'The active specialization supplies its Wowhead Forever capstone')
+local browser=journeyFC.GuideBrowser
+local oldClass,oldBuild,oldActivity=browser.class,browser.buildID,browser.activity
+local firstNewFrame=#TestFrames+1
+capstone.parent.scripts.OnClick(capstone.parent)
+journeyFC.EncounterCoach.GetCombatContext=originalContext
+browser.class,browser.buildID,browser.activity=oldClass,oldBuild,oldActivity
+local outlined
+for i=firstNewFrame,#TestFrames do
+ local widget=TestFrames[i]
+ if widget.pointer and widget.pointer:IsShown() then outlined=widget;break end
+end
+assert(outlined,'Clicking the Wrack milestone opens Talent Builds and outlines its node')
 local originalMap=rawget(_G,'C_Map')
 local x=.345
 rawset(_G,'C_Map',{

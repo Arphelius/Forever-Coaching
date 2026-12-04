@@ -165,6 +165,7 @@ function FC:ReadLiveTalentState(layout) return readTalentState(layout) end
 function FC:ReadUnspentTalentPoints() return readUnspentPoints() end
 function FC:BuildPresetTalentPage(parent)
     local planner=FC.BuildPlanner
+    local journey=parent.journeyDestination
     local _,class=UnitClass("player")
     local playerClass=class
     if FC.GuideBrowser and FC.GuideBrowser.class then class=FC.GuideBrowser.class end
@@ -613,12 +614,14 @@ function FC:BuildPresetTalentPage(parent)
                 node:SetSize(size,size)
                 node:ClearAllPoints();node:SetPoint("TOPLEFT",16+talent.col*NODE_X,-29-talent.row*tierPitch)
                 node.icon:SetTexture(talent.icon or icon(talent.spellId) or "Interface\\Icons\\INV_Misc_QuestionMark")
-                local highlighted=focusPoint and activeStep and activeStep.treeIndex==treeIndex and activeStep.talentIndex==index
+                local routeHighlight=focusPoint and activeStep and activeStep.treeIndex==treeIndex and activeStep.talentIndex==index
+                local journeyHighlight=journey and journey.tree==treeIndex and journey.talent==talent.name
+                local highlighted=routeHighlight or journeyHighlight
                 local dimmed=focusPoint and not highlighted
                 node.icon:SetDesaturated(dimmed or (not highlighted and rank==0))
                 node.icon:SetAlpha(highlighted and 1 or (dimmed and .15 or (rank>0 and 1 or .28)))
                 node:SetBackdropBorderColor(unpack(highlighted and GOLD or (dimmed and {.12,.13,.15} or (rank>0 and GOLD or {.20,.22,.25}))))
-                node.rank:SetText(highlighted and (activeStep.rank.."/"..talent.maxRank) or (rank.."/"..talent.maxRank))
+                node.rank:SetText((routeHighlight and activeStep.rank or rank).."/"..talent.maxRank)
                 node.rank:SetTextColor(unpack(highlighted and GOLD or (dimmed and {.28,.29,.31} or (rank>0 and GOLD or MUTED))))
                 if highlighted then node.pointer:Show() else node.pointer:Hide() end
                 node:SetScript("OnEnter",function(self)
@@ -654,6 +657,7 @@ end
 function FC:BuildTalentPage(parent)
     if not FC.BuildCustomTalentPage then return self:BuildPresetTalentPage(parent) end
     local preset=CreateFrame('Frame',nil,parent);preset:SetPoint('TOPLEFT',0,-32);preset:SetPoint('BOTTOMRIGHT')
+    preset.journeyDestination=parent.journeyDestination
     local custom=CreateFrame('Frame',nil,parent);custom:SetPoint('TOPLEFT',0,-32);custom:SetPoint('BOTTOMRIGHT');custom:Hide()
     local initialized=false
     local function showMode(index)
@@ -669,7 +673,7 @@ function FC:BuildTalentPage(parent)
     end
     self:BuildPresetTalentPage(preset)
     local active=ForeverCoachingDB and ForeverCoachingDB.activeTalentBuilds and ForeverCoachingDB.activeTalentBuilds[UnitGUID('player')]
-    local start=type(active)=='string' and active:match('^custom%-') and 2 or 1
+    local start=not parent.journeyDestination and type(active)=='string' and active:match('^custom%-') and 2 or 1
     if mode then mode:Select(start) end
     showMode(start)
 end

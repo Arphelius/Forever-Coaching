@@ -139,5 +139,9 @@ function FC:BuildMyLogsPage(parent)
   if not ok then view.notice=message;view.refresh()end
  end)
  logging:SetScript('OnClick',function()local ok,message=FC.WarcraftLogs:SetLogging(not FC.WarcraftLogs:GetLogging());view.notice=not ok and message or nil;view.refresh()end)
+ if parent.journeyDestination and parent.journeyDestination.review then
+  local ok,message=FC.MyLogs:OpenLatestSavedReview()
+  if not ok then view.notice=message end
+ end
  view.refresh();return view
 end

@@ -635,7 +635,8 @@ local function buildLessonBook(owner,parent,mode)
  local category,pages,index='rotation',{},1
  local sourcesOpen=false
  local activeClass,healing,sourceNote,scenarioPicker
- local selectedScenario
+ local destination=parent.journeyDestination
+ local selectedScenario=destination and destination.scenario
  local turning=false
  local function edgeButton(direction)
   local button=CreateFrame('Button',nil,book)
@@ -830,6 +831,41 @@ local function buildLessonBook(owner,parent,mode)
    pages,sourceNote=FC:GetLearnReferencePages(class,build,category)
   end
   index=reset and 1 or math.max(1,math.min(index,#pages))
+  if destination and destination.latestSpell and not isScenario then
+   destination=nil
+   local history=ForeverCoachingDB and ForeverCoachingDB.journeyLearnedSpells
+   local guid=UnitGUID and UnitGUID('player')
+   local recent=history and guid and not (issecretvalue and issecretvalue(guid)) and history[guid]
+   local classCatalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+   local rotationNames,pageBySpell={},{}
+   local newestKnownLevel,newestKnownPage=-1,nil
+   local function known(id)
+    return (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id))
+     or (C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id))
+   end
+   for _,entry in ipairs(FC:GetLearnSpellbookPages(class,build,'rotation')) do
+    rotationNames[key(canonicalSpellName(entry.item.name))]=true
+   end
+   for pageIndex,entry in ipairs(pages) do
+    local name=canonicalSpellName(entry.item.name)
+    if rotationNames[key(name)] then
+     local spell=classCatalog and classCatalog.spells[name]
+     for _,id in ipairs(spell and spell.ids or {}) do
+      pageBySpell[id]=pageIndex
+      if type(spell.level)=='number' and spell.level>newestKnownLevel and known(id)==true then
+       newestKnownLevel,newestKnownPage=spell.level,pageIndex
+      end
+     end
+     for id in pairs(entry.item.spellIDs or {}) do
+      if tonumber(id) then pageBySpell[tonumber(id)]=pageIndex end
+     end
+    end
+   end
+   index=newestKnownPage or index
+   for _,id in ipairs(recent or {}) do
+    if pageBySpell[id] then index=pageBySpell[id];break end
+   end
+  end
   draw()
  end
  local _,toolbar=owner:BuildGuideSelectors(parent,function()selectedScenario=nil;refresh(true)end)

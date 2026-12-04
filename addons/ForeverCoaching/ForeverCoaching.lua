@@ -367,6 +367,50 @@ local pages = {
 }
 
 local navButtons = {}
+local ShowTab
+local journeySpellHistory = CreateFrame("Frame")
+if journeySpellHistory.RegisterEvent then
+    pcall(journeySpellHistory.RegisterEvent, journeySpellHistory, "LEARNED_SPELL_IN_TAB")
+end
+journeySpellHistory:SetScript("OnEvent", function(_, _, spellID)
+    if (issecretvalue and issecretvalue(spellID)) or type(spellID) ~= "number" or spellID <= 0 then return end
+    ForeverCoachingDB = ForeverCoachingDB or {}
+    local guid = UnitGUID("player")
+    if not guid or (issecretvalue and issecretvalue(guid)) then return end
+    local histories = ForeverCoachingDB.journeyLearnedSpells or {}
+    ForeverCoachingDB.journeyLearnedSpells = histories
+    local spells = histories[guid] or {}
+    histories[guid] = spells
+    for i = #spells, 1, -1 do if spells[i] == spellID then table.remove(spells, i) end end
+    table.insert(spells, 1, spellID)
+    if #spells > 64 then table.remove(spells) end
+end)
+
+local journeyTabs = {
+    Leveling = "Talents", Talents = "Talents", ["Spell practice"] = "Learn",
+    Professions = "Professions", Gear = "Gear", ["Dungeon reviews"] = "MyLogs",
+}
+
+local function OpenJourneyGoal(category, goal)
+    local destination = goal.destination or {tab = journeyTabs[category], review = category == "Dungeon reviews"}
+    local browser, coach = FC.GuideBrowser, FC.EncounterCoach
+    local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+    if context and context.class and browser and FC.BuildPlanner then
+        local activity = (UnitLevel("player") or 60) < 60 and "leveling" or "raids"
+        local buildID, fallback
+        for _, choice in ipairs(FC.BuildPlanner:GetVisibleSpecBuilds(context.class, activity, 60)) do
+            if choice.build and choice.specIndex == context.tree then
+                fallback = fallback or choice.build.id
+                if choice.build.id == context.id or (choice.build.role == context.role and not buildID) then
+                    buildID = choice.build.id
+                    if buildID == context.id then break end
+                end
+            end
+        end
+        browser.class, browser.buildID, browser.activity = context.class, buildID or fallback or context.id, activity
+    end
+    ShowTab(destination.tab, destination)
+end
 local journeyMilestones = {
     {10, "First talent point"}, {15}, {20}, {25, "Leveling milestone"},
     {30}, {35}, {40, "Mount milestone"}, {45}, {50}, {55}, {60, "Level cap"},
@@ -386,8 +430,8 @@ local journeyGoals = {
         {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10},
     },
     ["Spell practice"] = {
-        {"Practice a new trainer spell", "Check your trainer at even levels. Look up any new spell in Learn, then try it in a pull."},
-        {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join."},
+        {"Practice a new trainer spell", "Check your trainer at even levels. Open the newest recorded spell in your spec's rotation.", destination={tab="Learn", latestSpell=true}},
+        {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join.", destination={tab="Scenarios", scenario="aoe"}},
         {"Test your spell knowledge", "Explain when you would use your AoE, interrupt, and defensive spells."},
     },
     Gear = {
@@ -473,7 +517,7 @@ local function BuildJourneyPage(parent)
 
     local rows, filters, categoryIcons = {}, {}, {}
     local function NewRow()
-        local card = CreateFrame("Frame", nil, contents, "BackdropTemplate")
+        local card = CreateFrame("Button", nil, contents, "BackdropTemplate")
         card:SetSize(width - 170, 47)
         MakeBackdrop(card, {.19,.12,.07,.95}, EDGE, theme)
         Theme:CopperSurface(card,.60,46)
@@ -510,9 +554,10 @@ local function BuildJourneyPage(parent)
                 if rank and rank > 0 then
                     local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
                     local texture = icon and ("Interface\\Icons\\" .. icon)
-                    goals[#goals+1] = {name, "", nil, "Skill " .. rank, texture, true}
+                    local destination = {tab="Professions", profession=name}
+                    goals[#goals+1] = {name, "", nil, "Skill " .. rank, texture, true, destination=destination}
                     for _, target in ipairs({75, 150, 225, 300}) do
-                        goals[#goals+1] = {name .. " at " .. target, "See Profession guide for recipes and trainers.", nil, rank >= target and "Reached" or "Upcoming", texture}
+                        goals[#goals+1] = {name .. " at " .. target, "See Profession guide for recipes and trainers.", nil, rank >= target and "Reached" or "Upcoming", texture, destination=destination}
                     end
                 end
             end
@@ -540,7 +585,7 @@ local function BuildJourneyPage(parent)
                 for _, talent in pairs(snapshot or {}) do
                     if talent.name == signature.name and talent.rank > 0 then status = "Reached"; break end
                 end
-                goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status}
+                goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status, destination={tab="Talents", talent=signature.name, tree=context.tree}}
             else
                 goals[2] = {"Choose your specialization", "Spend talent points so Journey Guide can identify your active tree."}
             end
@@ -570,6 +615,9 @@ local function BuildJourneyPage(parent)
             row[5]:SetTexture(goal[5] or categoryIcons[category])
             local color = (heading or status == "Reached") and accent or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
+            row[1]:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
+            row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(accent[1], accent[2], accent[3], 1) end)
+            row[1]:SetScript("OnLeave", function(button) MakeBackdrop(button, {.19,.12,.07,.95}, EDGE, theme) end)
             offset = offset + height + 4
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
@@ -697,7 +745,7 @@ function FC:RefreshCombatReview()
     if view and view.parent:IsShown() then view.refresh() end
 end
 
-local function ShowTab(tabName)
+ShowTab = function(tabName, destination)
     if guidedTab and tabName~=guidedTab then return end
     local pageData = pages[tabName]
     if not pageData then
@@ -720,6 +768,7 @@ local function ShowTab(tabName)
     if FC.openGuidePicker then FC.openGuidePicker:Hide() end
 
     currentPage = CreateFrame("Frame", nil, content)
+    currentPage.journeyDestination = destination
     currentPage.sharedFactionStyle=tabName=="Resources" or tabName=="Professions" or tabName=="Tutorial"
     local pageTheme=Theme:ForFrame(currentPage)
     MakeBackdrop(frame,DARK,pageTheme:Palette({1,.72,.20},GOLD),pageTheme)
