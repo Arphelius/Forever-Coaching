@@ -466,6 +466,18 @@ for index=1,9 do
 end
 assert(previousRight<=820-130,'All nine tabs fit on one header row with room for Language')
 assert(navigation[6].text=='Gear' and navigation[7].text=='Professions')
+local journeyButton
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Journey Guide' and widget.scripts.OnClick then journeyButton=widget end
+end
+assert(journeyButton).scripts.OnClick(journeyButton)
+local journeyLevel
+for _,widget in ipairs(TestFrames) do
+ if type(widget.text)=='string' and widget.text:match('^Level %d+ / 60$') and widget:IsShown() then journeyLevel=widget end
+end
+local journeyPanel=assert(journeyLevel).parent
+journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
+assert(journeyLevel.text=='Level 40 / 60','Journey refreshes from the level-up event payload')
 local originalMap=rawget(_G,'C_Map')
 local x=.345
 rawset(_G,'C_Map',{

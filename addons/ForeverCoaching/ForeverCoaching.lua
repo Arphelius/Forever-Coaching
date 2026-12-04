@@ -315,6 +315,11 @@ end
 
 -- External tool URLs are selectable in the addon so they can be copied without chat.
 local pages = {
+    Journey = {
+        heading = "Journey Guide",
+        description = "Track your progress from level 1 to 60.",
+        cards = {},
+    },
     MyLogs = {
         heading = "My Logs",
         description = "Review whole-dungeon damage or healing and find a goal for your next run.",
@@ -362,6 +367,76 @@ local pages = {
 }
 
 local navButtons = {}
+local journeyMilestones = {
+    {10, "First talent point"}, {15}, {20}, {25, "Leveling milestone"},
+    {30}, {35}, {40, "Mount milestone"}, {45}, {50}, {55}, {60, "Level cap"},
+}
+
+local function BuildJourneyPage(parent)
+    local theme = Theme:ForFrame(parent)
+    local accent = theme:Palette({1,.72,.20}, GOLD)
+    local width = M.width - 100
+    local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    panel:SetPoint("TOPLEFT", 28, -54)
+    panel:SetSize(width + 44, 166)
+    MakeBackdrop(panel, DARK, EDGE, theme)
+
+    local levelText = AddText(panel, "", 20, accent)
+    levelText:SetPoint("TOPLEFT", 22, -18)
+    local track = CreateFrame("Frame", nil, panel)
+    track:SetPoint("TOPLEFT", 22, -62)
+    track:SetSize(width, 16)
+    local background = track:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    background:SetColorTexture(.23, .24, .26, 1)
+    local fill = track:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT")
+    fill:SetHeight(16)
+    fill:SetColorTexture(accent[1], accent[2], accent[3], 1)
+
+    local markers = {}
+    for i, milestone in ipairs(journeyMilestones) do
+        local x = width * (milestone[1] - 1) / 59
+        local mark = track:CreateTexture(nil, "OVERLAY")
+        mark:SetPoint("CENTER", track, "LEFT", x, 0)
+        mark:SetSize(milestone[2] and 4 or 2, milestone[2] and 24 or 18)
+        local label = AddText(panel, tostring(milestone[1]), milestone[2] and 14 or 11, TEXT)
+        label:SetPoint("TOP", track, "BOTTOMLEFT", x, -12)
+        markers[i] = {mark, label}
+    end
+    local nextText = AddText(panel, "", 13, TEXT)
+    nextText:SetPoint("BOTTOMLEFT", 22, 18)
+
+    local function Refresh(newLevel)
+        local level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
+        fill:SetWidth(math.max(1, width * (level - 1) / 59))
+        if level > 1 then fill:Show() else fill:Hide() end
+        levelText:SetText(("Level %d / 60"):format(level))
+        local nextMilestone
+        for i, milestone in ipairs(journeyMilestones) do
+            local reached = level >= milestone[1]
+            local color = reached and accent or theme.MUTED
+            markers[i][1]:SetColorTexture(color[1], color[2], color[3], 1)
+            markers[i][2]:SetTextColor(color[1], color[2], color[3])
+            if not reached and not nextMilestone then nextMilestone = milestone end
+        end
+        if nextMilestone then
+            local detail = nextMilestone[2] and ("  ·  " .. nextMilestone[2]) or ""
+            nextText:SetText(("Next milestone at level %d%s"):format(nextMilestone[1], detail))
+        else
+            nextText:SetText("Level 60 milestone reached")
+        end
+    end
+    panel:SetScript("OnEvent", function(_, _, newLevel) Refresh(newLevel) end)
+    panel:SetScript("OnShow", function()
+        panel:RegisterEvent("PLAYER_LEVEL_UP")
+        Refresh()
+    end)
+    panel:SetScript("OnHide", function() panel:UnregisterEvent("PLAYER_LEVEL_UP") end)
+    if frame:IsShown() then panel:RegisterEvent("PLAYER_LEVEL_UP") end
+    Refresh()
+end
+
 local currentTab = "Rotation"
 local guidedTab
 local reviewText
@@ -487,6 +562,7 @@ local function ShowTab(tabName)
     if tabName=="Professions" and FC.BuildProfessionGuidePage then FC:BuildProfessionGuidePage(currentPage) end
     if tabName=="MyLogs" and FC.BuildMyLogsPage then FC:BuildMyLogsPage(currentPage) end
     if tabName=="Tutorial" and FC.BuildSetupTutorialPage then FC:BuildSetupTutorialPage(currentPage) end
+    if tabName=="Journey" then BuildJourneyPage(currentPage) end
 
     if tabName == "Rotation" then
         if FC.BuildOptimizationPage and FC.WarcraftLogs and FC.WarcraftLogs.GetPublicReportModel then
@@ -654,6 +730,11 @@ for i, tab in ipairs(tabs) do
     button.navigationIndex=i
 end
 LayoutTabs()
+local journeyButton = Theme:Tab(header, "Journey Guide")
+journeyButton:SetPoint("TOP", header, "TOP", 0, -4)
+Theme:FitButton(journeyButton, 104, 12)
+journeyButton:SetScript("OnClick", function() ShowTab("Journey") end)
+navButtons.Journey = journeyButton
 
 -- A language change re-translates labels; re-fit the tabs and rebuild the open page.
 FC.languageListeners = FC.languageListeners or {}
