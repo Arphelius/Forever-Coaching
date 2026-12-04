@@ -197,7 +197,24 @@ assert(f:GetModel().journeyBeatReference,'Higher DPS than the matching audited r
 previous.reportSpec='Frost'
 assert(not f:GetModel().journeyImproved,'An incomparable specialization cannot earn the improvement milestone')
 fc.PersonalCombatLog.runs={run}
-run.started=1;run.difficulty=1;run.reportRole=nil;run.reportSpec=nil;run.reportTotal=nil;peer.verifiedCount=nil
+run.started=2;run.difficulty=1;run.reportRole=nil;run.reportSpec=nil;run.reportTotal=nil;peer.verifiedCount=nil
+run.deaths=2;run.damage={{amount=10000}};run.segments={{damageTaken=1000,interrupts=0,dispels=0}}
+f:GetModel()
+local improved={id='run-2',guid=run.guid,dungeonKey=run.dungeonKey,kind='run',difficulty=1,
+ started=3,duration=60,kill=true,damage={{amount=9000}},casts={},deaths=1,segments={{damageTaken=800,interrupts=2,dispels=1}}}
+fc.PersonalCombatLog.runs={improved}
+f:SetFight('run-2')
+peer.verifiedCount=5
+local improvements=f:GetModel()
+assert(improvements.journeyImproved and not improvements.journeyImprovements.dps and improvements.journeyImprovements.deaths
+ and improvements.journeyImprovements.damageTaken and improvements.journeyImprovements.interrupts
+ and improvements.journeyImprovements.dispels,'A helper reimport can improve survival and utility without a DPS increase')
+assert(not improvements.journeyBeatReference,'A lower local DPS does not beat the audited benchmark')
+improved.damage[1].amount=24000
+assert(f:GetModel().journeyBeatReference,'A qualifying local helper import can beat the audited benchmark')
+run.deaths=nil;run.damage={};run.segments=nil;peer.verifiedCount=nil
+fc.PersonalCombatLog.runs={run}
+f:SetFight('run-1')
 local reloaded=false
 ReloadUI=function()reloaded=true end
 fc.myLogsView.loadLatestButton:GetScript('OnClick')()

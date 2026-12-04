@@ -102,7 +102,18 @@ function M:ImportReport(text)
  return true,'Report imported.'
 end
 function M:SetFight(key)local s=state();s.fight=key;s.dungeonReview=nil;if FC.myLogsView then FC.myLogsView.refresh()end end
-function M:SetSpec(key)local s=state();s.spec=key;if FC.myLogsView then FC.myLogsView.refresh()end end
+function M:SetSpec(key)
+ local saved,guid=state()
+ saved.spec=key
+ for _,run in ipairs(availableRuns(saved,guid)) do
+  if run.id==saved.fight and not run.reportRole and not run.quickReview then
+   saved.journeyRunSpecs=saved.journeyRunSpecs or {}
+   saved.journeyRunSpecs[importKey(run)]=key
+   break
+  end
+ end
+ if FC.myLogsView then FC.myLogsView.refresh() end
+end
 function M:SelectDungeonReview(visit)
  local saved=state();saved.dungeonReview=visit;saved.fight=nil
  if visit then saved.spec=visit.spec end
@@ -431,7 +442,101 @@ function M:GetSectionReview(model,analysis,reference,referenceRun,scope,keys,sec
   review.next=rotation.next
   if section=='cast' and not review.good and not review.next then review.summary='No guide-based cast judgment is available for this selection.' end
  end
+ if scope=='overall' and model.journeyImprovements then
+  local field=section=='damage' and 'dps' or section=='healing' and 'hps' or section
+  local improvement=model.journeyImprovements[field]
+  if section=='healing' then improvement=improvement or model.journeyImprovements.healing end
+  if improvement then
+   local note=improvement..' than your previous comparable run.'
+   review.good=review.good and review.good..'\n\n'..note or note
+  end
+ end
  return review
+end
+
+local function journeyRunStats(run,spec,selectedRole)
+ if run.quickReview or not run.kill or not spec or not finite(run.started) or not finite(run.duration) or run.duration<=0 then return end
+ local stats={key=importKey(run),started=run.started,dungeon=run.dungeonKey,difficulty=run.difficulty,
+  source=run.reportRole and 'report' or 'helper',spec=run.reportSpec and normal(run.reportSpec) or normal(spec:match(':(.+)$') or spec),
+  role=run.reportRole or selectedRole,deaths=run.deaths}
+ if run.reportRole then
+  if finite(run.reportTotal) then
+   if stats.role=='healer' then stats.healing=run.reportTotal;stats.hps=run.reportTotal/run.duration
+   else stats.dps=run.reportTotal/run.duration end
+  end
+ else
+  local damage=0
+  for _,spell in ipairs(run.damage or {}) do if finite(spell.amount) then damage=damage+spell.amount end end
+  stats.dps=damage/run.duration
+  if finite(run.healing) then stats.healing=run.healing;stats.hps=run.healing/run.duration end
+ end
+ for _,field in ipairs({'damageTaken','interrupts','dispels'}) do
+  if run.segments and #run.segments>0 then
+   local total=0
+   for _,segment in ipairs(run.segments) do
+    if not finite(segment[field]) then total=nil;break end
+    total=total+segment[field]
+   end
+   stats[field]=total
+  end
+ end
+ return stats
+end
+
+local function journeyCompare(model,saved,selected,available,live,reference)
+ local confirmed=saved.journeyRunSpecs or {}
+ local key=importKey(selected)
+ local spec=selected.reportRole and model.selectedSpec or confirmed[key]
+ if not spec and model.selectedSpec==live then spec=live end
+ if spec~=model.selectedSpec then return end
+ local current=journeyRunStats(selected,spec,model.selectedRole)
+ if not current then return end
+
+ local prior
+ local function consider(record)
+  if record and record.key~=current.key and record.started<current.started
+   and record.dungeon==current.dungeon and record.difficulty==current.difficulty
+   and record.spec==current.spec and record.role==current.role and record.source==current.source
+   and (not prior or record.started>prior.started) then prior=record end
+ end
+ local history=saved.journeyRunHistory or {}
+ for _,record in ipairs(history) do consider(record) end
+ for _,run in ipairs(available) do
+  local recordedSpec=run.reportRole and model.selectedSpec or confirmed[importKey(run)]
+  consider(journeyRunStats(run,recordedSpec,model.selectedRole))
+ end
+ local improvements={}
+ local function better(field,label,lower)
+  if prior and finite(current[field]) and finite(prior[field])
+   and (lower and current[field]<prior[field] or not lower and current[field]>prior[field]) then
+   improvements[field]=label
+  end
+ end
+ if current.role=='healer' then
+  better('hps','Higher HPS')
+  better('healing','More healing')
+ else
+  better('dps','Higher DPS')
+ end
+ better('deaths','Fewer deaths',true)
+ better('damageTaken','Less damage taken',true)
+ better('interrupts','More successful interrupts')
+ better('dispels','More successful dispels')
+ model.journeyImprovements=improvements
+ model.journeyImproved=next(improvements)~=nil
+
+ local metric=current.role=='healer' and 'hps' or 'dps'
+ local rate=current[metric]
+ if reference and reference.verifiedCount and (not reference.metric or reference.metric==metric)
+  and finite(rate) and finite(reference.performance) then
+  model.journeyBeatReference=rate>reference.performance
+ end
+
+ for i=#history,1,-1 do if history[i].key==current.key then table.remove(history,i) end end
+ history[#history+1]=current
+ table.sort(history,function(a,b)return a.started>b.started end)
+ if #history>40 then table.remove(history) end
+ saved.journeyRunHistory=history
 end
 
 function M:GetModel(onIndexReady)
@@ -460,7 +565,8 @@ function M:GetModel(onIndexReady)
  table.sort(model.specs,function(a,b)return a.label<b.label end)
  local live
  if FC.WarcraftLogs.GetLiveSpecKey then live=FC.WarcraftLogs:GetLiveSpecKey()else live=FC.WarcraftLogs:GetPublicReportModel().selectedSpec end
- model.selectedSpec=specs[saved.spec] and saved.spec or specs[live] and live or model.specs[1] and model.specs[1].value
+ local preferred=selected.quickReview and saved.spec or saved.journeyRunSpecs and saved.journeyRunSpecs[importKey(selected)] or saved.spec
+ model.selectedSpec=specs[preferred] and preferred or specs[live] and live or model.specs[1] and model.specs[1].value
  model.specName=specs[model.selectedSpec]
  if not model.specName then
   local current=type(live)=='string' and live:match('^'..class..':([%w%-]+)$')
@@ -500,21 +606,7 @@ function M:GetModel(onIndexReady)
  end
  local yourDamage=0;for _,spell in ipairs(selected.damage)do if finite(spell.amount) and spell.amount>=0 then yourDamage=yourDamage+spell.amount end end
  local healing=model.selectedRole=='healer';local yourTotal=selected.reportTotal or (healing and (selected.healing or 0) or yourDamage)
- -- Compare Warcraft Logs full-run rates, which share a time window definition and recorded spec.
- if selected.reportRole and selected.reportSpec and finite(selected.reportTotal) and selected.reportTotal>0
-  and finite(selected.duration) and selected.duration>0 then
-  local rate=selected.reportTotal/selected.duration
-  for _,prior in ipairs(available) do
-   if prior.id~=selected.id and finite(prior.started) and finite(selected.started) and prior.started<selected.started
-    and prior.reportRole==selected.reportRole and normal(prior.reportSpec)==normal(selected.reportSpec)
-    and prior.dungeonKey==selected.dungeonKey and prior.difficulty==selected.difficulty
-    and finite(prior.reportTotal) and prior.reportTotal>0 and finite(prior.duration) and prior.duration>0 then
-    model.journeyImproved=rate>prior.reportTotal/prior.duration
-    break
-   end
-  end
-  model.journeyBeatReference=chosen and chosen.verifiedCount~=nil and rate>chosen.performance or false
- end
+ journeyCompare(model,saved,selected,available,live,chosen)
  model.outputHeading=healing and 'Dungeon healing and HPS' or 'Dungeon damage and DPS'
  if not selected.quickReview then
   model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'

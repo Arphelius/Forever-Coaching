@@ -495,8 +495,8 @@ end
 
 local journeyDungeonGoals = {
     {key="firstDungeon", title="Review your first dungeon", detail="Finish a run and open My Logs.", toast="Reviewed your first dungeon"},
-    {key="improvedDungeon", title="Improve on a previous run", detail="Improve DPS or HPS over your previous matching Warcraft Logs dungeon run.", field="journeyImproved", toast="Improved on a previous run"},
-    {key="beatDungeonReference", title="Beat your matching reference", detail="Beat the audited Optimization reference with a matching full Warcraft Logs run.", field="journeyBeatReference", toast="Beat your matching dungeon reference"},
+    {key="improvedDungeon", title="Improve on a previous run", detail="Improve output or a recorded combat metric in your next matching imported run.", field="journeyImproved", toast="Improved on a previous run"},
+    {key="beatDungeonReference", title="Beat your matching reference", detail="Beat the audited Optimization reference in DPS, or HPS if you healed.", field="journeyBeatReference", toast="Beat your matching dungeon reference"},
 }
 
 function FC:RecordJourneyDungeonReview(model)
