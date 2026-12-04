@@ -183,7 +183,8 @@ local reloaded=false
 ReloadUI=function()reloaded=true end
 fc.myLogsView.loadLatestButton:GetScript('OnClick')()
 local requested,notice=f:ConsumeReviewReload()
-assert(reloaded and requested and notice:find('No new',1,true) and not f.reviewOpen and not f:ConsumeReviewReload(),'Reloading the same catalog must not reopen an old review')
+assert(reloaded and requested and not notice and f.reviewOpen and f:GetModel().fight==run and not f:ConsumeReviewReload(),
+ 'An explicit import opens the usable full review even when the helper file already loaded on a previous reload')
 assert(f:LoadLatestReview())
 run.started=2
 assert(f:ConsumeReviewReload() and f.reviewOpen,'A fresh run opens even when the helper reused a run ID')

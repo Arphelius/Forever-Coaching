@@ -224,15 +224,24 @@ function M:ConsumeReviewReload()
  saved.openAfterReload=nil
  local seen=type(request)=='table' and request.seen or {}
  self:CloseReview()
+ local latest,newRun
  for _,run in ipairs(availableRuns(saved,guid)) do
-  if not seen[importKey(run)] and (not saved.dungeonReview or matchesVisit(run,saved.dungeonReview)) then
-   saved.fight=run.id;saved.dungeonReview=nil
-   if saved.pendingVisit and matchesVisit(run,saved.pendingVisit) then saved.pendingVisit=nil end
-   self.reviewOpen=true
-   return true
+  if not run.quickReview and (not saved.dungeonReview or matchesVisit(run,saved.dungeonReview)) then
+   latest=latest or run
+   if not seen[importKey(run)] then newRun=run;break end
   end
  end
- return true,'No new dungeon review was imported. Check that Watch My Logs has prepared the run.'
+ local run=newRun or latest
+ if run then
+  saved.fight=run.id;saved.dungeonReview=nil
+  if saved.pendingVisit and matchesVisit(run,saved.pendingVisit) then
+   if saved.pendingVisit.spec then saved.spec=saved.pendingVisit.spec end
+   saved.pendingVisit=nil
+  end
+  self.reviewOpen=true
+  return true
+ end
+ return true,'No prepared combat log matches this review. Check Watch My Logs, then try Import logs again.'
 end
 function M:TrackDungeon()
  if not GetInstanceInfo or not date then return end
