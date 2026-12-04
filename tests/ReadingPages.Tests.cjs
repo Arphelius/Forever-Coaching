@@ -965,16 +965,20 @@ assert(find('Level 60 stat priorities') and find('Wowhead Forever stat reference
 chooseBracket(2)
 assert(find('Intellect and Stamina') and not find('Level 60 stat priorities'),'Gear previews the selected leveling bracket')
 assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
-for _,section in ipairs({
- {'Compare an item','2. Read the item tooltip'},
- {'Current-level gear','2. Find an upgrade for each slot'},
- {'Stat weights','2. Read weights and caps together'},
- {'Best at 60',"3. Check the version's item pool"},
-}) do
- local button=assert(find(section[1]))
- button.scripts.OnClick(button)
- assert(find(section[2]) and find('Guide checked against SimGearForever 0.19.0-test1'),'Gear opens the relevant versioned SimGearForever chapter')
+local simGearButton
+for i=#TestFrames,1,-1 do
+ local widget=TestFrames[i]
+ if widget.text=='SimGearForever' and widget.scripts.OnClick and widget:IsShown() then simGearButton=widget;break end
 end
+assert(simGearButton)
+assert(simGearButton.scripts.OnClick and not find('Compare an item'),'Gear has one SimGearForever guide button')
+simGearButton.scripts.OnClick(simGearButton)
+assert(find('https://www.curseforge.com/wow/addons/simgearforever') and find('Guide checked against SimGearForever 0.19.0-test1'),'The consolidated guide opens with the download link and version')
+for _,section in ipairs({'2. Read the item tooltip','2. Find an upgrade for each slot','2. Read weights and caps together',"3. Check the version's item pool"}) do
+ assert(find(section),'The consolidated guide includes '..section)
+end
+simGearButton.scripts.OnClick(simGearButton)
+assert(find('Intellect and Stamina') and not find('Compare an item'),'The same button returns to the selected Gear stats')
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
 local function papyrus()
  local scrollParents={}

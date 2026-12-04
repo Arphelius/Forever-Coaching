@@ -2,10 +2,10 @@ local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or Cr
 local FC=ForeverCoaching
 function FC:BuildGearGuidePage(parent)
  local theme=FC.ClassicTheme:ForFrame(parent)
- local document=theme:Document(parent,theme.METRICS.documentTop-33,'faction')
+ local document=theme:Document(parent,theme.METRICS.documentTop,'faction')
  local provider=FC.GearGuide
  local simGear=parent.journeyDestination and parent.journeyDestination.simGear
- local selected=simGear=="best" and 5 or simGear=="gear" and 3 or 1
+ local showSimGear=simGear~=nil
  local faction=UnitFactionGroup and UnitFactionGroup('player')
  local insignia=CreateFrame('Frame',nil,document.content)
  insignia:SetHeight(47);insignia:Hide()
@@ -23,6 +23,13 @@ function FC:BuildGearGuidePage(parent)
  local bannerTitle=insignia:CreateFontString(nil,'OVERLAY','GameFontNormalLarge')
  bannerTitle:SetPoint('LEFT',emblem,'RIGHT',12,0)
  local draw,levelPicker
+ local simGearButton=theme:NewButton(document.content,'SimGearForever',182)
+ simGearButton:SetHeight(29)
+ theme:CopperSurface(simGearButton,.8)
+ simGearButton:SetScript('OnClick',function()
+  showSimGear=not showSimGear
+  draw()
+ end)
  local previewLevel,liveLevel=0
  local link=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');link:SetSize(480,24);link:SetAutoFocus(false)
  local referenceLink=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');referenceLink:SetSize(680,24);referenceLink:SetAutoFocus(false);referenceLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);referenceLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
@@ -32,17 +39,20 @@ function FC:BuildGearGuidePage(parent)
   document.scroll:SetVerticalScroll(0)
   insignia:Hide()
   link:Hide();referenceLink:Hide()
-  local chapter=provider.simGearChapters[selected-1]
   if faction=='Alliance' or faction=='Horde' then
-   bannerTitle:SetText(chapter and 'SimGearForever' or 'Gear stat priorities')
+   bannerTitle:SetText('Gear stat priorities')
    insignia:Show();document:AddWidget(insignia,47)
   end
-  if chapter then
-   document:Line(chapter.label,true):SetFont('Fonts\\FRIZQT__.TTF',21,'OUTLINE')
-   document:Line('Guide checked against SimGearForever '..provider.simGearVersion,false,'muted')
-   for _,section in ipairs(chapter.sections) do document:Group(section[1],section[2]) end
-   document:Line('SimGearForever on CurseForge · Select the link and press Ctrl+C to copy it.',false,'muted')
+  theme:SetSelected(simGearButton,showSimGear)
+  simGearButton:Show();document:AddWidget(simGearButton,35)
+  if showSimGear then
+   document:Line('SimGearForever on CurseForge. Select the link and press Ctrl+C to copy it.',false,'muted')
    link:SetText(provider.url);link:Show();document:AddWidget(link,32)
+   document:Line('Guide checked against SimGearForever '..provider.simGearVersion,false,'muted')
+   for _,chapter in ipairs(provider.simGearChapters) do
+    document:Line(chapter.label,true):SetFont('Fonts\\FRIZQT__.TTF',19,'OUTLINE')
+    for _,section in ipairs(chapter.sections) do document:Group(section[1],section[2]) end
+   end
    document:Finish()
    return
   end
@@ -83,11 +93,6 @@ function FC:BuildGearGuidePage(parent)
  end)
  levelPicker:SetOptions(levels,previewLevel)
  toolbar:Add(levelPicker)
- local labels={'Stat priorities'}
- for _,chapter in ipairs(provider.simGearChapters) do labels[#labels+1]=chapter.label end
- local chapters=theme:Segmented(parent,labels,function(index)selected=index;draw()end,true,{height=26,fontSize=13,padding=20})
- chapters:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
- chapters:Select(selected)
  parent:RegisterEvent('PLAYER_LEVEL_UP')
  parent:SetScript('OnEvent',function(_,_,level)
   liveLevel=tonumber(level)
