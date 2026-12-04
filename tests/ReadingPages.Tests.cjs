@@ -539,6 +539,8 @@ for _,widget in ipairs(TestFrames) do
  if widget.parent==completeCard and widget:IsShown() and type(widget.texture)=='string' and widget.texture:find('UI-CheckBox-Check',1,true) then checked=widget end
 end
 assert(completeCard and checked,'The entire completed milestone has a visible checkmark')
+assert(not completeCard.scripts.OnClick and not legendary.parent.scripts.OnClick,
+ 'Both completed and upcoming Leveling milestones are display-only')
 assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==completeCard.color[3],
  'The completed card background is neutral gray across all channels')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards

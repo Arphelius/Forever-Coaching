@@ -387,7 +387,7 @@ journeySpellHistory:SetScript("OnEvent", function(_, _, spellID)
 end)
 
 local journeyTabs = {
-    Leveling = "Talents", Talents = "Talents", ["Spell practice"] = "Learn",
+    Talents = "Talents", ["Spell practice"] = "Learn",
     Professions = "Professions", Gear = "Gear", ["Dungeon reviews"] = "MyLogs",
 }
 
@@ -1250,12 +1250,14 @@ local function BuildJourneyPage(parent)
             Theme:CopperSurface(row[1],completed and .19 or .66,52)
             row[1].copperSurface:SetDesaturated(completed)
             local hover = completed and {.52,.52,.52} or accent
-            row[1]:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
-            row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(hover[1], hover[2], hover[3], 1) end)
-            row[1]:SetScript("OnLeave", function(button)
+            local clickable = category ~= "Leveling"
+            row[1]:EnableMouse(clickable)
+            row[1]:SetScript("OnClick", clickable and function() OpenJourneyGoal(category, goal) end or nil)
+            row[1]:SetScript("OnEnter", clickable and function(button) button:SetBackdropBorderColor(hover[1], hover[2], hover[3], 1) end or nil)
+            row[1]:SetScript("OnLeave", clickable and function(button)
                 MakeBackdrop(button, cardColor, border, theme)
                 if completed then button:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
-            end)
+            end or nil)
             offset = offset + 62
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
