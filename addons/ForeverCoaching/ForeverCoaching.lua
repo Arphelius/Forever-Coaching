@@ -403,6 +403,7 @@ local journeyRarities = {
     Epic = {100, .81, .58, 1},
     Legendary = {200, 1, .61, .26},
 }
+local journeyRarityOrder = {"Common", "Uncommon", "Rare", "Epic", "Legendary"}
 local journeyCoreAwards = {
     firstTalent="Common", capstone="Epic", spellQuiz="Rare",
     firstDungeon="Common", improvedDungeon="Rare", beatDungeonReference="Legendary",
@@ -1055,6 +1056,16 @@ local function BuildJourneyPage(parent)
     sidebar:SetSize(188, 346)
     MakeBackdrop(sidebar, {.14,.075,.039,.93}, metal, theme)
     Theme:CopperSurface(sidebar,.42)
+    local rarityKey = AddText(sidebar, "Milestone rarities", 13, TEXT)
+    rarityKey:SetPoint("TOPLEFT", 13, -234)
+    for i, name in ipairs(journeyRarityOrder) do
+        local tier = journeyRarities[name]
+        local y = -255 - (i - 1) * 16
+        local rarity = AddText(sidebar, name, 12, {tier[2], tier[3], tier[4]})
+        rarity:SetPoint("TOPLEFT", 13, y)
+        local points = AddText(sidebar, tier[1] .. " pts", 11, TEXT)
+        points:SetPoint("TOPRIGHT", -13, y)
+    end
     local list = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     list:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 10, 0)
     list:SetSize(width - 154, 346)

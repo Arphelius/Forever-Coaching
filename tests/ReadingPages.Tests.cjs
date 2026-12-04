@@ -516,6 +516,17 @@ for _,widget in ipairs(TestFrames) do
  if type(widget.text)=='string' and widget.text:match('^%d+ / %d+ points$') and widget:IsShown() then journeyPoints=widget end
 end
 local journeyPanel=assert(journeyPoints).parent
+local rarityKey
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Milestone rarities' and widget:IsShown() then rarityKey=widget end
+end
+local keyLabels={}
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==assert(rarityKey).parent and type(widget.text)=='string' then keyLabels[widget.text]=true end
+end
+for _,label in ipairs({'Common','Uncommon','Rare','Epic','Legendary','25 pts','40 pts','60 pts','100 pts','200 pts'}) do
+ assert(keyLabels[label],'The shared rarity key includes '..label)
+end
 local journeyTotal=tonumber(journeyPoints.text:match('/ (%d+) points$'))
 local roundLabels={}
 for _,widget in ipairs(TestFrames) do
