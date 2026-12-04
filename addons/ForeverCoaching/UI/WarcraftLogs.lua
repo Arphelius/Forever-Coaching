@@ -154,9 +154,31 @@ end
 
 function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys)
  local function resolve(section,aliases)
+  local source=self.WarcraftLogs
+  if source.GetVerifiedEncounterReference then
+   local winner,proof=source:GetVerifiedEncounterReference(run,section,aliases)
+   if winner and winner.rotations and proof then
+    local pull=section=='trash' and section or nil
+    if not pull then
+     local boss=key(section:sub(6))
+     for index,part in ipairs(winner.rotations) do
+      local name=key(part.name)
+      if part.kind=='boss' and part.kill and math.abs(part.start-proof.start)<.001 and
+       (name==boss or aliases and aliases[name]) then pull='pull:'..index;break end
+     end
+    end
+    local measured=pull and self:BuildReportAnalysis(winner,pull,true)
+    local total=measured and measured[winner.metric=='hps' and 'healing' or 'damage']
+    if total and measured.duration>0 and math.abs(total/measured.duration-proof.score)<.01 then
+     local label=proof.count==1 and 'One comparable encounter sample checked.' or
+      string.format('Highest %s in %d comparable encounter samples checked.',winner.metric:upper(),proof.count)
+     measured.verifiedStatus=label..string.format(' Difficulty %d, game version %d.',winner.difficulty,winner.gameVersion)
+     return winner,measured
+    end
+   end
+  end
   local analysis=self:BuildReportAnalysis(run,section,true,aliases)
   if analysis then return run,analysis end
-  local source=self.WarcraftLogs
   if section=='overall' or not source.GetPublicEncounterReference then return end
   local fallback=source:GetPublicEncounterReference(spec,dungeon,section,metric,aliases)
   analysis=self:BuildReportAnalysis(fallback,section,true,aliases)
@@ -641,7 +663,6 @@ function FC:BuildOptimizationPage(parent)
   end
   document:Line(model.notice,false,'caution')
   document:Line(model.metrics,true)
-  document:Line(model.status,false,'muted')
   local sectionLabel,bossKeys
   for _,section in ipairs(sections) do if section.value==selectedSection then sectionLabel=section.label;bossKeys=section.keys;document:ReportHeading(sectionLabel);break end end
   if model.referenceRun or view.unrecorded or selectedSection~='overall' then
@@ -653,13 +674,19 @@ function FC:BuildOptimizationPage(parent)
    end
    if view.paired then document:Line('Warcraft Logs records Mograine and Whitemane as a single encounter.',false,'muted') end
    if view.analysis and view.reportRun~=model.referenceRun then document:Line('This encounter uses another recorded run for the selected spec.',false,'muted') end
+   local verified=selectedSection=='overall' and model.verifiedOverall or view.analysis and view.analysis.verifiedStatus
+   document:Line(verified or model.status,false,'muted')
    report:Draw(view.analysis,sectionLabel)
    local url=view.reportRun and view.reportRun.scenario and view.reportRun.scenario.sourceURL
+   if not url and view.reportRun and view.reportRun.verifiedCount then
+    local code,fight,actor=view.reportRun.key:match('^(%w+):(%d+):(%d+)$')
+    if code then url='https://forever.warcraftlogs.com/reports/'..code..'#fight='..fight..'&source='..actor end
+   end
    if url then
     document:Line('Source report on Warcraft Logs',false,'muted')
     source:SetText(url);source:Show();document:AddWidget(source,24)
    end
-  end
+  else document:Line(model.status,false,'muted') end
   document:Finish()
  end
  self.optimizationView=view;view.refresh()

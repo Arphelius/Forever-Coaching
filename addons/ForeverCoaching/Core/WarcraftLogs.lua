@@ -510,12 +510,13 @@ local function publicRunSummary(raw,key,dungeon)
   performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,
   totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,
   difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope=raw.rankingScope or 'dungeon',complete=raw.complete,kill=raw.kill,
-  started=raw.started or 0,encounters=raw.encounters}
+  started=raw.started or 0,encounters=raw.encounters,
+  verifiedCount=finite(raw.verifiedCount) and raw.verifiedCount>=1 and raw.verifiedCount or nil}
 end
 function W:PublicRunIndex(yieldWork)
  local source=FC.PublicReportCatalog
  if self.publicRunIndex and self.publicRunIndex.source==source then return self.publicRunIndex end
- local index={source=source,runs={},byClass={},bySpec={},dungeons={},specs={},details={},prepared={},order={}}
+ local index={source=source,runs={},byClass={},bySpec={},dungeons={},specs={},details={},verified={},prepared={},order={}}
  if type(source)~='table' or source.schema~=1 or source.source~='Warcraft Logs' or type(source.examples)~='table' then
   self.publicRunIndex=index;self.publicMeterCache=nil;return index
  end
@@ -534,6 +535,7 @@ function W:PublicRunIndex(yieldWork)
  end
  local function add(entry)
   seen[entry.key]=entry
+  if entry.verifiedCount then index.verified[entry.key]=entry end
   index.runs[#index.runs+1]=entry
   local classRows=index.byClass[entry.class]
   if not classRows then classRows={};index.byClass[entry.class]=classRows end
@@ -547,12 +549,14 @@ function W:PublicRunIndex(yieldWork)
   if not group then group={};groups[entry.dungeonKey]=group end
   group[#group+1]=entry;index.dungeons[entry.dungeonKey]=true
  end
- for _,raw in ipairs(type(source.runs)=='table' and source.runs or {})do
-  checkpoint()
-  local key=publicRunKey(raw)
-  if key and not seen[key] and raw.complete==true and raw.kill==true and raw.performance~=nil and raw.gameVersion~=nil then
-   local entry=publicRunSummary(raw,key,dungeonFor(raw,false))
-   if entry then add(entry) end
+ for _,runs in ipairs({FC.VerifiedDungeonRuns or {},type(source.runs)=='table' and source.runs or {}}) do
+  for _,raw in ipairs(runs)do
+   checkpoint()
+   local key=publicRunKey(raw)
+   if key and not seen[key] and raw.complete==true and raw.kill==true and raw.performance~=nil and raw.gameVersion~=nil then
+    local entry=publicRunSummary(raw,key,dungeonFor(raw,false))
+    if entry then add(entry) end
+   end
   end
  end
  for _,examples in ipairs({source.examples,type(source.additionalExamples)=='table' and source.additionalExamples or {}})do
@@ -612,6 +616,7 @@ function W:PublicRuns(class)
 end
 function W:GetPublicRunDetails(entry)
  local index=self:PublicRunIndex()
+ entry=index.verified and index.verified[entry.key] or entry
  local cached=index.prepared[entry.key]
  if cached~=nil then return cached or entry end
  local result
@@ -629,7 +634,16 @@ function W:GetPublicRunDetails(entry)
    if ok and detail then result=detail;break end
   end
  end
- if result then result.encounters=entry.encounters end
+ if result then
+  result.encounters=entry.encounters
+  if entry.verifiedCount then
+   result.performance=entry.performance
+   result.duration=entry.duration
+   result.totalDamage=entry.totalDamage or result.totalDamage
+   result.totalHealing=entry.totalHealing or result.totalHealing
+   result.verifiedCount=entry.verifiedCount
+  end
+ end
  index.prepared[entry.key]=result or false
  local order=index.order;order[#order+1]=entry.key
  if #order>8 then index.prepared[table.remove(order,1)]=nil end
@@ -640,6 +654,21 @@ function W:GetPublicRecordedBosses(specKey,dungeonKey,metric)
  local references=FC.PublicReportBossReferences
  local referenceKey=specKey..'@'..dungeonKey..':'
  return references and (references[referenceKey..(metric or 'dps')] or not metric and references[referenceKey..'hps'])
+end
+function W:GetVerifiedEncounterReference(run,scope,bossKeys)
+ if not run or scope=='overall' or not FC.VerifiedEncounterAudit or not run.gameVersion or not run.difficulty
+  or not run.specKey or not run.dungeonKey or not run.metric or not run.role then return end
+ local group=FC.VerifiedEncounterAudit[run.specKey..'@'..run.dungeonKey..':'..run.metric..':'..run.role..':'..run.difficulty..':'..run.gameVersion]
+ if not group then return end
+ local scopeKey=scope=='trash' and scope or ('boss:'..scope:sub(6):lower():gsub('[^%w]',''))
+ local winner=group[scopeKey]
+ if not winner then
+  for alias in pairs(bossKeys or {}) do
+   local contender=group['boss:'..alias]
+   if contender and (not winner or contender.score>winner.score) then winner=contender end
+  end
+ end
+ if winner then return self:GetPublicRunDetails({key=winner.id}),winner end
 end
 function W:GetPublicEncounterReference(specKey,dungeonKey,scope,metric,bossKeys)
  if not specKey or not dungeonKey or scope=='overall' then return end
@@ -692,8 +721,11 @@ local function optimizationWinner(spec,entries)
  local metric=(preferHealer or hasHPS and not hasDPS) and 'hps' or 'dps'
  local chosen
  for _,entry in ipairs(entries or {})do
+  local audited=entry.verifiedCount~=nil
+  local chosenAudited=chosen and chosen.verifiedCount~=nil
   if entry.complete and entry.kill and entry.rankingScope=='dungeon' and entry.gameVersion and entry.performance and entry.metric==metric and entry.role~='unknown'
-   and (not chosen or entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key<chosen.key) then chosen=entry end
+   and (not chosen or audited and not chosenAudited or audited==chosenAudited and
+    (entry.performance>chosen.performance or entry.performance==chosen.performance and entry.key<chosen.key)) then chosen=entry end
  end
  return chosen
 end
@@ -821,6 +853,11 @@ function W:GetPublicReportModel(skipDetails)
   model.ready=true;model.rows=cached.rows;model.sections=cached.sections;model.selectedRun=entry.run.key;model.metrics=entry.instance..(entry.run.metric=='hps' and ' / healing overview' or ' / damage overview')
   model.referenceRun=self:GetPublicRunDetails(entry.run)
   model.status='This is not a verified ranking across every log on Warcraft Logs.'
+  if entry.run.verifiedCount then
+   local label=entry.run.verifiedCount==1 and 'One comparable public run entry checked.' or
+    string.format('Highest %s in %d comparable public run entries checked.',entry.run.metric:upper(),entry.run.verifiedCount)
+   model.verifiedOverall=label..string.format(' Difficulty %d, game version %d.',entry.run.difficulty,entry.run.gameVersion)
+  end
  end
  return model
 end

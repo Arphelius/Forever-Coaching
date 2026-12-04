@@ -300,6 +300,15 @@ for _,s in pairs(ForeverCoachingDB.warcraftLogs.comparisonSelections)do s.public
 assert(w:GetPublicReportModel().selectedRun==winnerKey,'Old manual log selections cannot override the measured winner')
 assert(not w.SetPublicRun,'Remove manual run selection')
 local count=LongCatalog.examples[2].rotations[1].steps[1].count;LongCatalog.examples[2].rotations[1].steps[1].count=2;assert(not w:PreparePublicExample(LongCatalog.examples[2]),'Reject truncated/mismatched full sequence accounting');LongCatalog.examples[2].rotations[1].steps[1].count=count
+local audited=LongCatalog.runs[1]
+audited.verifiedCount=7
+fc.VerifiedDungeonRuns={audited};w.publicRunIndex=nil
+local verified=w:GetPublicReportModel()
+assert(verified.selectedRun==uncachedKey and verified.verifiedOverall:find('7 comparable public run entries',1,true),
+ 'The indexed winner from the checked cohort replaces the older example and carries its sample size')
+assert(verified.referenceRun.verifiedCount==7 and not verified.referenceRun.rotations,
+ 'Display the verified overall score even if the winning log has no cached events')
+audited.verifiedCount=nil;fc.VerifiedDungeonRuns=nil;w.publicRunIndex=nil
 fc.PublicReportCatalog={schema=1,source='Warcraft Logs',examples={}}
 fc:RefreshCombatReview()
 assert(not fc.testPanel.model.ready and #fc.testPanel.model.rows==0)

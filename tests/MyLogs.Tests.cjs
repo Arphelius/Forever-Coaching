@@ -82,6 +82,13 @@ fc.WarcraftLogs={GetPublicEncounterReference=function(_,spec,dungeon,scope,metri
 end}
 local used,analysis=fc:ResolveOptimizationReport(nil,'SHAMAN:enhancement','blackfathom-deeps',options[3].value,'dps',options[3].keys)
 assert(used==reference and analysis.damage==500,'The shared resolver uses the exact boss when the Overall reference lacks it')
+reference.metric='dps';reference.difficulty=10;reference.gameVersion=7
+reference.rotations[1].kill=true
+reference.rotations[2]={kind='boss',name=bossName,start=10,['end']=15,kill=false,damage={{name='Wipe hit',amount=200}}}
+fc.WarcraftLogs.GetVerifiedEncounterReference=function()return reference,{start=3,score=100,count=4}end
+used,analysis=fc:ResolveOptimizationReport(reference,'SHAMAN:enhancement','blackfathom-deeps',options[3].value,'dps',options[3].keys)
+assert(used==reference and analysis.damage==500 and analysis.verifiedStatus:find('4 comparable encounter samples',1,true),
+ 'A ranked boss review uses the exact scored kill and excludes other attempts')
 `);
 run(`
 local fc=ForeverCoaching
