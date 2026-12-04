@@ -541,13 +541,16 @@ for value in pairs(roundLabels) do
  assert(value==50 or value==100 or value==250 or value==500 or value==750 or value==1000 or value==2000 or value==journeyTotal,'Unexpected point checkpoint '..value)
 end
 assert(roundLabels[journeyTotal],'The finish marker shows the actual required total')
-local firstMark
+local firstMark, firstDivider
 for _,widget in ipairs(TestFrames) do
  local point=widget.anchor
  if widget.parent==firstCheckpoint.anchor[2] and point and point[1]=='CENTER'
-  and point[3]=='LEFT' and point[4]==firstCheckpoint.anchor[4] and point[5]==0 then firstMark=widget end
+  and point[3]=='LEFT' and point[4]==firstCheckpoint.anchor[4] and point[5]==0 then
+  if widget.width==2 and widget.height==16 then firstDivider=widget else firstMark=widget end
+ end
 end
 assert(firstMark,'The checkpoint diamond is centered inside the fill bar')
+assert(firstDivider,'A vertical divider crosses the track at the checkpoint')
 local levels={}
 for _,widget in ipairs(TestFrames) do
  local n=type(widget.text)=='string' and tonumber(widget.text:match('^Reach level (%d+)$'))
@@ -586,10 +589,20 @@ ForeverCoaching.CraftedItems.GetProfessionRank=function()end
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',60)
 local earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
 assert(tonumber(total)-tonumber(earned)==25,'The Common first dungeon review is required to finish the points track')
+local finishText, finishGlow
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==journeyPanel and widget.text=='1450' and widget:IsShown() then finishText=widget end
+end
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==finishText.anchor[2] and widget.width==23 and widget.height==23
+  and widget.anchor and widget.anchor[4]==finishText.anchor[4] then finishGlow=widget end
+end
+assert(finishGlow and not finishGlow:IsShown(),'An unreached checkpoint does not glow')
 finishAwards.firstDungeon='Common'
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',60)
 earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
 assert(earned==total,'The finish line is reached once every points milestone is complete')
+assert(finishGlow:IsShown(),'The finish badge glows when progress reaches the checkpoint')
 ForeverCoaching.CraftedItems.GetProfessionRank=oldRankReader
 ForeverCoachingDB.journeyAwards=oldJourneyAwards
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)

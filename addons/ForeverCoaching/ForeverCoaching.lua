@@ -1036,28 +1036,65 @@ local function BuildJourneyPage(parent)
     local fill = track:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT")
     fill:SetHeight(18)
-    fill:SetColorTexture(.16,.42,.90,1)
+    local fillColor = theme:Palette({.83,.43,.20,1}, {.19,.46,.91,1})
+    local shine = theme:Palette({1,.72,.44,.68}, {.66,.88,1,.68})
+    fill:SetColorTexture(unpack(fillColor))
     if fill.SetGradient and CreateColor then
-        fill:SetGradient("VERTICAL", CreateColor(.09,.20,.63,1), CreateColor(.27,.65,1,1))
+        local low = theme:Palette({.48,.20,.09,1}, {.08,.23,.57,1})
+        local high = theme:Palette({1,.65,.36,1}, {.36,.69,1,1})
+        fill:SetGradient("VERTICAL", CreateColor(unpack(low)), CreateColor(unpack(high)))
     end
     local highlight = track:CreateTexture(nil, "ARTWORK", nil, 1)
     highlight:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, -2)
     highlight:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, -2)
     highlight:SetHeight(2)
-    highlight:SetColorTexture(.66,.88,1,.65)
+    highlight:SetColorTexture(unpack(shine))
+
+    local function NewJourneyDivider()
+        local divider = track:CreateTexture(nil, "OVERLAY", nil, -1)
+        divider:SetSize(2, 16)
+        return divider
+    end
+
+    local function NewJourneyCheckpoint(size, target)
+        local badge = {target=target, divider=NewJourneyDivider(), label=AddText(panel, "", target and 11 or 12, TEXT)}
+        for i, offset in ipairs({8, 4, 0, -3, -6}) do
+            local layer = track:CreateTexture(nil, "OVERLAY", nil, i-2)
+            layer:SetSize(size + offset, size + offset)
+            if layer.SetRotation then layer:SetRotation(math.pi / 4) end
+            badge[i] = layer
+        end
+        return badge
+    end
+    local function PaintJourneyCheckpoint(badge, x, reached, visible, labelAbove)
+        local rim = reached and shine or {.48,.48,.48,1}
+        local face = reached and fillColor or {.25,.25,.25,1}
+        local center = reached and {.98,.93,.79,1} or {.62,.62,.62,1}
+        local colors = {{rim[1],rim[2],rim[3],.19}, {rim[1],rim[2],rim[3],.38},
+            {rim[1],rim[2],rim[3],1}, {face[1],face[2],face[3],1}, center}
+        for i, layer in ipairs(badge) do
+            layer:ClearAllPoints()
+            layer:SetPoint("CENTER", track, "LEFT", x, 0)
+            layer:SetColorTexture(unpack(colors[i]))
+            layer:SetShown(visible and (i > 2 or reached))
+        end
+        badge.divider:ClearAllPoints()
+        badge.divider:SetPoint("CENTER", track, "LEFT", x, 0)
+        badge.divider:SetColorTexture(rim[1], rim[2], rim[3], .52)
+        badge.divider:SetShown(visible)
+        badge.label:ClearAllPoints()
+        if labelAbove then badge.label:SetPoint("BOTTOM", track, "TOPLEFT", x, 5)
+        else badge.label:SetPoint("TOP", track, "BOTTOMLEFT", x, -7) end
+        badge.label:SetTextColor(center[1], center[2], center[3])
+        badge.label:SetShown(visible)
+    end
 
     local markers = {}
     for i, target in ipairs({50, 100, 250, 500, 750, 1000, 2000}) do
-        local mark = track:CreateTexture(nil, "OVERLAY")
-        mark:SetSize(10, 10)
-        if mark.SetRotation then mark:SetRotation(math.pi / 4) end
-        local label = AddText(panel, tostring(target), 11, TEXT)
-        markers[i] = {mark, label, target}
+        markers[i] = NewJourneyCheckpoint(12, target)
+        markers[i].label:SetText(tostring(target))
     end
-    local finish = track:CreateTexture(nil, "OVERLAY")
-    finish:SetSize(13, 13)
-    if finish.SetRotation then finish:SetRotation(math.pi / 4) end
-    local finishLabel = AddText(panel, "", 12, TEXT)
+    local finish = NewJourneyCheckpoint(15)
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
@@ -1208,32 +1245,15 @@ local function BuildJourneyPage(parent)
         highlight:SetShown(earned > 0)
         pointsText:SetText(("%d / %d points"):format(earned, total))
         nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
-        local finishColor = earned == total and accent or theme.MUTED
-        finish:ClearAllPoints()
-        finish:SetPoint("CENTER", track, "LEFT", finishX, 0)
-        finish:SetColorTexture(finishColor[1], finishColor[2], finishColor[3], 1)
         local closeToCheckpoint = false
         for _, marker in ipairs(markers) do
-            local target = marker[3]
-            local visible = target < total
-            local color = earned >= target and accent or theme.MUTED
-            marker[1]:SetShown(visible)
-            marker[2]:SetShown(visible)
-            if visible then
-                local x = trackWidth * target / scale
-                if finishX - x < 36 then closeToCheckpoint = true end
-                marker[1]:ClearAllPoints()
-                marker[1]:SetPoint("CENTER", track, "LEFT", x, 0)
-                marker[2]:ClearAllPoints()
-                marker[2]:SetPoint("TOP", track, "BOTTOMLEFT", x, -6)
-                marker[1]:SetColorTexture(color[1], color[2], color[3], 1)
-                marker[2]:SetTextColor(color[1], color[2], color[3])
-            end
+            local target = marker.target
+            local x = trackWidth * target / scale
+            if target < total and finishX - x < 36 then closeToCheckpoint = true end
+            PaintJourneyCheckpoint(marker, x, earned >= target, target < total)
         end
-        finishLabel:ClearAllPoints()
-        if closeToCheckpoint then finishLabel:SetPoint("BOTTOM", track, "TOPLEFT", finishX, 4)
-        else finishLabel:SetPoint("TOP", track, "BOTTOMLEFT", finishX, -6) end
-        finishLabel:SetText(tostring(total))
+        finish.label:SetText(tostring(total))
+        PaintJourneyCheckpoint(finish, finishX, earned == total, true, closeToCheckpoint)
         local learned = category == "Professions" and professions or {}
         local active = learned[1]
         for _, profession in ipairs(learned) do
