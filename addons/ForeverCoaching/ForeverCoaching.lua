@@ -392,8 +392,8 @@ local journeyTabs = {
 }
 
 local journeyMilestones = {
-    {10, "First talent point"}, {15}, {20}, {25, "Leveling milestone"},
-    {30}, {35}, {40, "Mount milestone"}, {45}, {50}, {55}, {60, "Level cap"},
+    {10, "First talent point"}, {25, "Leveling milestone"},
+    {40, "Mount milestone"}, {50}, {60, "Level cap"},
 }
 local professionCheckpoints = {75, 150, 225, 300}
 local journeyRarities = {
@@ -405,16 +405,14 @@ local journeyRarities = {
 }
 local journeyRarityOrder = {"Common", "Uncommon", "Rare", "Epic", "Legendary"}
 local journeyCoreAwards = {
-    firstTalent="Common", capstone="Epic", spellQuiz="Rare",
+    firstTalent="Uncommon", capstone="Epic", spellQuiz="Rare",
     firstDungeon="Common", improvedDungeon="Rare", beatDungeonReference="Legendary",
     ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
 }
 local function LevelRarity(level)
     if level == 60 then return "Legendary" end
     if level == 40 then return "Epic" end
-    if level == 25 then return "Rare" end
-    if level == 10 then return "Uncommon" end
-    return "Common"
+    return "Uncommon"
 end
 local professionRarities = {[75]="Common", [150]="Rare", [225]="Rare", [300]="Epic"}
 
@@ -567,8 +565,12 @@ local function ScanJourneyMilestones(initial, scanTalents)
         if not initial then
             for _, target in ipairs(professionCheckpoints) do
                 if previous < target and rank >= target then
-                    JourneyAward("profession:" .. name .. ":" .. target, professionRarities[target])
-                    AnnounceJourneyMilestone("profession:" .. name .. ":" .. target, name .. " reached skill " .. target, profession.icon or "Trade_Engineering")
+                    local award = "profession:" .. target
+                    local awards = JourneyAwards()
+                    if not (awards and awards[award]) then
+                        JourneyAward(award, professionRarities[target])
+                        AnnounceJourneyMilestone(award, name .. " reached skill " .. target, profession.icon or "Trade_Engineering")
+                    end
                 end
             end
         end
@@ -971,18 +973,17 @@ local function JourneyPointTotals(level, learned)
         if level >= milestone[1] then awards[key] = rarity end
     end
     if level >= 10 then awards.firstTalent = journeyCoreAwards.firstTalent end
+    local highestSkill = 0
+    for _, profession in ipairs(learned) do highestSkill = math.max(highestSkill, profession.rank) end
+    local highestEarned = highestSkill
     for key in pairs(awards) do
-        local name = key:match("^profession:([^:]+):%d+$")
-        if name then catalog[key] = awards[key] end
+        local target = tonumber(key:match("^profession:[^:]+:(%d+)$"))
+        if target and professionRarities[target] then highestEarned = math.max(highestEarned, target) end
     end
-    for _, profession in ipairs(learned) do
-        for _, target in ipairs(professionCheckpoints) do
-            local key = "profession:" .. profession.name .. ":" .. target
-            catalog[key] = professionRarities[target]
-            if profession.rank >= target then
-                awards[key] = professionRarities[target]
-            end
-        end
+    for _, target in ipairs(professionCheckpoints) do
+        local key, rarity = "profession:" .. target, professionRarities[target]
+        catalog[key] = rarity
+        if highestEarned >= target then awards[key] = rarity end
     end
     local coach = FC.EncounterCoach
     local _, talentStatus = JourneyCapstone(coach and coach.GetCombatContext and coach:GetCombatContext())
@@ -1020,25 +1021,35 @@ local function BuildJourneyPage(parent)
     trackTitle:SetPoint("TOPLEFT", 22, -17)
     local pointsText = AddText(panel, "", 21, accent)
     pointsText:SetPoint("TOPRIGHT", -22, -18)
-    local track = CreateFrame("Frame", nil, panel)
+    local track = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     track:SetPoint("TOPLEFT", 22, -55)
-    track:SetSize(trackWidth, 20)
+    track:SetSize(trackWidth, 18)
+    track:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8", edgeSize=1})
+    track:SetBackdropBorderColor(unpack(theme:Palette({.72,.47,.23,1}, {.55,.7,.95,1})))
     local background = track:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
     background:SetColorTexture(unpack(theme:Palette({.13,.075,.05,1}, {.07,.12,.19,1})))
     local activeTrack = track:CreateTexture(nil, "BORDER")
     activeTrack:SetPoint("TOPLEFT")
-    activeTrack:SetHeight(20)
+    activeTrack:SetHeight(18)
     activeTrack:SetColorTexture(unpack(theme:Palette({.24,.13,.08,1}, {.11,.20,.34,1})))
     local fill = track:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT")
-    fill:SetHeight(20)
-    fill:SetColorTexture(accent[1], accent[2], accent[3], 1)
+    fill:SetHeight(18)
+    fill:SetColorTexture(.16,.42,.90,1)
+    if fill.SetGradient and CreateColor then
+        fill:SetGradient("VERTICAL", CreateColor(.09,.20,.63,1), CreateColor(.27,.65,1,1))
+    end
+    local highlight = track:CreateTexture(nil, "ARTWORK", nil, 1)
+    highlight:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, -2)
+    highlight:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, -2)
+    highlight:SetHeight(2)
+    highlight:SetColorTexture(.66,.88,1,.65)
 
     local markers = {}
     for i, target in ipairs({50, 100, 250, 500, 750, 1000, 2000}) do
         local mark = track:CreateTexture(nil, "OVERLAY")
-        mark:SetSize(9, 9)
+        mark:SetSize(10, 10)
         if mark.SetRotation then mark:SetRotation(math.pi / 4) end
         local label = AddText(panel, tostring(target), 11, TEXT)
         markers[i] = {mark, label, target}
@@ -1147,8 +1158,11 @@ local function BuildJourneyPage(parent)
             local goals = {}
             local destination = {tab="Professions", profession=profession.name}
             local icon = profession.icon and ("Interface\\Icons\\" .. profession.icon)
+            local awards = JourneyAwards() or {}
             for _, target in ipairs(professionCheckpoints) do
-                goals[#goals+1] = {"Reach skill " .. target, "Open the profession guide for recipes and trainers.", nil, profession.rank >= target and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
+                local reached = awards["profession:" .. target]
+                local detail = reached and profession.rank < target and "Points already earned with another profession." or "Reach this skill in any primary profession. Earn points once."
+                goals[#goals+1] = {"Reach skill " .. target, detail, nil, reached and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
             end
             goals[#goals+1] = {"Learn a rare recipe for your spec", "Open the profession guide to see useful recipes and crafted gear.", nil, nil, icon, destination=destination}
             return goals
@@ -1191,11 +1205,12 @@ local function BuildJourneyPage(parent)
         activeTrack:SetWidth(finishX)
         fill:SetWidth(math.max(1, trackWidth * earned / scale))
         fill:SetShown(earned > 0)
+        highlight:SetShown(earned > 0)
         pointsText:SetText(("%d / %d points"):format(earned, total))
         nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
         local finishColor = earned == total and accent or theme.MUTED
         finish:ClearAllPoints()
-        finish:SetPoint("CENTER", track, "BOTTOMLEFT", finishX, 1)
+        finish:SetPoint("CENTER", track, "LEFT", finishX, 0)
         finish:SetColorTexture(finishColor[1], finishColor[2], finishColor[3], 1)
         local closeToCheckpoint = false
         for _, marker in ipairs(markers) do
@@ -1208,7 +1223,7 @@ local function BuildJourneyPage(parent)
                 local x = trackWidth * target / scale
                 if finishX - x < 36 then closeToCheckpoint = true end
                 marker[1]:ClearAllPoints()
-                marker[1]:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
+                marker[1]:SetPoint("CENTER", track, "LEFT", x, 0)
                 marker[2]:ClearAllPoints()
                 marker[2]:SetPoint("TOP", track, "BOTTOMLEFT", x, -6)
                 marker[1]:SetColorTexture(color[1], color[2], color[3], 1)

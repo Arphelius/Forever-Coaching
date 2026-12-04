@@ -476,9 +476,9 @@ milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',10)
 local milestoneToast=ForeverCoachingJourneyMilestoneToast
 assert(milestoneToast:IsShown() and milestoneToast.title.text:find('Reached level 10',1,true),'A milestone toast appears with the dashboard closed')
 milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',10)
-milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',15)
+milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',25)
 milestoneToast.scripts.OnUpdate(milestoneToast,5)
-assert(milestoneToast.title.text=='Reached level 15','The next toast is queued after the first; duplicates are skipped')
+assert(milestoneToast.title.text:find('Reached level 25',1,true),'The next toast is queued after the first; duplicates are skipped')
 milestoneToast.scripts.OnUpdate(milestoneToast,5)
 assert(not milestoneToast:IsShown(),'The toast dismisses itself after the queue is empty')
 local previewNotices=ForeverCoachingDB.journeyMilestoneNotices
@@ -528,10 +528,12 @@ for _,label in ipairs({'Common','Uncommon','Rare','Epic','Legendary','25 pts','4
  assert(keyLabels[label],'The shared rarity key includes '..label)
 end
 local journeyTotal=tonumber(journeyPoints.text:match('/ (%d+) points$'))
-local roundLabels={}
+assert(journeyTotal==1450,'The finish line is fixed at 1450 points')
+local roundLabels, firstCheckpoint={}
 for _,widget in ipairs(TestFrames) do
  if widget.parent==journeyPanel and type(widget.text)=='string' and widget.text:match('^%d+$') and widget:IsShown() then
   roundLabels[tonumber(widget.text)]=true
+  if widget.text=='50' then firstCheckpoint=widget end
  end
 end
 assert(roundLabels[50] and roundLabels[100] and roundLabels[250] and roundLabels[500] and roundLabels[750],'The Journey track uses round point checkpoints')
@@ -539,6 +541,22 @@ for value in pairs(roundLabels) do
  assert(value==50 or value==100 or value==250 or value==500 or value==750 or value==1000 or value==2000 or value==journeyTotal,'Unexpected point checkpoint '..value)
 end
 assert(roundLabels[journeyTotal],'The finish marker shows the actual required total')
+local firstMark
+for _,widget in ipairs(TestFrames) do
+ local point=widget.anchor
+ if widget.parent==firstCheckpoint.anchor[2] and point and point[1]=='CENTER'
+  and point[3]=='LEFT' and point[4]==firstCheckpoint.anchor[4] and point[5]==0 then firstMark=widget end
+end
+assert(firstMark,'The checkpoint diamond is centered inside the fill bar')
+local levels={}
+for _,widget in ipairs(TestFrames) do
+ local n=type(widget.text)=='string' and tonumber(widget.text:match('^Reach level (%d+)$'))
+ local parent=widget.parent
+ while parent and parent~=journeyPanel.parent do parent=parent.parent end
+ if n and parent and widget:IsShown() then levels[n]=true end
+end
+for _,n in ipairs({10,25,40,50,60}) do assert(levels[n],'Missing leveling checkpoint '..n) end
+for n in pairs(levels) do assert(n==10 or n==25 or n==40 or n==50 or n==60,'Unexpected leveling checkpoint '..n) end
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
 local legendary, legendaryPoints, completeCard
 for _,widget in ipairs(TestFrames) do
@@ -560,7 +578,8 @@ assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==c
  'The completed card background is neutral gray across all channels')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
-local finishAwards={capstone='Epic',spellQuiz='Rare',improvedDungeon='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary'}
+local finishAwards={capstone='Epic',spellQuiz='Rare',improvedDungeon='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary',
+ ['profession:75']='Common',['profession:150']='Rare',['profession:225']='Rare',['profession:300']='Epic'}
 ForeverCoachingDB.journeyAwards={[journeyGuid]=finishAwards}
 local oldRankReader=ForeverCoaching.CraftedItems.GetProfessionRank
 ForeverCoaching.CraftedItems.GetProfessionRank=function()end
@@ -640,7 +659,7 @@ local tailoring,rankLabel,finishLabel
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
- if widget.parent==journeyPanel and widget.text=='1835' and widget:IsShown() then finishLabel=widget end
+ if widget.parent==journeyPanel and widget.text=='1450' and widget:IsShown() then finishLabel=widget end
 end
 assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The finish marker leaves space for future checkpoints')
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')
