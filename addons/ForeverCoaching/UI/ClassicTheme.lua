@@ -210,6 +210,7 @@ function Theme:Segmented(parent,labels,choose,copper,size)
   if size then
    b:SetHeight(height)
    b:GetFontString():SetFont('Fonts\\FRIZQT__.TTF',size.fontSize,'')
+   if FC.Localization then FC.Localization:RefreshWidget(b) end
    self:FitButton(b,56,size.padding)
   end
   if copper then self:CopperSurface(b) end

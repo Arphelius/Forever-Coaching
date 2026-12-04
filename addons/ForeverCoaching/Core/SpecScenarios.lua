@@ -1,6 +1,12 @@
 local FC=ForeverCoaching
 local S={};FC.SpecScenarios=S
 local specIDs={ [62]=1,[63]=2,[64]=3,[262]=1,[263]=2,[264]=3,[102]=1,[103]=2,[104]=2,[105]=3,[253]=1,[254]=2,[255]=3,[71]=1,[72]=2,[73]=3,[259]=1,[260]=2,[261]=3,[65]=1,[66]=2,[70]=3,[256]=1,[257]=2,[258]=3,[265]=1,[266]=2,[267]=3 }
+function S:NameForSpecialization(class,id)
+ if id==104 then return 'Guardian' end
+ local profiles=FC.SpecScenarioProfiles and FC.SpecScenarioProfiles[class]
+ local profile=profiles and profiles[specIDs[id]]
+ return profile and profile.name
+end
 local function safe(fn,...)
  if not fn then return nil end
  local ok,a,b,c,d,e=pcall(fn,...);if not ok then return nil end

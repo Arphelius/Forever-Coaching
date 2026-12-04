@@ -199,9 +199,9 @@ if localization and localization.languages then
         return "English"
     end
     local function syncLanguage()
-        -- Native names stay untranslated: set them on the raw font string.
+        -- Native names use the locale font even before that locale is selected.
         local label = languageButton:GetFontString()
-        if label then label:SetText(languageName(localization:GetLanguage())) end
+        if label then localization:Bind(label):SetText(languageName(localization:GetLanguage())) end
     end
     for index, language in ipairs(localization.languages) do
         local row = Theme:NewButton(languageMenu, language.name, false)
@@ -247,8 +247,8 @@ if FC.ClassicTheme then FC.ClassicTheme:Artwork(content,.34) end
 local function UpdateCharacterInfo()
     local name = UnitName("player") or "Unknown"
     local level = UnitLevel("player") or "?"
-    local _, className = UnitClass("player")
-    className = className or "Unknown"
+    local _, class = UnitClass("player")
+    local className = class and class:sub(1,1)..class:sub(2):lower() or "Unknown"
 
     if FC.GetCharacterInfo then
         local ok, info = pcall(FC.GetCharacterInfo, FC)
@@ -260,11 +260,13 @@ local function UpdateCharacterInfo()
     end
 
     local specName
-    if GetSpecialization and GetSpecializationInfo then
+    if GetSpecialization and GetSpecializationInfo and FC.SpecScenarios and FC.SpecScenarios.NameForSpecialization then
         local specIndex = GetSpecialization()
         if specIndex then
-            local _, foundName = GetSpecializationInfo(specIndex)
-            specName = foundName
+            local specID = GetSpecializationInfo(specIndex)
+            if not (issecretvalue and issecretvalue(specID)) then
+                specName = FC.SpecScenarios:NameForSpecialization(class,specID)
+            end
         end
     end
 
@@ -1857,6 +1859,7 @@ local function LayoutTabs()
             local button=navButtons[tab.name]
             local label=button:GetFontString()
             label:SetFont("Fonts\\FRIZQT__.TTF",size,"")
+            if localization then localization:RefreshWidget(button) end
             Theme:FitButton(button,32,12)
             width=width+button:GetWidth()
         end
@@ -1886,6 +1889,7 @@ local journeyButton = Theme:Tab(header, "My Journey")
 journeyButton:SetPoint("TOP", header, "TOP", 0, -13)
 journeyButton:SetSize(150, 23)
 journeyButton:GetFontString():SetFont("Fonts\\FRIZQT__.TTF", 15, "")
+if localization then localization:RefreshWidget(journeyButton) end
 journeyButton:SetScript("OnClick", function() ShowTab("Journey") end)
 navButtons.Journey = journeyButton
 local journeyEndCaps = {}
@@ -2197,6 +2201,7 @@ function FC:BuildSetupTutorialPage(parent)
     AddSection(parent,"Tutorial","Replay the setup steps and learn how to use each tab.")
     local start=NewButton(parent,"Start guided tutorial",226)
     start:GetFontString():SetFont("Fonts\\FRIZQT__.TTF",15,"")
+    if localization then localization:RefreshWidget(start) end
     start:SetHeight(34)
     start:SetPoint("TOPLEFT",parent,"TOPLEFT",M.pagePadding,M.toolbarTop)
     start:SetScript("OnClick",function() FC:OpenSetupTutorial() end)
