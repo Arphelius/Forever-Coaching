@@ -20,7 +20,8 @@ function FC:BuildMyLogsPage(parent)
  local encounter=self:GuidePicker(parent,0,0,220,function(value)scope=value;view.refresh()end)
  toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(encounter,8);toolbar:SetFlexible(fight,180)
  view.sectionPicker=encounter
- local report=FC:NewReportControls(document,function()view.refresh()end)
+ local report=FC:NewReportControls(document,function()view.refresh()end,true)
+ view.reportControls=report
  local showExample=false
  local sources=Theme:Segmented(document.content,{'Your details','Optimization details'},function(index)
   showExample=index==2;view.refresh()

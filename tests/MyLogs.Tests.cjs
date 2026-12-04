@@ -119,6 +119,10 @@ for _,case in ipairs(cases)do
  fight.kill=false;assert(not fc.MyLogs:GetModel().ready and fc.MyLogs:GetModel().message:find('Tutorial',1,true),'Legacy boss and trash rows cannot stand in for an overall run');fight.kill=true
  fight.casts[1].count=10;assert(fc.MyLogs:GetModel().good:find('similar or higher',1,true),'Report a measured positive habit')
  local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.loadLatestButton and not view.rolePicker)
+ local reportTabs=view.reportControls.sectionPicker.buttons
+ assert(#reportTabs==7 and reportTabs[3]:GetText()=='Cast sequence' and reportTabs[7]:GetText()=='Interrupts','My Logs has the same sections as Optimization')
+ reportTabs[4]:GetScript('OnClick')()
+ assert(view.reportControls.section=='damageTaken','Selecting Damage taken opens its own report section')
  for _,widget in ipairs(TestFrames)do assert(widget.text~='Class ability use','My Logs keeps ability-level comparisons in the practice suggestion')end
  assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
