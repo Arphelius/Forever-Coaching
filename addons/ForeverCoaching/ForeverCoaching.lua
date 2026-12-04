@@ -1014,7 +1014,11 @@ local function BuildJourneyPage(parent)
     track:SetSize(trackWidth, 20)
     local background = track:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
-    background:SetColorTexture(unpack(theme:Palette({.24,.13,.08,1}, {.11,.20,.34,1})))
+    background:SetColorTexture(unpack(theme:Palette({.13,.075,.05,1}, {.07,.12,.19,1})))
+    local activeTrack = track:CreateTexture(nil, "BORDER")
+    activeTrack:SetPoint("TOPLEFT")
+    activeTrack:SetHeight(20)
+    activeTrack:SetColorTexture(unpack(theme:Palette({.24,.13,.08,1}, {.11,.20,.34,1})))
     local fill = track:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT")
     fill:SetHeight(20)
@@ -1030,8 +1034,8 @@ local function BuildJourneyPage(parent)
     end
     local finish = track:CreateTexture(nil, "OVERLAY")
     finish:SetSize(13, 13)
-    finish:SetPoint("CENTER", track, "BOTTOMRIGHT", 0, 1)
     if finish.SetRotation then finish:SetRotation(math.pi / 4) end
+    local finishLabel = AddText(panel, "", 12, TEXT)
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
@@ -1160,20 +1164,27 @@ local function BuildJourneyPage(parent)
     local function DrawGoals(resetScroll)
         local professions = ReadProfessions()
         local earned, total = JourneyPointTotals(level, professions)
-        fill:SetWidth(math.max(1, trackWidth * earned / total))
+        local scale = math.max(2000, math.ceil((total + 250) / 500) * 500)
+        local finishX = trackWidth * total / scale
+        activeTrack:SetWidth(finishX)
+        fill:SetWidth(math.max(1, trackWidth * earned / scale))
         fill:SetShown(earned > 0)
         pointsText:SetText(("%d / %d points"):format(earned, total))
         nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
         local finishColor = earned == total and accent or theme.MUTED
+        finish:ClearAllPoints()
+        finish:SetPoint("CENTER", track, "BOTTOMLEFT", finishX, 1)
         finish:SetColorTexture(finishColor[1], finishColor[2], finishColor[3], 1)
+        local closeToCheckpoint = false
         for _, marker in ipairs(markers) do
             local target = marker[3]
-            local visible = target <= total
+            local visible = target < total
             local color = earned >= target and accent or theme.MUTED
-            marker[1]:SetShown(visible and target < total)
+            marker[1]:SetShown(visible)
             marker[2]:SetShown(visible)
             if visible then
-                local x = trackWidth * target / total
+                local x = trackWidth * target / scale
+                if finishX - x < 36 then closeToCheckpoint = true end
                 marker[1]:ClearAllPoints()
                 marker[1]:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
                 marker[2]:ClearAllPoints()
@@ -1182,6 +1193,10 @@ local function BuildJourneyPage(parent)
                 marker[2]:SetTextColor(color[1], color[2], color[3])
             end
         end
+        finishLabel:ClearAllPoints()
+        if closeToCheckpoint then finishLabel:SetPoint("BOTTOM", track, "TOPLEFT", finishX, 4)
+        else finishLabel:SetPoint("TOP", track, "BOTTOMLEFT", finishX, -6) end
+        finishLabel:SetText(tostring(total))
         local learned = category == "Professions" and professions or {}
         local active = learned[1]
         for _, profession in ipairs(learned) do

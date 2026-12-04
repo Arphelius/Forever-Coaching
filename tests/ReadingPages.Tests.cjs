@@ -516,6 +516,7 @@ for _,widget in ipairs(TestFrames) do
  if type(widget.text)=='string' and widget.text:match('^%d+ / %d+ points$') and widget:IsShown() then journeyPoints=widget end
 end
 local journeyPanel=assert(journeyPoints).parent
+local journeyTotal=tonumber(journeyPoints.text:match('/ (%d+) points$'))
 local roundLabels={}
 for _,widget in ipairs(TestFrames) do
  if widget.parent==journeyPanel and type(widget.text)=='string' and widget.text:match('^%d+$') and widget:IsShown() then
@@ -524,8 +525,9 @@ for _,widget in ipairs(TestFrames) do
 end
 assert(roundLabels[50] and roundLabels[100] and roundLabels[250] and roundLabels[500] and roundLabels[750],'The Journey track uses round point checkpoints')
 for value in pairs(roundLabels) do
- assert(value==50 or value==100 or value==250 or value==500 or value==750 or value==1000 or value==2000,'Unexpected point checkpoint '..value)
+ assert(value==50 or value==100 or value==250 or value==500 or value==750 or value==1000 or value==2000 or value==journeyTotal,'Unexpected point checkpoint '..value)
 end
+assert(roundLabels[journeyTotal],'The finish marker shows the actual required total')
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
 local legendary, legendaryPoints, completeCard
 for _,widget in ipairs(TestFrames) do
@@ -610,11 +612,13 @@ journeyFC.CraftedItems.GetProfessionRank=function(_,id)
  if id==333 then return 120 elseif id==197 then return 174 end
 end
 journeyFilter('Professions')
-local tailoring,rankLabel
+local tailoring,rankLabel,finishLabel
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
+ if widget.parent==journeyPanel and widget.text=='1450' and widget:IsShown() then finishLabel=widget end
 end
+assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The 1450-point marker leaves space for future checkpoints')
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')
 tailoring.scripts.OnClick(tailoring)
 assert(rankLabel.text=='Skill 174 / 300' and tailoring.underline:IsShown(),'Selecting Tailoring switches the active profession and its rank')
