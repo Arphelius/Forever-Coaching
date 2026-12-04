@@ -1093,16 +1093,19 @@ local function BuildJourneyPage(parent)
         title:SetPoint("TOPLEFT", 43, -7)
         local detail = AddText(card, "", 11, TEXT)
         detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-        detail:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+        detail:SetPoint("RIGHT", card, "RIGHT", -144, 0)
         detail:SetJustifyH("LEFT")
         local status = AddText(card, "", 11, accent)
         status:SetPoint("TOPRIGHT", -9, -8)
-        local reward = AddText(card, "", 11, accent)
+        local reward = AddText(card, "", 11, TEXT)
         reward:SetPoint("BOTTOMRIGHT", -9, 8)
-        detail:ClearAllPoints()
-        detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-        detail:SetPoint("RIGHT", card, "RIGHT", -144, 0)
-        return {card, title, detail, status, icon, reward}
+        local rarity = AddText(card, "", 11, TEXT)
+        rarity:SetPoint("RIGHT", reward, "LEFT", -8, 0)
+        local check = card:CreateTexture(nil, "OVERLAY")
+        check:SetSize(18, 18)
+        check:SetPoint("RIGHT", status, "LEFT", -4, 0)
+        check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        return {card, title, detail, status, icon, reward, rarity, check}
     end
 
     local function Goals(profession)
@@ -1226,16 +1229,24 @@ local function BuildJourneyPage(parent)
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
             row[2]:SetText(goal[1])
             row[3]:SetText(goal[2])
-            row[4]:SetText(status)
+            local completed = status == "Reached"
+            row[4]:SetText(completed and "Complete" or status)
             row[5]:SetTexture(goal[5] or categoryIcons[category])
-            local color = status == "Reached" and accent or theme.MUTED
+            row[5]:SetDesaturated(completed)
+            row[8]:SetShown(completed)
+            local color = completed and TEXT or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
             local reward = goal.rarity and journeyRarities[goal.rarity]
-            row[6]:SetText(reward and (goal.rarity .. " · " .. reward[1] .. " pts") or "")
-            if reward then row[6]:SetTextColor(reward[2], reward[3], reward[4]) end
+            row[6]:SetText(reward and (reward[1] .. " pts") or "")
+            row[7]:SetText(reward and goal.rarity or "")
+            if reward then row[7]:SetTextColor(reward[2], reward[3], reward[4]) end
+            local cardColor = completed and {.075,.055,.041,.98} or {.19,.12,.07,.95}
+            local border = completed and metal or EDGE
+            MakeBackdrop(row[1], cardColor, border, theme)
+            Theme:CopperSurface(row[1],completed and .19 or .66,52)
             row[1]:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
             row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(accent[1], accent[2], accent[3], 1) end)
-            row[1]:SetScript("OnLeave", function(button) MakeBackdrop(button, {.19,.12,.07,.95}, EDGE, theme) end)
+            row[1]:SetScript("OnLeave", function(button) MakeBackdrop(button, cardColor, border, theme) end)
             offset = offset + 62
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end

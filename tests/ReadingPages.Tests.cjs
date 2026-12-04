@@ -514,11 +514,18 @@ for _,widget in ipairs(TestFrames) do
 end
 local journeyPanel=assert(journeyPoints).parent
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
-local legendary
+local legendary, legendaryPoints, completeCard
 for _,widget in ipairs(TestFrames) do
- if widget.text=='Legendary · 200 pts' and widget:IsShown() then legendary=widget end
+ if widget.text=='Legendary' and widget:IsShown() then legendary=widget end
+ if widget.text=='200 pts' and widget:IsShown() then legendaryPoints=widget end
+ if widget.text=='Reach level 40' and widget:IsShown() then completeCard=widget.parent end
 end
-assert(legendary and journeyPoints.text:match('^%d+ / %d+ points$'),'The Journey track uses points and level 60 shows its Legendary reward')
+assert(legendary and legendaryPoints and legendary.parent==legendaryPoints.parent and journeyPoints.text:match('^%d+ / %d+ points$'),'Rarity and points are separate labels')
+local checked
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==completeCard and widget:IsShown() and type(widget.texture)=='string' and widget.texture:find('UI-CheckBox-Check',1,true) then checked=widget end
+end
+assert(completeCard and checked,'The entire completed milestone has a visible checkmark')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
 local finishAwards={capstone='Epic',spellQuiz='Rare',['gear:review']='Uncommon',['gear:best']='Epic'}
