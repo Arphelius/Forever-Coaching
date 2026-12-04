@@ -531,6 +531,26 @@ for i=firstNewFrame,#TestFrames do
  if widget.pointer and widget.pointer:IsShown() then outlined=widget;break end
 end
 assert(outlined,'Clicking the Wrack milestone opens Talent Builds and outlines its node')
+journeyFC.EncounterCoach.GetCombatContext=function()return {class='WARLOCK',tree=1,spec='Affliction',role='damage'}end
+journeyButton.scripts.OnClick(journeyButton)
+journeyFilter('Spell practice')
+local trainerGoal
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Practice a new trainer spell' and widget:IsShown() then trainerGoal=widget end
+end
+local oldHistory=ForeverCoachingDB.journeyLearnedSpells
+ForeverCoachingDB.journeyLearnedSpells={[UnitGUID('player')]={172}}
+firstNewFrame=#TestFrames+1
+assert(trainerGoal).parent.scripts.OnClick(trainerGoal.parent)
+local spellPage
+for i=firstNewFrame,#TestFrames do
+ local widget=TestFrames[i]
+ if widget.text=='Corruption' and widget:IsShown() then spellPage=widget end
+end
+assert(spellPage,'The trainer milestone opens Learn at the recorded Corruption page')
+ForeverCoachingDB.journeyLearnedSpells=oldHistory
+journeyFC.EncounterCoach.GetCombatContext=originalContext
+browser.class,browser.buildID,browser.activity=oldClass,oldBuild,oldActivity
 local originalMap=rawget(_G,'C_Map')
 local x=.345
 rawset(_G,'C_Map',{

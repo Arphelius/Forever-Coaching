@@ -837,28 +837,23 @@ local function buildLessonBook(owner,parent,mode)
    local guid=UnitGUID and UnitGUID('player')
    local recent=history and guid and not (issecretvalue and issecretvalue(guid)) and history[guid]
    local classCatalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
-   local rotationNames,pageBySpell={},{}
+   local pageBySpell={}
    local newestKnownLevel,newestKnownPage=-1,nil
    local function known(id)
     return (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id))
      or (C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id))
    end
-   for _,entry in ipairs(FC:GetLearnSpellbookPages(class,build,'rotation')) do
-    rotationNames[key(canonicalSpellName(entry.item.name))]=true
-   end
    for pageIndex,entry in ipairs(pages) do
     local name=canonicalSpellName(entry.item.name)
-    if rotationNames[key(name)] then
-     local spell=classCatalog and classCatalog.spells[name]
-     for _,id in ipairs(spell and spell.ids or {}) do
-      pageBySpell[id]=pageIndex
-      if type(spell.level)=='number' and spell.level>newestKnownLevel and known(id)==true then
-       newestKnownLevel,newestKnownPage=spell.level,pageIndex
-      end
+    local spell=classCatalog and classCatalog.spells[name]
+    for _,id in ipairs(spell and spell.ids or {}) do
+     pageBySpell[id]=pageIndex
+     if type(spell.level)=='number' and spell.level>newestKnownLevel and known(id)==true then
+      newestKnownLevel,newestKnownPage=spell.level,pageIndex
      end
-     for id in pairs(entry.item.spellIDs or {}) do
-      if tonumber(id) then pageBySpell[tonumber(id)]=pageIndex end
-     end
+    end
+    for id in pairs(entry.item.spellIDs or {}) do
+     if tonumber(id) then pageBySpell[tonumber(id)]=pageIndex end
     end
    end
    index=newestKnownPage or index
