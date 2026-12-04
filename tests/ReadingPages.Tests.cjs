@@ -756,9 +756,13 @@ ForeverCoachingDB.journeyQuizzes=nil
 assert(quizCard).parent.scripts.OnClick(quizCard.parent)
 local quiz=ForeverCoachingJourneyQuiz
 assert(quiz:IsShown() and not ForeverCoachingFrame:IsShown(),'The quiz opens separately and hides the dashboard')
-local authoredAnswers={'Hellfire','Life Tap','Wrack'}
+local authoredAnswers={'Hellfire','Life Tap','Wrack','Rain of Fire'}
+local effectQuestions, spellQuestions=0,0
+local firstQuizPrompt=quiz.prompt.text
 for question=1,20 do
  local answer=authoredAnswers[question]
+ if quiz.prompt.text:find('Which spell matches this effect?',1,true) then effectQuestions=effectQuestions+1 end
+ if quiz.prompt.text:find('What does ',1,true)==1 then spellQuestions=spellQuestions+1 end
  local options,chosen=0,nil
  local choices={}
  for position,button in ipairs(quiz.options) do
@@ -771,8 +775,11 @@ for question=1,20 do
  chosen.scripts.OnClick(chosen)
  quiz.advance.scripts.OnClick(quiz.advance)
 end
+assert(effectQuestions>0 and spellQuestions>0,'The quiz mixes both directions of spell knowledge with tactical decisions')
 assert(ForeverCoachingDB.journeyQuizzes[UnitGUID('player')]['WARLOCK:1:damage'],'A perfect quiz saves the specialization milestone')
 quiz.advance.scripts.OnClick(quiz.advance)
+quizCard.parent.scripts.OnClick(quizCard.parent)
+assert(quiz.progress.text:find('1 of 20',1,true) and quiz.prompt.text~=firstQuizPrompt,'Retaking the same spec starts a different full quiz')
 for _,class in ipairs({'DRUID','HUNTER','MAGE','PALADIN','PRIEST','ROGUE','SHAMAN','WARRIOR'}) do
  journeyFC.EncounterCoach.GetCombatContext=function()return {class=class,tree=1,spec='Test',role='damage'}end
  quizCard.parent.scripts.OnClick(quizCard.parent)

@@ -880,8 +880,20 @@ end
 
 local quizLength = 20
 
-local function BuildQuizQuestions(class, tree, role, spec)
-    local questions = {quizQuestions[class][1], quizQuestions[class][2], QuizFinalQuestion(class, tree, role)}
+local quizDecisions = {
+    DRUID = {"When is Rejuvenation the better fit?", "An ally is taking steady damage", "A curse needs removing", "An enemy needs rooting", "A lethal hit needs an instant rescue", "Rejuvenation heals over time, so it works best while several ticks can help."},
+    HUNTER = {"A melee enemy is chasing you and your goal is to create space. What is your next move?", "Slow it with Concussive Shot and move", "Stand still and channel Volley", "Apply Hunter's Mark and stand still", "Wait for the enemy to reach you", "Concussive Shot slows the enemy so you can put distance between you."},
+    MAGE = {"An interruptible heal is about to finish. Which plan stops it immediately?", "Use Counterspell now", "Save Counterspell and cast Scorch", "Root the caster with Frost Nova", "Blink away and let the cast finish", "Counterspell stops the heal and briefly locks that spell school."},
+    PALADIN = {"When should you use Blessing of Freedom on an ally?", "A slow is stopping them from moving", "They need immediate healing", "They want more attack power", "They are low on mana", "Use Blessing of Freedom when a movement impairment prevents an ally from repositioning."},
+    PRIEST = {"You expect a heavy hit on an ally. Which plan absorbs some damage before it lands?", "Apply Power Word: Shield now", "Wait for damage and cast Flash Heal", "Cast Fade", "Use Shackle Undead on a different enemy", "Power Word: Shield absorbs damage if it is active when the hit lands."},
+    ROGUE = {"When does Kick have the most value?", "During a dangerous interruptible cast", "After the cast has finished", "While the enemy is only auto-attacking", "While you are outside melee range", "Kick needs a cast in progress and an enemy within melee range."},
+    SHAMAN = {"An enemy gains a removable magic buff. What should you do if it needs to come off quickly?", "Purge the buff", "Drop Mana Spring Totem", "Use Healing Wave on yourself", "Drop Earthbind Totem", "Purge removes beneficial magic effects from enemies."},
+    WARLOCK = {"Hellfire would put you in a dangerous melee area. What's your ranged AoE alternative?", "Rain of Fire", "Drain Soul", "Life Tap", "Shadow Bolt", "Rain of Fire lets you channel area damage from range when standing in the pack is unsafe."},
+    WARRIOR = {"A loose enemy attacks your healer. What should follow a successful Taunt?", "Build threat on that enemy", "Switch away immediately", "Wait until Taunt expires to attack", "Ignore it until the healer stops casting", "Taunt redirects the enemy briefly. Build threat so it stays on you afterward."},
+}
+
+local function BuildQuizQuestions(class, tree, role, spec, version)
+    local questions = {quizQuestions[class][1], quizQuestions[class][2], QuizFinalQuestion(class, tree, role), quizDecisions[class]}
     local classCatalog = FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
     local level = UnitLevel("player") or 60
     local candidates, usedNames, usedEffects = {}, {}, {}
@@ -905,34 +917,76 @@ local function BuildQuizQuestions(class, tree, role, spec)
         if a.priority ~= b.priority then return a.priority > b.priority end
         return a.name < b.name
     end)
+    if version > 1 then
+        local seed = version
+        for i = math.min(#candidates, 32), 2, -1 do
+            seed = (seed * 16807) % 2147483647
+            local j = seed % i + 1
+            candidates[i], candidates[j] = candidates[j], candidates[i]
+        end
+    end
     for index, entry in ipairs(candidates) do
         if not usedEffects[entry.effect] then
-            local choices = {}
+            local choices, effects = {}, {}
             for offset = 1, #candidates - 1 do
                 local other = candidates[(index + offset - 1) % #candidates + 1]
                 if other.name ~= entry.name and other.effect ~= entry.effect then
-                    choices[#choices+1] = other.name
-                    if #choices == 3 then break end
+                    if #choices < 3 then choices[#choices+1] = other.name end
+                    if #other.effect <= 65 and not effects[other.effect] then
+                        effects[other.effect] = true
+                        effects[#effects+1] = other.effect
+                    end
+                    if #choices == 3 and (#effects == 3 or #entry.effect > 65 or #questions % 2 == 0) then break end
                 end
             end
-            if #choices == 3 then
+            if #questions % 2 == 1 and #entry.effect <= 65 and #effects >= 3 then
+                questions[#questions+1] = {
+                    "What does " .. entry.name .. " do?",
+                    entry.effect, effects[1], effects[2], effects[3],
+                    entry.name .. ": " .. entry.effect,
+                }
+                usedEffects[entry.effect] = true
+            elseif #choices == 3 then
                 questions[#questions+1] = {
                     "Which spell matches this effect?\n" .. entry.effect,
                     entry.name, choices[1], choices[2], choices[3],
-                    "Review this spell in your class spellbook for its range, cost, and rank.",
+                    entry.name .. ": " .. entry.effect,
                 }
                 usedEffects[entry.effect] = true
-                if #questions == quizLength then break end
             end
+            if #questions == quizLength then break end
         end
     end
+    if version > 1 and questions[5] then
+        questions[1], questions[5] = questions[5], questions[1]
+    end
     return questions
+end
+
+local quizVersions = {}
+local function NextQuizVersion(key)
+    local rotation = quizVersions[key]
+    if not rotation then
+        quizVersions[key] = {last=1, remaining={2, 3, 4, 5, 6, 7}}
+        return 1
+    end
+    if #rotation.remaining == 0 then
+        for version = 1, 7 do
+            if version ~= rotation.last then rotation.remaining[#rotation.remaining+1] = version end
+        end
+        local first = table.remove(rotation.remaining, math.random(#rotation.remaining))
+        rotation.remaining[#rotation.remaining+1] = rotation.last
+        rotation.last = first
+    else
+        rotation.last = table.remove(rotation.remaining, math.random(#rotation.remaining))
+    end
+    return rotation.last
 end
 
 local function OpenJourneyQuiz(context)
     local class, tree, role, key = QuizIdentity(context)
     if not quizQuestions[class] then return end
-    local questions = BuildQuizQuestions(class, tree, role, context and context.spec)
+    local questions = BuildQuizQuestions(class, tree, role, context and context.spec, NextQuizVersion(key))
     local quiz = _G.ForeverCoachingJourneyQuiz
     if not quiz then
         quiz = CreateFrame("Frame", "ForeverCoachingJourneyQuiz", UIParent, "BackdropTemplate")
@@ -1029,7 +1083,11 @@ local function OpenJourneyQuiz(context)
             end
             Draw()
         elseif score == #questions then quiz:Hide()
-        else index, score = 1, 0; Draw() end
+        else
+            questions = BuildQuizQuestions(class, tree, role, context and context.spec, NextQuizVersion(key))
+            index, score = 1, 0
+            Draw()
+        end
     end)
     frame:Hide()
     Draw()
