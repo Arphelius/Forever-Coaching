@@ -391,8 +391,84 @@ local journeyTabs = {
     Professions = "Professions", Gear = "Gear", ["Dungeon reviews"] = "MyLogs",
 }
 
+local function SimGearStatus()
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    local info = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
+    if loaded and loaded("SimGearForever") then return "Ready" end
+    if info and info("SimGearForever") then return "Enable addon" end
+    return "Install addon"
+end
+
+local function GearMilestones(create)
+    local guid = UnitGUID("player")
+    if (issecretvalue and issecretvalue(guid)) or not guid or not ForeverCoachingDB then return end
+    local records = ForeverCoachingDB.journeyGearReviews
+    if not records and create then
+        records = {}
+        ForeverCoachingDB.journeyGearReviews = records
+    end
+    if records and create and not records[guid] then records[guid] = {} end
+    return records and records[guid]
+end
+
+local function ObserveSimGear()
+    local panel = _G.SimGearForeverPanel
+    if not panel or not panel:IsVisible() or SimGearStatus() ~= "Ready" then return end
+    if not panel.mine or panel.mine:IsShown() then return end
+    local level = UnitLevel("player") or 0
+    if level < 10 then return end
+    -- The companion publishes these fields on its named panel after drawing the live gear list.
+    if panel.left and panel.left:IsShown() and panel.now and not panel.now:IsShown()
+        and panel.weightSet and type(panel.list) == "table" then
+        local review = GearMilestones(true)
+        if review then review.gearLevel = math.max(review.gearLevel or 0, level) end
+        return
+    end
+    if level ~= 60 or not panel.viewTabs or not panel.viewTabs.best then return end
+    -- Best at 60 builds its results in a visible child once the outfit calculation finishes.
+    for _, child in ipairs({panel:GetChildren()}) do
+        if child.strip and child.rows and child.slots and child:IsVisible() then
+            for _, slot in ipairs(child.slots) do
+                if slot.pick then
+                    local review = GearMilestones(true)
+                    if review then review.bestAt60 = true end
+                    return
+                end
+            end
+        end
+    end
+end
+
+local gearObserver = CreateFrame("Frame", "ForeverCoachingJourneyGearObserver")
+local gearElapsed = 0
+gearObserver:SetScript("OnUpdate", function(_, elapsed)
+    if not _G.SimGearForeverPanel then return end
+    gearElapsed = gearElapsed + elapsed
+    if gearElapsed < .5 then return end
+    gearElapsed = 0
+    ObserveSimGear()
+end)
+
+local function OpenSimGear(mode)
+    local command = SlashCmdList and SlashCmdList.SIMGEARFOREVER
+    if SimGearStatus() ~= "Ready" or type(command) ~= "function" then return false end
+    if mode == "best" then
+        command("best")
+    else
+        local panel = _G.SimGearForeverPanel
+        if not panel or not panel:IsShown() then command("panel") end
+        panel = _G.SimGearForeverPanel
+        local gear = panel and panel.viewTabs and panel.viewTabs.gear
+        if gear then gear:Click() end
+    end
+    if not (_G.SimGearForeverPanel and _G.SimGearForeverPanel:IsShown()) then return false end
+    frame:Hide()
+    return true
+end
+
 local function OpenJourneyGoal(category, goal)
     local destination = goal.destination or {tab = journeyTabs[category], review = category == "Dungeon reviews"}
+    if destination.simGear and OpenSimGear(destination.simGear) then return end
     local browser, coach = FC.GuideBrowser, FC.EncounterCoach
     local context = coach and coach.GetCombatContext and coach:GetCombatContext()
     if context and context.class and browser and FC.BuildPlanner then
@@ -433,10 +509,6 @@ local journeyGoals = {
         {"Practice a new trainer spell", "Check your trainer at even levels. Open the newest recorded spell in your spec's rotation.", destination={tab="Learn", latestSpell=true}},
         {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join.", destination={tab="Scenarios", scenario="aoe"}},
         {"Test your spell knowledge", "Explain when you would use your AoE, interrupt, and defensive spells."},
-    },
-    Gear = {
-        {"Check your gear at a leveling milestone", "From level 10, revisit your stat priorities every five levels and compare upgrades with SimGearForever."},
-        {"Check your level 60 best-in-slot set", "Use SimGearForever to compare each slot for your spec and build."},
     },
     ["Dungeon reviews"] = {
         {"Review your first dungeon", "Finish a run and open My Logs."},
@@ -563,6 +635,18 @@ local function BuildJourneyPage(parent)
                 goals[i] = {"Reach level " .. milestone[1], milestone[2] or guidance, milestone[1]}
             end
             return goals
+        end
+        if category == "Gear" then
+            local checkpoint = math.max(10, math.floor(level / 5) * 5)
+            local record = GearMilestones() or {}
+            local state = SimGearStatus()
+            local gearReached = (record.gearLevel or 0) >= checkpoint
+            local gearStatus = gearReached and "Reached" or level < 10 and "At level 10" or state == "Ready" and "Review gear" or state
+            local bestStatus = record.bestAt60 and "Reached" or level < 60 and "At level 60" or state == "Ready" and "Review outfit" or state
+            return {
+                {"Review your gear at level " .. checkpoint, "Open SimGearForever's Gear view at your current level to review items and stat weights.", nil, gearStatus, destination={tab="Gear", simGear="gear"}},
+                {"Review Best at 60", "Open SimGearForever's Best at 60 view at level 60 and let the outfit comparison load.", nil, bestStatus, destination={tab="Gear", simGear="best"}},
+            }
         end
         if category == "Professions" then
             if not profession then

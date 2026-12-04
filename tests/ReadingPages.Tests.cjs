@@ -485,9 +485,36 @@ end
 assert(gearFilter).scripts.OnClick(gearFilter)
 local gearGoal
 for _,widget in ipairs(TestFrames) do
- if widget.text=='Check your level 60 best-in-slot set' and widget:IsShown() then gearGoal=widget end
+ if widget.text=='Review Best at 60' and widget:IsShown() then gearGoal=widget end
 end
 assert(gearGoal,'The Gear filter shows gear milestones')
+local gearObserver=ForeverCoachingJourneyGearObserver
+local oldAddOns,oldLevel,oldSimGear=C_AddOns,UnitLevel,SimGearForeverPanel
+local preview,bestVisible=false,false
+C_AddOns={IsAddOnLoaded=function(name)return name=='SimGearForever' end}
+UnitLevel=function()return 40 end
+local function shown(flag)return {IsShown=flag}end
+local bestView={strip={},rows={},slots={{pick={}}},IsVisible=function()return bestVisible end}
+SimGearForeverPanel={IsVisible=function()return true end, mine=shown(function()return false end),
+ left=shown(function()return not bestVisible end),now=shown(function()return preview end),
+ viewTabs={best={}},weightSet={},list={},GetChildren=function()return bestView end}
+local oldGearReviews=ForeverCoachingDB.journeyGearReviews
+ForeverCoachingDB.journeyGearReviews=nil
+preview=true
+gearObserver.scripts.OnUpdate(gearObserver,1)
+assert(not ForeverCoachingDB.journeyGearReviews,'A preview must not satisfy the live gear milestone')
+preview=false
+gearObserver.scripts.OnUpdate(gearObserver,1)
+local gearRecord=ForeverCoachingDB.journeyGearReviews[UnitGUID('player')]
+assert(gearRecord.gearLevel==40,'A rendered Gear view records the live level')
+bestVisible=true
+gearObserver.scripts.OnUpdate(gearObserver,1)
+assert(not gearRecord.bestAt60,'Previewing Best at 60 below 60 cannot finish the milestone')
+UnitLevel=function()return 60 end
+gearObserver.scripts.OnUpdate(gearObserver,1)
+assert(gearRecord.bestAt60,'A rendered Best at 60 comparison at level 60 completes the milestone')
+C_AddOns,UnitLevel,SimGearForeverPanel=oldAddOns,oldLevel,oldSimGear
+ForeverCoachingDB.journeyGearReviews=oldGearReviews
 local function journeyFilter(label)
  for _,widget in ipairs(TestFrames) do
   if widget.text==label and not widget.navigationIndex and widget.scripts.OnClick and widget:IsShown() then
