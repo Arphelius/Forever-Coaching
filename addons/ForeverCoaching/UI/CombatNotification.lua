@@ -99,7 +99,7 @@ end
 
 -- Never leave a post-fight popup covering the next combat.
 notice:RegisterEvent("PLAYER_REGEN_DISABLED")
-for _,event in ipairs({"PLAYER_ENTERING_WORLD","ZONE_CHANGED_NEW_AREA","LFG_COMPLETION_REWARD","PLAYER_REGEN_ENABLED","ENCOUNTER_START"})do
+for _,event in ipairs({"PLAYER_ENTERING_WORLD","ZONE_CHANGED_NEW_AREA","LFG_COMPLETION_REWARD","PLAYER_REGEN_ENABLED","ENCOUNTER_START","ENCOUNTER_END"})do
     pcall(notice.RegisterEvent,notice,event)
 end
 notice:SetScript("OnEvent",function(_,event,...)
@@ -120,6 +120,13 @@ notice:SetScript("OnEvent",function(_,event,...)
         return
     end
     if event=="LFG_COMPLETION_REWARD" then FC.MyLogs:CompleteDungeon();return end
+    if event=="ENCOUNTER_END" then
+        local id,_,_,_,success=...
+        if not (issecretvalue and (issecretvalue(id) or issecretvalue(success))) and type(id)=="number" and (success==1 or success==true) then
+            FC.MyLogs:CompleteDungeon(id)
+        end
+        return
+    end
     local visit=FC.MyLogs:TrackDungeon()
     if visit then
         local function ready(run)

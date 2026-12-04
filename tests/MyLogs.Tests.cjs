@@ -212,6 +212,17 @@ run(fs.readFileSync('addons/ForeverCoaching/UI/CombatNotification.lua','utf8'));
 run(`
 local fc=ForeverCoaching
 local notice=ForeverCoachingCombatNotice
+local liveComplete=fc.MyLogs.CompleteDungeon
+fc.MyLogs.dungeonVisit={name='Dalaran'}
+fc.WarcraftLogs.ResolvePublicDungeon=function(_,name)
+ if name=='Dalaran' then return {key='city-of-dalaran',finalEncounterID=3303} end
+end
+notice:GetScript('OnEvent')(notice,'ENCOUNTER_END',3302,'Unstable Sentinel',1,5,1)
+assert(not fc.MyLogs.dungeonVisit.completed,'A non-final boss does not complete the Dalaran visit')
+notice:GetScript('OnEvent')(notice,'ENCOUNTER_END',3303,'Shade of the Archmage',1,5,0)
+assert(not fc.MyLogs.dungeonVisit.completed,'A wipe on the final boss does not complete the visit')
+notice:GetScript('OnEvent')(notice,'ENCOUNTER_END',3303,'Shade of the Archmage',1,5,1)
+assert(fc.MyLogs.dungeonVisit.completed and fc.MyLogs.CompleteDungeon==liveComplete,'A final boss kill can complete Dalaran without an LFG reward')
 local visit={name='Blackfathom Deeps'}
 local opened
 fc.OpenMyLogs=function(_,review)opened=review end

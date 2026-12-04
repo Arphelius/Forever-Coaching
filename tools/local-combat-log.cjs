@@ -36,12 +36,19 @@ function logParser(){
   if(type==='ZONE_CHANGE'){
    if(zone)visits.get(zoneSerial).exitedAt=at;
    closeZone();zone=resolveDungeon(p[2]);zoneDifficulty=Number(p[3])||0;zoneSerial++;
-   if(zone)visits.set(zoneSerial,{zoneName:p[2],difficulty:zoneDifficulty});
+   if(zone)visits.set(zoneSerial,{zoneName:p[2],difficulty:zoneDifficulty,finalEncounterID:zone.finalEncounterID});
    return;
   }
   if(!zone)return;
   if(type==='ENCOUNTER_START'){closeTrash();if(boss)close(boss,at,false);boss=segment('boss',at,p[2],Number(p[3]));return;}
-  if(type==='ENCOUNTER_END'){if(boss&&boss.name===p[2]){close(boss,at,p[5]==='1');boss=null;}return;}
+  if(type==='ENCOUNTER_END'){
+   if(boss&&boss.name===p[2]){
+    const kill=p[5]==='1';
+    close(boss,at,kill);boss=null;
+    if(kill&&Number(p[1])===zone.finalEncounterID)visits.get(zoneSerial).completedAt=at;
+   }
+   return;
+  }
   if(p[1]?.startsWith('Player-')&&/^0x/i.test(p[3]||'')&&(Number(p[3])&1))identities.set(p[1],p[2]);
   if(p[5]?.startsWith('Player-')&&/^0x/i.test(p[7]||'')&&(Number(p[7])&1))identities.set(p[5],p[6]);
   if(trash&&at-trash.end>15000)closeTrash();
@@ -100,7 +107,8 @@ function logParser(){
   closeZone();const output=[],trashGroups=new Map(),runs=new Map();
   for(const s of fights){
    const visit=visits.get(s.zoneSerial);
-   if(visit.exitedAt&&s.kind==='boss'&&s.kill)visit.bossEnd=s.end;
+   if(visit.completedAt)visit.bossEnd=visit.completedAt;
+   else if(visit.exitedAt&&s.kind==='boss'&&s.kill&&!visit.finalEncounterID)visit.bossEnd=s.end;
   }
   for(const s of fights){
    for(const [guid,stats]of s.actors){
@@ -108,7 +116,7 @@ function logParser(){
     const visit=visits.get(s.zoneSerial);
     if(visit.bossEnd&&s.end<=visit.bossEnd){
      if(!runs.has(key))runs.set(key,{id:'run-' + s.zoneSerial,guid,character:identities.get(guid),dungeonKey:s.dungeonKey,kind:'run',
-      name:'Overall dungeon',zoneName:visit.zoneName,difficulty:visit.difficulty,started:s.start,exitedAt:visit.exitedAt,
+      name:'Overall dungeon',zoneName:visit.zoneName,difficulty:visit.difficulty,started:s.start,exitedAt:visit.exitedAt,completedAt:visit.completedAt,
       startedLocal:new Date(s.start).toISOString().slice(0,19),endedLocal:new Date(visit.bossEnd).toISOString().slice(0,19),
       duration:(visit.bossEnd-s.start)/1000,kill:true,deaths:0,healing:0,damage:new Map(),casts:new Map(),segments:[]});
      const run=runs.get(key);run.deaths+=stats.deaths;run.healing+=stats.healing;

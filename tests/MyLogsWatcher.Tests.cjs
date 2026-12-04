@@ -32,6 +32,26 @@ async function main(){
  fs.appendFileSync(file,log(12,'ZONE_CHANGE,0,"Wetlands",0')+'\n');
  assert.equal(await poll(),false,'Leaving without killing a boss preserves the review');
  assert.equal(updates.length,1);
+ const dalaran=path.join(logs,'WoWCombatLog-dalaran.txt');
+ fs.writeFileSync(dalaran,[
+  log(20,'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,0'),
+  log(21,'ZONE_CHANGE,2959,"Dalaran",1'),
+  log(22,'ENCOUNTER_START,3302,"Unstable Sentinel",1,5,2959'),
+  log(23,'SPELL_DAMAGE,Player-1-OWNER,"Fixture",0x511,0,Creature-1-NPC,"Enemy",0x10a48,0,133,"Fireball",4,400,400,0'),
+  log(24,'ENCOUNTER_END,3302,"Unstable Sentinel",1,5,1'),
+  log(25,'ENCOUNTER_START,3303,"Shade of the Archmage",1,5,2959'),
+  log(26,'SPELL_DAMAGE,Player-1-OWNER,"Fixture",0x511,0,Creature-1-NPC,"Enemy",0x10a48,0,133,"Fireball",4,200,200,0'),
+ ].join('\n')+'\n');
+ fs.utimesSync(dalaran,new Date(),new Date(Date.now()+1000));
+ assert.equal(await poll(),false,'A non-final Dalaran kill does not publish an incomplete run');
+ fs.appendFileSync(dalaran,log(27,'ENCOUNTER_END,3303,"Shade of the Archmage",1,5,1')+'\n');
+ fs.utimesSync(dalaran,new Date(),new Date(Date.now()+1000));
+ assert.equal(await poll(),true,'A Dalaran final boss kill publishes despite Archon stopping before a zone exit');
+ const [run]=updates[1].runs;
+ assert.equal(run.dungeonKey,'city-of-dalaran');
+ assert.equal(run.damage[0].amount,600);
+ assert.equal(run.exitedAt,undefined);
+ assert.equal(await poll(),false,'The kill is published only once');
  console.log('PASS: watcher detects appended dungeon exits, ignores incomplete writes and preserves the last review.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>fs.rmSync(root,{recursive:true,force:true}));

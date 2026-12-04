@@ -46,7 +46,13 @@ local function availableRuns(saved,guid)
  return runs
 end
 local function matchesVisit(fight,visit)
- return not fight.quickReview and fight.kind=='run' and fight.difficulty==visit.difficulty and normal(fight.zoneName)==normal(visit.name)
+ local sameZone=normal(fight.zoneName)==normal(visit.name)
+ local source=FC.WarcraftLogs
+ if not sameZone and source and source.ResolvePublicDungeon then
+  local dungeon=source:ResolvePublicDungeon(visit.name)
+  sameZone=dungeon and dungeon.key==fight.dungeonKey
+ end
+ return not fight.quickReview and fight.kind=='run' and fight.difficulty==visit.difficulty and sameZone
   and type(fight.startedLocal)=='string' and type(fight.endedLocal)=='string'
   and fight.startedLocal>=visit.entered and fight.endedLocal<=visit.exited
 end
@@ -247,9 +253,13 @@ function M:TrackDungeon()
   return previous
  end
 end
-function M:CompleteDungeon()
+function M:CompleteDungeon(encounterID)
  local visit,source=self.dungeonVisit,FC.WarcraftLogs
  if not visit then return end
+ if encounterID then
+  local dungeon=source and source.ResolvePublicDungeon and source:ResolvePublicDungeon(visit.name)
+  if not dungeon or dungeon.finalEncounterID~=encounterID then return end
+ end
  visit.completed=true
  if source and source.GetLiveSpecKey then visit.spec=source:GetLiveSpecKey() end
 end

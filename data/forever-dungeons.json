@@ -8,7 +8,7 @@
   {"key":"blackfathom-deeps","name":"Blackfathom Deeps","aliases":[]},
   {"key":"excavation-site-wetlands","name":"Excavation Site: Wetlands","aliases":[]},
   {"key":"the-stockade","name":"The Stockade","aliases":["The Stockades","Stockades"]},
-  {"key":"city-of-dalaran","name":"City of Dalaran","aliases":[]},
+  {"key":"city-of-dalaran","name":"City of Dalaran","aliases":["Dalaran"],"finalEncounterID":3303},
   {"key":"gnomeregan","name":"Gnomeregan","aliases":["Gnomergan"]},
   {"key":"razorfen-kraul","name":"Razorfen Kraul","aliases":[]},
   {"key":"scarlet-monastery-graveyard","name":"Scarlet Monastery: Graveyard","aliases":[]},

@@ -1,7 +1,9 @@
 const fs=require('node:fs'),path=require('node:path'),readline=require('node:readline');
 const {setTimeout:delay}=require('node:timers/promises');
-const {parseLog,timestamp}=require('./local-combat-log.cjs');
+const {csv,parseLog,timestamp}=require('./local-combat-log.cjs');
+const {dungeons}=require('./forever-dungeons.cjs');
 const {newestLog,personalLogDestination,writePersonalLog}=require('./Import-MyCombatLogs.cjs');
+const finalEncounters=new Set(dungeons.map(d=>d.finalEncounterID).filter(Number.isInteger));
 function lastCompleteByte(file,size){
  const tail=Buffer.alloc(Math.min(size,65536)),start=size-tail.length;
  const fd=fs.openSync(file,'r');
@@ -23,7 +25,7 @@ function createWatcher(gameRoot,{publish=writePersonalLog,onReady=()=>{}}={}){
   source=file;identity=fingerprint;
   const end=lastCompleteByte(file,snapshot.size);
   if(end===null||end<offset)return false;
-  const exits=new Set();
+  const exits=new Set(), kills=new Set();
   const priorImport=fs.statSync(destination,{throwIfNoEntry:false});
   const scanExisting=inspected||!priorImport||snapshot.mtimeMs>priorImport.mtimeMs;
   if(scanExisting){
@@ -31,12 +33,17 @@ function createWatcher(gameRoot,{publish=writePersonalLog,onReady=()=>{}}={}){
    for await(const line of readline.createInterface({input,crlfDelay:Infinity})){
     const boundary=line.indexOf('  ZONE_CHANGE,');
     if(boundary>=0)exits.add(timestamp(line.slice(0,boundary)));
+    const encounter=line.indexOf('  ENCOUNTER_END,');
+    if(encounter>=0){
+     const fields=csv(line.slice(encounter+2));
+     if(fields[5]==='1'&&finalEncounters.has(Number(fields[1])))kills.add(timestamp(line.slice(0,encounter)));
+    }
    }
   }
   let delivered=false;
-  if(exits.size){
+  if(exits.size||kills.size){
    const catalog=await parseLog(file,{end});
-   if(catalog.runs.some(run=>exits.has(run.exitedAt))){
+   if(catalog.runs.some(run=>run.completedAt?kills.has(run.completedAt):exits.has(run.exitedAt))){
     publish({...catalog,fights:[],sourceFile:path.basename(file),importedAt:Date.now()},destination);
     onReady();delivered=true;
    }
