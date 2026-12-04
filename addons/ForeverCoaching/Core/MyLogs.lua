@@ -506,10 +506,15 @@ local function journeyCompare(model,saved,selected,available,live,reference)
   consider(journeyRunStats(run,recordedSpec,model.selectedRole))
  end
  local improvements={}
- local function better(field,label,lower)
-  if prior and finite(current[field]) and finite(prior[field])
-   and (lower and current[field]<prior[field] or not lower and current[field]>prior[field]) then
+ local improvedEveryCategory=prior~=nil
+ local function better(field,label,lower,skipZeroTie)
+  if not prior then return end
+  local before,after=prior[field],current[field]
+  if not finite(before) or not finite(after) or skipZeroTie and before==0 and after==0 then return end
+  if (lower and after<before) or (not lower and after>before) then
    improvements[field]=label
+  else
+   improvedEveryCategory=false
   end
  end
  if current.role=='healer' then
@@ -518,12 +523,12 @@ local function journeyCompare(model,saved,selected,available,live,reference)
  else
   better('dps','Higher DPS')
  end
- better('deaths','Fewer deaths',true)
- better('damageTaken','Less damage taken',true)
- better('interrupts','More successful interrupts')
- better('dispels','More successful dispels')
+ better('deaths','Fewer deaths',true,true)
+ better('damageTaken','Less damage taken',true,true)
+ better('interrupts','More successful interrupts',false,true)
+ better('dispels','More successful dispels',false,true)
  model.journeyImprovements=improvements
- model.journeyImproved=next(improvements)~=nil
+ model.journeyImproved=improvedEveryCategory and next(improvements)~=nil
 
  local metric=current.role=='healer' and 'hps' or 'dps'
  local rate=current[metric]

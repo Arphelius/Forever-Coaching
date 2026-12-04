@@ -206,11 +206,16 @@ fc.PersonalCombatLog.runs={improved}
 f:SetFight('run-2')
 peer.verifiedCount=5
 local improvements=f:GetModel()
-assert(improvements.journeyImproved and not improvements.journeyImprovements.dps and improvements.journeyImprovements.deaths
+assert(not improvements.journeyImproved and not improvements.journeyImprovements.dps and improvements.journeyImprovements.deaths
  and improvements.journeyImprovements.damageTaken and improvements.journeyImprovements.interrupts
- and improvements.journeyImprovements.dispels,'A helper reimport can improve survival and utility without a DPS increase')
+ and improvements.journeyImprovements.dispels,'Survival and utility improvements do not earn the milestone when DPS drops')
 assert(not improvements.journeyBeatReference,'A lower local DPS does not beat the audited benchmark')
 improved.damage[1].amount=24000
+assert(f:GetModel().journeyImproved,'Improving all applicable recorded metrics earns the milestone')
+improved.segments[1].interrupts=0
+assert(f:GetModel().journeyImproved,'Two zero interrupt counts do not establish an opportunity to improve')
+improved.deaths=2
+assert(not f:GetModel().journeyImproved,'Tying a nonzero death count blocks the milestone')
 assert(f:GetModel().journeyBeatReference,'A qualifying local helper import can beat the audited benchmark')
 run.deaths=nil;run.damage={};run.segments=nil;peer.verifiedCount=nil
 fc.PersonalCombatLog.runs={run}

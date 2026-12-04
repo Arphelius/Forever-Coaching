@@ -406,7 +406,7 @@ local journeyRarities = {
 local journeyRarityOrder = {"Common", "Uncommon", "Rare", "Epic", "Legendary"}
 local journeyCoreAwards = {
     firstTalent="Uncommon", capstone="Epic", spellQuiz="Rare",
-    firstDungeon="Common", improvedDungeon="Rare", beatDungeonReference="Legendary",
+    firstDungeon="Common", improvedDungeonAllMetrics="Rare", beatDungeonReference="Legendary",
     learnPractice="Common", scenarioPractice="Common", professionRecipe="Legendary",
     ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
 }
@@ -495,7 +495,7 @@ end
 
 local journeyDungeonGoals = {
     {key="firstDungeon", title="Review your first dungeon", detail="Finish a run and open My Logs.", toast="Reviewed your first dungeon"},
-    {key="improvedDungeon", title="Improve on a previous run", detail="Improve output or a recorded combat metric in your next matching imported run.", field="journeyImproved", toast="Improved on a previous run"},
+    {key="improvedDungeonAllMetrics", title="Improve on a previous run", detail="Improve every applicable recorded metric in your next matching imported run.", field="journeyImproved", toast="Improved on a previous run"},
     {key="beatDungeonReference", title="Beat your matching reference", detail="Beat the audited Optimization reference in DPS, or HPS if you healed.", field="journeyBeatReference", toast="Beat your matching dungeon reference"},
 }
 
@@ -1186,7 +1186,7 @@ local function BuildJourneyPage(parent)
     end
 
     local markers = {}
-    for i, target in ipairs({50, 100, 250, 500, 750, 1000, 2000}) do
+    for i, target in ipairs({100, 250, 500, 750, 1000, 1250, 2000}) do
         markers[i] = NewJourneyCheckpoint(12, target)
         markers[i].label:SetText(tostring(target))
     end
