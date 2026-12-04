@@ -1,11 +1,21 @@
 local FC=ForeverCoaching
 local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
-local function output(analysis,healing)
+local function output(analysis,section)
  if not analysis then return 'No matching encounter data' end
- local total=healing and analysis.healing or not healing and analysis.damage
- if type(total)~='number' or not analysis.duration or analysis.duration<=0 then return 'Output unavailable' end
- return string.format('%.1f %s  /  %.1fs  /  %s deaths',total/analysis.duration,healing and 'HPS' or 'DPS',
-  analysis.duration,analysis.deaths==nil and 'unknown' or tostring(analysis.deaths))
+ if section=='cast' then
+  local count=0
+  for _,event in ipairs(analysis.events or {}) do if event.kind=='cast' then count=count+1 end end
+  return count>0 and (count..' timed cast entries') or 'No timed casts available'
+ end
+ local total=analysis[section]
+ if type(total)~='number' then return 'Section data unavailable' end
+ if section=='damage' or section=='healing' then
+  if analysis.duration and analysis.duration>0 then
+   return string.format('%.1f %s  /  %.1fs',total/analysis.duration,section=='healing' and 'HPS' or 'DPS',analysis.duration)
+  end
+ end
+ local label=section=='damageTaken' and 'damage taken' or section
+ return string.format('%.0f %s',total,label)
 end
 function FC:BuildMyLogsPage(parent)
  local Theme=self.ClassicTheme;local M=Theme.METRICS
@@ -109,11 +119,11 @@ function FC:BuildMyLogsPage(parent)
     end
     view.lastScope=scope;view.lastReference=model.reference;view.lastSpec=model.selectedSpec
    end
-   local healing=model.selectedRole=='healer'
+   local section=report.section or report.metric
    document:ReportHeading(selected.label..' comparison')
    document:Tiles({
-    {name='Your run',why=output(view.yourAnalysis,healing)},
-    {name='Optimization reference',why=output(view.referenceAnalysis,healing)},
+    {name='Your run',why=output(view.yourAnalysis,section)},
+    {name='Optimization reference',why=output(view.referenceAnalysis,section)},
    })
    sources:Show();sources:Select(showExample and 2 or 1)
    document:AddWidget(sources,26)
@@ -125,16 +135,20 @@ function FC:BuildMyLogsPage(parent)
    end
    view.analysis=showExample and view.referenceAnalysis or not showExample and view.yourAnalysis or nil
    report:Draw(view.analysis,selected.label)
-   if not showExample and scope=='overall' and model.outputHeading then
-   if model.good then document:Group('What you did well',model.good,true) end
-   if model.next then document:Group('Next Run Review',model.next,true) end
-   if model.rotationGuideURL then
+   if not showExample then
+   local review=FC.MyLogs:GetSectionReview(model,view.yourAnalysis,view.referenceAnalysis,view.referenceRun,scope,selected.keys,section)
+   if review.summary then document:Group(selected.label..' review',review.summary) end
+   if review.good then document:Group('What you did well',review.good,true) end
+   if review.next then document:Group('Next Run Review',review.next,true) end
+   if review.rotationGuideURL then
     document:Line('Wowhead Forever rotation guide. Select the link and press Ctrl+C to copy it.',false,'muted')
-    rotationGuide:SetText(model.rotationGuideURL);rotationGuide:Show();document:AddWidget(rotationGuide,28)
+    rotationGuide:SetText(review.rotationGuideURL);rotationGuide:Show();document:AddWidget(rotationGuide,28)
    end
-   if model.difficultyNotice then document:Line(model.difficultyNotice,false,'caution')end
-   if model.runNotice then document:Line(model.runNotice,false,'muted')end
-   if model.missing then document:Line(model.missing,false,'caution')end
+   if scope=='overall' and (section=='damage' or section=='healing') then
+    if model.difficultyNotice then document:Line(model.difficultyNotice,false,'caution')end
+    if model.runNotice then document:Line(model.runNotice,false,'muted')end
+    if model.missing then document:Line(model.missing,false,'caution')end
+   end
    end
   else
    encounter:SetOptions({},nil,'Choose encounter')

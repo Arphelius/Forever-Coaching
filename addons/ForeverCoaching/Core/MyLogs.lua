@@ -272,12 +272,13 @@ function M:CompleteDungeon(encounterID)
  visit.completed=true
  if source and source.GetLiveSpecKey then visit.spec=source:GetLiveSpecKey() end
 end
-local function afflictionOpeners(parts, public)
+local function afflictionOpeners(parts, public, bossKeys, pull)
  local results={}
- for _,part in ipairs(parts or {}) do
+ for index,part in ipairs(parts or {}) do
   local events=public and part.reportEvents or not public and part.events
   local duration=public and finite(part.start) and finite(part['end']) and part['end']-part.start or part.duration
-  if part.kind=='boss' and part.kill and finite(duration) and duration>=15 and events then
+  if part.kind=='boss' and part.kill and (not bossKeys or bossKeys[normal(part.name)]) and (not pull or index==pull)
+   and finite(duration) and duration>=15 and events then
    local bane,curse,corruption
    for _,event in ipairs(events) do
     if event.kind=='cast' and finite(event.at) and event.at>=0 then
@@ -300,7 +301,7 @@ local function afflictionOpeners(parts, public)
  return results
 end
 
-local function reviewRotation(model,class,run)
+local function reviewRotation(model,class,run,scope,keys)
  local guides=FC.GuideSources
  for tree,spec in ipairs(guides and guides.specs and guides.specs[class] or {}) do
   if normal(spec[1])==normal(model.specName) then
@@ -313,12 +314,19 @@ local function reviewRotation(model,class,run)
  if model.outputComparison then positives[#positives+1]=model.outputComparison end
  if class=='WARLOCK' and normal(model.specName)=='affliction' then
   model.rotationGuideURL=model.rotationGuideURL or 'https://www.wowhead.com/forever/guide/classes/warlock/affliction/rotation-cooldowns-pve-dps'
+  local pull=scope and tonumber(scope:match('^pull:(%d+)$'))
+  local bossKeys
+  if scope and scope:sub(1,5)=='boss:' then
+   bossKeys={[normal(scope:sub(6))]=true}
+   for key in pairs(keys or {}) do bossKeys[normal(key)]=true end
+  end
   local referenceByBoss={}
-  for _,result in ipairs(afflictionOpeners(model.reference and model.reference.rotations,true)) do
+  for _,result in ipairs(afflictionOpeners(model.reference and model.reference.rotations,true,bossKeys)) do
    referenceByBoss[result.key]=result
   end
   local best,improve,better
-  for _,result in ipairs(afflictionOpeners(run.segments,false)) do
+  local parts=scope=='trash' and {} or run.segments
+  for _,result in ipairs(afflictionOpeners(parts,false,bossKeys,pull)) do
    if #result.missing==0 then
     best=best or result
     local peer=referenceByBoss[result.key]
@@ -343,6 +351,87 @@ local function reviewRotation(model,class,run)
  if not model.next and model.rotationGuideURL then
   model.next='Use the Wowhead Forever priorities for your build. This review has insufficient evidence for a specific rotation correction.'
  end
+end
+
+local sectionMetrics={damage='damage',healing='healing',damageTaken='damage taken',
+ deaths='deaths',interrupts='interrupts',dispels='dispels'}
+
+local function eventDetail(analysis,kind)
+ for _,event in ipairs(analysis.events or {}) do
+  if event.kind==kind and finite(event.at) then
+   local since=math.max(0,event.at-(analysis.timelineStart or 0))
+   local time=string.format('%d:%04.1f',math.floor(since/60),since%60)
+   local detail=event.effect or event.name
+   return detail and detail~='' and time..' · '..plain(detail) or time
+  end
+ end
+end
+
+function M:GetSectionReview(model,analysis,reference,referenceRun,scope,keys,section)
+ local review={}
+ local metric=sectionMetrics[section]
+ if not analysis or (metric and not finite(analysis[section])) then
+  review.summary='There is no recorded '..(metric or 'cast sequence')..' data for this selection.'
+  return review
+ end
+ local value=analysis[section]
+ if section=='damage' or section=='healing' then
+  local rateLabel=section=='damage' and 'DPS' or 'HPS'
+  local rate=analysis.duration>0 and value/analysis.duration
+  local peer=reference and reference[section]
+  local peerRate=finite(peer) and reference.duration>0 and peer/reference.duration
+  review.summary=amount(value)..' '..metric..(rate and string.format(' / %.1f %s',rate,rateLabel) or '')..' recorded.'
+  if finite(peer) then
+   review.summary=review.summary..' The example recorded '..amount(peer)..(peerRate and string.format(' / %.1f %s',peerRate,rateLabel) or '')..'.'
+   if value>peer then review.good='You recorded more total '..metric..' than the matching example.' end
+   if rate and peerRate and rate>peerRate then
+    local higher=string.format('Your recorded %s was higher (%.1f vs %.1f).',rateLabel,rate,peerRate)
+    review.good=review.good and review.good..' '..higher or higher
+   end
+  end
+  if section=='healing' then
+   if model.selectedRole=='healer' then
+    review.next='Check healing timing against incoming damage and your assignment. Healing totals also depend on how much damage the group took.'
+   else
+    review.summary=review.summary..' Your selected role has no healer throughput goal.'
+   end
+  end
+ elseif section=='damageTaken' then
+  local largest
+  for _,spell in ipairs(analysis.spells and analysis.spells.damageTaken or {}) do
+   if finite(spell.amount) and (not largest or spell.amount>largest.amount) then largest=spell end
+  end
+  review.summary=amount(value)..' damage taken in this selection.'
+  if value==0 then review.good='You took no recorded damage in this selection.' end
+  if largest and largest.amount>0 then
+   review.next=plain(largest.name)..' accounted for '..amount(largest.amount)..' damage. Check the encounter mechanic and decide whether positioning, mitigation, or a defensive applies.'
+  end
+ elseif section=='deaths' then
+  if value==0 then review.good='You survived this selection.'
+  else
+   local death=eventDetail(analysis,'death')
+   review.summary=string.format('%d %s recorded.',value,value==1 and 'death' or 'deaths')
+   review.next=(death and 'First recorded death at '..death..'. ' or '')..'Check the incoming damage and mechanics leading up to the death.'
+  end
+ elseif section=='interrupts' or section=='dispels' then
+  if value>0 then
+   local event=eventDetail(analysis,section=='interrupts' and 'interrupt' or 'dispel')
+   review.good=string.format('You recorded %d successful %s.',value,value==1 and metric:sub(1,-2) or metric)
+   if event then review.summary='First recorded action at '..event..'.' end
+  else
+   review.summary='No '..metric..' recorded. This report does not establish which actions your build had available or which casts were assigned to you.'
+  end
+ end
+ if section=='damage' or section=='cast' then
+  local _,class=UnitClass('player')
+  local rotation={specName=model.specName,selectedRole=model.selectedRole,reference=referenceRun}
+  reviewRotation(rotation,class,model.fight,scope,keys)
+  review.rotationGuideURL=rotation.rotationGuideURL
+  if rotation.good then review.good=review.good and review.good..'\n\n'..rotation.good or rotation.good end
+  review.next=rotation.next
+  if section=='cast' and not review.good and not review.next then review.summary='No guide-based cast judgment is available for this selection.' end
+ end
+ return review
 end
 
 function M:GetModel(onIndexReady)

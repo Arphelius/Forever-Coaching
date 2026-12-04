@@ -269,6 +269,19 @@ local model=fc.MyLogs:GetModel()
 assert(model.good:find('more total damage',1,true) and model.good:find('100.0 DPS vs 110.0 DPS',1,true),'Total damage and DPS are distinct')
 assert(model.good:find('Arcane Anomaly',1,true) and model.good:find('on the same boss',1,true),'The timed opener supports a same-boss comparison')
 assert(model.next:find('Fel Ancient',1,true) and model.next:find('Corruption',1,true),'Advice includes a boss and the missed opener action')
+local analysis={damage=1200,healing=0,damageTaken=300,deaths=1,interrupts=0,dispels=0,duration=30,
+ timelineStart=20,events={{kind='death',at=25,name='Death'}},spells={damageTaken={{name='Arcane Burst',amount=300}}}}
+local function review(section,scope)
+ return fc.MyLogs:GetSectionReview(model,analysis,nil,peer,scope or 'boss:arcane anomaly',nil,section)
+end
+assert(review('damage').good:find('Arcane Anomaly',1,true) and not review('damage').next:find('Fel Ancient',1,true),'Damage coaching stays on the selected boss')
+assert(review('damage','boss:fel ancient').next:find('Corruption',1,true),'An alternate boss gets its own opener advice')
+assert(review('healing').summary:find('no healer throughput goal',1,true) and not review('healing').good,'DPS healing gets neutral feedback')
+assert(review('damageTaken').next:find('Arcane Burst',1,true),'Incoming damage focuses on the selected mechanic')
+assert(review('deaths').next:find('0:05.0',1,true),'Deaths use time relative to the selected fight')
+assert(review('interrupts').summary and not review('interrupts').next and not review('dispels').next,'Zero stops and dispels never produce negative coaching')
+analysis.interrupts=1
+assert(review('interrupts').good:find('successful interrupt',1,true),'Recorded interrupts earn positive credit')
 fc.WarcraftLogs.PublicRuns=function()return {}end
 model=fc.MyLogs:GetModel()
 assert(model.missing and model.next:find('Fel Ancient',1,true) and model.rotationGuideURL:find('wowhead.com/forever',1,true),'The Wowhead baseline still works without the example')
