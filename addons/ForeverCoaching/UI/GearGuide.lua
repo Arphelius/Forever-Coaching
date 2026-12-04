@@ -1,12 +1,16 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
 function FC:BuildGearGuidePage(parent)
- local document=FC.ClassicTheme:Document(parent,FC.ClassicTheme.METRICS.documentTop,'faction')
+ local theme=FC.ClassicTheme:ForFrame(parent)
+ local document=theme:Document(parent,theme.METRICS.documentTop-33,'faction')
+ local provider=FC.GearGuide
+ local simGear=parent.journeyDestination and parent.journeyDestination.simGear
+ local selected=simGear=="best" and 5 or simGear=="gear" and 3 or 1
  local faction=UnitFactionGroup and UnitFactionGroup('player')
  local insignia=CreateFrame('Frame',nil,document.content)
- insignia:SetHeight(62);insignia:Hide()
+ insignia:SetHeight(47);insignia:Hide()
  local emblem=insignia:CreateTexture(nil,'ARTWORK')
- emblem:SetSize(54,54);emblem:SetPoint('CENTER',0,3)
+ emblem:SetSize(39,39);emblem:SetPoint('LEFT',8,2)
  emblem:SetTexCoord(0,.64,0,.64)
  if faction=='Alliance' or faction=='Horde' then
   emblem:SetTexture('Interface\\TargetingFrame\\UI-PVP-'..faction)
@@ -16,6 +20,8 @@ function FC:BuildGearGuidePage(parent)
   banner:SetVertexColor(alliance and .12 or .44,alliance and .28 or .10,alliance and .48 or .075,.42)
   banner:SetPoint('TOPLEFT');banner:SetPoint('BOTTOMRIGHT',0,5)
  end
+ local bannerTitle=insignia:CreateFontString(nil,'OVERLAY','GameFontNormalLarge')
+ bannerTitle:SetPoint('LEFT',emblem,'RIGHT',12,0)
  local draw,levelPicker
  local previewLevel,liveLevel=0
  local link=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');link:SetSize(480,24);link:SetAutoFocus(false)
@@ -23,12 +29,26 @@ function FC:BuildGearGuidePage(parent)
  link:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);link:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  draw=function()
   document:Reset()
+  document.scroll:SetVerticalScroll(0)
   insignia:Hide()
   link:Hide();referenceLink:Hide()
+  local chapter=provider.simGearChapters[selected-1]
+  if faction=='Alliance' or faction=='Horde' then
+   bannerTitle:SetText(chapter and 'SimGearForever' or 'Gear stat priorities')
+   insignia:Show();document:AddWidget(insignia,47)
+  end
+  if chapter then
+   document:Line(chapter.label,true):SetFont('Fonts\\FRIZQT__.TTF',21,'OUTLINE')
+   document:Line('Guide checked against SimGearForever '..provider.simGearVersion,false,'muted')
+   for _,section in ipairs(chapter.sections) do document:Group(section[1],section[2]) end
+   document:Line('SimGearForever on CurseForge · Select the link and press Ctrl+C to copy it.',false,'muted')
+   link:SetText(provider.url);link:Show();document:AddWidget(link,32)
+   document:Finish()
+   return
+  end
   local class,build=FC.GuideBrowser:GetContext()
   local level=previewLevel>0 and previewLevel or liveLevel or (UnitLevel and UnitLevel('player'))
   local guide=FC.GearGuide:ForBuild(class,build,level)
-  if faction=='Alliance' or faction=='Horde' then insignia:Show();document:AddWidget(insignia,62) end
   if not guide.available then document:Line(guide.notice or 'Choose a build.') else
    document:Line((guide.spec or guide.title or class)..(guide.role and ' / '..guide.role or ''),true)
    if guide.band then
@@ -46,11 +66,6 @@ function FC:BuildGearGuidePage(parent)
     if guide.band then document:Line(guide.plan,false,'muted') end
    end
   end
-  document:Group('Compare upgrades with SimGearForever',guide.companion)
-  local steps={};for i,text in ipairs(guide.steps or {}) do steps[#steps+1]=i..'. '..text end
-  if #steps>0 then document:Group('How to use SimGearForever',table.concat(steps,'\n\n')) end
-  link:SetText(guide.url);link:Show();document:AddWidget(link,32)
-  document:Line('Select the link and press Ctrl+C to copy it.')
   local reference=guide.level==60 and guide.statReference or guide.levelingReference or guide.guideReference and guide.guideReference.url
   if reference then
    document:Line(guide.level==60 and 'Wowhead Forever stat reference' or 'Wowhead Forever leveling reference',true)
@@ -68,6 +83,11 @@ function FC:BuildGearGuidePage(parent)
  end)
  levelPicker:SetOptions(levels,previewLevel)
  toolbar:Add(levelPicker)
+ local labels={'Stat priorities'}
+ for _,chapter in ipairs(provider.simGearChapters) do labels[#labels+1]=chapter.label end
+ local chapters=theme:Segmented(parent,labels,function(index)selected=index;draw()end,true,{height=26,fontSize=13,padding=20})
+ chapters:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
+ chapters:Select(selected)
  parent:RegisterEvent('PLAYER_LEVEL_UP')
  parent:SetScript('OnEvent',function(_,_,level)
   liveLevel=tonumber(level)

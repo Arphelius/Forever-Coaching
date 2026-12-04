@@ -61,7 +61,7 @@ fc.EncounterCoach={GetBuildContext=function()return {class='ROGUE',id='test',tit
  RefreshLessons=function()return {{name='Test spell',spellID=1,description=string.rep('Description ',60),when='When',how='How',why='Why',kind='damage'}}end}
 fc.SpecScenarios={ForCurrent=function()return {available=true,spec='Test spec',role='damage',contribution='Contribution',basis='Observed',confidence='Confidence',scenarios={{title='Single',trigger='Enemy',prepare='Ready',react=string.rep('Action ',100),avoid='Avoid',steps={{action='Cast test spell',when='Ready',why='Damage'}}}}}end}
 fc.BuildPlanner={classes={'ROGUE'},GetBuilds=function()return {{id='test',title='Test build'}}end,GetBuildEvidenceUrl=function()return 'https://example.com' end}
-fc.GearGuide={ForBuild=function()return {title='Gear',importance='Important',available=true,plan='Plan',stats={{name='Stat',why=string.rep('Detail ',80)}},talentNotes={},companion='Companion',steps={'Step'},url='https://example.com',limits='Limits'}end}
+fc.GearGuide={simGearChapters={},ForBuild=function()return {title='Gear',importance='Important',available=true,plan='Plan',stats={{name='Stat',why=string.rep('Detail ',80)}},talentNotes={},url='https://example.com',limits='Limits'}end}
 fc.AbilityLessons={ROGUE={{name='Unrecorded spell',ids={1},description='Test effect',when='Test timing',how='Test execution',why='Test purpose'},
  {name='Kick',ids={1766},when='An interruptible cast is in reach.',why='Stops the dangerous cast.'}}}
 local oldGuideSources,oldDungeons=fc.GuideSources,fc.SupportedDungeons
@@ -960,6 +960,16 @@ assert(find('Level 60 stat priorities') and find('Wowhead Forever stat reference
 chooseBracket(2)
 assert(find('Intellect and Stamina') and not find('Level 60 stat priorities'),'Gear previews the selected leveling bracket')
 assert(not find('Crafted items: On'),'Gear no longer contains the profession controls')
+for _,section in ipairs({
+ {'Compare an item','2. Read the item tooltip'},
+ {'Current-level gear','2. Find an upgrade for each slot'},
+ {'Stat weights','2. Read weights and caps together'},
+ {'Best at 60',"3. Check the version's item pool"},
+}) do
+ local button=assert(find(section[1]))
+ button.scripts.OnClick(button)
+ assert(find(section[2]) and find('Guide checked against SimGearForever 0.19.0-test1'),'Gear opens the relevant versioned SimGearForever chapter')
+end
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
 local function papyrus()
  local scrollParents={}

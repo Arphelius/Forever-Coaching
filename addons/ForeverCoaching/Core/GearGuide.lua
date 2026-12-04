@@ -1,5 +1,29 @@
 local FC=ForeverCoaching
 local Guide={url='https://www.curseforge.com/wow/addons/simgearforever'};FC.GearGuide=Guide
+Guide.simGearVersion="0.19.0-test1"
+Guide.simGearChapters={
+ {label="Compare an item", sections={
+  {"1. Open SimGearForever", "Install and enable SimGearForever and your class data addon. Click its minimap icon or enter /sgf panel. In its spec selector, use Automatic to follow your talents or explicitly select the spec you are gearing for."},
+  {"2. Read the item tooltip", "Hover the item in your bags, at a vendor, or as a reward. Find the SimGear verdict and the item you currently wear that it compares against. A positive percentage means a higher weighted score for that setup. Check any level, reputation, or weapon training requirement before equipping it."},
+  {"3. Check what drives the score", "Hold Shift over the tooltip to inspect the breakdown. Check which stats gain or lose value and whether the swap breaks a set bonus, needs a second weapon, or relies on an unscored proc. If the verdict flags an effect, read the effect itself before deciding."},
+  {"Look up an item you do not own", "Use Search or type /sgf search followed by the item name. Select the result to see its source and comparison. For a close DPS choice, select the slot and use Sim in MythicSim or /sgf sim help to walk through a Best Gear comparison."},
+ }},
+ {label="Current-level gear", sections={
+  {"1. Set your actual level and spec", "Open SimGearForever and select Gear. If you have previewed another level, use Back to Lv to return to your character's level. Make sure your intended spec is selected."},
+  {"2. Find an upgrade for each slot", "Select Upgrades and click a slot on the left. Start with Biggest upgrade now if you want to decide which slot to improve first. The list compares the candidates with your equipped gear. Use Sidegrades to compare alternatives when you want options for an already strong slot."},
+  {"3. Filter to gear you can obtain", "Use Sources to limit the list to the activities you plan to do. Inspect the item and its source before pursuing it. Alt-click an item in the panel to track it. Use Dungeons when you want to see what drops inside a specific instance."},
+ }},
+ {label="Stat weights", sections={
+  {"1. Open Weights", "Choose your intended spec and level inside SimGearForever, then click Weights or type /sgf weights. Read the active weight set and its source before comparing values. The Stat priorities view in this addon provides additional Forever class context."},
+  {"2. Read weights and caps together", "A larger weight means the model values an extra point of that stat more highly for this setup. Check Hit against your target type and current gear. SimGearForever can use same-level enemies, dungeon bosses, or raid bosses for its hit comparison. Recheck the cap after gear swaps."},
+  {"3. Look at the whole setup", "Leveling weights can be curated, and a healer placeholder can omit percentage comparisons. If you use custom weights, import a matching MythicSim profile only after checking spec, talents, and fight settings. Use outfit comparisons or a sim for close calls involving caps, set bonuses, or weapon changes."},
+ }},
+ {label="Best at 60", sections={
+  {"1. Open the level-60 outfit", "Select Best at 60 inside the SimGearForever panel or type /sgf best. Check your spec and wait for the outfit comparison to finish. You can preview it while leveling, then revisit it at 60 when your live hit caps are reflected."},
+  {"2. Compare the outfit and individual slots", "Read the outfit summary against what you wear. Select a slot to browse its level-60 candidates and sources. Check set bonuses and the capped-stat summary before deciding which pieces to pursue first."},
+  {"3. Check the version's item pool", "In 0.19.0-test1, Best at 60 and the level-60 Gear view share their rankings. Dungeon loot is included, while raid loot, world bosses, and items that require a raid are excluded. Use a raid BiS reference or a character sim if you want to compare those items too."},
+ }},
+}
 local function stat(name,why) return {name=name,why=why} end
 local function tiles(...)
  local rows={...};local out={}
@@ -148,8 +172,6 @@ end
 function Guide:ForBuild(class,build,level)
  level=math.max(1,math.min(60,math.floor(tonumber(level) or 1)))
  local out={url=self.url,level=level,
-  companion='SimGearForever compares equipped items using stat weights. Use a Forever profile that matches your spec and level and compare complete equipment sets when weapons or talents change.',
-  steps={'Install SimGearForever and open it via the minimap or /sgf help.','Select your level and build. Hover an item and hold Shift for the breakdown.','For a character-specific comparison, import applicable MythicSim weights. Check the source of healer weights, which may be curated placeholders.'},
   limits='These are comparison priorities, with provisional orders where the source is based on beta or simulation. Level-60 Hit and Expertise targets depend on your enemy, talents, and attack type. They do not apply throughout leveling.'}
  if not build or not endgame[class] then out.available=false;out.notice='Choose a class and specialization to see gear guidance.';return out end
  out.available=true;out.title=build.title;out.role=build.role;out.buildId=build.id;out.source=build.source
