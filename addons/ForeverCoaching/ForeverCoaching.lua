@@ -1034,16 +1034,17 @@ local function BuildJourneyPage(parent)
     fill:SetColorTexture(accent[1], accent[2], accent[3], 1)
 
     local markers = {}
-    for i = 1, 4 do
-        local x = trackWidth * i / 4
+    for i, target in ipairs({50, 100, 250, 500, 750, 1000, 2000}) do
         local mark = track:CreateTexture(nil, "OVERLAY")
-        mark:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
-        mark:SetSize(i == 4 and 13 or 9, i == 4 and 13 or 9)
+        mark:SetSize(9, 9)
         if mark.SetRotation then mark:SetRotation(math.pi / 4) end
-        local label = AddText(panel, "", 11, TEXT)
-        label:SetPoint("TOP", track, "BOTTOMLEFT", x, -6)
-        markers[i] = {mark, label}
+        local label = AddText(panel, tostring(target), 11, TEXT)
+        markers[i] = {mark, label, target}
     end
+    local finish = track:CreateTexture(nil, "OVERLAY")
+    finish:SetSize(13, 13)
+    finish:SetPoint("CENTER", track, "BOTTOMRIGHT", 0, 1)
+    if finish.SetRotation then finish:SetRotation(math.pi / 4) end
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 98, 11)
 
@@ -1176,12 +1177,23 @@ local function BuildJourneyPage(parent)
         fill:SetShown(earned > 0)
         pointsText:SetText(("%d / %d points"):format(earned, total))
         nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
-        for i, marker in ipairs(markers) do
-            local target = math.ceil(total * i / #markers)
+        local finishColor = earned == total and accent or theme.MUTED
+        finish:SetColorTexture(finishColor[1], finishColor[2], finishColor[3], 1)
+        for _, marker in ipairs(markers) do
+            local target = marker[3]
+            local visible = target <= total
             local color = earned >= target and accent or theme.MUTED
-            marker[1]:SetColorTexture(color[1], color[2], color[3], 1)
-            marker[2]:SetTextColor(color[1], color[2], color[3])
-            marker[2]:SetText(tostring(target))
+            marker[1]:SetShown(visible and target < total)
+            marker[2]:SetShown(visible)
+            if visible then
+                local x = trackWidth * target / total
+                marker[1]:ClearAllPoints()
+                marker[1]:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
+                marker[2]:ClearAllPoints()
+                marker[2]:SetPoint("TOP", track, "BOTTOMLEFT", x, -6)
+                marker[1]:SetColorTexture(color[1], color[2], color[3], 1)
+                marker[2]:SetTextColor(color[1], color[2], color[3])
+            end
         end
         local learned = category == "Professions" and professions or {}
         local active = learned[1]

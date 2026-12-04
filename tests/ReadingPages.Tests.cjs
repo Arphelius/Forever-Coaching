@@ -513,6 +513,16 @@ for _,widget in ipairs(TestFrames) do
  if type(widget.text)=='string' and widget.text:match('^%d+ / %d+ points$') and widget:IsShown() then journeyPoints=widget end
 end
 local journeyPanel=assert(journeyPoints).parent
+local roundLabels={}
+for _,widget in ipairs(TestFrames) do
+ if widget.parent==journeyPanel and type(widget.text)=='string' and widget.text:match('^%d+$') and widget:IsShown() then
+  roundLabels[tonumber(widget.text)]=true
+ end
+end
+assert(roundLabels[50] and roundLabels[100] and roundLabels[250] and roundLabels[500] and roundLabels[750],'The Journey track uses round point checkpoints')
+for value in pairs(roundLabels) do
+ assert(value==50 or value==100 or value==250 or value==500 or value==750 or value==1000 or value==2000,'Unexpected point checkpoint '..value)
+end
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
 local legendary, legendaryPoints, completeCard
 for _,widget in ipairs(TestFrames) do
