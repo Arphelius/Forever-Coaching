@@ -279,32 +279,19 @@ function FC:NewReportControls(document,refresh,individualSections)
  end)
  if individualSections then control.sectionPicker=tabs end
  function control:Hide()tabs:Hide();timeline:Hide()end
- local function jumpToCast(index)
-  if individualSections and control.section~='cast' then control.section='cast';refresh() end
-  timeline.first=index;timeline:Layout()
-  local top,contentTop=timeline:GetTop(),document.content:GetTop()
-  if top and contentTop then
-   local maximum=math.max(0,document.content:GetHeight()-document.scroll:GetHeight())
-   document.scroll:SetVerticalScroll(math.max(0,math.min(maximum,contentTop-top-28)))
-  end
- end
- local function drawBreakdown(report,kind,label,rate,positions)
+ local function drawBreakdown(report,kind,label,rate)
    local total=report[kind]
    local perSecond=total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
    document:ReportHeading(label..' / '..short(total)..perSecond)
-   local entries,linked={},false
+   local entries={}
    for _,spell in ipairs(report.spells[kind] or {}) do
     local share=total and total>0 and 100*spell.amount/total or 0
     local value=short(spell.amount)..(total and total>0 and string.format('  /  %.1f%%',share) or '')
-    local index=positions and (positions.ids[spell.spellID] or positions.names[spell.name:lower()])
-    linked=linked or index~=nil
-    entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share,
-     onClick=index and function()jumpToCast(index)end or nil}
+    entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share}
    end
    if #entries>0 then document:Meter('By ability',entries)
    elseif kind=='damageTaken' and total==0 then document:Line('No incoming damage was recorded in this selection.',false,'muted')
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
-   return linked
  end
  local function drawEvents(self,report,events,kind,label)
   document:ReportHeading(label..(kind~='cast' and (' / '..short(report[kind])) or ''))
@@ -351,8 +338,14 @@ function FC:NewReportControls(document,refresh,individualSections)
    drawEvents(self,report,selected,section,detail[2])
    return
   end
+  if section~='cast' then
+   if self.metric=='healing' then drawBreakdown(report,'healing','Healing done','HPS')
+   else drawBreakdown(report,'damage','Damage done','DPS') end
+  end
+  if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
+  if section and section~='cast' then return end
   local events={cast={},death={},dispel={},interrupt={}}
-  local positions={ids={},names={}}
+  local castByName={}
   local classCasts=report.classCasts
   local function isClassCast(spell)
    return not classCasts or classCasts.ids[spell.spellID] or classCasts.names[key(spell.name)]
@@ -362,34 +355,26 @@ function FC:NewReportControls(document,refresh,individualSections)
    if event.kind=='cast' and isClassCast(event) then
     timedClassCasts=timedClassCasts+(event.count or 1)
     local name=event.name:lower()
-    local index=positions.names[name]
-    if index then
-     local first=events.cast[index]
+    local first=castByName[name]
+    if first then
      first.count=first.count+(event.count or 1)
     else
-     index=#events.cast+1;positions.names[name]=index
-     events.cast[index]={name=event.name,spellID=event.spellID,at=event.at,count=event.count or 1}
+     local row={name=event.name,spellID=event.spellID,at=event.at,count=event.count or 1}
+     castByName[name]=row
+     events.cast[#events.cast+1]=row
     end
-    if event.spellID then positions.ids[event.spellID]=positions.ids[event.spellID] or index end
    elseif event.kind~='cast' then
     local list=events[event.kind]
     if list then list[#list+1]=event end
    end
   end
-  if section~='cast' then
-   local linked
-   if self.metric=='healing' then linked=drawBreakdown(report,'healing','Healing done','HPS',positions)
-   else linked=drawBreakdown(report,'damage','Damage done','DPS',positions) end
-   if linked then document:Line('Select an ability to find it in the cast sequence.',false,'muted') end
-  end
-  if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
-  if section and section~='cast' then return end
   local function addUntimed(spell,name)
    if not isClassCast(spell) then return end
    local id=name:lower()
-   if positions.names[id] then return end
-   positions.names[id]=#events.cast+1
-   events.cast[#events.cast+1]={untimed=true,name=name,spellID=spell.spellID,count=spell.count}
+   if castByName[id] then return end
+   local row={untimed=true,name=name,spellID=spell.spellID,count=spell.count}
+   castByName[id]=row
+   events.cast[#events.cast+1]=row
   end
   for _,spell in ipairs(report.castCounts or {}) do addUntimed(spell,clean(spell.name)) end
   for _,kind in ipairs({'damage','healing'}) do

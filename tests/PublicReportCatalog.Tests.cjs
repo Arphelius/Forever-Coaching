@@ -223,7 +223,7 @@ end
 assert(recovered==1,'Recover timestamped casts removed by the older rotation filter once, even across overlapping pulls')
 page.reportControls.metric='damage';page.refresh()
 assert(page.document.groups[1].meterRows[1]:IsShown(),'Render damage as compact meter bars')
-assert(page.document.groups[1].meterRows[1].scripts.OnClick,'Damage rows with a recorded cast can jump to the timeline')
+assert(not page.document.groups[1].meterRows[1].scripts.OnClick,'Damage rows are display-only')
 local timeline=page.reportControls.timeline
 local itemInMeter=false
 for _,row in ipairs(page.document.groups[1].meterRows)do
@@ -231,8 +231,8 @@ for _,row in ipairs(page.document.groups[1].meterRows)do
 end
 assert(itemInMeter,'Item damage stays in the meter')
 assert(not timeline:IsShown(),'The cast timeline is collapsed while Damage is selected')
-page.document.groups[1].meterRows[1].scripts.OnClick()
-assert(page.reportControls.section=='cast' and timeline:IsShown(),'Selecting an ability opens its cast sequence directly')
+page.reportControls.sectionPicker.buttons[3].scripts.OnClick()
+assert(page.reportControls.section=='cast' and timeline:IsShown(),'Cast Sequence opens directly from its button')
 local tailIndex
 local shown,combined={}
 for i,event in ipairs(timeline.events) do
