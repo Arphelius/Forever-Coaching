@@ -317,7 +317,7 @@ end
 local pages = {
     Journey = {
         heading = "Journey Guide",
-        description = "Track your progress from level 1 to 60.",
+        description = "Browse milestones for your character.",
         cards = {},
     },
     MyLogs = {
@@ -372,20 +372,53 @@ local journeyMilestones = {
     {30}, {35}, {40, "Mount milestone"}, {45}, {50}, {55}, {60, "Level cap"},
 }
 
+local journeyCategories = {
+    {"Leveling", "INV_Misc_Book_11"},
+    {"Talents", "Ability_Marksmanship"},
+    {"Spell practice", "Spell_Nature_Lightning"},
+    {"Professions", "Trade_Engineering"},
+    {"Gear", "INV_Chest_Chain_05"},
+    {"Dungeon reviews", "INV_Misc_Spyglass_03"},
+}
+
+local journeyGoals = {
+    Talents = {
+        {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10},
+        {"Learn a rotation-changing talent", "Compare your build with Learn and practice the new priority."},
+    },
+    ["Spell practice"] = {
+        {"Use a newly learned spell", "Look up when to press it in Learn, then try it in a pull."},
+        {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join."},
+        {"Test your spell knowledge", "Explain when you would use your AoE, interrupt, and defensive spells."},
+    },
+    Gear = {
+        {"Check your gear at a leveling milestone", "From level 10, revisit your stat priorities every five levels and compare upgrades with SimGearForever."},
+        {"Check your level 60 best-in-slot set", "Use SimGearForever to compare each slot for your spec and build."},
+    },
+    ["Dungeon reviews"] = {
+        {"Review your first dungeon", "Finish a run and open My Logs."},
+        {"Improve on a previous run", "Compare the same encounter and role. Pick an ability or cooldown to improve."},
+        {"Beat your matching reference", "Use My Logs to compare against the Optimization example for the same encounter and difficulty."},
+    },
+}
+
 local function BuildJourneyPage(parent)
     local theme = Theme:ForFrame(parent)
     local accent = theme:Palette({1,.72,.20}, GOLD)
     local width = M.width - 100
     local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    panel:SetPoint("TOPLEFT", 28, -54)
-    panel:SetSize(width + 44, 166)
+    panel:SetPoint("TOPLEFT", 28, -36)
+    panel:SetSize(width + 44, 108)
     parent.journeyProgressPanel = panel
-    MakeBackdrop(panel, DARK, EDGE, theme)
+    MakeBackdrop(panel, {.08,.055,.036,.94}, accent, theme)
+    Theme:CopperSurface(panel,.50,40)
 
-    local levelText = AddText(panel, "", 20, accent)
-    levelText:SetPoint("TOPLEFT", 22, -18)
+    local trackTitle = AddText(panel, "Leveling track", 17, TEXT)
+    trackTitle:SetPoint("TOPLEFT", 22, -12)
+    local levelText = AddText(panel, "", 17, accent)
+    levelText:SetPoint("TOPRIGHT", -22, -12)
     local track = CreateFrame("Frame", nil, panel)
-    track:SetPoint("TOPLEFT", 22, -62)
+    track:SetPoint("TOPLEFT", 22, -40)
     track:SetSize(width, 16)
     local background = track:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
@@ -399,17 +432,134 @@ local function BuildJourneyPage(parent)
     for i, milestone in ipairs(journeyMilestones) do
         local x = width * (milestone[1] - 1) / 59
         local mark = track:CreateTexture(nil, "OVERLAY")
-        mark:SetPoint("CENTER", track, "LEFT", x, 0)
-        mark:SetSize(milestone[2] and 4 or 2, milestone[2] and 24 or 18)
+        if milestone[2] then
+            mark:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
+            mark:SetSize(10, 10)
+            if mark.SetRotation then mark:SetRotation(math.pi / 4) end
+        else
+            mark:SetPoint("CENTER", track, "LEFT", x, 0)
+            mark:SetSize(2, 16)
+        end
         local label = AddText(panel, tostring(milestone[1]), milestone[2] and 14 or 11, TEXT)
-        label:SetPoint("TOP", track, "BOTTOMLEFT", x, -12)
+        label:SetPoint("TOP", track, "BOTTOMLEFT", x, -6)
         markers[i] = {mark, label}
     end
     local nextText = AddText(panel, "", 13, TEXT)
-    nextText:SetPoint("BOTTOMLEFT", 22, 18)
+    nextText:SetPoint("BOTTOMLEFT", 22, 7)
+
+    local category, page, level = "Leveling", 1, 1
+    local sidebar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    sidebar:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -10)
+    sidebar:SetSize(170, 272)
+    MakeBackdrop(sidebar, {.10,.07,.045,.92}, EDGE, theme)
+    local list = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    list:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 10, 0)
+    list:SetSize(width - 136, 272)
+    MakeBackdrop(list, {.10,.07,.045,.88}, EDGE, theme)
+    local listTitle = AddText(list, "", 16, accent)
+    listTitle:SetPoint("TOPLEFT", 12, -9)
+
+    local rows, filters, categoryIcons = {}, {}, {}
+    for i = 1, 4 do
+        local card = CreateFrame("Frame", nil, list, "BackdropTemplate")
+        card:SetPoint("TOPLEFT", 10, -33 - (i - 1) * 51)
+        card:SetSize(width - 156, 47)
+        MakeBackdrop(card, {.19,.12,.07,.95}, EDGE, theme)
+        Theme:CopperSurface(card,.60,46)
+        local icon = card:CreateTexture(nil, "ARTWORK")
+        icon:SetPoint("LEFT", 9, 0)
+        icon:SetSize(26, 26)
+        local title = AddText(card, "", 13, TEXT)
+        title:SetPoint("TOPLEFT", 43, -7)
+        local detail = AddText(card, "", 10, TEXT)
+        detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        detail:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+        detail:SetJustifyH("LEFT")
+        local status = AddText(card, "", 11, accent)
+        status:SetPoint("TOPRIGHT", -9, -8)
+        rows[i] = {card, title, detail, status, icon}
+    end
+    local previous = NewButton(list, "<", 28)
+    previous:SetPoint("BOTTOMRIGHT", -96, 7)
+    local nextPage = NewButton(list, ">", 28)
+    nextPage:SetPoint("BOTTOMRIGHT", -10, 7)
+    local pageText = AddText(list, "", 11, TEXT)
+    pageText:SetPoint("RIGHT", nextPage, "LEFT", -8, 0)
+
+    local function Goals()
+        if category == "Leveling" then
+            local goals = {}
+            for i, milestone in ipairs(journeyMilestones) do
+                goals[i] = {"Reach level " .. milestone[1], milestone[2] or "Check for new spells and review your build and gear.", milestone[1]}
+            end
+            return goals
+        end
+        if category == "Professions" then
+            local goals, learned = {}, {}
+            for name in pairs(FC.ProfessionSkills or {}) do learned[#learned+1] = name end
+            table.sort(learned)
+            for _, name in ipairs(learned) do
+                local skill = FC.ProfessionSkills[name]
+                local rank = FC.CraftedItems and FC.CraftedItems:GetProfessionRank(skill[1], skill[2])
+                if rank and rank > 0 then
+                    for _, target in ipairs({75, 150, 225, 300}) do
+                        goals[#goals+1] = {name .. " at " .. target, "Current skill " .. rank .. ". See Profession guide for the next recipes.", nil, rank >= target and "Reached" or "Upcoming"}
+                    end
+                end
+            end
+            if #goals == 0 then goals[1] = {"Train a primary profession", "Skill milestones appear when your profession rank can be read."} end
+            goals[#goals+1] = {"Learn a rare recipe for your spec", "Check Profession guide for useful recipes and crafted gear."}
+            return goals
+        end
+        return journeyGoals[category]
+    end
+
+    local function DrawGoals()
+        local goals = Goals()
+        local pages = math.max(1, math.ceil(#goals / #rows))
+        page = math.max(1, math.min(page, pages))
+        listTitle:SetText(category .. " milestones")
+        for i, row in ipairs(rows) do
+            local goal = goals[(page - 1) * #rows + i]
+            row[1]:SetShown(goal ~= nil)
+            if goal then
+                local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
+                row[2]:SetText(goal[1])
+                row[3]:SetText(goal[2])
+                row[4]:SetText(status)
+                row[5]:SetTexture(categoryIcons[category])
+                local color = status == "Reached" and accent or theme.MUTED
+                row[4]:SetTextColor(color[1], color[2], color[3])
+            end
+        end
+        for name, button in pairs(filters) do Theme:SelectTab(button, name == category) end
+        pageText:SetText(pages > 1 and (page .. " / " .. pages) or "")
+        previous:SetShown(page > 1)
+        nextPage:SetShown(page < pages)
+    end
+    previous:SetScript("OnClick", function() page = page - 1; DrawGoals() end)
+    nextPage:SetScript("OnClick", function() page = page + 1; DrawGoals() end)
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(_, delta) page = page - (delta > 0 and 1 or -1); DrawGoals() end)
+    for i, entry in ipairs(journeyCategories) do
+        local name, icon = entry[1], entry[2]
+        categoryIcons[name] = "Interface\\Icons\\" .. icon
+        local filter = Theme:Tab(sidebar, name)
+        filter:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 36)
+        filter:SetSize(154, 30)
+        local picture = filter:CreateTexture(nil, "ARTWORK")
+        picture:SetPoint("LEFT", 6, 0)
+        picture:SetSize(19, 19)
+        picture:SetTexture(categoryIcons[name])
+        local label = filter:GetFontString()
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", picture, "RIGHT", 6, 0)
+        filter:SetScript("OnClick", function() category, page = name, 1; DrawGoals() end)
+        filters[name] = filter
+    end
 
     local function Refresh(newLevel)
-        local level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
+        level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
         fill:SetWidth(math.max(1, width * (level - 1) / 59))
         if level > 1 then fill:Show() else fill:Hide() end
         levelText:SetText(("Level %d / 60"):format(level))
@@ -427,6 +577,7 @@ local function BuildJourneyPage(parent)
         else
             nextText:SetText("Level 60 milestone reached")
         end
+        DrawGoals()
     end
     panel:SetScript("OnEvent", function(_, _, newLevel) Refresh(newLevel) end)
     panel:SetScript("OnShow", function()
@@ -905,7 +1056,7 @@ local function buildSetupTutorial()
         {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
-        {"Journey Guide","The bar fills from level 1 to 60 as you level up. The numbered marks show milestones, with larger marks at 10, 25, 40, and 60. Below the bar, you can see which milestone comes next.",tab="Journey"},
+        {"Journey Guide","The top track shows your level and next milestone. Pick a category on the left to browse goals for leveling, talents, spells, professions, gear, and dungeon reviews. Use the arrows or mouse wheel to see more.",tab="Journey"},
         {"Tutorial","Open this tab any time to replay the setup and guided tour. Select Done to finish.",tab="Tutorial"},
     }
     local step=1

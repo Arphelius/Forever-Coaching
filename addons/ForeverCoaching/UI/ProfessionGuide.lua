@@ -16,6 +16,7 @@ local professionSkills={
  Engineering={202,4036}, Herbalism={182,2366}, Leatherworking={165,2108},
  Mining={186,2575}, Skinning={393,8613}, Tailoring={197,3908},
 }
+FC.ProfessionSkills=professionSkills
 
 local function learnedProfession(rankings)
  local crafted=FC.CraftedItems

@@ -478,6 +478,16 @@ end
 local journeyPanel=assert(journeyLevel).parent
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
 assert(journeyLevel.text=='Level 40 / 60','Journey refreshes from the level-up event payload')
+local gearFilter
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Gear' and not widget.navigationIndex and widget.scripts.OnClick and widget:IsShown() then gearFilter=widget end
+end
+assert(gearFilter).scripts.OnClick(gearFilter)
+local gearGoal
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Check your level 60 best-in-slot set' and widget:IsShown() then gearGoal=widget end
+end
+assert(gearGoal,'The Gear filter shows gear milestones')
 local originalMap=rawget(_G,'C_Map')
 local x=.345
 rawset(_G,'C_Map',{
