@@ -272,6 +272,79 @@ function M:CompleteDungeon(encounterID)
  visit.completed=true
  if source and source.GetLiveSpecKey then visit.spec=source:GetLiveSpecKey() end
 end
+local function afflictionOpeners(parts, public)
+ local results={}
+ for _,part in ipairs(parts or {}) do
+  local events=public and part.reportEvents or not public and part.events
+  local duration=public and finite(part.start) and finite(part['end']) and part['end']-part.start or part.duration
+  if part.kind=='boss' and part.kill and finite(duration) and duration>=15 and events then
+   local bane,curse,corruption
+   for _,event in ipairs(events) do
+    if event.kind=='cast' and finite(event.at) and event.at>=0 then
+     local name=normal(event.name)
+     if name=='baneofagony' or name=='baneofdoom' or name=='curseofagony' or name=='curseofdoom' then bane=true
+     elseif name:match('^curseof') then curse=true
+     elseif name=='corruption' then corruption=true
+     elseif name=='wrack' or (name=='shadowbolt' and (event.at>4 or bane or curse or corruption)) then
+      local missing={}
+      if not bane then missing[#missing+1]='your Bane' end
+      if not curse then missing[#missing+1]='your Curse' end
+      if not corruption then missing[#missing+1]='Corruption' end
+      results[#results+1]={name=part.name,key=normal(part.name),at=event.at,spell=event.name,missing=missing}
+      break
+     end
+    end
+   end
+  end
+ end
+ return results
+end
+
+local function reviewRotation(model,class,run)
+ local guides=FC.GuideSources
+ for tree,spec in ipairs(guides and guides.specs and guides.specs[class] or {}) do
+  if normal(spec[1])==normal(model.specName) then
+   local guide=guides:ForSpec(class,tree,model.selectedRole)
+   model.rotationGuideURL=guide.url:gsub('overview%-pve%-','rotation-cooldowns-pve-')
+   break
+  end
+ end
+ local positives={}
+ if model.outputComparison then positives[#positives+1]=model.outputComparison end
+ if class=='WARLOCK' and normal(model.specName)=='affliction' then
+  model.rotationGuideURL=model.rotationGuideURL or 'https://www.wowhead.com/forever/guide/classes/warlock/affliction/rotation-cooldowns-pve-dps'
+  local referenceByBoss={}
+  for _,result in ipairs(afflictionOpeners(model.reference and model.reference.rotations,true)) do
+   referenceByBoss[result.key]=result
+  end
+  local best,improve,better
+  for _,result in ipairs(afflictionOpeners(run.segments,false)) do
+   if #result.missing==0 then
+    best=best or result
+    local peer=referenceByBoss[result.key]
+    if peer and #peer.missing>0 then better=better or result end
+   else
+    improve=improve or result
+   end
+  end
+  if better or best then
+   local pull=better or best
+   positives[#positives+1]=string.format('%s: The log shows your Bane, Curse, and Corruption before %s at %.1fs. %s',
+    plain(pull.name),plain(pull.spell),pull.at,better and 'The example did not record all three before its filler on the same boss.' or 'That matches the guide’s opener priority.')
+  end
+  if improve then
+   model.next=string.format('%s: At %.1fs you cast %s. The log shows no earlier cast of %s. On the next similar pull, apply those effects before your filler when the target will live long enough.',
+    plain(improve.name),improve.at,plain(improve.spell),table.concat(improve.missing,', '))
+  elseif best then
+   model.next='Keep your Bane, Curse, and Corruption ahead of filler. Use the guide to check refresh timing. Cast events alone do not measure debuff uptime.'
+  end
+ end
+ model.good=#positives>0 and table.concat(positives,'\n\n') or nil
+ if not model.next and model.rotationGuideURL then
+  model.next='Use the Wowhead Forever priorities for your build. This review has insufficient evidence for a specific rotation correction.'
+ end
+end
+
 function M:GetModel(onIndexReady)
  local saved,guid=state();local _,class=UnitClass('player');local model={fights={},specs={},ready=false}
  local available=availableRuns(saved,guid)
@@ -300,6 +373,14 @@ function M:GetModel(onIndexReady)
  if FC.WarcraftLogs.GetLiveSpecKey then live=FC.WarcraftLogs:GetLiveSpecKey()else live=FC.WarcraftLogs:GetPublicReportModel().selectedSpec end
  model.selectedSpec=specs[saved.spec] and saved.spec or specs[live] and live or model.specs[1] and model.specs[1].value
  model.specName=specs[model.selectedSpec]
+ if not model.specName then
+  local current=type(live)=='string' and live:match('^'..class..':([%w%-]+)$')
+  if current then
+   model.selectedSpec=live
+   model.specName=(current:gsub('^%l',string.upper))
+   model.specs={{value=live,label=model.specName}}
+  end
+ end
  model.selectedRole=role(class,model.specName)
  model.message='Reference spec: '..plain(model.specName or 'choose a spec')..'. The local log does not verify your spec. The review uses the role associated with the selected spec.'
  if selected.reportRole then
@@ -349,40 +430,36 @@ function M:GetModel(onIndexReady)
  if not selected.quickReview then
   model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'
  end
- if not chosen then model.missing='No overall dungeon reference matches this spec, role, dungeon and difficulty in the current catalog.';return model end
+ if not chosen then
+  model.missing='No overall dungeon reference matches this spec, role, dungeon and difficulty in the current catalog.'
+  reviewRotation(model,class,selected)
+  return model
+ end
  if source.GetPublicRunDetails then chosen=source:GetPublicRunDetails(chosen) end
  model.difficultyNotice='The catalog uses a general dungeon category; the reference\'s exact client difficulty cannot be verified.'
  model.reference=chosen
  local code,fightID,actorID=(chosen.key or ''):match('^(%w+):(%d+):(%d+)$')
  if code and #code==16 then model.referenceURL='https://forever.warcraftlogs.com/reports/'..code..'#fight='..fightID..'&source='..actorID end
- if selected.quickReview then return model end
  local referenceTime=chosen.duration
- if not finite(referenceTime) or referenceTime<=0 then model.missing='The reference run duration is unavailable.';return model end
- if not selected.reportRole then model.runNotice='Your recorded window combines trash and bosses from the first captured combat through the last recorded boss kill. Warcraft Logs uses its full run window.' end
- model.referenceOutput=amount(chosen.performance*referenceTime)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',chosen.performance,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',referenceTime)
- local referenceCasts={}
- local rotations=chosen.rotations or {}
- if #rotations==0 then model.missing='Ability details are unavailable for this top-scoring run.';return model end
- for _,r in ipairs(rotations)do
-  if not r.fullSequence or not r.complete then model.missing='Ability details are incomplete for this top-scoring run.';return model end
-  for _,step in ipairs(r.steps or {})do local key=normal(step.name);local count=referenceCasts[key] or {name=step.name,count=0};count.count=count.count+step.count;referenceCasts[key]=count end
+ if not finite(referenceTime) or referenceTime<=0 then
+  model.missing='The reference run duration is unavailable.'
+ else
+  local metric=healing and 'HPS' or 'DPS'
+  local referenceTotal=(healing and chosen.totalHealing or not healing and chosen.totalDamage) or chosen.performance*referenceTime
+  model.referenceOutput=amount(referenceTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',chosen.performance,metric)..' / '..string.format('%.1fs',referenceTime)
+  if not selected.quickReview then
+   local rate=yourTotal/selected.duration
+   if yourTotal>referenceTotal then
+    model.outputComparison=string.format('You recorded more total %s than the example (%s vs %s). Your rate was %.1f %s vs %.1f %s over the recorded windows.',
+     healing and 'healing' or 'damage',amount(yourTotal),amount(referenceTotal),rate,metric,chosen.performance,metric)
+   elseif rate>chosen.performance then
+    model.outputComparison=string.format('Your recorded rate was higher than the example (%.1f vs %.1f %s).',rate,chosen.performance,metric)
+   end
+  end
  end
- local book=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class];local known={}
- local racial={bloodfury=true,berserking=true,warstomp=true,stoneform=true,devouringplague=true,starshards=true,feedback=true,hexofweakness=true,shadowguard=true,touchofweakness=true,desperateprayer=true,elunesgrace=true,willoftheforsaken=true}
- for name,spell in pairs(book and book.spells or {})do if not spell.passive and not racial[normal(name)]then known[normal(name)]=name end end
- local yours={};for _,spell in ipairs(selected.casts)do if finite(spell.count) and spell.count>=0 then yours[normal(spell.name)]=(yours[normal(spell.name)] or 0)+spell.count end end
- local differences,positive,compared={},{},false
- for key,spell in pairs(referenceCasts)do if known[key]then
-  compared=true
-  local count=yours[key] or 0;local yourRate=count*60/selected.duration;local peerRate=spell.count*60/referenceTime
-  if spell.count>=2 and yourRate<peerRate*.75 then differences[#differences+1]={name=spell.name,yourRate=yourRate,peerRate=peerRate,gap=peerRate-yourRate}
-  elseif count>0 and yourRate>=peerRate*.9 then positive[#positive+1]='You used '..plain(spell.name)..' at a similar or higher rate than the example.'end
- end end
- table.sort(positive);table.sort(differences,function(a,b)return a.gap>b.gap end)
- model.good=positive[1] or 'Your fight has been recorded. No specific positive rotation habit can be established from the available counts alone.'
- local review={};for i=1,math.min(3,#differences)do local d=differences[i];review[#review+1]=plain(d.name)..string.format(': %.1f uses/min for you, %.1f in the example. Check whether targets, resources or mechanics explain the gap.',d.yourRate,d.peerRate)end
- model.review=#review>0 and table.concat(review,'\n') or 'No large class-ability frequency gaps were identified. This does not confirm an optimal rotation.'
- model.next=#differences>0 and ('Review '..plain(differences[1].name)..' in Learn, then check its opportunities in your next similar fight. Do not cast it blindly just to match a count.') or 'Review cooldown timing and encounter mechanics next; cast counts alone cannot judge those decisions.'
- model.observation=review[1] or (compared and 'The recorded class abilities show no large frequency gaps.' or 'No reviewed class abilities are available in the reference.')
+ if not selected.reportRole and not selected.quickReview then
+  model.runNotice='Your recorded window combines trash and bosses from the first captured combat through the last recorded boss kill. Warcraft Logs uses its full run window.'
+ end
+ reviewRotation(model,class,selected)
  return model
 end

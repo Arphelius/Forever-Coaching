@@ -106,7 +106,7 @@ for _,case in ipairs(cases)do
  fc.WarcraftLogs={PublicExamples=function()return {peer}end,GetPublicReportModel=function()return {selectedSpec=class..':fixture'}end,GetLogging=function()return false end}
  fc.MyLogs:SetFight('9')
  local model=fc.MyLogs:GetModel();assert(#model.fights==1 and model.selectedFight=='run-1' and model.reference==peer and model.difficultyNotice:find('cannot be verified',1,true),'Ignore boss and trash entries, including a stale boss selection')
- assert(model.review:find('2.0 uses/min',1,true) and model.next:find('Fixture class ability',1,true),'Coaching must explain measured cast-frequency differences')
+ assert(not model.next and not model.good,'Cast frequency alone does not establish a rotation judgment')
  if role=='healer'then assert(model.outputHeading=='Dungeon healing and HPS' and model.yourOutput:find('20 HPS',1,true) and model.referenceOutput:find('200 HPS',1,true) and not model.yourOutput:find('DPS',1,true),'Healers compare healing and HPS, not damage')else assert(model.yourOutput:find('100 DPS',1,true) and model.referenceOutput:find('200 DPS',1,true))end
  assert(model.message:find('does not verify',1,true),'Selected spec must not be presented as recorded fact')
  fight.character='Fixture-Normal-EU';peer.player='Fixture';assert(fc.MyLogs:GetModel().missing,'Skip a reference identifiable as the same character');fight.character=nil;peer.player=nil
@@ -115,9 +115,9 @@ for _,case in ipairs(cases)do
  assert(fc.MyLogs:GetModel().selectedRole==role,'An old manual role selection cannot override the reference spec')
  peer.role=differentRole;assert(fc.MyLogs:GetModel().missing,'Reference must match the inferred role');peer.role=role
  peer.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Reject unrelated ranking difficulties');peer.difficulty=10;fight.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Do not substitute a heroic client run');fight.difficulty=1
- peer.rotations[1].fullSequence=false;assert(fc.MyLogs:GetModel().missing,'Withhold practice goals from incomplete run details');peer.rotations[1].fullSequence=true
+ peer.rotations[1].fullSequence=false;assert(not fc.MyLogs:GetModel().next,'Withhold practice goals without guide-based evidence');peer.rotations[1].fullSequence=true
  fight.kill=false;assert(not fc.MyLogs:GetModel().ready and fc.MyLogs:GetModel().message:find('Tutorial',1,true),'Legacy boss and trash rows cannot stand in for an overall run');fight.kill=true
- fight.casts[1].count=10;assert(fc.MyLogs:GetModel().good:find('similar or higher',1,true),'Report a measured positive habit')
+ fight.casts[1].count=10;assert(not fc.MyLogs:GetModel().good,'Matching the reference cast count is insufficient for praise')
  local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.loadLatestButton and not view.rolePicker)
  local reportTabs=view.reportControls.sectionPicker.buttons
  assert(#reportTabs==7 and reportTabs[3]:GetText()=='Cast sequence' and reportTabs[7]:GetText()=='Interrupts','My Logs has the same sections as Optimization')
@@ -164,11 +164,11 @@ fc.WarcraftLogs={PublicExamples=function()return {lower}end,PublicRuns=function(
 fc.PersonalCombatLog={schema=1,runs={run}}
 local overall=f:GetModel()
 assert(overall.reference==peer and overall.referenceOutput:find('350 DPS',1,true) and overall.referenceURL:find('#fight=1&source=2',1,true))
-assert(overall.missing and not overall.next,'Show the top overall score when its ability details are unavailable')
+assert(overall.referenceOutput and not overall.next,'Show the top overall score when its ability details are unavailable')
 peer.rotations={{kind='boss',fullSequence=true,complete=true,kill=true,start=0,['end']=30,steps={{name='Fixture class ability',count=5}}}}
 fc.ForeverSpellCatalog={classes={MAGE={spells={['Fixture class ability']={}}}}}
 overall=f:GetModel()
-assert(overall.observation:find('3.0 in the example',1,true) and overall.next:find('Fixture class ability',1,true),'Use whole-run duration for the practice goal')
+assert(not overall.next,'The reference alone does not define the practice goal')
 run.startedLocal='2026-11-28T12:01:00'
 assert(not f:GetModel().ready,'Never open an earlier visit from a dungeon reminder')
 f:SetFight('run-1');assert(f:GetModel().ready,'Manual selection still works for earlier visits')
@@ -248,6 +248,30 @@ assert(opened==visit and not notice:IsShown())
 fc.CombatReview.GetReadyNoticeEnabled=function()return false end
 dispatch(notice,'ZONE_CHANGED_NEW_AREA')
 assert(not notice:IsShown(),'Existing reminder preference silences dungeon notices')
+`);
+run(`
+local fc=ForeverCoaching
+UnitClass=function()return 'Warlock','WARLOCK' end
+UnitGUID=function()return 'rotation-fixture' end
+local function cast(name,at)return {kind='cast',name=name,at=at} end
+local good={cast('Bane of Agony',2),cast('Curse of the Elements',3),cast('Corruption',4),cast('Shadow Bolt',8)}
+local early={cast('Bane of Agony',2),cast('Curse of the Elements',3),cast('Shadow Bolt',8)}
+local personal={id='rotation-run',guid='rotation-fixture',kind='run',kill=true,started=1,duration=120,difficulty=1,
+ dungeonKey='city-of-dalaran',damage={{amount=12000}},casts={},segments={
+ {kind='boss',kill=true,name='Arcane Anomaly',duration=45,events=good},
+ {kind='boss',kill=true,name='Fel Ancient',duration=45,events=early}}}
+local peer={key='fixture-peer',class='WARLOCK',spec='Affliction',specKey='WARLOCK:affliction',dungeonKey='city-of-dalaran',
+ difficulty=10,role='dps',complete=true,kill=true,rankingScope='dungeon',performance=110,duration=100,totalDamage=11000,
+ rotations={{kind='boss',kill=true,name='Arcane Anomaly',start=0,['end']=45,reportEvents=early}}}
+fc.PersonalCombatLog={schema=1,runs={personal}}
+fc.WarcraftLogs={PublicRuns=function()return {peer}end,GetLiveSpecKey=function()return 'WARLOCK:affliction'end}
+local model=fc.MyLogs:GetModel()
+assert(model.good:find('more total damage',1,true) and model.good:find('100.0 DPS vs 110.0 DPS',1,true),'Total damage and DPS are distinct')
+assert(model.good:find('Arcane Anomaly',1,true) and model.good:find('on the same boss',1,true),'The timed opener supports a same-boss comparison')
+assert(model.next:find('Fel Ancient',1,true) and model.next:find('Corruption',1,true),'Advice includes a boss and the missed opener action')
+fc.WarcraftLogs.PublicRuns=function()return {}end
+model=fc.MyLogs:GetModel()
+assert(model.missing and model.next:find('Fel Ancient',1,true) and model.rotationGuideURL:find('wowhead.com/forever',1,true),'The Wowhead baseline still works without the example')
 `);
 f.lua.lua_close(L);
 console.log('PASS: local version-22 standard/advanced combat parsing, owner isolation, overkill/duplicate prevention, boss/trash segmentation, effective healing, safe delivery, nine-class comparisons, context/spec disclosure, coaching and real My Logs UI. Synthetic fixtures only.');

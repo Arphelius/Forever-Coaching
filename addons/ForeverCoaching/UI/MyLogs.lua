@@ -44,6 +44,7 @@ function FC:BuildMyLogsPage(parent)
   return box
  end
  local reference=copyBox('')
+ local rotationGuide=copyBox('')
  local importRow=CreateFrame('Frame',nil,document.content)
  local import=Theme:NewButton(importRow,'Import logs',200)
  import:SetHeight(36);import:SetNormalFontObject('GameFontHighlightLarge');import:SetHighlightFontObject('GameFontHighlightLarge')
@@ -64,7 +65,7 @@ function FC:BuildMyLogsPage(parent)
   fight:SetShown(reviewing);spec:SetShown(reviewing);encounter:SetShown(reviewing)
   importRow:SetShown(not reviewing)
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging')
-  reference:Hide()
+  reference:Hide();rotationGuide:Hide()
   sources:Hide()
   if not reviewing then
    view.model=nil;document:Reset()
@@ -124,14 +125,16 @@ function FC:BuildMyLogsPage(parent)
    end
    view.analysis=showExample and view.referenceAnalysis or not showExample and view.yourAnalysis or nil
    report:Draw(view.analysis,selected.label)
-   if not run.quickReview and not showExample and scope=='overall' and model.outputHeading then
-   if model.next then document:Group('Next Run Review',(model.observation and (model.observation..'\n') or '')..model.next,true)end
+   if not showExample and scope=='overall' and model.outputHeading then
+   if model.good then document:Group('What you did well',model.good,true) end
+   if model.next then document:Group('Next Run Review',model.next,true) end
+   if model.rotationGuideURL then
+    document:Line('Wowhead Forever rotation guide. Select the link and press Ctrl+C to copy it.',false,'muted')
+    rotationGuide:SetText(model.rotationGuideURL);rotationGuide:Show();document:AddWidget(rotationGuide,28)
+   end
    if model.difficultyNotice then document:Line(model.difficultyNotice,false,'caution')end
    if model.runNotice then document:Line(model.runNotice,false,'muted')end
-   if model.missing then document:Line(model.missing,false,'caution')else
-    document:Line('Level, gear, talents, group composition and route affect recorded output. Healing also depends on incoming damage and assignments. This review compares recorded output and class-ability counts.',false,'muted')
-    document:Group('What you did well',model.good,true)
-   end
+   if model.missing then document:Line(model.missing,false,'caution')end
    end
   else
    encounter:SetOptions({},nil,'Choose encounter')
