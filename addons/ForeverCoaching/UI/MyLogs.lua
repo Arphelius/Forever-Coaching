@@ -76,6 +76,9 @@ function FC:BuildMyLogsPage(parent)
    return
   end
   local model=FC.MyLogs:GetModel(indexReady);view.model=model;document:Reset()
+  if FC.RecordJourneyDungeonReview and reviewing and model.ready and not model.loading and model.fight and parent:IsVisible() then
+   FC:RecordJourneyDungeonReview()
+  end
   fight:SetOptions(model.fights,model.selectedFight,'Choose a dungeon run');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
@@ -142,6 +145,12 @@ function FC:BuildMyLogsPage(parent)
  if parent.journeyDestination and parent.journeyDestination.review then
   local ok,message=FC.MyLogs:OpenLatestSavedReview()
   if not ok then view.notice=message end
+ end
+ if FC.RecordJourneyDungeonReview then
+  parent:HookScript('OnShow',function()
+   local model=view.model
+   if FC.MyLogs.reviewOpen and model and model.ready and not model.loading and model.fight then FC:RecordJourneyDungeonReview() end
+  end)
  end
  view.refresh();return view
 end

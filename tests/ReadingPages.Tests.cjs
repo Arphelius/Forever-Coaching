@@ -493,13 +493,33 @@ for _,widget in ipairs(TestFrames) do
  if widget.text=='Journey Guide' and widget.scripts.OnClick then journeyButton=widget end
 end
 assert(journeyButton).scripts.OnClick(journeyButton)
-local journeyLevel
+local journeyPoints
 for _,widget in ipairs(TestFrames) do
- if type(widget.text)=='string' and widget.text:match('^Level %d+ / 60$') and widget:IsShown() then journeyLevel=widget end
+ if type(widget.text)=='string' and widget.text:match('^%d+ / %d+ points$') and widget:IsShown() then journeyPoints=widget end
 end
-local journeyPanel=assert(journeyLevel).parent
+local journeyPanel=assert(journeyPoints).parent
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
-assert(journeyLevel.text=='Level 40 / 60','Journey refreshes from the level-up event payload')
+local legendary
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Legendary · 200 pts' and widget:IsShown() then legendary=widget end
+end
+assert(legendary and journeyPoints.text:match('^%d+ / %d+ points$'),'The Journey track uses points and level 60 shows its Legendary reward')
+local oldJourneyAwards=ForeverCoachingDB.journeyAwards
+local journeyGuid=UnitGUID('player')
+local finishAwards={capstone='Epic',spellQuiz='Rare',['gear:review']='Uncommon',['gear:best']='Epic'}
+ForeverCoachingDB.journeyAwards={[journeyGuid]=finishAwards}
+local oldRankReader=ForeverCoaching.CraftedItems.GetProfessionRank
+ForeverCoaching.CraftedItems.GetProfessionRank=function()end
+journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',60)
+local earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
+assert(tonumber(total)-tonumber(earned)==60,'The final dungeon review is required to finish the points track')
+finishAwards.firstDungeon='Rare'
+journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',60)
+earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
+assert(earned==total,'The finish line is reached once every points milestone is complete')
+ForeverCoaching.CraftedItems.GetProfessionRank=oldRankReader
+ForeverCoachingDB.journeyAwards=oldJourneyAwards
+journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',40)
 local gearFilter
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Gear' and not widget.navigationIndex and widget.scripts.OnClick and widget:IsShown() then gearFilter=widget end

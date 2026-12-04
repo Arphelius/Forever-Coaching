@@ -396,6 +396,43 @@ local journeyMilestones = {
     {30}, {35}, {40, "Mount milestone"}, {45}, {50}, {55}, {60, "Level cap"},
 }
 local professionCheckpoints = {75, 150, 225, 300}
+local journeyRarities = {
+    Common = {25, .92, .91, .86},
+    Uncommon = {40, .49, .88, .42},
+    Rare = {60, .46, .74, 1},
+    Epic = {100, .81, .58, 1},
+    Legendary = {200, 1, .61, .26},
+}
+local journeyCoreAwards = {
+    firstTalent="Common", capstone="Epic", spellQuiz="Rare",
+    firstDungeon="Rare", ["gear:review"]="Uncommon", ["gear:best"]="Epic",
+}
+local function LevelRarity(level)
+    if level == 60 then return "Legendary" end
+    if level == 40 then return "Epic" end
+    if level == 25 then return "Rare" end
+    if level == 10 then return "Uncommon" end
+    return "Common"
+end
+local professionRarities = {[75]="Common", [150]="Rare", [225]="Rare", [300]="Epic"}
+
+local function JourneyAwards(create)
+    local guid = UnitGUID("player")
+    if (issecretvalue and issecretvalue(guid)) or not guid then return end
+    ForeverCoachingDB = ForeverCoachingDB or {}
+    if create then
+        ForeverCoachingDB.journeyAwards = ForeverCoachingDB.journeyAwards or {}
+        local awards = ForeverCoachingDB.journeyAwards
+        awards[guid] = awards[guid] or {}
+    end
+    return ForeverCoachingDB.journeyAwards and ForeverCoachingDB.journeyAwards[guid]
+end
+
+local function JourneyAward(key, rarity)
+    local awards = JourneyAwards(true)
+    if awards then awards[key] = rarity end
+end
+
 local toast, toastStarted
 local toastQueue = {}
 
@@ -453,6 +490,13 @@ local function AnnounceJourneyMilestone(key, title, icon)
     QueueJourneyToast(title, icon)
 end
 
+function FC:RecordJourneyDungeonReview()
+    local awards = JourneyAwards()
+    if awards and awards.firstDungeon then return end
+    JourneyAward("firstDungeon", "Rare")
+    AnnounceJourneyMilestone("dungeon:first", "Reviewed your first dungeon", "INV_Misc_Spyglass_03")
+end
+
 SLASH_FOREVERCOACHINGTOAST1 = "/fctesttoast"
 SlashCmdList.FOREVERCOACHINGTOAST = function()
     QueueJourneyToast("Preview · Reached level 40", "INV_Misc_Book_11")
@@ -497,6 +541,7 @@ local function ScanJourneyMilestones(initial, scanTalents)
         if signature and status == "Reached" then
             local name = signature.name
             if not initial and not observedCapstones[name] then
+                JourneyAward("capstone", "Epic")
                 AnnounceJourneyMilestone("talent:" .. name, "Unlocked " .. name, "Ability_Marksmanship")
             end
             observedCapstones[name] = true
@@ -510,6 +555,7 @@ local function ScanJourneyMilestones(initial, scanTalents)
         if not initial then
             for _, target in ipairs(professionCheckpoints) do
                 if previous < target and rank >= target then
+                    JourneyAward("profession:" .. name .. ":" .. target, professionRarities[target])
                     AnnounceJourneyMilestone("profession:" .. name .. ":" .. target, name .. " reached skill " .. target, profession.icon or "Trade_Engineering")
                 end
             end
@@ -525,6 +571,7 @@ journeyEvents:SetScript("OnEvent", function(_, event, newLevel)
     if event == "PLAYER_LEVEL_UP" then
         for _, milestone in ipairs(journeyMilestones) do
             if milestone[1] == tonumber(newLevel) then
+                JourneyAward("level:" .. milestone[1], LevelRarity(milestone[1]))
                 local title = "Reached level " .. milestone[1]
                 if milestone[2] then title = title .. " · " .. milestone[2] end
                 AnnounceJourneyMilestone("level:" .. milestone[1], title, "INV_Misc_Book_11")
@@ -575,7 +622,8 @@ local function ObserveSimGear()
         local review = GearMilestones(true)
         if review then
             local checkpoint = math.floor(level / 5) * 5
-            if (review.gearLevel or 0) < checkpoint then
+            if (review.gearLevel or 0) < 10 then
+                JourneyAward("gear:review", "Uncommon")
                 AnnounceJourneyMilestone("gear:" .. checkpoint, "Reviewed gear at level " .. checkpoint, "INV_Chest_Chain_05")
             end
             review.gearLevel = math.max(review.gearLevel or 0, level)
@@ -591,6 +639,7 @@ local function ObserveSimGear()
                     local review = GearMilestones(true)
                     if review and not review.bestAt60 then
                         review.bestAt60 = true
+                        JourneyAward("gear:best", "Epic")
                         AnnounceJourneyMilestone("gear:best", "Reviewed Best at 60", "INV_Chest_Chain_05")
                     end
                     return
@@ -841,6 +890,7 @@ local function OpenJourneyQuiz(context)
                 local records = QuizRecords(true)
                 if records and not records[key] then
                     records[key] = true
+                    JourneyAward("spellQuiz", "Rare")
                     AnnounceJourneyMilestone("quiz:" .. key, "Passed the spell knowledge quiz", "Spell_Nature_Lightning")
                 end
             end
@@ -886,7 +936,7 @@ local journeyCategories = {
 
 local journeyGoals = {
     Talents = {
-        {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10},
+        {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10, rarity=journeyCoreAwards.firstTalent},
     },
     ["Spell practice"] = {
         {"Practice a new trainer spell", "Check your trainer at even levels. Open the newest recorded spell in your spec's rotation.", destination={tab="Learn", latestSpell=true}},
@@ -900,6 +950,47 @@ local journeyGoals = {
     },
 }
 
+local function JourneyPointTotals(level, learned)
+    local awards = JourneyAwards(true) or {}
+    local catalog = {}
+    for key, rarity in pairs(journeyCoreAwards) do catalog[key] = rarity end
+    for _, milestone in ipairs(journeyMilestones) do
+        local key, rarity = "level:" .. milestone[1], LevelRarity(milestone[1])
+        catalog[key] = rarity
+        if level >= milestone[1] then awards[key] = rarity end
+    end
+    if level >= 10 then awards.firstTalent = journeyCoreAwards.firstTalent end
+    for key in pairs(awards) do
+        local name = key:match("^profession:([^:]+):%d+$")
+        if name then catalog[key] = awards[key] end
+    end
+    for _, profession in ipairs(learned) do
+        for _, target in ipairs(professionCheckpoints) do
+            local key = "profession:" .. profession.name .. ":" .. target
+            catalog[key] = professionRarities[target]
+            if profession.rank >= target then
+                awards[key] = professionRarities[target]
+            end
+        end
+    end
+    local coach = FC.EncounterCoach
+    local _, talentStatus = JourneyCapstone(coach and coach.GetCombatContext and coach:GetCombatContext())
+    if talentStatus == "Reached" then awards.capstone = journeyCoreAwards.capstone end
+    for _, passed in pairs(QuizRecords() or {}) do
+        if passed then awards.spellQuiz = journeyCoreAwards.spellQuiz; break end
+    end
+    local gear = GearMilestones() or {}
+    if (gear.gearLevel or 0) >= 10 then awards["gear:review"] = journeyCoreAwards["gear:review"] end
+    if gear.bestAt60 then awards["gear:best"] = journeyCoreAwards["gear:best"] end
+    local earned, total = 0, 0
+    for key, rarity in pairs(catalog) do
+        local points = journeyRarities[rarity][1]
+        total = total + points
+        if awards[key] then earned = earned + points end
+    end
+    return earned, total
+end
+
 local function BuildJourneyPage(parent)
     local theme = Theme:ForFrame(parent)
     local accent = theme:Palette({1,.72,.20}, GOLD)
@@ -911,10 +1002,10 @@ local function BuildJourneyPage(parent)
     MakeBackdrop(panel, {.08,.055,.036,.94}, accent, theme)
     Theme:CopperSurface(panel,.50,40)
 
-    local trackTitle = AddText(panel, "Leveling track", 17, TEXT)
+    local trackTitle = AddText(panel, "Journey Points", 17, TEXT)
     trackTitle:SetPoint("TOPLEFT", 22, -12)
-    local levelText = AddText(panel, "", 17, accent)
-    levelText:SetPoint("TOPRIGHT", -22, -12)
+    local pointsText = AddText(panel, "", 17, accent)
+    pointsText:SetPoint("TOPRIGHT", -22, -12)
     local track = CreateFrame("Frame", nil, panel)
     track:SetPoint("TOPLEFT", 22, -40)
     track:SetSize(width, 16)
@@ -927,18 +1018,13 @@ local function BuildJourneyPage(parent)
     fill:SetColorTexture(accent[1], accent[2], accent[3], 1)
 
     local markers = {}
-    for i, milestone in ipairs(journeyMilestones) do
-        local x = width * (milestone[1] - 1) / 59
+    for i = 1, 4 do
+        local x = width * i / 4
         local mark = track:CreateTexture(nil, "OVERLAY")
-        if milestone[2] then
-            mark:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
-            mark:SetSize(10, 10)
-            if mark.SetRotation then mark:SetRotation(math.pi / 4) end
-        else
-            mark:SetPoint("CENTER", track, "LEFT", x, 0)
-            mark:SetSize(2, 16)
-        end
-        local label = AddText(panel, tostring(milestone[1]), milestone[2] and 14 or 11, TEXT)
+        mark:SetPoint("CENTER", track, "BOTTOMLEFT", x, 1)
+        mark:SetSize(i == 4 and 13 or 9, i == 4 and 13 or 9)
+        if mark.SetRotation then mark:SetRotation(math.pi / 4) end
+        local label = AddText(panel, "", 11, TEXT)
         label:SetPoint("TOP", track, "BOTTOMLEFT", x, -6)
         markers[i] = {mark, label}
     end
@@ -994,7 +1080,12 @@ local function BuildJourneyPage(parent)
         detail:SetJustifyH("LEFT")
         local status = AddText(card, "", 11, accent)
         status:SetPoint("TOPRIGHT", -9, -8)
-        return {card, title, detail, status, icon}
+        local reward = AddText(card, "", 11, accent)
+        reward:SetPoint("BOTTOMRIGHT", -9, 8)
+        detail:ClearAllPoints()
+        detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+        detail:SetPoint("RIGHT", card, "RIGHT", -144, 0)
+        return {card, title, detail, status, icon, reward}
     end
 
     local function Goals(profession)
@@ -1002,7 +1093,7 @@ local function BuildJourneyPage(parent)
             local goals = {}
             for i, milestone in ipairs(journeyMilestones) do
                 local guidance = milestone[1] % 2 == 0 and "Check your trainer for new spells or ranks, then review your build and gear." or "Review your talent route and compare gear upgrades."
-                goals[i] = {"Reach level " .. milestone[1], milestone[2] or guidance, milestone[1]}
+                goals[i] = {"Reach level " .. milestone[1], milestone[2] or guidance, milestone[1], rarity=LevelRarity(milestone[1])}
             end
             return goals
         end
@@ -1010,12 +1101,12 @@ local function BuildJourneyPage(parent)
             local checkpoint = math.max(10, math.floor(level / 5) * 5)
             local record = GearMilestones() or {}
             local state = SimGearStatus()
-            local gearReached = (record.gearLevel or 0) >= checkpoint
+            local gearReached = (record.gearLevel or 0) >= 10
             local gearStatus = gearReached and "Reached" or level < 10 and "At level 10" or state == "Ready" and "Review gear" or state
             local bestStatus = record.bestAt60 and "Reached" or level < 60 and "At level 60" or state == "Ready" and "Review outfit" or state
             return {
-                {"Review your gear at level " .. checkpoint, "Open SimGearForever's Gear view at your current level to review items and stat weights.", nil, gearStatus, destination={tab="Gear", simGear="gear"}},
-                {"Review Best at 60", "Open SimGearForever's Best at 60 view at level 60 and let the outfit comparison load.", nil, bestStatus, destination={tab="Gear", simGear="best"}},
+                {"Review gear at a leveling checkpoint", gearReached and ("Reviewed at level " .. record.gearLevel .. ".") or ("Next checkpoint: level " .. checkpoint .. ". Open SimGearForever's Gear view."), nil, gearStatus, rarity=journeyCoreAwards["gear:review"], destination={tab="Gear", simGear="gear"}},
+                {"Review Best at 60", "Open SimGearForever's Best at 60 view at level 60 and let the outfit comparison load.", nil, bestStatus, rarity=journeyCoreAwards["gear:best"], destination={tab="Gear", simGear="best"}},
             }
         end
         if category == "Professions" then
@@ -1026,7 +1117,7 @@ local function BuildJourneyPage(parent)
             local destination = {tab="Professions", profession=profession.name}
             local icon = profession.icon and ("Interface\\Icons\\" .. profession.icon)
             for _, target in ipairs(professionCheckpoints) do
-                goals[#goals+1] = {"Reach skill " .. target, "Open the profession guide for recipes and trainers.", nil, profession.rank >= target and "Reached" or "Upcoming", icon, destination=destination}
+                goals[#goals+1] = {"Reach skill " .. target, "Open the profession guide for recipes and trainers.", nil, profession.rank >= target and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
             end
             goals[#goals+1] = {"Learn a rare recipe for your spec", "Open the profession guide to see useful recipes and crafted gear.", nil, nil, icon, destination=destination}
             return goals
@@ -1037,7 +1128,7 @@ local function BuildJourneyPage(parent)
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
             local signature, status = JourneyCapstone(context)
             if signature then
-                goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status, destination={tab="Talents", talent=signature.name, tree=context.tree}}
+                goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status, rarity=journeyCoreAwards.capstone, destination={tab="Talents", talent=signature.name, tree=context.tree}}
             else
                 goals[2] = {"Choose your specialization", "Spend talent points so Journey Guide can identify your active tree."}
             end
@@ -1049,13 +1140,30 @@ local function BuildJourneyPage(parent)
             local _, _, _, key = QuizIdentity(coach and coach.GetCombatContext and coach:GetCombatContext())
             local records = QuizRecords()
             local quiz = goals[3]
-            return {goals[1], goals[2], {quiz[1], quiz[2], nil, records and records[key] and "Reached" or "Goal", destination=quiz.destination}}
+            return {goals[1], goals[2], {quiz[1], quiz[2], nil, records and records[key] and "Reached" or "Goal", rarity=journeyCoreAwards.spellQuiz, destination=quiz.destination}}
+        end
+        if category == "Dungeon reviews" then
+            local goals, awards = journeyGoals[category], JourneyAwards() or {}
+            return {{goals[1][1], goals[1][2], nil, awards.firstDungeon and "Reached" or "Upcoming", rarity=journeyCoreAwards.firstDungeon}, goals[2], goals[3]}
         end
         return journeyGoals[category]
     end
 
     local function DrawGoals(resetScroll)
-        local learned = category == "Professions" and ReadProfessions() or {}
+        local professions = ReadProfessions()
+        local earned, total = JourneyPointTotals(level, professions)
+        fill:SetWidth(math.max(1, width * earned / total))
+        fill:SetShown(earned > 0)
+        pointsText:SetText(("%d / %d points"):format(earned, total))
+        nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
+        for i, marker in ipairs(markers) do
+            local target = math.ceil(total * i / #markers)
+            local color = earned >= target and accent or theme.MUTED
+            marker[1]:SetColorTexture(color[1], color[2], color[3], 1)
+            marker[2]:SetTextColor(color[1], color[2], color[3])
+            marker[2]:SetText(tostring(target))
+        end
+        local learned = category == "Professions" and professions or {}
         local active = learned[1]
         for _, profession in ipairs(learned) do
             if profession.name == selectedProfession then active = profession; break end
@@ -1105,6 +1213,9 @@ local function BuildJourneyPage(parent)
             row[5]:SetTexture(goal[5] or categoryIcons[category])
             local color = status == "Reached" and accent or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
+            local reward = goal.rarity and journeyRarities[goal.rarity]
+            row[6]:SetText(reward and (goal.rarity .. " · " .. reward[1] .. " pts") or "")
+            if reward then row[6]:SetTextColor(reward[2], reward[3], reward[4]) end
             row[1]:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
             row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(accent[1], accent[2], accent[3], 1) end)
             row[1]:SetScript("OnLeave", function(button) MakeBackdrop(button, {.19,.12,.07,.95}, EDGE, theme) end)
@@ -1134,23 +1245,6 @@ local function BuildJourneyPage(parent)
 
     local function Refresh(newLevel)
         level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
-        fill:SetWidth(math.max(1, width * (level - 1) / 59))
-        if level > 1 then fill:Show() else fill:Hide() end
-        levelText:SetText(("Level %d / 60"):format(level))
-        local nextMilestone
-        for i, milestone in ipairs(journeyMilestones) do
-            local reached = level >= milestone[1]
-            local color = reached and accent or theme.MUTED
-            markers[i][1]:SetColorTexture(color[1], color[2], color[3], 1)
-            markers[i][2]:SetTextColor(color[1], color[2], color[3])
-            if not reached and not nextMilestone then nextMilestone = milestone end
-        end
-        if nextMilestone then
-            local detail = nextMilestone[2] and ("  ·  " .. nextMilestone[2]) or ""
-            nextText:SetText(("Next milestone at level %d%s"):format(nextMilestone[1], detail))
-        else
-            nextText:SetText("Level 60 milestone reached")
-        end
         DrawGoals()
     end
     panel:SetScript("OnEvent", function(_, _, newLevel) Refresh(newLevel) end)
@@ -1631,7 +1725,7 @@ local function buildSetupTutorial()
         {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
-        {"Journey Guide","The top track shows your level and next milestone. Pick a category on the left, then scroll down with the mouse wheel or drag the scrollbar to read more milestones.",tab="Journey"},
+        {"Journey Guide","The top track shows your Journey Points. Open a category to see each milestone's rarity and point reward. Complete every points milestone to reach the finish line.",tab="Journey"},
         {"Tutorial","Open this tab any time to replay the setup and guided tour. Select Done to finish.",tab="Tutorial"},
     }
     local step=1
