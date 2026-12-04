@@ -572,11 +572,11 @@ local function nextTutorialStep()
  end
  error('Missing tutorial navigation')
 end
-for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Resources','Tutorial'}) do
+for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Resources','Journey Guide','Tutorial'}) do
  nextTutorialStep()
  local selected
  for _,widget in ipairs(TestFrames) do
-  if widget.navigationIndex and widget.underline:IsShown() then selected=widget.text;break end
+  if (widget.navigationIndex or widget.text=='Journey Guide') and widget.underline and widget.underline:IsShown() then selected=widget.text;break end
  end
  assert(selected==label and tutorial.overlay:IsShown(),'Tour opens and highlights '..label)
  assert(not movable,'The dashboard stays fixed while the tour points at a tab')

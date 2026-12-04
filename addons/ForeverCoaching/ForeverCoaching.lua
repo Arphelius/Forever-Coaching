@@ -379,6 +379,7 @@ local function BuildJourneyPage(parent)
     local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     panel:SetPoint("TOPLEFT", 28, -54)
     panel:SetSize(width + 44, 166)
+    parent.journeyProgressPanel = panel
     MakeBackdrop(panel, DARK, EDGE, theme)
 
     local levelText = AddText(panel, "", 20, accent)
@@ -904,6 +905,7 @@ local function buildSetupTutorial()
         {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
+        {"Journey Guide","The bar fills from level 1 to 60 as you level up. The numbered marks show milestones, with larger marks at 10, 25, 40, and 60. Below the bar, you can see which milestone comes next.",tab="Journey"},
         {"Tutorial","Open this tab any time to replay the setup and guided tour. Select Done to finish.",tab="Tutorial"},
     }
     local step=1
@@ -924,7 +926,9 @@ local function buildSetupTutorial()
             local y=target.GetBottom and target:GetBottom()
             if x and y then
                 local scale=target:GetEffectiveScale()/window:GetEffectiveScale()
-                window:SetPoint("TOP",UIParent,"BOTTOMLEFT",x*scale,(y-28)*scale)
+                local progressPanel = currentPage and currentPage.journeyProgressPanel
+                local top = progressPanel and progressPanel:GetBottom() or y - 28
+                window:SetPoint("TOP",UIParent,"BOTTOMLEFT",x*scale,top*scale)
             else
                 window:SetPoint("CENTER")
             end
