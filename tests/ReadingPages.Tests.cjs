@@ -549,14 +549,14 @@ assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==c
  'The completed card background is neutral gray across all channels')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
-local finishAwards={capstone='Epic',spellQuiz='Rare',['gear:stats']='Epic',['gear:equipped']='Legendary'}
+local finishAwards={capstone='Epic',spellQuiz='Rare',improvedDungeon='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary'}
 ForeverCoachingDB.journeyAwards={[journeyGuid]=finishAwards}
 local oldRankReader=ForeverCoaching.CraftedItems.GetProfessionRank
 ForeverCoaching.CraftedItems.GetProfessionRank=function()end
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',60)
 local earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
-assert(tonumber(total)-tonumber(earned)==60,'The final dungeon review is required to finish the points track')
-finishAwards.firstDungeon='Rare'
+assert(tonumber(total)-tonumber(earned)==25,'The Common first dungeon review is required to finish the points track')
+finishAwards.firstDungeon='Common'
 journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',60)
 earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
 assert(earned==total,'The finish line is reached once every points milestone is complete')
@@ -629,7 +629,7 @@ local tailoring,rankLabel,finishLabel
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
- if widget.parent==journeyPanel and widget.text=='1610' and widget:IsShown() then finishLabel=widget end
+ if widget.parent==journeyPanel and widget.text=='1835' and widget:IsShown() then finishLabel=widget end
 end
 assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The finish marker leaves space for future checkpoints')
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')

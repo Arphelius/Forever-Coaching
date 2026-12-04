@@ -311,6 +311,21 @@ function M:GetModel(onIndexReady)
  end
  local yourDamage=0;for _,spell in ipairs(selected.damage)do if finite(spell.amount) and spell.amount>=0 then yourDamage=yourDamage+spell.amount end end
  local healing=model.selectedRole=='healer';local yourTotal=selected.reportTotal or (healing and (selected.healing or 0) or yourDamage)
+ -- Compare Warcraft Logs full-run rates, which share a time window definition and recorded spec.
+ if selected.reportRole and selected.reportSpec and finite(selected.reportTotal) and selected.reportTotal>0
+  and finite(selected.duration) and selected.duration>0 then
+  local rate=selected.reportTotal/selected.duration
+  for _,prior in ipairs(available) do
+   if prior.id~=selected.id and finite(prior.started) and finite(selected.started) and prior.started<selected.started
+    and prior.reportRole==selected.reportRole and normal(prior.reportSpec)==normal(selected.reportSpec)
+    and prior.dungeonKey==selected.dungeonKey and prior.difficulty==selected.difficulty
+    and finite(prior.reportTotal) and prior.reportTotal>0 and finite(prior.duration) and prior.duration>0 then
+    model.journeyImproved=rate>prior.reportTotal/prior.duration
+    break
+   end
+  end
+  model.journeyBeatReference=chosen and chosen.verifiedCount~=nil and rate>chosen.performance or false
+ end
  model.outputHeading=healing and 'Dungeon healing and HPS' or 'Dungeon damage and DPS'
  if not selected.quickReview then
   model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'

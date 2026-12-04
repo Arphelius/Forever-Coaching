@@ -405,7 +405,8 @@ local journeyRarities = {
 }
 local journeyCoreAwards = {
     firstTalent="Common", capstone="Epic", spellQuiz="Rare",
-    firstDungeon="Rare", ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
+    firstDungeon="Common", improvedDungeon="Rare", beatDungeonReference="Legendary",
+    ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
 }
 local function LevelRarity(level)
     if level == 60 then return "Legendary" end
@@ -490,11 +491,21 @@ local function AnnounceJourneyMilestone(key, title, icon)
     QueueJourneyToast(title, icon)
 end
 
-function FC:RecordJourneyDungeonReview()
-    local awards = JourneyAwards()
-    if awards and awards.firstDungeon then return end
-    JourneyAward("firstDungeon", "Rare")
-    AnnounceJourneyMilestone("dungeon:first", "Reviewed your first dungeon", "INV_Misc_Spyglass_03")
+local journeyDungeonGoals = {
+    {key="firstDungeon", title="Review your first dungeon", detail="Finish a run and open My Logs.", toast="Reviewed your first dungeon"},
+    {key="improvedDungeon", title="Improve on a previous run", detail="Improve DPS or HPS over your previous matching Warcraft Logs dungeon run.", field="journeyImproved", toast="Improved on a previous run"},
+    {key="beatDungeonReference", title="Beat your matching reference", detail="Beat the audited Optimization reference with a matching full Warcraft Logs run.", field="journeyBeatReference", toast="Beat your matching dungeon reference"},
+}
+
+function FC:RecordJourneyDungeonReview(model)
+    local awards = JourneyAwards(true)
+    if not awards then return end
+    for _, goal in ipairs(journeyDungeonGoals) do
+        if not awards[goal.key] and (not goal.field or (model and model[goal.field])) then
+            JourneyAward(goal.key, journeyCoreAwards[goal.key])
+            AnnounceJourneyMilestone(goal.key, goal.toast, "INV_Misc_Spyglass_03")
+        end
+    end
 end
 
 SLASH_FOREVERCOACHINGTOAST1 = "/fctesttoast"
@@ -947,11 +958,6 @@ local journeyGoals = {
         {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join.", destination={tab="Scenarios", scenario="aoe"}},
         {"Test your spell knowledge", "Answer 20 questions about your class and specialization.", destination={quiz=true}},
     },
-    ["Dungeon reviews"] = {
-        {"Review your first dungeon", "Finish a run and open My Logs."},
-        {"Improve on a previous run", "Compare the same encounter and role. Pick an ability or cooldown to improve."},
-        {"Beat your matching reference", "Use My Logs to compare against the Optimization example for the same encounter and difficulty."},
-    },
 }
 
 local function JourneyPointTotals(level, learned)
@@ -1157,8 +1163,11 @@ local function BuildJourneyPage(parent)
             return {goals[1], goals[2], {quiz[1], quiz[2], nil, records and records[key] and "Reached" or "Goal", rarity=journeyCoreAwards.spellQuiz, destination=quiz.destination}}
         end
         if category == "Dungeon reviews" then
-            local goals, awards = journeyGoals[category], JourneyAwards() or {}
-            return {{goals[1][1], goals[1][2], nil, awards.firstDungeon and "Reached" or "Upcoming", rarity=journeyCoreAwards.firstDungeon}, goals[2], goals[3]}
+            local goals, awards = {}, JourneyAwards() or {}
+            for i, goal in ipairs(journeyDungeonGoals) do
+                goals[i] = {goal.title, goal.detail, nil, awards[goal.key] and "Reached" or "Upcoming", rarity=journeyCoreAwards[goal.key]}
+            end
+            return goals
         end
         return journeyGoals[category]
     end

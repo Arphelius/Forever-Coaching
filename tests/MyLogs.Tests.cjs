@@ -168,6 +168,17 @@ assert(overall.observation:find('3.0 in the example',1,true) and overall.next:fi
 run.startedLocal='2026-11-28T12:01:00'
 assert(not f:GetModel().ready,'Never open an earlier visit from a dungeon reminder')
 f:SetFight('run-1');assert(f:GetModel().ready,'Manual selection still works for earlier visits')
+local previous={id='run-0',guid=run.guid,dungeonKey=run.dungeonKey,kind='run',difficulty=10,
+ started=1,duration=120,kill=true,damage={},casts={},reportRole='dps',reportSpec='Fire',reportTotal=36000}
+fc.PersonalCombatLog.runs={run,previous}
+run.started=2;run.difficulty=10;run.reportRole='dps';run.reportSpec='Fire';run.reportTotal=24000
+assert(f:GetModel().journeyImproved and not f:GetModel().journeyBeatReference,'A higher DPS beats the older run but cannot earn the audited reference milestone without audit evidence')
+peer.verifiedCount=5
+assert(f:GetModel().journeyBeatReference,'Higher DPS than the matching audited reference earns the reference milestone')
+previous.reportSpec='Frost'
+assert(not f:GetModel().journeyImproved,'An incomparable specialization cannot earn the improvement milestone')
+fc.PersonalCombatLog.runs={run}
+run.started=1;run.difficulty=1;run.reportRole=nil;run.reportSpec=nil;run.reportTotal=nil;peer.verifiedCount=nil
 local reloaded=false
 ReloadUI=function()reloaded=true end
 fc.myLogsView.loadLatestButton:GetScript('OnClick')()
