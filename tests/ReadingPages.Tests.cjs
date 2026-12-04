@@ -576,6 +576,31 @@ for i=firstNewFrame,#TestFrames do
 end
 assert(spellPage,'The trainer milestone opens Learn at the recorded Corruption page')
 ForeverCoachingDB.journeyLearnedSpells=oldHistory
+journeyButton.scripts.OnClick(journeyButton)
+journeyFilter('Spell practice')
+local quizCard
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Test your spell knowledge' and widget:IsShown() then quizCard=widget end
+end
+local oldQuizzes=ForeverCoachingDB.journeyQuizzes
+ForeverCoachingDB.journeyQuizzes=nil
+assert(quizCard).parent.scripts.OnClick(quizCard.parent)
+local quiz=ForeverCoachingJourneyQuiz
+assert(quiz:IsShown() and not ForeverCoachingFrame:IsShown(),'The quiz opens separately and hides the dashboard')
+for _,answer in ipairs({'Hellfire','Life Tap','Wrack'}) do
+ local options,chosen=0,nil
+ for _,button in ipairs(quiz.options) do
+  if button:IsShown() then options=options+1 end
+  if button.text==answer then chosen=button end
+ end
+ assert(options==4 and chosen,'The quiz offers four choices for '..answer)
+ chosen.scripts.OnClick(chosen)
+ quiz.advance.scripts.OnClick(quiz.advance)
+end
+assert(ForeverCoachingDB.journeyQuizzes[UnitGUID('player')]['WARLOCK:1:damage'],'A perfect quiz saves the specialization milestone')
+quiz.advance.scripts.OnClick(quiz.advance)
+ForeverCoachingDB.journeyQuizzes=oldQuizzes
+ForeverCoachingFrame:Show()
 journeyFC.EncounterCoach.GetCombatContext=originalContext
 browser.class,browser.buildID,browser.activity=oldClass,oldBuild,oldActivity
 local originalMap=rawget(_G,'C_Map')
