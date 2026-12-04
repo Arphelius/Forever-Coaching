@@ -533,12 +533,12 @@ local roundLabels, firstCheckpoint={}
 for _,widget in ipairs(TestFrames) do
  if widget.parent==journeyPanel and type(widget.text)=='string' and widget.text:match('^%d+$') and widget:IsShown() then
   roundLabels[tonumber(widget.text)]=true
-  if widget.text=='50' then firstCheckpoint=widget end
+  if widget.text=='100' then firstCheckpoint=widget end
  end
 end
-assert(roundLabels[50] and roundLabels[100] and roundLabels[250] and roundLabels[500] and roundLabels[750],'The Journey track uses round point checkpoints')
+assert(not roundLabels[50] and roundLabels[100] and roundLabels[250] and roundLabels[500] and roundLabels[750] and roundLabels[1250],'The Journey track includes the 1250-point checkpoint')
 for value in pairs(roundLabels) do
- assert(value==50 or value==100 or value==250 or value==500 or value==750 or value==1000 or value==2000 or value==journeyTotal,'Unexpected point checkpoint '..value)
+ assert(value==100 or value==250 or value==500 or value==750 or value==1000 or value==1250 or value==2000 or value==journeyTotal,'Unexpected point checkpoint '..value)
 end
 assert(roundLabels[journeyTotal],'The finish marker shows the actual required total')
 local firstMark, firstDivider
@@ -582,7 +582,7 @@ assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==c
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
 local finishAwards={capstone='Epic',spellQuiz='Rare',learnPractice='Common',scenarioPractice='Common',professionRecipe='Legendary',
- improvedDungeon='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary',
+ improvedDungeonAllMetrics='Rare',beatDungeonReference='Legendary',['gear:stats']='Epic',['gear:equipped']='Legendary',
  ['profession:75']='Common',['profession:150']='Rare',['profession:225']='Rare',['profession:300']='Epic'}
 ForeverCoachingDB.journeyAwards={[journeyGuid]=finishAwards}
 local oldRankReader=ForeverCoaching.CraftedItems.GetProfessionRank

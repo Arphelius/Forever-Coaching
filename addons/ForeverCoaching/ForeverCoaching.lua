@@ -940,8 +940,27 @@ local function OpenJourneyQuiz(context)
         quiz:SetSize(482, 398)
         quiz:SetFrameStrata("DIALOG")
         quiz:SetClampedToScreen(true)
+        quiz:SetMovable(true)
         quiz:EnableMouse(true)
         MakeBackdrop(quiz, {.10,.07,.045,.98}, {.62,.46,.25})
+        local header = CreateFrame("Frame", nil, quiz)
+        header:SetPoint("TOPLEFT")
+        header:SetPoint("TOPRIGHT", -34, 0)
+        header:SetHeight(40)
+        header:EnableMouse(true)
+        header:RegisterForDrag("LeftButton")
+        local dragging
+        local function StopDragging()
+            if not dragging then return end
+            dragging = nil
+            quiz:StopMovingOrSizing()
+        end
+        header:SetScript("OnDragStart", function()
+            quiz:StartMoving()
+            dragging = true
+        end)
+        header:SetScript("OnDragStop", StopDragging)
+        quiz:HookScript("OnHide", StopDragging)
         local close = CreateFrame("Button", nil, quiz, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", -4, -4)
         close:SetScript("OnClick", function() quiz:Hide() end)
