@@ -391,6 +391,149 @@ local journeyTabs = {
     Professions = "Professions", Gear = "Gear", ["Dungeon reviews"] = "MyLogs",
 }
 
+local journeyMilestones = {
+    {10, "First talent point"}, {15}, {20}, {25, "Leveling milestone"},
+    {30}, {35}, {40, "Mount milestone"}, {45}, {50}, {55}, {60, "Level cap"},
+}
+local professionCheckpoints = {75, 150, 225, 300}
+local toast, toastStarted
+local toastQueue = {}
+
+local function ShowNextJourneyToast()
+    local milestone = table.remove(toastQueue, 1)
+    if not milestone then toast:Hide(); return end
+    toast.icon:SetTexture("Interface\\Icons\\" .. milestone[2])
+    toast.title:SetText(milestone[1])
+    toastStarted = 0
+    toast:SetAlpha(1)
+    toast:Show()
+end
+
+local function AnnounceJourneyMilestone(key, title, icon)
+    local guid = UnitGUID("player")
+    if (issecretvalue and issecretvalue(guid)) or not guid then return end
+    ForeverCoachingDB = ForeverCoachingDB or {}
+    local notices = ForeverCoachingDB.journeyMilestoneNotices or {}
+    ForeverCoachingDB.journeyMilestoneNotices = notices
+    local character = notices[guid] or {}
+    notices[guid] = character
+    if character[key] then return end
+    character[key] = true
+    toastQueue[#toastQueue+1] = {title, icon}
+    if not toast then
+        toast = CreateFrame("Frame", "ForeverCoachingJourneyMilestoneToast", UIParent, "BackdropTemplate")
+        toast:SetPoint("TOP", UIParent, "TOP", 0, -104)
+        toast:SetSize(356, 76)
+        toast:SetFrameStrata("HIGH")
+        toast:EnableMouse(false)
+        toast:Hide()
+        local theme = Theme:ForFrame(toast)
+        local accent = theme:Palette({1,.72,.20}, GOLD)
+        MakeBackdrop(toast, {.11,.071,.036,.97}, accent, theme)
+        Theme:CopperSurface(toast,.64,74)
+        toast.icon = toast:CreateTexture(nil, "ARTWORK")
+        toast.icon:SetSize(42, 42)
+        toast.icon:SetPoint("LEFT", 16, 0)
+        local heading = AddText(toast, "Journey milestone earned", 12, accent)
+        heading:SetPoint("TOPLEFT", 70, -17)
+        toast.title = AddText(toast, "", 16, TEXT)
+        toast.title:SetPoint("TOPLEFT", 70, -35)
+        toast.title:SetWidth(270)
+        toast.title:SetJustifyH("LEFT")
+        toast:SetScript("OnUpdate", function(self, elapsed)
+            toastStarted = toastStarted + elapsed
+            if toastStarted >= 5 then ShowNextJourneyToast()
+            elseif toastStarted > 4 then self:SetAlpha(5 - toastStarted) end
+        end)
+    end
+    if not toast:IsShown() then ShowNextJourneyToast() end
+end
+
+local function ReadProfessions()
+    local learned = {}
+    for name, skill in pairs(FC.ProfessionSkills or {}) do
+        local rank = FC.CraftedItems and FC.CraftedItems:GetProfessionRank(skill[1], skill[2])
+        if rank and rank > 0 then
+            local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
+            learned[#learned+1] = {name=name, rank=rank, icon=icon}
+        end
+    end
+    table.sort(learned, function(a, b) return a.name < b.name end)
+    return learned
+end
+
+local function JourneyCapstone(context)
+    local layouts = FC.WowheadTalentLayouts and FC.WowheadTalentLayouts.classes
+    local trees = context and layouts and layouts[context.class]
+    local tree = trees and context.tree and trees[context.tree]
+    local signature
+    local feral = context and (context.role == "tank" and "Primal Bite" or "Shifting Power")
+    for _, talent in ipairs(tree or {}) do
+        if talent.row == 6 and (not signature or talent.name == feral) then signature = talent end
+    end
+    if not signature then return end
+    local snapshot = FC.TalentSnapshot and FC.TalentSnapshot:GetActiveTalentSnapshot()
+    for _, talent in pairs(snapshot or {}) do
+        if talent.name == signature.name and talent.rank > 0 then return signature, "Reached" end
+    end
+    return signature, snapshot and "Upcoming" or "Goal"
+end
+
+local observedProfessions, observedCapstones = {}, {}
+local milestonesInitialized = false
+local function ScanJourneyMilestones(initial, scanTalents)
+    if scanTalents then
+        local coach = FC.EncounterCoach
+        local signature, status = JourneyCapstone(coach and coach.GetCombatContext and coach:GetCombatContext())
+        if signature and status == "Reached" then
+            local name = signature.name
+            if not initial and not observedCapstones[name] then
+                AnnounceJourneyMilestone("talent:" .. name, "Unlocked " .. name, "Ability_Marksmanship")
+            end
+            observedCapstones[name] = true
+        end
+        return
+    end
+    for _, profession in ipairs(ReadProfessions()) do
+        local name, rank = profession.name, profession.rank
+        local previous = observedProfessions[name] or 0
+        observedProfessions[name] = rank
+        if not initial then
+            for _, target in ipairs(professionCheckpoints) do
+                if previous < target and rank >= target then
+                    AnnounceJourneyMilestone("profession:" .. name .. ":" .. target, name .. " reached skill " .. target, profession.icon or "Trade_Engineering")
+                end
+            end
+        end
+    end
+end
+
+local journeyEvents = CreateFrame("Frame", "ForeverCoachingJourneyMilestoneEvents")
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED"}) do
+    pcall(journeyEvents.RegisterEvent, journeyEvents, event)
+end
+journeyEvents:SetScript("OnEvent", function(_, event, newLevel)
+    if event == "PLAYER_LEVEL_UP" then
+        for _, milestone in ipairs(journeyMilestones) do
+            if milestone[1] == tonumber(newLevel) then
+                local title = "Reached level " .. milestone[1]
+                if milestone[2] then title = title .. " · " .. milestone[2] end
+                AnnounceJourneyMilestone("level:" .. milestone[1], title, "INV_Misc_Book_11")
+                break
+            end
+        end
+        return
+    end
+    local initial = event == "PLAYER_ENTERING_WORLD"
+    local function scan()
+        local baseline = not milestonesInitialized
+        if initial or event == "SKILL_LINES_CHANGED" then ScanJourneyMilestones(baseline, false) end
+        if event ~= "SKILL_LINES_CHANGED" then ScanJourneyMilestones(baseline, true) end
+        if initial then milestonesInitialized = true end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(0, scan) else scan() end
+end)
+
 local function SimGearStatus()
     local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
     local info = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
@@ -421,7 +564,13 @@ local function ObserveSimGear()
     if panel.left and panel.left:IsShown() and panel.now and not panel.now:IsShown()
         and panel.weightSet and type(panel.list) == "table" then
         local review = GearMilestones(true)
-        if review then review.gearLevel = math.max(review.gearLevel or 0, level) end
+        if review then
+            local checkpoint = math.floor(level / 5) * 5
+            if (review.gearLevel or 0) < checkpoint then
+                AnnounceJourneyMilestone("gear:" .. checkpoint, "Reviewed gear at level " .. checkpoint, "INV_Chest_Chain_05")
+            end
+            review.gearLevel = math.max(review.gearLevel or 0, level)
+        end
         return
     end
     if level ~= 60 or not panel.viewTabs or not panel.viewTabs.best then return end
@@ -431,7 +580,10 @@ local function ObserveSimGear()
             for _, slot in ipairs(child.slots) do
                 if slot.pick then
                     local review = GearMilestones(true)
-                    if review then review.bestAt60 = true end
+                    if review and not review.bestAt60 then
+                        review.bestAt60 = true
+                        AnnounceJourneyMilestone("gear:best", "Reviewed Best at 60", "INV_Chest_Chain_05")
+                    end
                     return
                 end
             end
@@ -678,7 +830,10 @@ local function OpenJourneyQuiz(context)
             index = index + 1
             if index > #questions and score == #questions then
                 local records = QuizRecords(true)
-                if records then records[key] = true end
+                if records and not records[key] then
+                    records[key] = true
+                    AnnounceJourneyMilestone("quiz:" .. key, "Passed the spell knowledge quiz", "Spell_Nature_Lightning")
+                end
             end
             Draw()
         elseif score == #questions then quiz:Hide()
@@ -711,11 +866,6 @@ local function OpenJourneyGoal(category, goal)
     end
     ShowTab(destination.tab, destination)
 end
-local journeyMilestones = {
-    {10, "First talent point"}, {15}, {20}, {25, "Leveling milestone"},
-    {30}, {35}, {40, "Mount milestone"}, {45}, {50}, {55}, {60, "Level cap"},
-}
-
 local journeyCategories = {
     {"Leveling", "INV_Misc_Book_11"},
     {"Talents", "Ability_Marksmanship"},
@@ -838,19 +988,6 @@ local function BuildJourneyPage(parent)
         return {card, title, detail, status, icon}
     end
 
-    local function ReadProfessions()
-        local learned = {}
-        for name, skill in pairs(FC.ProfessionSkills or {}) do
-            local rank = FC.CraftedItems and FC.CraftedItems:GetProfessionRank(skill[1], skill[2])
-            if rank and rank > 0 then
-                local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
-                learned[#learned+1] = {name=name, rank=rank, icon=icon and ("Interface\\Icons\\" .. icon)}
-            end
-        end
-        table.sort(learned, function(a, b) return a.name < b.name end)
-        return learned
-    end
-
     local function Goals(profession)
         if category == "Leveling" then
             local goals = {}
@@ -878,32 +1015,19 @@ local function BuildJourneyPage(parent)
             end
             local goals = {}
             local destination = {tab="Professions", profession=profession.name}
-            for _, target in ipairs({75, 150, 225, 300}) do
-                goals[#goals+1] = {"Reach skill " .. target, "Open the profession guide for recipes and trainers.", nil, profession.rank >= target and "Reached" or "Upcoming", profession.icon, destination=destination}
+            local icon = profession.icon and ("Interface\\Icons\\" .. profession.icon)
+            for _, target in ipairs(professionCheckpoints) do
+                goals[#goals+1] = {"Reach skill " .. target, "Open the profession guide for recipes and trainers.", nil, profession.rank >= target and "Reached" or "Upcoming", icon, destination=destination}
             end
-            goals[#goals+1] = {"Learn a rare recipe for your spec", "Open the profession guide to see useful recipes and crafted gear.", nil, nil, profession.icon, destination=destination}
+            goals[#goals+1] = {"Learn a rare recipe for your spec", "Open the profession guide to see useful recipes and crafted gear.", nil, nil, icon, destination=destination}
             return goals
         end
         if category == "Talents" then
             local goals = {journeyGoals.Talents[1]}
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
-            local layouts = FC.WowheadTalentLayouts and FC.WowheadTalentLayouts.classes
-            local trees = context and layouts and layouts[context.class]
-            local tree = trees and context.tree and trees[context.tree]
-            local signature
-            local feralCapstone = context and (context.role == "tank" and "Primal Bite" or "Shifting Power")
-            for _, talent in ipairs(tree or {}) do
-                if talent.row == 6 and (not signature or talent.name == feralCapstone) then
-                    signature = talent
-                end
-            end
+            local signature, status = JourneyCapstone(context)
             if signature then
-                local snapshot = FC.TalentSnapshot and FC.TalentSnapshot:GetActiveTalentSnapshot()
-                local status = snapshot and "Upcoming" or "Goal"
-                for _, talent in pairs(snapshot or {}) do
-                    if talent.name == signature.name and talent.rank > 0 then status = "Reached"; break end
-                end
                 goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status, destination={tab="Talents", talent=signature.name, tree=context.tree}}
             else
                 goals[2] = {"Choose your specialization", "Spend talent points so Journey Guide can identify your active tree."}
@@ -947,7 +1071,7 @@ local function BuildJourneyPage(parent)
                 professionTabs[i] = button
             end
             button:SetText(profession.name)
-            button.icon:SetTexture(profession.icon)
+            button.icon:SetTexture(profession.icon and ("Interface\\Icons\\" .. profession.icon))
             button:SetScript("OnClick", function() selectedProfession = profession.name; DrawGoals(true) end)
             Theme:SelectTab(button, profession == active)
             button:Show()

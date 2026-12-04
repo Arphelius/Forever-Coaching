@@ -466,6 +466,23 @@ for index=1,9 do
 end
 assert(previousRight<=820-130,'All nine tabs fit on one header row with room for Language')
 assert(navigation[6].text=='Gear' and navigation[7].text=='Professions')
+local milestoneEvents=ForeverCoachingJourneyMilestoneEvents
+local oldMilestoneNotices=ForeverCoachingDB.journeyMilestoneNotices
+ForeverCoachingDB.journeyMilestoneNotices=nil
+ForeverCoachingFrame:Hide()
+milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',11)
+assert(not ForeverCoachingJourneyMilestoneToast,'Ordinary levels do not create an achievement toast')
+milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',10)
+local milestoneToast=ForeverCoachingJourneyMilestoneToast
+assert(milestoneToast:IsShown() and milestoneToast.title.text:find('Reached level 10',1,true),'A milestone toast appears with the dashboard closed')
+milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',10)
+milestoneEvents.scripts.OnEvent(milestoneEvents,'PLAYER_LEVEL_UP',15)
+milestoneToast.scripts.OnUpdate(milestoneToast,5)
+assert(milestoneToast.title.text=='Reached level 15','The next toast is queued after the first; duplicates are skipped')
+milestoneToast.scripts.OnUpdate(milestoneToast,5)
+assert(not milestoneToast:IsShown(),'The toast dismisses itself after the queue is empty')
+ForeverCoachingDB.journeyMilestoneNotices=oldMilestoneNotices
+ForeverCoachingFrame:Show()
 local journeyButton
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Journey Guide' and widget.scripts.OnClick then journeyButton=widget end
