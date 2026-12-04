@@ -367,7 +367,7 @@ local pages = {
 }
 
 local navButtons = {}
-local ShowTab
+local ShowTab, StyleMyJourneyButton
 local journeySpellHistory = CreateFrame("Frame")
 if journeySpellHistory.RegisterEvent then
     pcall(journeySpellHistory.RegisterEvent, journeySpellHistory, "LEARNED_SPELL_IN_TAB")
@@ -996,8 +996,7 @@ local function BuildJourneyPage(parent)
     local theme = Theme:ForFrame(parent)
     local accent = theme:Palette({1,.72,.20}, GOLD)
     local width = journeyWidth - 100
-    local trackWidth = width - 152
-    local creature = theme:Palette("Ability_Mount_SwiftRedWindRider", "Ability_Mount_Gryphon_01")
+    local trackWidth = width
     local metal = theme:Palette({.72,.38,.18}, {.48,.67,.91})
     local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     panel:SetPoint("TOPLEFT", 28, -36)
@@ -1006,24 +1005,12 @@ local function BuildJourneyPage(parent)
     MakeBackdrop(panel, {.12,.065,.037,.97}, metal, theme)
     Theme:CopperSurface(panel,.75,136)
 
-    for _, side in ipairs({"LEFT", "RIGHT"}) do
-        local crest = CreateFrame("Frame", nil, panel, "BackdropTemplate")
-        crest:SetSize(72, 72)
-        crest:SetPoint(side, panel, side, side == "LEFT" and 14 or -14, 0)
-        MakeBackdrop(crest, {.10,.055,.032,1}, metal, theme)
-        local portrait = crest:CreateTexture(nil, "ARTWORK")
-        portrait:SetPoint("TOPLEFT", 5, -5)
-        portrait:SetPoint("BOTTOMRIGHT", -5, 5)
-        portrait:SetTexture("Interface\\Icons\\" .. creature)
-        if side == "LEFT" then portrait:SetTexCoord(.93,.07,.07,.93)
-        else portrait:SetTexCoord(.07,.93,.07,.93) end
-    end
     local trackTitle = AddText(panel, "Journey Points", 23, TEXT)
-    trackTitle:SetPoint("TOPLEFT", 98, -17)
+    trackTitle:SetPoint("TOPLEFT", 22, -17)
     local pointsText = AddText(panel, "", 21, accent)
-    pointsText:SetPoint("TOPRIGHT", -98, -18)
+    pointsText:SetPoint("TOPRIGHT", -22, -18)
     local track = CreateFrame("Frame", nil, panel)
-    track:SetPoint("TOPLEFT", 98, -55)
+    track:SetPoint("TOPLEFT", 22, -55)
     track:SetSize(trackWidth, 20)
     local background = track:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
@@ -1046,7 +1033,7 @@ local function BuildJourneyPage(parent)
     finish:SetPoint("CENTER", track, "BOTTOMRIGHT", 0, 1)
     if finish.SetRotation then finish:SetRotation(math.pi / 4) end
     local nextText = AddText(panel, "", 13, TEXT)
-    nextText:SetPoint("BOTTOMLEFT", 98, 11)
+    nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
     local category, level = "Leveling", 1
     local sidebar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
@@ -1246,19 +1233,29 @@ local function BuildJourneyPage(parent)
             row[5]:SetTexture(goal[5] or categoryIcons[category])
             row[5]:SetDesaturated(completed)
             row[8]:SetShown(completed)
+            row[8]:SetVertexColor(.85,.85,.85)
             local color = completed and TEXT or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
             local reward = goal.rarity and journeyRarities[goal.rarity]
             row[6]:SetText(reward and (reward[1] .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
-            if reward then row[7]:SetTextColor(reward[2], reward[3], reward[4]) end
-            local cardColor = completed and {.075,.055,.041,.98} or {.19,.12,.07,.95}
-            local border = completed and metal or EDGE
+            if reward then
+                if completed then row[7]:SetTextColor(.69,.69,.69)
+                else row[7]:SetTextColor(reward[2], reward[3], reward[4]) end
+            end
+            local cardColor = completed and {.067,.067,.067,.98} or {.19,.12,.07,.95}
+            local border = completed and {.28,.28,.28} or EDGE
             MakeBackdrop(row[1], cardColor, border, theme)
+            if completed then row[1]:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
             Theme:CopperSurface(row[1],completed and .19 or .66,52)
+            row[1].copperSurface:SetDesaturated(completed)
+            local hover = completed and {.52,.52,.52} or accent
             row[1]:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
-            row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(accent[1], accent[2], accent[3], 1) end)
-            row[1]:SetScript("OnLeave", function(button) MakeBackdrop(button, cardColor, border, theme) end)
+            row[1]:SetScript("OnEnter", function(button) button:SetBackdropBorderColor(hover[1], hover[2], hover[3], 1) end)
+            row[1]:SetScript("OnLeave", function(button)
+                MakeBackdrop(button, cardColor, border, theme)
+                if completed then button:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
+            end)
             offset = offset + 62
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
@@ -1391,6 +1388,7 @@ ShowTab = function(tabName, destination)
 
     -- The open tab is gold and underlined, the others plain.
     for name, button in pairs(navButtons) do Theme:SelectTab(button, name == tabName) end
+    if StyleMyJourneyButton then StyleMyJourneyButton(tabName == "Journey") end
     if FC.openGuidePicker then FC.openGuidePicker:Hide() end
 
     currentPage = CreateFrame("Frame", nil, content)
@@ -1599,6 +1597,54 @@ journeyButton:SetSize(150, 23)
 journeyButton:GetFontString():SetFont("Fonts\\FRIZQT__.TTF", 15, "")
 journeyButton:SetScript("OnClick", function() ShowTab("Journey") end)
 navButtons.Journey = journeyButton
+local journeyEndCaps = {}
+for _, side in ipairs({"Left", "Right"}) do
+    local art = header:CreateTexture(nil, "ARTWORK", nil, 2)
+    art:SetSize(45, 37)
+    if side == "Left" then art:SetPoint("RIGHT", journeyButton, "LEFT", -2, 6)
+    else art:SetPoint("LEFT", journeyButton, "RIGHT", 2, 6) end
+    journeyEndCaps[side] = art
+end
+
+local function ActionBarEndCap(side)
+    local bar = _G.MainActionBar or _G.MainMenuBar
+    local caps = bar and bar.EndCaps
+    local region = caps and caps[side .. "EndCap"] or _G["MainMenuBar" .. side .. "EndCap"]
+    if region and region.GetTexture then return region end
+    if region and region.GetRegions then
+        for _, child in ipairs({region:GetRegions()}) do
+            if child.GetTexture then return child end
+        end
+    end
+end
+
+StyleMyJourneyButton = function(selected)
+    local alliance = Theme:IsAlliance()
+    Theme:CopperSurface(journeyButton, selected and .94 or .76)
+    journeyButton.copperSurface:SetTexture("Interface\\AddOns\\ForeverCoaching\\Media\\ClassicTheme\\" ..
+        (alliance and "AlliancePatina.tga" or "CopperPatina.tga"))
+    journeyButton:SetBackdropBorderColor(unpack(alliance and {.43,.63,.89,1} or {.77,.47,.23,1}))
+    for side, art in pairs(journeyEndCaps) do
+        local native = ActionBarEndCap(side)
+        local atlas = native and native.GetAtlas and native:GetAtlas()
+        local texture = native and native:GetTexture()
+        if atlas and art.SetAtlas then
+            art:SetAtlas(atlas)
+        elseif texture then
+            art:SetTexture(texture)
+            if native.GetTexCoord then art:SetTexCoord(native:GetTexCoord()) end
+        else
+            local fallback = "ui-hud-actionbar-" .. (alliance and "gryphon-" or "wyvern-") .. side:lower()
+            if art.SetAtlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(fallback) then
+                art:SetAtlas(fallback)
+            else
+                art:SetTexture("Interface\\MainMenuBar\\UI-MainMenuBar-EndCap-" .. (alliance and "Dwarf" or "Human"))
+                if side == "Right" then art:SetTexCoord(1,0,0,1) else art:SetTexCoord(0,1,0,1) end
+            end
+        end
+    end
+end
+StyleMyJourneyButton(false)
 
 -- A language change re-translates labels; re-fit the tabs and rebuild the open page.
 FC.languageListeners = FC.languageListeners or {}

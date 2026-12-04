@@ -495,18 +495,16 @@ end
 local journeyFaction=rawget(_G,'UnitFactionGroup')
 local function checkJourneyFaction(faction,icon)
  rawset(_G,'UnitFactionGroup',function()return faction end)
- local first=#TestFrames+1
  assert(journeyButton).scripts.OnClick(journeyButton)
  assert(ForeverCoachingFrame.width>820 and ForeverCoachingFrame.height>540,'My Journey uses the larger dashboard')
  local crests=0
- for i=first,#TestFrames do
-  local widget=TestFrames[i]
-  if type(widget.texture)=='string' and widget.texture:find(icon,1,true) then crests=crests+1 end
+ for _,widget in ipairs(TestFrames) do
+  if widget.parent==journeyButton.parent and type(widget.texture)=='string' and widget.texture:find(icon,1,true) then crests=crests+1 end
  end
  assert(crests==2,faction..' gets both faction crests')
 end
-checkJourneyFaction('Alliance','Ability_Mount_Gryphon_01')
-checkJourneyFaction('Horde','Ability_Mount_SwiftRedWindRider')
+checkJourneyFaction('Alliance','UI-MainMenuBar-EndCap-Dwarf')
+checkJourneyFaction('Horde','UI-MainMenuBar-EndCap-Human')
 rawset(_G,'UnitFactionGroup',journeyFaction)
 local journeyPoints
 for _,widget in ipairs(TestFrames) do
@@ -536,6 +534,8 @@ for _,widget in ipairs(TestFrames) do
  if widget.parent==completeCard and widget:IsShown() and type(widget.texture)=='string' and widget.texture:find('UI-CheckBox-Check',1,true) then checked=widget end
 end
 assert(completeCard and checked,'The entire completed milestone has a visible checkmark')
+assert(completeCard.color[1]==completeCard.color[2] and completeCard.color[2]==completeCard.color[3],
+ 'The completed card background is neutral gray across all channels')
 local oldJourneyAwards=ForeverCoachingDB.journeyAwards
 local journeyGuid=UnitGUID('player')
 local finishAwards={capstone='Epic',spellQuiz='Rare',['gear:review']='Uncommon',['gear:best']='Epic'}
