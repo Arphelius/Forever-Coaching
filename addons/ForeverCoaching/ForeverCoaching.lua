@@ -384,10 +384,9 @@ local journeyCategories = {
 local journeyGoals = {
     Talents = {
         {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10},
-        {"Learn a rotation-changing talent", "Compare your build with Learn and practice the new priority."},
     },
     ["Spell practice"] = {
-        {"Use a newly learned spell", "Look up when to press it in Learn, then try it in a pull."},
+        {"Practice a new trainer spell", "Check your trainer at even levels. Look up any new spell in Learn, then try it in a pull."},
         {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join."},
         {"Test your spell knowledge", "Explain when you would use your AoE, interrupt, and defensive spells."},
     },
@@ -447,7 +446,7 @@ local function BuildJourneyPage(parent)
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 7)
 
-    local category, page, level = "Leveling", 1, 1
+    local category, level = "Leveling", 1
     local sidebar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     sidebar:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -10)
     sidebar:SetSize(170, 272)
@@ -459,11 +458,23 @@ local function BuildJourneyPage(parent)
     local listTitle = AddText(list, "", 16, accent)
     listTitle:SetPoint("TOPLEFT", 12, -9)
 
+    local scroll = CreateFrame("ScrollFrame", nil, list)
+    scroll:SetPoint("TOPLEFT", 10, -33)
+    scroll:SetPoint("BOTTOMRIGHT", -24, 8)
+    if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
+    local contents = CreateFrame("Frame", nil, scroll)
+    contents:SetSize(width - 170, 1)
+    scroll:SetScrollChild(contents)
+    theme:ScrollBar(list, scroll)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(_, delta)
+        scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange(), scroll:GetVerticalScroll() - delta * 51)))
+    end)
+
     local rows, filters, categoryIcons = {}, {}, {}
-    for i = 1, 4 do
-        local card = CreateFrame("Frame", nil, list, "BackdropTemplate")
-        card:SetPoint("TOPLEFT", 10, -33 - (i - 1) * 51)
-        card:SetSize(width - 156, 47)
+    local function NewRow()
+        local card = CreateFrame("Frame", nil, contents, "BackdropTemplate")
+        card:SetSize(width - 170, 47)
         MakeBackdrop(card, {.19,.12,.07,.95}, EDGE, theme)
         Theme:CopperSurface(card,.60,46)
         local icon = card:CreateTexture(nil, "ARTWORK")
@@ -477,20 +488,15 @@ local function BuildJourneyPage(parent)
         detail:SetJustifyH("LEFT")
         local status = AddText(card, "", 11, accent)
         status:SetPoint("TOPRIGHT", -9, -8)
-        rows[i] = {card, title, detail, status, icon}
+        return {card, title, detail, status, icon}
     end
-    local previous = NewButton(list, "<", 28)
-    previous:SetPoint("BOTTOMRIGHT", -96, 7)
-    local nextPage = NewButton(list, ">", 28)
-    nextPage:SetPoint("BOTTOMRIGHT", -10, 7)
-    local pageText = AddText(list, "", 11, TEXT)
-    pageText:SetPoint("RIGHT", nextPage, "LEFT", -8, 0)
 
     local function Goals()
         if category == "Leveling" then
             local goals = {}
             for i, milestone in ipairs(journeyMilestones) do
-                goals[i] = {"Reach level " .. milestone[1], milestone[2] or "Check for new spells and review your build and gear.", milestone[1]}
+                local guidance = milestone[1] % 2 == 0 and "Check your trainer for new spells or ranks, then review your build and gear." or "Review your talent route and compare gear upgrades."
+                goals[i] = {"Reach level " .. milestone[1], milestone[2] or guidance, milestone[1]}
             end
             return goals
         end
@@ -502,8 +508,11 @@ local function BuildJourneyPage(parent)
                 local skill = FC.ProfessionSkills[name]
                 local rank = FC.CraftedItems and FC.CraftedItems:GetProfessionRank(skill[1], skill[2])
                 if rank and rank > 0 then
+                    local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
+                    local texture = icon and ("Interface\\Icons\\" .. icon)
+                    goals[#goals+1] = {name, "", nil, "Skill " .. rank, texture, true}
                     for _, target in ipairs({75, 150, 225, 300}) do
-                        goals[#goals+1] = {name .. " at " .. target, "Current skill " .. rank .. ". See Profession guide for the next recipes.", nil, rank >= target and "Reached" or "Upcoming"}
+                        goals[#goals+1] = {name .. " at " .. target, "See Profession guide for recipes and trainers.", nil, rank >= target and "Reached" or "Upcoming", texture}
                     end
                 end
             end
@@ -511,36 +520,63 @@ local function BuildJourneyPage(parent)
             goals[#goals+1] = {"Learn a rare recipe for your spec", "Check Profession guide for useful recipes and crafted gear."}
             return goals
         end
+        if category == "Talents" then
+            local goals = {journeyGoals.Talents[1]}
+            local coach = FC.EncounterCoach
+            local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+            local layouts = FC.WowheadTalentLayouts and FC.WowheadTalentLayouts.classes
+            local trees = context and layouts and layouts[context.class]
+            local tree = trees and context.tree and trees[context.tree]
+            local signature
+            local feralCapstone = context and (context.role == "tank" and "Primal Bite" or "Shifting Power")
+            for _, talent in ipairs(tree or {}) do
+                if talent.row == 6 and (not signature or talent.name == feralCapstone) then
+                    signature = talent
+                end
+            end
+            if signature then
+                local snapshot = FC.TalentSnapshot and FC.TalentSnapshot:GetActiveTalentSnapshot()
+                local status = snapshot and "Upcoming" or "Goal"
+                for _, talent in pairs(snapshot or {}) do
+                    if talent.name == signature.name and talent.rank > 0 then status = "Reached"; break end
+                end
+                goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status}
+            else
+                goals[2] = {"Choose your specialization", "Spend talent points so Journey Guide can identify your active tree."}
+            end
+            return goals
+        end
         return journeyGoals[category]
     end
 
-    local function DrawGoals()
+    local function DrawGoals(resetScroll)
         local goals = Goals()
-        local pages = math.max(1, math.ceil(#goals / #rows))
-        page = math.max(1, math.min(page, pages))
         listTitle:SetText(category .. " milestones")
-        for i, row in ipairs(rows) do
-            local goal = goals[(page - 1) * #rows + i]
-            row[1]:SetShown(goal ~= nil)
-            if goal then
-                local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
-                row[2]:SetText(goal[1])
-                row[3]:SetText(goal[2])
-                row[4]:SetText(status)
-                row[5]:SetTexture(categoryIcons[category])
-                local color = status == "Reached" and accent or theme.MUTED
-                row[4]:SetTextColor(color[1], color[2], color[3])
-            end
+        local offset = 0
+        for i, goal in ipairs(goals) do
+            local row = rows[i] or NewRow()
+            rows[i] = row
+            local heading = goal[6]
+            local height = heading and 33 or 47
+            row[1]:ClearAllPoints()
+            row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
+            row[1]:SetHeight(height)
+            row[1]:Show()
+            local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
+            row[2]:SetText(goal[1])
+            row[2]:SetTextColor(unpack(heading and accent or TEXT))
+            row[3]:SetText(goal[2])
+            row[4]:SetText(status)
+            row[5]:SetTexture(goal[5] or categoryIcons[category])
+            local color = (heading or status == "Reached") and accent or theme.MUTED
+            row[4]:SetTextColor(color[1], color[2], color[3])
+            offset = offset + height + 4
         end
+        for i = #goals + 1, #rows do rows[i][1]:Hide() end
+        contents:SetHeight(math.max(1, offset))
+        if resetScroll then scroll:SetVerticalScroll(0) end
         for name, button in pairs(filters) do Theme:SelectTab(button, name == category) end
-        pageText:SetText(pages > 1 and (page .. " / " .. pages) or "")
-        previous:SetShown(page > 1)
-        nextPage:SetShown(page < pages)
     end
-    previous:SetScript("OnClick", function() page = page - 1; DrawGoals() end)
-    nextPage:SetScript("OnClick", function() page = page + 1; DrawGoals() end)
-    list:EnableMouseWheel(true)
-    list:SetScript("OnMouseWheel", function(_, delta) page = page - (delta > 0 and 1 or -1); DrawGoals() end)
     for i, entry in ipairs(journeyCategories) do
         local name, icon = entry[1], entry[2]
         categoryIcons[name] = "Interface\\Icons\\" .. icon
@@ -554,7 +590,7 @@ local function BuildJourneyPage(parent)
         local label = filter:GetFontString()
         label:ClearAllPoints()
         label:SetPoint("LEFT", picture, "RIGHT", 6, 0)
-        filter:SetScript("OnClick", function() category, page = name, 1; DrawGoals() end)
+        filter:SetScript("OnClick", function() category = name; DrawGoals(true) end)
         filters[name] = filter
     end
 
@@ -1056,7 +1092,7 @@ local function buildSetupTutorial()
         {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
-        {"Journey Guide","The top track shows your level and next milestone. Pick a category on the left to browse goals for leveling, talents, spells, professions, gear, and dungeon reviews. Use the arrows or mouse wheel to see more.",tab="Journey"},
+        {"Journey Guide","The top track shows your level and next milestone. Pick a category on the left, then scroll down with the mouse wheel or drag the scrollbar to read more milestones.",tab="Journey"},
         {"Tutorial","Open this tab any time to replay the setup and guided tour. Select Done to finish.",tab="Tutorial"},
     }
     local step=1

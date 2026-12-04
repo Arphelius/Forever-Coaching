@@ -226,7 +226,7 @@ fc.GetLearnSpellbookPages=originalLearn
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
-for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0
@@ -488,6 +488,24 @@ for _,widget in ipairs(TestFrames) do
  if widget.text=='Check your level 60 best-in-slot set' and widget:IsShown() then gearGoal=widget end
 end
 assert(gearGoal,'The Gear filter shows gear milestones')
+local function journeyFilter(label)
+ for _,widget in ipairs(TestFrames) do
+  if widget.text==label and not widget.navigationIndex and widget.scripts.OnClick and widget:IsShown() then
+   widget.scripts.OnClick(widget);return
+  end
+ end
+ error('Missing Journey filter '..label)
+end
+local journeyFC=ForeverCoaching
+local originalContext=journeyFC.EncounterCoach.GetCombatContext
+journeyFC.EncounterCoach.GetCombatContext=function()return {class='WARLOCK',tree=1,spec='Affliction',role='damage'}end
+journeyFilter('Talents')
+journeyFC.EncounterCoach.GetCombatContext=originalContext
+local capstone
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Unlock Wrack' and widget:IsShown() then capstone=widget end
+end
+assert(capstone,'The active specialization supplies its Wowhead Forever capstone')
 local originalMap=rawget(_G,'C_Map')
 local x=.345
 rawset(_G,'C_Map',{
