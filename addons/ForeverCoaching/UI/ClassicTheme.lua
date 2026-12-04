@@ -7,7 +7,7 @@ local root='Interface\\AddOns\\ForeverCoaching\\Media\\ClassicTheme\\'
 -- header (title row, then tabs sized to their text), one toolbar row per page, and
 -- translucent panels so the background shows while text sits on darker strips.
 Theme.METRICS={
- width=820,height=540,gutter=8,headerHeight=51,tabHeight=21,buttonHeight=20,
+ width=820,height=560,gutter=8,headerHeight=71,tabHeight=21,buttonHeight=20,
  pageTop=-10,toolbarTop=-32,documentTop=-60,pagePadding=14,
  contentAlpha=.43,readingAlpha=.82,
 }

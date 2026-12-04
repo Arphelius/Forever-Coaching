@@ -163,25 +163,25 @@ Theme:AlliancePaper(header)
 local logo = header:CreateTexture(nil, "ARTWORK")
 logo:SetTexture("Interface\\AddOns\\ForeverCoaching\\Media\\ForeverCoachingIcon.tga")
 logo:SetSize(18, 18)
-logo:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -7)
+logo:SetPoint("TOPLEFT", header, "TOPLEFT", 12, -15)
 
 local title = AddText(header, "FOREVER COACHING", 14, GOLD)
 title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
 
 local characterText = AddText(header, "Loading character...", 11, MUTED)
 characterText:SetPoint("LEFT", title, "RIGHT", 20, 0)
-characterText:SetPoint("RIGHT", header, "TOPRIGHT", -32, -16)
+characterText:SetPoint("RIGHT", header, "TOPRIGHT", -32, -24)
 characterText:SetJustifyH("RIGHT")
 characterText:SetWordWrap(false)
 
 local close = CreateFrame("Button", nil, header, "UIPanelCloseButton")
 close:SetSize(24, 24)
-close:SetPoint("TOPRIGHT", header, "TOPRIGHT", -2, -3)
+close:SetPoint("TOPRIGHT", header, "TOPRIGHT", -2, -12)
 close:SetScript("OnClick", function()
     frame:Hide()
 end)
 
-local TAB_TOP = -28
+local TAB_TOP = -48
 
 -- Language: a dropdown at the right of the tab row. Its list belongs to the header, so it
 -- always opens above the dashboard (the separate window opened behind it).
@@ -991,7 +991,7 @@ local function JourneyPointTotals(level, learned)
     return earned, total
 end
 
-local journeyWidth, journeyHeight = 960, 664
+local journeyWidth, journeyHeight = 960, 684
 local function BuildJourneyPage(parent)
     local theme = Theme:ForFrame(parent)
     local accent = theme:Palette({1,.72,.20}, GOLD)
@@ -1592,7 +1592,7 @@ for i, tab in ipairs(tabs) do
 end
 LayoutTabs()
 local journeyButton = Theme:Tab(header, "My Journey")
-journeyButton:SetPoint("TOP", header, "TOP", 0, -4)
+journeyButton:SetPoint("TOP", header, "TOP", 0, -13)
 journeyButton:SetSize(150, 23)
 journeyButton:GetFontString():SetFont("Fonts\\FRIZQT__.TTF", 15, "")
 journeyButton:SetScript("OnClick", function() ShowTab("Journey") end)
@@ -1601,8 +1601,8 @@ local journeyEndCaps = {}
 for _, side in ipairs({"Left", "Right"}) do
     local art = header:CreateTexture(nil, "ARTWORK", nil, 2)
     art:SetSize(45, 37)
-    if side == "Left" then art:SetPoint("RIGHT", journeyButton, "LEFT", -2, 6)
-    else art:SetPoint("LEFT", journeyButton, "RIGHT", 2, 6) end
+    if side == "Left" then art:SetPoint("RIGHT", journeyButton, "LEFT", -2, 0)
+    else art:SetPoint("LEFT", journeyButton, "RIGHT", 2, 0) end
     journeyEndCaps[side] = art
 end
 

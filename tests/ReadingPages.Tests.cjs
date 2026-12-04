@@ -376,7 +376,7 @@ run(`ForeverCoaching:ToggleWindow()
 local navigation={};for _,frame in ipairs(TestFrames)do if frame.navigationIndex then navigation[frame.navigationIndex]=frame end end
 for index=1,9 do
  local button=navigation[index];assert(button and button.scripts.OnClick);button.scripts.OnClick(button)
- assert(ForeverCoachingFrame.width==820 and ForeverCoachingFrame.height==540,'Every tab must use the one dashboard size')
+ assert(ForeverCoachingFrame.width==820 and ForeverCoachingFrame.height==560,'Standard tabs must use the expanded dashboard size')
  assert(button.parent==navigation[1].parent and button.height==21,'Taller tabs stay in the header row')
  assert(button:GetFontString().fontSize==13,'English navigation uses the larger category text')
  -- Toolbar rows: shown widgets at the same top offset must not overlap.
@@ -496,10 +496,15 @@ local journeyFaction=rawget(_G,'UnitFactionGroup')
 local function checkJourneyFaction(faction,icon)
  rawset(_G,'UnitFactionGroup',function()return faction end)
  assert(journeyButton).scripts.OnClick(journeyButton)
- assert(ForeverCoachingFrame.width>820 and ForeverCoachingFrame.height>540,'My Journey uses the larger dashboard')
+ assert(ForeverCoachingFrame.width>820 and ForeverCoachingFrame.height>560,'My Journey uses the larger dashboard')
  local crests=0
  for _,widget in ipairs(TestFrames) do
-  if widget.parent==journeyButton.parent and type(widget.texture)=='string' and widget.texture:find(icon,1,true) then crests=crests+1 end
+  if widget.parent==journeyButton.parent and type(widget.texture)=='string' and widget.texture:find(icon,1,true) then
+   crests=crests+1
+   local center=journeyButton.anchor[5]-journeyButton.height/2+widget.anchor[5]
+   assert(center+widget.height/2<=0 and center-widget.height/2>navigation[1].anchor[5],
+    'The endcap stays between the top edge and the navigation row')
+  end
  end
  assert(crests==2,faction..' gets both faction crests')
 end
