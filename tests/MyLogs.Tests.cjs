@@ -55,6 +55,12 @@ try{const file=path.join(tmp,'private.lua');fs.writeFileSync(file,'keep');assert
 const L=f.lauxlib.luaL_newstate();f.lualib.luaL_openlibs(L);
 function run(source){if(f.lauxlib.luaL_dostring(L,f.to_luastring(source)))throw Error(f.to_jsstring(f.lua.lua_tostring(L,-1)));}
 run(fs.readFileSync('tests/CombatReviewHarness.lua','utf8'));run('unpack=unpack or table.unpack;ForeverCoaching={}');
+run(`local create=CreateFrame
+CreateFrame=function(...)
+ local frame=create(...)
+ if select(1,...)=='FontString' then frame.SetPoint=function(self,...)self.anchor={...}end end
+ return frame
+end`);
 for(const file of ['Data/SupportedDungeons.lua','Core/MyLogs.lua','UI/GuideSelectors.lua','UI/ClassicTheme.lua','UI/WarcraftLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(detailedImport);
 run(`
@@ -123,6 +129,15 @@ for _,case in ipairs(cases)do
  assert(#reportTabs==7 and reportTabs[3]:GetText()=='Cast sequence' and reportTabs[7]:GetText()=='Interrupts','My Logs has the same sections as Optimization')
  reportTabs[4]:GetScript('OnClick')()
  assert(view.reportControls.section=='damageTaken','Selecting Damage taken opens its own report section')
+ local timeline=view.reportControls.timeline
+ timeline:SetWidth(328)
+ timeline:SetCasts({{at=5,name='Fixture ability',count=81}},0)
+ local phase
+ for _,widget in ipairs(TestFrames) do
+  if widget.text=='During the fight' and widget.parent and widget.parent.parent==timeline then phase=widget end
+ end
+ assert(phase and phase.anchor[1]=='TOPLEFT' and phase.anchor[2]==timeline and phase.anchor[4]>=0,
+  'Overall phase labels start inside the timeline even when there are no opener casts')
  for _,widget in ipairs(TestFrames)do assert(widget.text~='Class ability use','My Logs keeps ability-level comparisons in the practice suggestion')end
  assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')

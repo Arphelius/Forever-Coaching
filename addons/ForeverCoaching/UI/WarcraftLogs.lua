@@ -229,13 +229,14 @@ local function newCastTimeline(parent)
    divider:ClearAllPoints();divider:SetPoint('TOP',self,'TOPLEFT',boundaryInRow*spacing,-27-(row-1)*rowHeight)
    divider:SetShown(boundaryInRow>0 and boundaryInRow<timedInRow)
   end
+  local phaseRight={}
   for i=1,count do
    local marker=markers[i]
    if not marker then
     marker=CreateFrame('Frame',nil,self);marker:SetSize(spacing,80)
     marker.icon=marker:CreateTexture(nil,'ARTWORK');marker.icon:SetSize(30,30);marker.icon:SetPoint('TOP',marker,'TOP',0,-37)
     marker.count=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');marker.count:SetPoint('BOTTOM',marker.icon,'TOP',0,3)
-    marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');marker.phase:SetPoint('TOP',marker,'TOP',0,-1)
+    marker.phase=marker:CreateFontString(nil,'OVERLAY','GameFontNormalSmall')
     marker.phase:SetFont('Fonts\\FRIZQT__.TTF',12,'OUTLINE')
     marker.name=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
     marker.name:SetPoint('TOP',marker.icon,'BOTTOM',0,-4);marker.name:SetWidth(spacing-6);marker.name:SetWordWrap(true)
@@ -246,11 +247,21 @@ local function newCastTimeline(parent)
    local event=self.events[index]
    marker.event=event
    local column=(i-1)%columns
-   marker:SetPoint('TOPLEFT',self,'TOPLEFT',column*spacing,-math.floor((i-1)/columns)*rowHeight)
+   local row=math.floor((i-1)/columns)
+   marker:SetPoint('TOPLEFT',self,'TOPLEFT',column*spacing,-row*rowHeight)
    marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
    local atStart=index<=self.openerEnd
    local startsPhase=i==1 or index==self.openerEnd+1 or index==self.timedEnd+1
-   marker.phase:SetText(startsPhase and (event.untimed and 'Order unknown' or atStart and 'Start of fight' or 'During the fight') or '')
+   local phase=startsPhase and (event.untimed and 'Order unknown' or atStart and 'Start of fight' or 'During the fight') or ''
+   marker.phase:SetText(phase)
+   if phase~='' then
+    local width=marker.phase.GetStringWidth and marker.phase:GetStringWidth() or #phase*7
+    local x=math.max(3,math.min(column*spacing+3,self.layoutWidth-width-3))
+    local lower=phaseRight[row] and x<phaseRight[row]+3
+    marker.phase:ClearAllPoints()
+    marker.phase:SetPoint('TOPLEFT',self,'TOPLEFT',x,-row*rowHeight-(lower and 15 or 1))
+    if not lower then phaseRight[row]=x+width end
+   end
    marker.count:SetText(event.count and 'x'..event.count or '')
    marker.name:SetText(event.name)
    marker:Show()
