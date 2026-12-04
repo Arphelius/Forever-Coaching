@@ -587,18 +587,29 @@ ForeverCoachingDB.journeyQuizzes=nil
 assert(quizCard).parent.scripts.OnClick(quizCard.parent)
 local quiz=ForeverCoachingJourneyQuiz
 assert(quiz:IsShown() and not ForeverCoachingFrame:IsShown(),'The quiz opens separately and hides the dashboard')
-for _,answer in ipairs({'Hellfire','Life Tap','Wrack'}) do
+local authoredAnswers={'Hellfire','Life Tap','Wrack'}
+for question=1,20 do
+ local answer=authoredAnswers[question]
  local options,chosen=0,nil
- for _,button in ipairs(quiz.options) do
+ local choices={}
+ for position,button in ipairs(quiz.options) do
   if button:IsShown() then options=options+1 end
-  if button.text==answer then chosen=button end
+  assert(not choices[button.text],'Each answer option is unique')
+  choices[button.text]=true
+  if (position+question-2)%4==0 then chosen=button end
  end
- assert(options==4 and chosen,'The quiz offers four choices for '..answer)
+ assert(options==4 and chosen and (not answer or chosen.text==answer),'The quiz offers four choices on question '..question)
  chosen.scripts.OnClick(chosen)
  quiz.advance.scripts.OnClick(quiz.advance)
 end
 assert(ForeverCoachingDB.journeyQuizzes[UnitGUID('player')]['WARLOCK:1:damage'],'A perfect quiz saves the specialization milestone')
 quiz.advance.scripts.OnClick(quiz.advance)
+for _,class in ipairs({'DRUID','HUNTER','MAGE','PALADIN','PRIEST','ROGUE','SHAMAN','WARRIOR'}) do
+ journeyFC.EncounterCoach.GetCombatContext=function()return {class=class,tree=1,spec='Test',role='damage'}end
+ quizCard.parent.scripts.OnClick(quizCard.parent)
+ assert(quiz.progress.text:find('1 of 20',1,true),class..' needs a full 20-question quiz')
+end
+quiz:Hide()
 ForeverCoachingDB.journeyQuizzes=oldQuizzes
 ForeverCoachingFrame:Show()
 journeyFC.EncounterCoach.GetCombatContext=originalContext

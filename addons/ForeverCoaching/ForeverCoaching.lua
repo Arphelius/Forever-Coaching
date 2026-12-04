@@ -554,15 +554,66 @@ local function QuizFinalQuestion(class, tree, role)
         "The Learn spellbook explains when to use abilities for your chosen specialization."}
 end
 
+local quizLength = 20
+
+local function BuildQuizQuestions(class, tree, role, spec)
+    local questions = {quizQuestions[class][1], quizQuestions[class][2], QuizFinalQuestion(class, tree, role)}
+    local classCatalog = FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+    local level = UnitLevel("player") or 60
+    local candidates, usedNames, usedEffects = {}, {}, {}
+    for _, question in ipairs(questions) do usedNames[question[2]] = true end
+    for name, spell in pairs(classCatalog and classCatalog.spells or {}) do
+        local description = spell.description
+        if type(description) == "string" and not spell.passive and not usedNames[name] then
+            -- Keep complete, readable effect descriptions and omit clues that name the answer.
+            local effect = description:match("^([^\r\n]+)")
+            if effect and #effect > 18 and #effect <= 175
+                and not effect:lower():find(name:lower(), 1, true)
+                and not effect:find("|", 1, true) then
+                candidates[#candidates+1] = {
+                    name=name, effect=effect,
+                    priority=(spell.tab == spec and 2 or 0) + (spell.level and spell.level > 0 and spell.level <= level and 4 or 0),
+                }
+            end
+        end
+    end
+    table.sort(candidates, function(a, b)
+        if a.priority ~= b.priority then return a.priority > b.priority end
+        return a.name < b.name
+    end)
+    for index, entry in ipairs(candidates) do
+        if not usedEffects[entry.effect] then
+            local choices = {}
+            for offset = 1, #candidates - 1 do
+                local other = candidates[(index + offset - 1) % #candidates + 1]
+                if other.name ~= entry.name and other.effect ~= entry.effect then
+                    choices[#choices+1] = other.name
+                    if #choices == 3 then break end
+                end
+            end
+            if #choices == 3 then
+                questions[#questions+1] = {
+                    "Which spell matches this effect?\n" .. entry.effect,
+                    entry.name, choices[1], choices[2], choices[3],
+                    "Review this spell in your class spellbook for its range, cost, and rank.",
+                }
+                usedEffects[entry.effect] = true
+                if #questions == quizLength then break end
+            end
+        end
+    end
+    return questions
+end
+
 local function OpenJourneyQuiz(context)
     local class, tree, role, key = QuizIdentity(context)
     if not quizQuestions[class] then return end
-    local questions = {quizQuestions[class][1], quizQuestions[class][2], QuizFinalQuestion(class, tree, role)}
+    local questions = BuildQuizQuestions(class, tree, role, context and context.spec)
     local quiz = _G.ForeverCoachingJourneyQuiz
     if not quiz then
         quiz = CreateFrame("Frame", "ForeverCoachingJourneyQuiz", UIParent, "BackdropTemplate")
         quiz:SetPoint("CENTER")
-        quiz:SetSize(464, 354)
+        quiz:SetSize(482, 398)
         quiz:SetFrameStrata("DIALOG")
         quiz:SetClampedToScreen(true)
         quiz:EnableMouse(true)
@@ -577,18 +628,18 @@ local function OpenJourneyQuiz(context)
         quiz.progress:SetPoint("TOPLEFT", 18, -43)
         quiz.prompt = AddText(quiz, "", 14, TEXT)
         quiz.prompt:SetPoint("TOPLEFT", 18, -66)
-        quiz.prompt:SetWidth(428)
+        quiz.prompt:SetWidth(446)
         quiz.prompt:SetJustifyH("LEFT")
         quiz.options = {}
         for i = 1, 4 do
-            local option = NewButton(quiz, "", 428)
-            option:SetSize(428, 28)
-            option:SetPoint("TOPLEFT", 18, -112 - (i - 1) * 34)
+            local option = NewButton(quiz, "", 446)
+            option:SetSize(446, 28)
+            option:SetPoint("TOPLEFT", 18, -150 - (i - 1) * 34)
             quiz.options[i] = option
         end
         quiz.feedback = AddText(quiz, "", 12, TEXT)
-        quiz.feedback:SetPoint("TOPLEFT", 18, -247)
-        quiz.feedback:SetWidth(428)
+        quiz.feedback:SetPoint("TOPLEFT", 18, -287)
+        quiz.feedback:SetWidth(446)
         quiz.feedback:SetJustifyH("LEFT")
         quiz.advance = NewButton(quiz, "Next question", 115)
         quiz.advance:SetPoint("BOTTOMRIGHT", -18, 14)
@@ -681,7 +732,7 @@ local journeyGoals = {
     ["Spell practice"] = {
         {"Practice a new trainer spell", "Check your trainer at even levels. Open the newest recorded spell in your spec's rotation.", destination={tab="Learn", latestSpell=true}},
         {"Practice single-target and AoE priorities", "Use Scenarios to see which buttons change when more enemies join.", destination={tab="Scenarios", scenario="aoe"}},
-        {"Test your spell knowledge", "Answer three questions about your class and specialization.", destination={quiz=true}},
+        {"Test your spell knowledge", "Answer 20 questions about your class and specialization.", destination={quiz=true}},
     },
     ["Dungeon reviews"] = {
         {"Review your first dungeon", "Finish a run and open My Logs."},
