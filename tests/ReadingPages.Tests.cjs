@@ -536,6 +536,8 @@ for _,widget in ipairs(TestFrames) do
  if widget.text=='Reach level 40' and widget:IsShown() then completeCard=widget.parent end
 end
 assert(legendary and legendaryPoints and legendary.parent==legendaryPoints.parent and journeyPoints.text:match('^%d+ / %d+ points$'),'Rarity and points are separate labels')
+assert(legendary.anchor[1]=='TOPRIGHT' and legendary.fontSize>legendaryPoints.fontSize,
+ 'Rarity is the larger label at the top of the milestone card')
 local checked
 for _,widget in ipairs(TestFrames) do
  if widget.parent==completeCard and widget:IsShown() and type(widget.texture)=='string' and widget.texture:find('UI-CheckBox-Check',1,true) then checked=widget end
