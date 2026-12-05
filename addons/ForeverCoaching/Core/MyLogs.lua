@@ -601,7 +601,7 @@ function M:GetModel(onIndexReady)
    and (ownName=='' or normal(entry.player)~=ownName)
  end
  if source.SelectOptimizationRun then
-  local winner=source:SelectOptimizationRun(model.selectedSpec,selected.dungeonKey)
+  local winner=source:SelectOptimizationRun(model.selectedSpec,selected.dungeonKey,comparable)
   if comparable(winner) then chosen=winner end
  else
   for _,entry in ipairs(examples)do
