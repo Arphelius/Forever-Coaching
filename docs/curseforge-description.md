@@ -18,13 +18,14 @@ See all three talent trees at once, then scroll down to follow the level-by-leve
 
 Open **Learn** to see what each harmful, helpful, or utility ability does and when to use it. In **Scenarios**, turn through numbered spell pages to see what to press and why for single-target, cleave, AoE, and burst situations.
 
-<p style="text-align:center;"><img alt="Scenarios spellbook showing a numbered Affliction Warlock single-target lesson" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/scenarios.jpg"></p>
+<p style="text-align:center;"><img alt="Learn spellbook showing Bane of Agony and its spell icon" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/learn.jpg"></p>
+<p style="text-align:center;"><img alt="Scenarios spellbook showing Bane of Agony as the first Affliction Warlock single-target priority" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/scenarios.jpg?v=2"></p>
 
 ## Optimization
 
 **Optimization** lets you browse recorded public examples by spec, instance, and encounter. Choose **Overall**, **Trash**, or a boss, then go directly to damage, healing, cast sequence, damage taken, deaths, dispels, or interrupts. Audited examples show the highest matching DPS or HPS among the comparable reports checked.
 
-<p style="text-align:center;"><img alt="Optimization instance catalog and Blackrock Depths combat breakdown" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/optimization.jpg"></p>
+<p style="text-align:center;"><img alt="Optimization instance catalog and Blackrock Depths combat breakdown with spell icons" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/optimization.jpg?v=2"></p>
 
 ## My Logs
 
@@ -56,6 +57,6 @@ Install **ForeverCoaching** for **WoW Forever** through CurseForge, or extract t
 
 Interface text is available in English, Romanian, Spanish, French, German, Portuguese, Simplified Chinese, Russian, Danish, Norwegian Bokmål, Swedish, Japanese, and Arabic. Class, specialization, talent, and ability names stay in English. Some detailed guidance falls back to English.
 
-Have a question, found a bug, or want to suggest a feature? [Join the Discord community](https://discord.gg/ZCfsrEayk) or [open an issue on GitHub](https://github.com/Arphelius/Forever-Coaching/issues). Include your addon version and the tab you were using.
+<p>Have a question, found a bug, or want to suggest a feature? <a href="https://discord.gg/ZCfsrEayk"><img alt="Join the community on Discord" src="https://img.shields.io/badge/Join%20the%20community-215641?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a> <a href="https://github.com/Arphelius/Forever-Coaching/issues"><img alt="Open an issue on GitHub" src="https://img.shields.io/badge/Open%20an%20issue-263D34?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>. Include your addon version and the tab you were using.</p>
 
 <p style="text-align:center;"><a href="https://buymeacoffee.com/ForeverCoaching" style="background-color:#EFC783;color:#211609;"><strong>&nbsp; Buy me a coffee &nbsp;</strong></a> <a href="https://buymeacoffee.com/ForeverCoaching" style="background-color:#A0522D;color:#FFFFFF;"><strong>&nbsp; Support development &nbsp;</strong></a></p>
