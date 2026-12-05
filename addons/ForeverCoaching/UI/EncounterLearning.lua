@@ -673,10 +673,24 @@ local function buildLessonBook(owner,parent,mode)
  local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing',
   protection='Physical Protection',melee='Melee Support',dot='Damage Over Time',instant='Instant Damage'}
  local function setSpellIcon(texture,item,catalog)
-  local spellName=activeClass=='PALADIN' and item.name=='Judgment' and 'Judgement' or item.name
+  local spellName=canonicalSpellName(item.name)
   local spell=catalog and catalog.spells[spellName]
-  local spellID=tonumber((next(item.spellIDs or {}))) or spell and spell.ids and spell.ids[1]
-  local image=spellID and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID)))
+  local function spellTexture(id)
+   return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
+    or GetSpellTexture and GetSpellTexture(id)
+  end
+  local image
+  for _,id in ipairs(spell and spell.ids or {}) do
+   image=spellTexture(id)
+   if image then break end
+  end
+  if not image then
+   for id in pairs(item.spellIDs or {}) do
+    id=tonumber(id)
+    if id then image=spellTexture(id) end
+    if image then break end
+   end
+  end
   texture:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
   return spell
  end
@@ -686,6 +700,7 @@ local function buildLessonBook(owner,parent,mode)
   local page=rotationPage or entry
   local item=page and page.item
   local step=page and page.step
+  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
   local paired=page~=nil and page.choices~=nil
   local prefix=entry and entry.number and (entry.number..'. ') or ''
   chapter:SetText(sourcesOpen and 'WoW: Forever references' or (isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))

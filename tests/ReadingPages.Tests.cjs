@@ -1001,12 +1001,21 @@ for _,widget in ipairs(TestFrames) do
 end
 assert(rowIcon==axe,'The reference spec menu uses the same icon as its selected field')
 reference:Hide()
+local previousSpellAPI=C_Spell
+C_Spell={GetSpellTexture=function(id) return 'FixtureSpellIcon'..id end}
 fc:BuildEncounterLearningPage(parent,'Scenarios')
 local nextPage
 for _,widget in ipairs(TestFrames) do
  if widget.pageTurnDirection==1 and widget.parent.parent==parent then nextPage=widget;break end
 end
 local book=assert(nextPage).parent
+local function displayedSpellIcon(panel)
+ for _,widget in ipairs(TestFrames) do
+  if widget.parent==panel and widget.width==30 and widget.height==30 and widget.texture and widget:IsShown()
+   and widget.texture:find('FixtureSpellIcon',1,true)==1 then return widget.texture end
+ end
+end
+local firstIcon=assert(displayedSpellIcon(book),'Scenarios resolves the first spell icon through the class catalog')
 local paperGrain
 for _,widget in ipairs(TestFrames) do
  if widget.parent==book and widget.texture then
@@ -1027,6 +1036,15 @@ nextPage.scripts.OnClick(nextPage)
 assert(book.scripts.OnUpdate,'The edge arrow animates to the next spell')
 book.scripts.OnUpdate(book,.53)
 assert(shows('2. '..steps[2].spell) and not shows('1. '..steps[1].spell),'Each spell has its own numbered page')
+assert(displayedSpellIcon(book) and displayedSpellIcon(book)~=firstIcon,'Turning the page updates the scenario spell icon')
+local learn=CreateFrame('Frame')
+fc:BuildEncounterLearningPage(learn,'Learn')
+local learnIcon
+for _,widget in ipairs(TestFrames) do
+ if widget.pageTurnDirection==1 and widget.parent.parent==learn then learnIcon=displayedSpellIcon(widget.parent);break end
+end
+assert(learnIcon,'Learn resolves its spell icon through the same class catalog')
+C_Spell=previousSpellAPI
 print('PASS: scenario priorities open directly as numbered spell pages.')`);
 const assert=require('assert'),coaching=require('../tools/talent-preview/encounter-coaching.js');
 function el(tag,text){return {tag,text,children:[],append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},setAttribute(){}};}
