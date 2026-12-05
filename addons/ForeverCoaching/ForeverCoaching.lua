@@ -1223,7 +1223,7 @@ local function BuildJourneyPage(parent)
     local metal = theme:Palette({.72,.38,.18}, {.48,.67,.91})
     local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     panel:SetPoint("TOPLEFT", 28, -36)
-    panel:SetSize(width + 44, 138)
+    panel:SetSize(width + 44, 148)
     parent.journeyProgressPanel = panel
     MakeBackdrop(panel, {.12,.065,.037,.97}, metal, theme)
     Theme:CopperSurface(panel,.75,136)
@@ -1267,8 +1267,9 @@ local function BuildJourneyPage(parent)
         return divider
     end
 
-    local function NewJourneyCheckpoint(size, target)
-        local badge = {target=target, divider=NewJourneyDivider(), label=AddText(panel, "", target and 11 or 12, TEXT)}
+    local function NewJourneyCheckpoint(size, target, title)
+        local badge = {target=target, divider=NewJourneyDivider(), label=AddText(panel, "", target and 11 or 12, TEXT),
+            title=AddText(panel, title, target and 10 or 11, TEXT)}
         for i, offset in ipairs({8, 4, 0, -3, -6}) do
             local layer = track:CreateTexture(nil, "OVERLAY", nil, i-2)
             layer:SetSize(size + offset, size + offset)
@@ -1298,14 +1299,20 @@ local function BuildJourneyPage(parent)
         else badge.label:SetPoint("TOP", track, "BOTTOMLEFT", x, -7) end
         badge.label:SetTextColor(center[1], center[2], center[3])
         badge.label:SetShown(visible)
+        badge.title:ClearAllPoints()
+        if labelAbove then badge.title:SetPoint("BOTTOM", badge.label, "TOP", 0, 2)
+        else badge.title:SetPoint("TOP", badge.label, "BOTTOM", 0, -2) end
+        badge.title:SetTextColor(center[1], center[2], center[3])
+        badge.title:SetShown(visible)
     end
 
     local markers = {}
-    for i, target in ipairs({100, 250, 500, 1000, 2000}) do
-        markers[i] = NewJourneyCheckpoint(12, target)
+    for i, checkpoint in ipairs({{100,"Intermediate"}, {250,"Veteran"}, {500,"Champion"}, {1000,"Conqueror"}, {2000,"Ascendant"}}) do
+        local target, title = unpack(checkpoint)
+        markers[i] = NewJourneyCheckpoint(12, target, title)
         markers[i].label:SetText(tostring(target))
     end
-    local finish = NewJourneyCheckpoint(15)
+    local finish = NewJourneyCheckpoint(15, nil, "Hero of Azeroth")
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
