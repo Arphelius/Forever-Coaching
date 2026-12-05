@@ -2,40 +2,47 @@
 <p style="text-align:center;font-size:18px;"><strong>Your in-game companion for World of Warcraft: Forever</strong></p>
 <p style="text-align:center;">Plan your build, learn when to use your abilities, and review your runs from your first dungeon through level 60.</p>
 <p style="text-align:center;"><a href="https://discord.gg/ZCfsrEayk" style="color:#76BFAB;"><strong>Join the Discord community</strong></a><br><a href="https://github.com/Arphelius/Forever-Coaching"><strong>Check out the open-source code</strong></a></p>
-<p style="text-align:center;"><img alt="My Journey in WoW Forever, showing Journey Points and leveling milestones from 10 to 60" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/my-journey.jpg"></p>
-
-## Follow your character’s progress
+## My Journey
 
 Open **My Journey** to see your milestone categories and Journey Points. Earn points as you level, unlock talents, practice your rotation, train professions, improve your gear, and review dungeons. Milestones range from Common to Legendary and announce completion in game. The optional spell knowledge quiz has 20 questions and different versions for retakes.
 
-## Learn your spec and plan your build
+<p style="text-align:center;"><img alt="My Journey in WoW Forever, showing Journey Points and leveling milestones from 10 to 60" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/my-journey.jpg"></p>
 
-- **Talent Builds** keeps the three talent trees in view, with the level-by-level route below. Browse published builds or create, save, and import your own.
-- **Learn** separates harmful spells from helpful and utility abilities. Turn the pages to see what each ability does and when it is useful.
-- **Scenarios** gives you numbered spell priorities for situations like single-target, cleave, AoE, or burst. Guidance links point to WoW Forever references.
+## Talent Builds
+
+See all three talent trees at once, then scroll down to follow the level-by-level route. Browse published builds for leveling, dungeons, raids, and PvP, or create, save, and import your own.
 
 <p style="text-align:center;"><img alt="Affliction Warlock talent build with all three talent trees" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/talent-builds.jpg"></p>
+
+## Learn and Scenarios
+
+Open **Learn** to see what each harmful, helpful, or utility ability does and when to use it. In **Scenarios**, turn through numbered spell pages to see what to press and why for single-target, cleave, AoE, and burst situations.
+
 <p style="text-align:center;"><img alt="Scenarios spellbook showing a numbered Affliction Warlock single-target lesson" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/scenarios.jpg"></p>
 
-## Review a dungeon and choose one thing to improve
+## Optimization
 
 **Optimization** lets you browse recorded public examples by spec, instance, and encounter. Choose **Overall**, **Trash**, or a boss, then go directly to damage, healing, cast sequence, damage taken, deaths, dispels, or interrupts. Audited examples show the highest matching DPS or HPS among the comparable reports checked.
 
 <p style="text-align:center;"><img alt="Optimization instance catalog and Blackrock Depths combat breakdown" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/optimization.jpg"></p>
 
-**My Logs** can open an in-game review when you leave a completed dungeon. Open **Check latest review** to revisit it and compare with a matching Optimization example when one is available. Feedback uses the selected encounter and metric and checks the spec’s guide priorities alongside the recorded results.
+## My Logs
 
-<p style="text-align:center;"><img alt="My Logs comparing a City of Dalaran run with the matching Optimization example" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/my-logs.jpg"></p>
+**My Logs** can open an in-game review when you leave a completed dungeon. Open **Check latest review** to revisit it and compare with a matching Optimization example when one is available. Feedback uses the selected encounter and metric and checks the spec’s guide priorities alongside the recorded results.
 
 For a fuller review, follow the tutorial to start the optional **Watch My Logs** helper on Windows. The helper uses Node.js to read your local combat log. Click **Import logs** once the helper has prepared the run. The interface reloads to read the file. **Archon** is optional for uploading runs to Warcraft Logs. In-game reviews and public references show the detail available for that run, so report coverage can vary by spec, instance, and encounter.
 
-## Prepare for your next run
+<p style="text-align:center;"><img alt="My Logs comparing a City of Dalaran run with the matching Optimization example" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/my-logs.jpg"></p>
 
-- **Gear** explains stat priorities for your spec and level. The SimGearForever guide walks through comparing an upgrade, finding current-level gear, reading stat weights, and checking Best at 60.
-- **Professions** ranks choices for your goal. Use **Profession guide** for training, recipes, and leveling, or **Preparation** for relevant consumables and practical advice. Changing the goal keeps your selected profession.
-- **Resources** brings together Forever guides, logs, simulations, and companion addons.
+## Professions
+
+Compare professions for your chosen goal. Open **Profession guide** for trainers, recipes, and leveling steps, or **Preparation** for consumables relevant to your spec and goal. Changing the goal keeps your selected profession.
 
 <p style="text-align:center;"><img alt="Professions rankings and recommendations on the addon’s papyrus scroll" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/professions.jpg"></p>
+
+## Gear and Resources
+
+**Gear** explains which stats matter at your current level and walks you through comparing upgrades and finding Best at 60 with SimGearForever. **Resources** collects links to Forever class guides, logs, simulations, and companion addons.
 
 ## Install and get help
 
