@@ -1,42 +1,48 @@
-# Forever Coaching
+<div style="width:100%;text-align:center;"><a href="https://x.com/Arphelius_06" style="float:right;font-size:13px;font-weight:bold;">Follow on X</a><span style="font-size:38px;font-weight:bold;color:#F1C40F;line-height:1.2;">Forever Coaching</span></div>
+<p style="text-align:center;font-size:18px;"><strong>Your in-game companion for World of Warcraft: Forever</strong></p>
+<p style="text-align:center;">Plan your build, learn when to use your abilities, and review your runs from your first dungeon through level 60.</p>
+<p style="text-align:center;"><a href="https://discord.gg/ZCfsrEayk" style="color:#76BFAB;"><strong>Join the Discord community</strong></a><br><a href="https://github.com/Arphelius/Forever-Coaching"><strong>Check out the open-source code</strong></a></p>
+<p style="text-align:center;"><img alt="My Journey in WoW Forever, showing Journey Points and leveling milestones from 10 to 60" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/my-journey.jpg"></p>
 
-**Plan your build, prepare for dungeons, and learn from your runs in WoW Forever.**
+## Follow your character’s progress
 
-<!-- Add these badges once the destination URLs are ready.
-[![Join the Discord community](https://img.shields.io/badge/Discord-Join_the_community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](DISCORD_INVITE_URL) [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-Support_development-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000)](BUY_ME_A_COFFEE_URL)
--->
+Open **My Journey** to see your milestone categories and Journey Points. Earn points as you level, unlock talents, practice your rotation, train professions, improve your gear, and review dungeons. Milestones range from Common to Legendary and announce completion in game. The optional spell knowledge quiz has 20 questions and different versions for retakes.
 
-## Beta status
+## Learn your spec and plan your build
 
-**Forever Coaching is still in public beta.** The full release is taking longer than planned. I’m taking more time to finish the features I promised, test them in game, and use your feedback to make the addon work well for more players. The beta is still available while that work continues. Thanks for your patience and for helping shape the addon.
+- **Talent Builds** keeps the three talent trees in view, with the level-by-level route below. Browse published builds or create, save, and import your own.
+- **Learn** separates harmful spells from helpful and utility abilities. Turn the pages to see what each ability does and when it is useful.
+- **Scenarios** gives you numbered spell priorities for situations like single-target, cleave, AoE, or burst. Guidance links point to WoW Forever references.
 
-- Talent builds, a custom talent calculator, and Wowhead Forever link import/export.
-- Class and specialization guides: abilities, scenarios, stat priorities, and professions.
-- Optimization: recorded class rotations and compact damage meters from the highest-output dungeon runs in the supplied public catalog.
-- My Logs: import your own local combat log, compare class ability usage, and get specific points to review for your next fight.
-- Combat file-logging controls and optional quiet reminders.
-- English, Romanian, Spanish, French, German, and Portuguese interface text. Class, spell, and talent names stay unchanged.
+<p style="text-align:center;"><img alt="Affliction Warlock talent build with all three talent trees" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/talent-builds.jpg"></p>
+<p style="text-align:center;"><img alt="Scenarios spellbook showing a numbered Affliction Warlock single-target lesson" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/scenarios.jpg"></p>
 
-Extract the `ForeverCoaching` folder into `World of Warcraft/_forever_/Interface/AddOns/`, restart the game, and enable Forever Coaching in the AddOns list. Open the dashboard from its minimap button.
+## Review a dungeon and choose one thing to improve
 
-For personal comparisons, enable logging before your dungeon. After the run,
-open `Interface/AddOns/ForeverCoaching/Helpers` and run `Import-MyLogs.cmd`, then
-type `/reload`. The bundled helper requires Node.js and imports the latest local
-combat log without API credentials. Choose your fight and the spec you played in
-My Logs. Your personal log data is not included in release ZIPs.
+**Optimization** lets you browse recorded public examples by spec, instance, and encounter. Choose **Overall**, **Trash**, or a boss, then go directly to damage, healing, cast sequence, damage taken, deaths, dispels, or interrupts. Audited examples show the highest matching DPS or HPS among the comparable reports checked.
 
-We recommend [Archon](https://www.archon.gg/download) for uploads and live logging
-to Warcraft Logs. Configure logging in the app; local addon imports are a separate
-step. Archon is optional for local comparisons.
+<p style="text-align:center;"><img alt="Optimization instance catalog and Blackrock Depths combat breakdown" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/optimization.jpg"></p>
 
-Fights are still being logged and combat is still being tested. The catalog is not
-a verified ranking across every Warcraft Logs report. Spec selection must match
-what you played; exact reference difficulty is not verified by the catalog's
-general dungeon category. Gear, talents, level and group conditions affect results.
-Comparisons are review prompts, not proof that a player made a mistake.
+**My Logs** can open an in-game review when you leave a completed dungeon. Open **Check latest review** to revisit it and compare with a matching Optimization example when one is available. Feedback uses the selected encounter and metric and checks the spec’s guide priorities alongside the recorded results.
 
-Live-client behavior still needs in-game validation. Client restrictions can limit combat recording. The addon never casts spells, uses items, or spends talent points automatically.
+<p style="text-align:center;"><img alt="My Logs comparing a City of Dalaran run with the matching Optimization example" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/my-logs.jpg"></p>
 
-Class data was reviewed against November 3 launch tuning, build 1.60.1.70753. Adapted talent plans are planning starting points, not freshly simulated optimal builds. Wowhead provides practical guide references; conflicting advice is withheld in favor of reviewed tuning and readable client tooltips.
+For a fuller review, follow the tutorial to start the optional **Watch My Logs** helper on Windows. The helper uses Node.js to read your local combat log. Click **Import logs** once the helper has prepared the run. The interface reloads to read the file. **Archon** is optional for uploading runs to Warcraft Logs. In-game reviews and public references show the detail available for that run, so report coverage can vary by spec, instance, and encounter.
 
-Source and issues: https://github.com/Arphelius/Forever-Coaching
+## Prepare for your next run
+
+- **Gear** explains stat priorities for your spec and level. The SimGearForever guide walks through comparing an upgrade, finding current-level gear, reading stat weights, and checking Best at 60.
+- **Professions** ranks choices for your goal. Use **Profession guide** for training, recipes, and leveling, or **Preparation** for relevant consumables and practical advice. Changing the goal keeps your selected profession.
+- **Resources** brings together Forever guides, logs, simulations, and companion addons.
+
+<p style="text-align:center;"><img alt="Professions rankings and recommendations on the addon’s papyrus scroll" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/professions.jpg"></p>
+
+## Install and get help
+
+Install **ForeverCoaching** for **WoW Forever** through CurseForge, or extract the `ForeverCoaching` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Enable it in the AddOns list and open it from the jade-eye minimap icon. The first-run tutorial introduces the tabs and shows how to set up optional log imports. You can reopen it from **Tutorial** at any time.
+
+Interface text is available in English, Romanian, Spanish, French, German, Portuguese, Simplified Chinese, Russian, Danish, Norwegian Bokmål, Swedish, Japanese, and Arabic. Class, specialization, talent, and ability names stay in English. Some detailed guidance falls back to English.
+
+Have a question, found a bug, or want to suggest a feature? [Join the Discord community](https://discord.gg/ZCfsrEayk) or [open an issue on GitHub](https://github.com/Arphelius/Forever-Coaching/issues). Include your addon version and the tab you were using.
+
+<p style="text-align:center;"><a href="https://buymeacoffee.com/ForeverCoaching" style="background-color:#EFC783;color:#211609;"><strong>&nbsp; Buy me a coffee &nbsp;</strong></a> <a href="https://buymeacoffee.com/ForeverCoaching" style="background-color:#A0522D;color:#FFFFFF;"><strong>&nbsp; Support development &nbsp;</strong></a></p>
