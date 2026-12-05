@@ -1312,7 +1312,7 @@ local function BuildJourneyPage(parent)
         markers[i] = NewJourneyCheckpoint(12, target, title)
         markers[i].label:SetText(tostring(target))
     end
-    local finish = NewJourneyCheckpoint(15, nil, "Hero of Azeroth")
+    local finish = NewJourneyCheckpoint(15)
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
@@ -1479,6 +1479,7 @@ local function BuildJourneyPage(parent)
             PaintJourneyCheckpoint(marker, x, earned >= target, target < total)
         end
         finish.label:SetText(tostring(total))
+        finish.title:SetText(theme:IsAlliance() and "Hero of the Alliance" or "Hero of the Horde")
         PaintJourneyCheckpoint(finish, finishX, earned == total, true, closeToCheckpoint)
         local learned = category == "Professions" and professions or {}
         local active = learned[1]
