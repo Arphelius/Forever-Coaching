@@ -1415,8 +1415,9 @@ local function BuildJourneyPage(parent)
             local icon = profession.icon and ("Interface\\Icons\\" .. profession.icon)
             local awards = JourneyAwards() or {}
             for _, target in ipairs(professionCheckpoints) do
-                local reached = awards["profession:" .. target]
-                local detail = reached and profession.rank < target and "Points already earned with another profession." or "Reach this skill in any primary profession. Earn points once."
+                local reached = profession.rank >= target
+                local pointsEarned = awards["profession:" .. target]
+                local detail = not reached and pointsEarned and "Points already earned with another profession." or "Reach this skill in " .. profession.name .. ". Journey Points are awarded once per skill target."
                 goals[#goals+1] = {"Reach skill " .. target, detail, nil, reached and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
             end
             local recipeStatus = awards.professionRecipe and "Reached" or SimGearStatus() == "Ready" and "Upcoming" or SimGearStatus()
