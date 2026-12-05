@@ -40,9 +40,15 @@ Compare professions for your chosen goal. Open **Profession guide** for trainers
 
 <p style="text-align:center;"><img alt="Professions rankings and recommendations on the addon’s papyrus scroll" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/professions.jpg"></p>
 
-## Gear and Resources
+## Gear
 
-**Gear** explains which stats matter at your current level and walks you through comparing upgrades and finding Best at 60 with SimGearForever. **Resources** collects links to Forever class guides, logs, simulations, and companion addons.
+**Gear** explains which stats matter at your current level and walks you through comparing upgrades and finding Best at 60 with SimGearForever.
+
+<p style="text-align:center;"><img alt="Gear tab showing level 31 Affliction Warlock stat priorities and the SimGearForever guide button" width="100%" src="https://github.com/Arphelius/Forever-Coaching/raw/refs/heads/main/docs/previews/gear.jpg"></p>
+
+## Resources
+
+**Resources** collects links to Forever class guides, logs, simulations, and companion addons.
 
 ## Install and get help
 
