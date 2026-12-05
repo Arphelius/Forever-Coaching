@@ -1,11 +1,11 @@
-# Forever Coaching — Full release changelog
+# Forever Coaching 1.0.0 — Full release changelog
 
 The full release brings the work since the public beta into one update. It adds a character progression journal, replaces the old class-guide pages with spellbooks, and gives personal dungeon reviews the same encounter and report navigation as public Optimization examples.
 
 ## My Journey
 
 - Added **My Journey**, a dedicated progression journal for leveling, talents, spell practice, professions, gear, and dungeon reviews.
-- Milestones earn **Journey Points** and range from Common to Legendary. Checkpoints sit on the progress bar and light up as you reach them. Completed milestones dim and show a check mark.
+- Milestones earn **Journey Points** and range from Common to Legendary. Checkpoints light up as you reach Intermediate, Veteran, Champion, and Conqueror. The finish-line title is **Hero of the Horde** or **Hero of the Alliance**, depending on your character. Completed milestones dim and show a check mark.
 - Added faction-styled progress bars and header art, with copper for Horde and blue for Alliance. Earned milestones appear in an achievement-style toast.
 - The leveling track now has milestones at **10, 25, 40, 50, and 60**. Level 60 is Legendary. Leveling milestones are display-only.
 - Talent milestones can open the appropriate build and highlight the relevant talent. The signature talent comes from the current specialization.
@@ -31,6 +31,7 @@ The full release brings the work since the public beta into one update. It adds 
 - Added side-by-side choices and icons for mutually exclusive abilities, such as Enhancement’s Searing Totem or Magma Totem and Mana Spring Totem or Healing Stream Totem. Totem guidance varies by Shaman spec.
 - Reviewed area-damage guidance, including Volley for Hunter and Hellfire or Rain of Fire for Warlock. The books distinguish situational abilities from routine rotation choices.
 - Added class, spec, and scenario icons to selectors. Spell and talent names remain in English when you change the interface language.
+- Restored spell artwork in both books, including when you turn the page or compare two spell choices.
 
 ## Optimization and public reports
 
@@ -67,6 +68,7 @@ The full release brings the work since the public beta into one update. It adds 
 
 - Expanded **Tutorial** into a separate guided tour covering every main tab, including My Journey. It opens after updating for players who have yet to complete the current tour and can be reopened any time.
 - Tour steps open their corresponding tab and point to it with a red arrow. Only the addon is dimmed. A close button and skip control remain available.
+- The final tutorial step gives players a send-off and reminds them where to replay the tour.
 - The My Logs step explains automatic reviews first, then walks through optional logging, helper setup, and full imports.
 - Reworked **Resources** as a compact quest-style journal with guide, log, simulation, and companion links. Removed unrelated class and spec selectors.
 - Added the jade-eye logo and resized its minimap button to match nearby addon icons.
