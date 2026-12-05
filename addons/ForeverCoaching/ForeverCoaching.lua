@@ -1301,7 +1301,7 @@ local function BuildJourneyPage(parent)
     end
 
     local markers = {}
-    for i, target in ipairs({100, 250, 500, 750, 1000, 1250, 2000}) do
+    for i, target in ipairs({100, 250, 500, 1000, 2000}) do
         markers[i] = NewJourneyCheckpoint(12, target)
         markers[i].label:SetText(tostring(target))
     end
