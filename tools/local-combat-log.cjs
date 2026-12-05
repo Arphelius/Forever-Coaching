@@ -1,5 +1,6 @@
 const fs=require('fs'),readline=require('readline');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
+const reentryWindow=5*60*1000;
 function csv(text){
  const fields=[];let value='',quoted=false,depth=0;
  for(let i=0;i<text.length;i++){const c=text[i];
@@ -32,11 +33,20 @@ function logParser(){
  function consume(line){
   const split=line.indexOf('  ');if(split<0)return;const at=timestamp(line.slice(0,split));if(!Number.isFinite(at))return;last=at;
   const p=csv(line.slice(split+2)),type=p[0];
-  if(type==='COMBAT_LOG_VERSION'){closeZone();version=Number(p[1]);advanced=p[3]==='1';if(version!==22)throw Error(`Combat log version ${version} is not supported; no private data was delivered.`);return;}
+  if(type==='COMBAT_LOG_VERSION'){if(zone)zoneSerial++;closeZone();version=Number(p[1]);advanced=p[3]==='1';if(version!==22)throw Error(`Combat log version ${version} is not supported; no private data was delivered.`);return;}
   if(type==='ZONE_CHANGE'){
    if(zone)visits.get(zoneSerial).exitedAt=at;
-   closeZone();zone=resolveDungeon(p[2]);zoneDifficulty=Number(p[3])||0;zoneSerial++;
-   if(zone)visits.set(zoneSerial,{zoneName:p[2],difficulty:zoneDifficulty,finalEncounterID:zone.finalEncounterID});
+   closeZone();zone=resolveDungeon(p[2]);zoneDifficulty=Number(p[3])||0;
+   if(zone){
+    const visit=visits.get(zoneSerial);
+    if(zone.finalEncounterID&&visit?.dungeonKey===zone.key&&visit.difficulty===zoneDifficulty&&
+       !visit.completedAt&&visit.exitedAt!==undefined&&at-visit.exitedAt<=reentryWindow){
+     delete visit.exitedAt;
+    }else{
+     zoneSerial++;
+     visits.set(zoneSerial,{dungeonKey:zone.key,zoneName:p[2],difficulty:zoneDifficulty,finalEncounterID:zone.finalEncounterID});
+    }
+   }
    return;
   }
   if(!zone)return;

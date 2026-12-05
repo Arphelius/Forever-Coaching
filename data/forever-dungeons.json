@@ -23,7 +23,7 @@
   {"key":"maraudon","name":"Maraudon","aliases":[]},
   {"key":"alcaz-prison","name":"Alcaz Prison","aliases":[]},
   {"key":"sunken-temple","name":"Sunken Temple","aliases":["The Temple of Atal'Hakkar","Temple of Atal'Hakkar"]},
-  {"key":"blackrock-depths","name":"Blackrock Depths","aliases":[]},
+  {"key":"blackrock-depths","name":"Blackrock Depths","aliases":[],"finalEncounterID":2790},
   {"key":"lower-blackrock-spire","name":"Lower Blackrock Spire","aliases":[]},
   {"key":"upper-blackrock-spire","name":"Upper Blackrock Spire","aliases":[]},
   {"key":"dire-maul-east","name":"Dire Maul: East","aliases":[]},
