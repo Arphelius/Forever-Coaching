@@ -2110,7 +2110,7 @@ local function buildSetupTutorial()
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
         {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
         {"My Journey","The top track shows your Journey Points. Open a category to see each milestone's rarity and point reward. Complete every points milestone to reach the finish line.",tab="Journey"},
-        {"Tutorial","Open this tab any time to replay the setup and guided tour. Select Done to finish.",tab="Tutorial"},
+        {"Tutorial","Open this tab any time to replay the setup and guided tour.\n\nYou're all set! Enjoy the journey, and we'll see you at the finish line!",tab="Tutorial"},
     }
     local step=1
     local function render(message)
@@ -2120,7 +2120,9 @@ local function buildSetupTutorial()
         local compact=target and not page.setup
         frame:SetMovable(not target)
         window:ClearAllPoints()
-        window:SetSize(compact and tourWidth or setupWidth,compact and tourHeight or setupHeight)
+        local height=compact and tourHeight or setupHeight
+        if step==#steps then height=height+30 end
+        window:SetSize(compact and tourWidth or setupWidth,height)
         body:SetWidth((compact and tourWidth or setupWidth)-36)
         if target then
             if currentTab~=guidedTab then ShowTab(guidedTab) end
