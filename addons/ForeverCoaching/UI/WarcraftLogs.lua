@@ -152,11 +152,11 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  return report
 end
 
-function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys)
+function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys,levelMatched)
  local function resolve(section,aliases)
   local source=self.WarcraftLogs
   if source.GetVerifiedEncounterReference then
-   local winner,proof=source:GetVerifiedEncounterReference(run,section,aliases)
+   local winner,proof=source:GetVerifiedEncounterReference(run,section,aliases,levelMatched)
    if winner and winner.rotations and proof then
     local pull=section=='trash' and section or nil
     if not pull then
@@ -172,7 +172,8 @@ function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys)
     if total and measured.duration>0 and math.abs(total/measured.duration-proof.score)<.01 then
      local label=proof.count==1 and 'One comparable encounter sample checked.' or
       string.format('Highest %s in %d comparable encounter samples checked.',winner.metric:upper(),proof.count)
-     measured.verifiedStatus=label..string.format(' Difficulty %d, game version %d.',winner.difficulty,winner.gameVersion)
+     measured.verifiedStatus=levelMatched and string.format('Recorded at level %d.',winner.playerLevel)
+      or label..string.format(' Difficulty %d, game version %d.',winner.difficulty,winner.gameVersion)
      return winner,measured
     end
    end
@@ -180,7 +181,7 @@ function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys)
   local analysis=self:BuildReportAnalysis(run,section,true,aliases)
   if analysis then return run,analysis end
   if section=='overall' or not source.GetPublicEncounterReference then return end
-  local fallback=source:GetPublicEncounterReference(spec,dungeon,section,metric,aliases)
+  local fallback=source:GetPublicEncounterReference(spec,dungeon,section,metric,aliases,levelMatched)
   analysis=self:BuildReportAnalysis(fallback,section,true,aliases)
   if analysis then return fallback,analysis end
  end
@@ -681,7 +682,7 @@ function FC:BuildOptimizationPage(parent)
     view.lastRun=model.referenceRun;view.lastScope=selectedSection
     view.lastSpec=model.selectedSpec;view.lastDungeon=model.selectedEncounter
     local scope=selectedSection:gsub('^journal:','boss:')
-    view.reportRun,view.analysis,view.paired=FC:ResolveOptimizationReport(model.referenceRun,model.selectedSpec,dungeonKey,scope,metric,bossKeys)
+    view.reportRun,view.analysis,view.paired=FC:ResolveOptimizationReport(model.referenceRun,model.selectedSpec,dungeonKey,scope,metric,bossKeys,true)
    end
    if view.paired then document:Line('Warcraft Logs records Mograine and Whitemane as a single encounter.',false,'muted') end
    if view.analysis and view.reportRun~=model.referenceRun then document:Line('This encounter uses another recorded run for the selected spec.',false,'muted') end

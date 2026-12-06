@@ -56,11 +56,12 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
     const key=code+':'+fight.id;if(!streams.has(key))streams.set(key,await client.events(code,fight));
     const stream=streams.get(key);if(!stream.complete){found.scan.incomplete=true;notes.push(`${code}, fight ${fight.id}: top candidate events were incomplete; trying the next scored run.`);continue;}
     const p=profile(report,fight,actor,stream),rotations=encounterRotations(p);
+    candidate.playerLevel=p.level??output.level;
     if(!rotations.length){found.scan.incomplete=true;notes.push(`${code}, fight ${fight.id}: no usable encounter sequences for a scored candidate; trying the next run.`);continue;}
     const url=`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`;
     examples.push({code,fightID:fight.id,actorID:actor.id,player:actor.name,class:actor.subType.toUpperCase(),spec,
      dungeonKey:dungeon.key,instanceId:fight.gameZone.id,instance:dungeon.name,encounterId:fight.encounterID,encounter:fight.name,difficulty:fight.difficulty,gameVersion:report.masterData.gameVersion,rankingScope:'dungeon',
-     started:report.startTime+fight.startTime,duration:p.duration,role:output.role,metric:output.metric,performance,totalDamage:candidate.totalDamage,totalHealing:candidate.totalHealing,recordedDeaths:p.deaths.length,complete:true,kill:true,
+     started:report.startTime+fight.startTime,duration:p.duration,role:output.role,metric:output.metric,performance,playerLevel:candidate.playerLevel,totalDamage:candidate.totalDamage,totalHealing:candidate.totalHealing,recordedDeaths:p.deaths.length,complete:true,kill:true,
      scenario:recordedScenario(p,url),castTimeline:recordedCastTimeline(p),rotations,spells:[...p.counts.values()].filter(r=>r.id>0).sort((a,b)=>b.count-a.count||a.id-b.id).slice(0,20).map(r=>({spellID:r.id,name:r.name,count:r.count})),spellCountsComplete:true});
     break;
    }catch(error){if((strictFetch&&error.code!=='WCL_REPORT_PERMISSION')||['WCL_RATE_LIMIT','WCL_REQUEST_BUDGET'].includes(error.code))throw error;found.scan.incomplete=true;notes.push(`${code}, fight ${fight.id}: candidate event retrieval failed: ${error.message}`);}
@@ -70,10 +71,11 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
  const scoredCount=[...candidates.values()].reduce((n,rows)=>n+rows.length,0);
  for(const rows of candidates.values())for(const candidate of rows){
   const {report,fight,actor,spec,output,dungeon,performance,totalDamage,totalHealing}=candidate,code=report.code,key=`${code}:${fight.id}:${actor.id}`;
-  const common={code,fightID:fight.id,actorID:actor.id,class:actor.subType.toUpperCase(),spec,dungeonKey:dungeon.key,instance:dungeon.name,difficulty:fight.difficulty,gameVersion:report.masterData.gameVersion,started:report.startTime+fight.startTime,duration:(fight.endTime-fight.startTime)/1000,role:output.role,metric:output.metric,performance,totalDamage,totalHealing,complete:true,kill:true,rankingScope:'dungeon'};
+  const stream=streams.get(code+':'+fight.id);
+  const playerLevel=candidate.playerLevel??stream?.events.find(event=>event.type==='combatantinfo'&&event.sourceID===actor.id)?.level??output.level;
+  const common={code,fightID:fight.id,actorID:actor.id,class:actor.subType.toUpperCase(),spec,dungeonKey:dungeon.key,instance:dungeon.name,difficulty:fight.difficulty,gameVersion:report.masterData.gameVersion,started:report.startTime+fight.startTime,duration:(fight.endTime-fight.startTime)/1000,role:output.role,metric:output.metric,performance,playerLevel,totalDamage,totalHealing,complete:true,kill:true,rankingScope:'dungeon'};
   runs.push({...common,encounters:[...new Map((fight.dungeonPulls||[]).map(s=>{const section={kind:s.encounterID===0?'trash':'boss',name:s.encounterID===0?'Trash mobs':s.name};return [section.kind+':'+section.name,section];})).values()]});
   if(runs.length%250===0)onProgress(`Exporting scored logs ${runs.length}/${scoredCount}; ${extraExamples.length} additional cached breakdowns prepared.`);
-  const stream=streams.get(code+':'+fight.id);
   if(!winnerKeys.has(key)&&stream?.complete){
    const p=profile(report,fight,actor,stream),rotations=encounterDamageSummaries(p);
    if(rotations.length){const scenario=recordedScenario(p,`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`);scenario.casts=[];scenario.items=[];scenario.buffs=[];

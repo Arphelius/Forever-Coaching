@@ -37,7 +37,7 @@ async function main(){
   {timestamp:5000,type:'useitem',sourceID:a.id,itemID:900,itemName:'Fixture item'},
   {timestamp:8000,type:'heal',sourceID:a.id,targetID:a.id,abilityGameID:101,amount:code==='PublicReport0002'?400:200,overheal:99},
   {timestamp:30000,type:'heal',sourceID:a.id,targetID:a.id,abilityGameID:101,amount:code==='PublicReport0002'?800:400},
- ])};},observedPlayers:async(code,fight,metric)=>actors.map(a=>({id:a.id,role:['Holy','Restoration','Discipline'].includes(a.spec)?'healer':a.spec==='Protection'?'tank':'dps',total:(metric==='hps'?600:1200)*(code==='PublicReport0002'?2:1)}))};
+ ])};},observedPlayers:async(code,fight,metric)=>actors.map(a=>({id:a.id,role:['Holy','Restoration','Discipline'].includes(a.spec)?'healer':a.spec==='Protection'?'tank':'dps',level:fight.gameZone.name==='Shadowfang Keep'?25:20,total:(metric==='hps'?600:1200)*(code==='PublicReport0002'?2:1)}))};
  const catalog=await collectPublicReports({reports:['PublicReport0001','PublicReport0002'],client});
  assert.equal(catalog.examples.length,54,'Highest-output class/spec/role run in each supplied dungeon');
  assert.equal(streams,2,'Download winner streams once per segment, not every losing candidate');
@@ -98,8 +98,10 @@ assert(c.scan.incomplete)`);
  winner.rotations[1].damage=[{spellID:101,name:'Boss damage ability',amount:15000},{spellID:6603,name:'Melee',amount:5000},...Array.from({length:7},(_,i)=>({spellID:200+i,name:i===0?'Blood Fury':i===1?'Solid Dynamite':i===2?'Shadow Bolt':'Fixture effect '+i,amount:0}))];
  winner.rotations[1].steps[0].name='Blood Fury';
  winner.rotations.push({...structuredClone(winner.rotations[0]),start:1,end:19,damage:[{spellID:101,name:'Trash damage ability',amount:200}]});
- const uncached={code:winner.code,fightID:winner.fightID,actorID:8888,class:winner.class,spec:winner.spec,dungeonKey:winner.dungeonKey,instance:'Ruins of Lordaeron',difficulty:winner.difficulty,gameVersion:winner.gameVersion,duration:60,performance:100,totalDamage:6000,role:'dps',metric:'dps',complete:true,kill:true,encounters:[{kind:'boss',name:'Uncached boss'}]};
- run('LongCatalog='+toLua({schema:1,source:'Warcraft Logs',examples:[lower,winner],runs:[uncached]}));
+ const uncached={code:winner.code,fightID:winner.fightID,actorID:8888,class:winner.class,spec:winner.spec,dungeonKey:winner.dungeonKey,instance:'Ruins of Lordaeron',difficulty:winner.difficulty,gameVersion:winner.gameVersion,duration:60,performance:100,totalDamage:6000,role:'dps',metric:'dps',playerLevel:22,complete:true,kill:true,encounters:[{kind:'boss',name:'Uncached boss'}]};
+ const overleveled={...uncached,actorID:8889,playerLevel:60,performance:500};
+ const unknownLevel={...overleveled,actorID:8890,playerLevel:undefined};
+ run('LongCatalog='+toLua({schema:1,source:'Warcraft Logs',examples:[lower,winner],runs:[uncached,overleveled,unknownLevel]}));
  run(`
 local fc=ForeverCoaching;local w=fc.WarcraftLogs
 local fullTimeline={duration=20,rotations={{kind='trash',start=2,['end']=8,reportEvents={{kind='cast',at=2,name='Already in the whole run'}}},
@@ -304,7 +306,7 @@ local audited=LongCatalog.runs[1]
 audited.verifiedCount=7
 fc.VerifiedDungeonRuns={audited};w.publicRunIndex=nil
 local verified=w:GetPublicReportModel()
-assert(verified.selectedRun==uncachedKey and verified.verifiedOverall:find('7 comparable public run entries',1,true),
+assert(verified.selectedRun==uncachedKey and verified.verifiedOverall:find('Recorded at level 22',1,true),
  'The indexed winner from the checked cohort replaces the older example and carries its sample size')
 assert(verified.referenceRun.verifiedCount==7 and not verified.referenceRun.rotations,
  'Display the verified overall score even if the winning log has no cached events')

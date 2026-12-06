@@ -472,7 +472,7 @@ function W:PreparePublicExample(raw)
  end
  return {key=raw.code..':'..raw.fightID..':'..raw.actorID,specKey=comparisonKey(raw.class,raw.spec),class=raw.class,spec=displayText(raw.spec,100),
   instance=dungeon and dungeon.name or displayText(raw.instance,120) or 'Instance',dungeonKey=dungeon and dungeon.key,
-  encounter=displayText(raw.encounter,160) or 'Encounter',player=scenario.player,
+  encounter=displayText(raw.encounter,160) or 'Encounter',player=scenario.player,playerLevel=raw.playerLevel,
   role=raw.role,metric=raw.metric,performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,recordedDeaths=raw.recordedDeaths,complete=raw.complete,kill=raw.kill,
   started=raw.started or 0,rows=rows,scenario=scenario,rotations=rotations,castTimeline=castTimeline,excerpt=not raw.spellCountsComplete,
   difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope=raw.rankingScope}
@@ -506,7 +506,7 @@ local function publicRunSummary(raw,key,dungeon)
  if raw.performance~=nil and (not raw.metric or not finite(raw.performance) or raw.performance<0)then return end
  if raw.gameVersion~=nil and not finite(raw.gameVersion) then return end
  return {key=key,class=raw.class,spec=displayText(raw.spec,100),specKey=comparisonKey(raw.class,raw.spec),
-  dungeonKey=dungeon.key,instance=dungeon.name,player=displayText(raw.player,100),role=raw.role,metric=raw.metric,
+  dungeonKey=dungeon.key,instance=dungeon.name,player=displayText(raw.player,100),playerLevel=raw.playerLevel,role=raw.role,metric=raw.metric,
   performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,
   totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,
   difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope=raw.rankingScope or 'dungeon',complete=raw.complete,kill=raw.kill,
@@ -567,7 +567,9 @@ function W:PublicRunIndex(yieldWork)
     local entry=publicRunSummary(raw,key,dungeonFor(raw,true))
     if entry then
      local details=index.details[key] or {};index.details[key]=details;details[#details+1]=raw
-     if seen[key] then seen[key].player=seen[key].player or entry.player
+     if seen[key] then
+      seen[key].player=seen[key].player or entry.player
+      seen[key].playerLevel=seen[key].playerLevel or entry.playerLevel
      else add(entry) end
     end
    end
@@ -636,6 +638,7 @@ function W:GetPublicRunDetails(entry)
  end
  if result then
   result.encounters=entry.encounters
+  result.playerLevel=result.playerLevel or entry.playerLevel
   if entry.verifiedCount then
    result.performance=entry.performance
    result.duration=entry.duration
@@ -655,7 +658,27 @@ function W:GetPublicRecordedBosses(specKey,dungeonKey,metric)
  local referenceKey=specKey..'@'..dungeonKey..':'
  return references and (references[referenceKey..(metric or 'dps')] or not metric and references[referenceKey..'hps'])
 end
-function W:GetVerifiedEncounterReference(run,scope,bossKeys)
+-- Recommended character levels from https://foreverjournal.pro/.
+local dungeonLevels={
+ ['hall-of-thanes']={13,20},['ragefire-chasm']={13,18},['ruins-of-lordaeron']={15,22},
+ deadmines={17,26},['wailing-caverns']={15,24},['shadowfang-keep']={20,30},
+ ['blackfathom-deeps']={24,32},['excavation-site-wetlands']={26,33},['the-stockade']={24,32},
+ ['city-of-dalaran']={28,35},gnomeregan={29,38},['razorfen-kraul']={29,38},
+ ['scarlet-monastery-graveyard']={30,38},['scarlet-monastery-library']={33,41},
+ ['the-drowned-city']={35,42},['scarlet-monastery-armory']={36,44},['scarlet-monastery-cathedral']={38,46},
+ ['razorfen-downs']={37,46},uldaman={41,51},['kroldok-stronghold']={40,47},
+ ['zul-farrak']={44,54},maraudon={46,55},['alcaz-prison']={48,55},['sunken-temple']={50,60},
+ ['blackrock-depths']={52,60},['lower-blackrock-spire']={55,60},['upper-blackrock-spire']={59,60},
+ ['dire-maul-east']={54,60},['dire-maul-west']={56,60},['dire-maul-north']={56,60},
+ ['blackmaw-hold']={55,60},['stratholme-living']={58,60},['stratholme-undead']={58,60},
+ scholomance={58,60},['shapers-terrace']={58,60},
+}
+local function inDungeonLevelRange(entry,dungeon)
+ local range=dungeonLevels[dungeon]
+ return not range or entry and finite(entry.playerLevel) and entry.playerLevel%1==0
+  and entry.playerLevel>=range[1] and entry.playerLevel<=range[2]
+end
+function W:GetVerifiedEncounterReference(run,scope,bossKeys,levelMatched)
  if not run or scope=='overall' or not FC.VerifiedEncounterAudit or not run.gameVersion or not run.difficulty
   or not run.specKey or not run.dungeonKey or not run.metric or not run.role then return end
  local group=FC.VerifiedEncounterAudit[run.specKey..'@'..run.dungeonKey..':'..run.metric..':'..run.role..':'..run.difficulty..':'..run.gameVersion]
@@ -668,9 +691,14 @@ function W:GetVerifiedEncounterReference(run,scope,bossKeys)
    if contender and (not winner or contender.score>winner.score) then winner=contender end
   end
  end
- if winner then return self:GetPublicRunDetails({key=winner.id}),winner end
+ if winner then
+   local details=self:GetPublicRunDetails(self:PublicRunIndex().verified[winner.id] or {key=winner.id})
+  if not levelMatched or inDungeonLevelRange(details,run.dungeonKey) then
+   return details,winner
+  end
+ end
 end
-function W:GetPublicEncounterReference(specKey,dungeonKey,scope,metric,bossKeys)
+function W:GetPublicEncounterReference(specKey,dungeonKey,scope,metric,bossKeys,levelMatched)
  if not specKey or not dungeonKey or scope=='overall' then return end
  local function normal(name)return tostring(name or ''):lower():gsub('[^%w]','')end
  local scopeKey=scope=='trash' and 'trash' or normal(scope:sub(6))
@@ -680,14 +708,15 @@ function W:GetPublicEncounterReference(specKey,dungeonKey,scope,metric,bossKeys)
   if not reference then for alias in pairs(bossKeys or {}) do if group[alias] then reference=group[alias];break end end end
   if reference then
    local run=self:GetPublicRunDetails({key=reference.id})
-   if run.rotations then return run end
+   if run.rotations and (not levelMatched or inDungeonLevelRange(run,dungeonKey)) then return run end
   end
  end
  local index=self:PublicRunIndex()
  local candidates=(index.bySpec[specKey] or {})[dungeonKey] or {}
  local best
  for _,entry in ipairs(candidates) do
-  if (not metric or entry.metric==metric) and entry.complete and entry.kill and entry.performance and
+  if (not levelMatched or inDungeonLevelRange(entry,dungeonKey)) and
+   (not metric or entry.metric==metric) and entry.complete and entry.kill and entry.performance and
    (not best or entry.performance>best.performance) then
    for _,raw in ipairs(index.details[entry.key] or {}) do
     local found
@@ -715,8 +744,10 @@ local function optimizationWinner(spec,entries,eligible)
  local preferHealer=spec and (spec:match(':restoration$') or spec:match(':holy$') or spec=='PRIEST:discipline')
  local hasDPS,hasHPS=false,false
  for _,entry in ipairs(entries or {})do
-  hasDPS=hasDPS or entry.metric=='dps'
-  hasHPS=hasHPS or entry.metric=='hps'
+  if not eligible or eligible(entry) then
+   hasDPS=hasDPS or entry.metric=='dps'
+   hasHPS=hasHPS or entry.metric=='hps'
+  end
  end
  local metric=(preferHealer or hasHPS and not hasDPS) and 'hps' or 'dps'
  local chosen
@@ -742,7 +773,6 @@ function W:GetPublicReportModel(skipDetails)
  local selected=selection.publicSpec or current or specs[1] and specs[1].value
  if selected~=current and not index.bySpec[selected]then selected=specs[1] and specs[1].value;selection.publicSpec=selected end
  local choices,encounters,groups,allDungeons={},{},index.bySpec[selected] or {},index.dungeons
- local function winner(entries)return optimizationWinner(selected,entries)end
  local function rotationRows(chosen)
   local list={self:GetPublicRunDetails(chosen)}
   local rows,sections,sectionMap={},{},{}
@@ -828,10 +858,12 @@ function W:GetPublicReportModel(skipDetails)
  local roster=FC.SupportedDungeons or {};if not FC.SupportedDungeons then for key,entries in pairs(groups)do roster[#roster+1]={key=key,name=entries[1].instance}end;table.sort(roster,function(a,b)return a.name<b.name end)end
  local firstAvailable,covered=nil,0
  for _,dungeon in ipairs(roster)do
-  local run=winner(groups[dungeon.key]);local key='dungeon:'..dungeon.key
-  choices[key]={instance=dungeon.name,run=run,hasReports=groups[dungeon.key]~=nil,otherSpecs=allDungeons[dungeon.key]}
+  local range=dungeonLevels[dungeon.key]
+  local run=optimizationWinner(selected,groups[dungeon.key],function(entry)return inDungeonLevelRange(entry,dungeon.key)end)
+  local key='dungeon:'..dungeon.key
+  choices[key]={instance=dungeon.name,run=run,range=range,hasReports=groups[dungeon.key]~=nil,otherSpecs=allDungeons[dungeon.key]}
   if run then covered=covered+1;firstAvailable=firstAvailable or key end
-  encounters[#encounters+1]={value=key,dungeonKey=dungeon.key,label=dungeon.name..(run and '' or groups[dungeon.key] and ' / awaiting encounter rotations' or allDungeons[dungeon.key] and ' / other specs available' or ' / no reports loaded')}
+  encounters[#encounters+1]={value=key,dungeonKey=dungeon.key,label=dungeon.name..(run and '' or groups[dungeon.key] and (range and ' / no level-matched report' or ' / awaiting encounter rotations') or allDungeons[dungeon.key] and ' / other specs available' or ' / no reports loaded')}
  end
  local key=selection.publicEncounter
  if not key or not choices[key]then key=selection.publicDungeon and ('dungeon:'..selection.publicDungeon);if not key or not choices[key]then key=firstAvailable or encounters[1] and encounters[1].value end;selection.publicEncounter=key end
@@ -842,7 +874,8 @@ function W:GetPublicReportModel(skipDetails)
  model.dungeonName=entry and entry.instance
  if entry and not entry.run then
   model.metrics=entry.instance..' / awaiting public reports'
-  model.status=entry.hasReports and 'Public logs are loaded, but complete ranked dungeon rotations are not available yet. Refresh the public catalog to collect full sequences and output scores.' or
+  model.status=entry.hasReports and entry.range and string.format('No example with a verified character level of %d–%d is available for this spec.',entry.range[1],entry.range[2]) or
+   entry.hasReports and 'Public logs are loaded, but complete ranked dungeon rotations are not available yet. Refresh the public catalog to collect full sequences and output scores.' or
    entry.otherSpecs and (entry.instance..' has public reports for other specs. Choose another spec to see its recorded examples. No example is loaded for the selected spec.') or
    entry.instance..' is supported. No public-report example is loaded for this dungeon yet. The current scan did not retrieve usable runs; public reports may still exist on the website.'
  elseif entry and not skipDetails then
@@ -854,7 +887,9 @@ function W:GetPublicReportModel(skipDetails)
   model.ready=true;model.rows=cached.rows;model.sections=cached.sections;model.selectedRun=entry.run.key;model.metrics=entry.instance..(entry.run.metric=='hps' and ' / healing overview' or ' / damage overview')
   model.referenceRun=self:GetPublicRunDetails(entry.run)
   model.status='This is not a verified ranking across every log on Warcraft Logs.'
-  if entry.run.verifiedCount then
+  if entry.range then
+   model.verifiedOverall=string.format('Recorded at level %d. Dungeon Journal range: %d–%d.',entry.run.playerLevel,entry.range[1],entry.range[2])
+  elseif entry.run.verifiedCount then
    local label=entry.run.verifiedCount==1 and 'One comparable public run entry checked.' or
     string.format('Highest %s in %d comparable public run entries checked.',entry.run.metric:upper(),entry.run.verifiedCount)
    model.verifiedOverall=label..string.format(' Difficulty %d, game version %d.',entry.run.difficulty,entry.run.gameVersion)
