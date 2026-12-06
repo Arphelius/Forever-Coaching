@@ -472,7 +472,7 @@ function W:PreparePublicExample(raw)
  end
  return {key=raw.code..':'..raw.fightID..':'..raw.actorID,specKey=comparisonKey(raw.class,raw.spec),class=raw.class,spec=displayText(raw.spec,100),
   instance=dungeon and dungeon.name or displayText(raw.instance,120) or 'Instance',dungeonKey=dungeon and dungeon.key,
-  encounter=displayText(raw.encounter,160) or 'Encounter',player=scenario.player,playerLevel=raw.playerLevel,
+  encounter=displayText(raw.encounter,160) or 'Encounter',player=scenario.player,playerLevel=raw.playerLevel,gearLevel=raw.gearLevel,
   role=raw.role,metric=raw.metric,performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,recordedDeaths=raw.recordedDeaths,complete=raw.complete,kill=raw.kill,
   started=raw.started or 0,rows=rows,scenario=scenario,rotations=rotations,castTimeline=castTimeline,excerpt=not raw.spellCountsComplete,
   difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope=raw.rankingScope}
@@ -506,7 +506,7 @@ local function publicRunSummary(raw,key,dungeon)
  if raw.performance~=nil and (not raw.metric or not finite(raw.performance) or raw.performance<0)then return end
  if raw.gameVersion~=nil and not finite(raw.gameVersion) then return end
  return {key=key,class=raw.class,spec=displayText(raw.spec,100),specKey=comparisonKey(raw.class,raw.spec),
-  dungeonKey=dungeon.key,instance=dungeon.name,player=displayText(raw.player,100),playerLevel=raw.playerLevel,role=raw.role,metric=raw.metric,
+  dungeonKey=dungeon.key,instance=dungeon.name,player=displayText(raw.player,100),playerLevel=raw.playerLevel,gearLevel=raw.gearLevel,role=raw.role,metric=raw.metric,
   performance=raw.performance,duration=raw.duration,totalDamage=finite(raw.totalDamage) and raw.totalDamage>=0 and raw.totalDamage or nil,
   totalHealing=finite(raw.totalHealing) and raw.totalHealing>=0 and raw.totalHealing or nil,
   difficulty=raw.difficulty,gameVersion=raw.gameVersion,rankingScope=raw.rankingScope or 'dungeon',complete=raw.complete,kill=raw.kill,
@@ -570,6 +570,7 @@ function W:PublicRunIndex(yieldWork)
      if seen[key] then
       seen[key].player=seen[key].player or entry.player
       seen[key].playerLevel=seen[key].playerLevel or entry.playerLevel
+      seen[key].gearLevel=seen[key].gearLevel or entry.gearLevel
      else add(entry) end
     end
    end
@@ -639,6 +640,7 @@ function W:GetPublicRunDetails(entry)
  if result then
   result.encounters=entry.encounters
   result.playerLevel=result.playerLevel or entry.playerLevel
+  result.gearLevel=result.gearLevel or entry.gearLevel
   if entry.verifiedCount then
    result.performance=entry.performance
    result.duration=entry.duration
@@ -673,10 +675,24 @@ local dungeonLevels={
  ['blackmaw-hold']={55,60},['stratholme-living']={58,60},['stratholme-undead']={58,60},
  scholomance={58,60},['shapers-terrace']={58,60},
 }
+local function exampleLevel(entry)
+ if not entry then return end
+ local recorded=entry.playerLevel
+ if finite(recorded) and recorded%1==0 and recorded>=1 and recorded<=60 then return recorded,false end
+ local gear=entry.gearLevel or FC.PublicReportGearLevels and FC.PublicReportGearLevels[entry.key]
+ if finite(gear) and gear>0 then return math.min(60,math.floor(gear+.5)),true end
+end
 local function inDungeonLevelRange(entry,dungeon)
  local range=dungeonLevels[dungeon]
- return not range or entry and finite(entry.playerLevel) and entry.playerLevel%1==0
-  and entry.playerLevel>=range[1] and entry.playerLevel<=range[2]
+ local level=exampleLevel(entry)
+ return not range or level and level>=range[1] and level<=range[2]
+end
+function W:OptimizationLevelLabel(entry,dungeon)
+ local range=dungeonLevels[dungeon]
+ local level,estimated=exampleLevel(entry)
+ if not range or not level then return end
+ local label=estimated and 'Estimated level %d from gear worn in this run.' or 'Recorded at level %d.'
+ return string.format(label..' Dungeon Journal range: %d–%d.',level,range[1],range[2])
 end
 function W:GetVerifiedEncounterReference(run,scope,bossKeys,levelMatched)
  if not run or scope=='overall' or not FC.VerifiedEncounterAudit or not run.gameVersion or not run.difficulty
@@ -874,7 +890,7 @@ function W:GetPublicReportModel(skipDetails)
  model.dungeonName=entry and entry.instance
  if entry and not entry.run then
   model.metrics=entry.instance..' / awaiting public reports'
-  model.status=entry.hasReports and entry.range and string.format('No example with a verified character level of %d–%d is available for this spec.',entry.range[1],entry.range[2]) or
+  model.status=entry.hasReports and entry.range and string.format('No example with a recorded or gear-estimated level of %d–%d is available for this spec.',entry.range[1],entry.range[2]) or
    entry.hasReports and 'Public logs are loaded, but complete ranked dungeon rotations are not available yet. Refresh the public catalog to collect full sequences and output scores.' or
    entry.otherSpecs and (entry.instance..' has public reports for other specs. Choose another spec to see its recorded examples. No example is loaded for the selected spec.') or
    entry.instance..' is supported. No public-report example is loaded for this dungeon yet. The current scan did not retrieve usable runs; public reports may still exist on the website.'
@@ -888,7 +904,7 @@ function W:GetPublicReportModel(skipDetails)
   model.referenceRun=self:GetPublicRunDetails(entry.run)
   model.status='This is not a verified ranking across every log on Warcraft Logs.'
   if entry.range then
-   model.verifiedOverall=string.format('Recorded at level %d. Dungeon Journal range: %d–%d.',entry.run.playerLevel,entry.range[1],entry.range[2])
+   model.verifiedOverall=self:OptimizationLevelLabel(entry.run,entry.run.dungeonKey)
   elseif entry.run.verifiedCount then
    local label=entry.run.verifiedCount==1 and 'One comparable public run entry checked.' or
     string.format('Highest %s in %d comparable public run entries checked.',entry.run.metric:upper(),entry.run.verifiedCount)

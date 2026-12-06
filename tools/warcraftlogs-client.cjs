@@ -92,7 +92,11 @@ function createClient({clientId=process.env.WCL_CLIENT_ID,clientSecret=process.e
    if(seenRoles.has(player.id)&&seenRoles.get(player.id)!==role)throw Error('A player has ambiguous logged roles in this segment.');
    seenRoles.set(player.id,role);
    const output=entries.find(e=>e.id===player.id);
-   if(Number.isSafeInteger(player.id)&&Number.isFinite(output?.total)&&output.total>=0)rows.push({id:player.id,role,total:output.total,level:Number.isSafeInteger(player.level)?player.level:null});
+   if(Number.isSafeInteger(player.id)&&Number.isFinite(output?.total)&&output.total>=0){
+    const min=player.minItemLevel,max=player.maxItemLevel;
+    const gearLevel=Number.isFinite(min)&&Number.isFinite(max)&&min>0&&max>=min?(min+max)/2:undefined;
+    rows.push({id:player.id,role,total:output.total,level:Number.isSafeInteger(player.level)?player.level:null,gearLevel});
+   }
   }
   return rows;
  }

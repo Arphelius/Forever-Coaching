@@ -172,7 +172,7 @@ function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys,lev
     if total and measured.duration>0 and math.abs(total/measured.duration-proof.score)<.01 then
      local label=proof.count==1 and 'One comparable encounter sample checked.' or
       string.format('Highest %s in %d comparable encounter samples checked.',winner.metric:upper(),proof.count)
-     measured.verifiedStatus=levelMatched and string.format('Recorded at level %d.',winner.playerLevel)
+     measured.verifiedStatus=levelMatched and source.OptimizationLevelLabel and source:OptimizationLevelLabel(winner,dungeon)
       or label..string.format(' Difficulty %d, game version %d.',winner.difficulty,winner.gameVersion)
      return winner,measured
     end
@@ -686,7 +686,8 @@ function FC:BuildOptimizationPage(parent)
    end
    if view.paired then document:Line('Warcraft Logs records Mograine and Whitemane as a single encounter.',false,'muted') end
    if view.analysis and view.reportRun~=model.referenceRun then document:Line('This encounter uses another recorded run for the selected spec.',false,'muted') end
-   local verified=selectedSection=='overall' and model.verifiedOverall or view.analysis and view.analysis.verifiedStatus
+   local verified=view.analysis and W.OptimizationLevelLabel and W:OptimizationLevelLabel(view.reportRun,dungeonKey)
+    or selectedSection=='overall' and model.verifiedOverall or view.analysis and view.analysis.verifiedStatus
    document:Line(verified or model.status,false,'muted')
    report:Draw(view.analysis,sectionLabel)
    local url=view.reportRun and view.reportRun.scenario and view.reportRun.scenario.sourceURL

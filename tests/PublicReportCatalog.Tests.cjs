@@ -99,9 +99,16 @@ assert(c.scan.incomplete)`);
  winner.rotations[1].steps[0].name='Blood Fury';
  winner.rotations.push({...structuredClone(winner.rotations[0]),start:1,end:19,damage:[{spellID:101,name:'Trash damage ability',amount:200}]});
  const uncached={code:winner.code,fightID:winner.fightID,actorID:8888,class:winner.class,spec:winner.spec,dungeonKey:winner.dungeonKey,instance:'Ruins of Lordaeron',difficulty:winner.difficulty,gameVersion:winner.gameVersion,duration:60,performance:100,totalDamage:6000,role:'dps',metric:'dps',playerLevel:22,complete:true,kill:true,encounters:[{kind:'boss',name:'Uncached boss'}]};
- const overleveled={...uncached,actorID:8889,playerLevel:60,performance:500};
+ const overleveled={...uncached,actorID:8889,playerLevel:60,gearLevel:20,performance:500};
  const unknownLevel={...overleveled,actorID:8890,playerLevel:undefined};
- run('LongCatalog='+toLua({schema:1,source:'Warcraft Logs',examples:[lower,winner],runs:[uncached,overleveled,unknownLevel]}));
+ delete unknownLevel.gearLevel;
+ const gearEstimated={...uncached,actorID:8891,playerLevel:undefined,gearLevel:19.8,performance:115};
+ run('LongCatalog='+toLua({schema:1,source:'Warcraft Logs',examples:[lower,winner],runs:[uncached,overleveled,unknownLevel,gearEstimated]}));
+ run(`
+local w=ForeverCoaching.WarcraftLogs
+assert(w:OptimizationLevelLabel(LongCatalog.runs[4],"ruins-of-lordaeron"):find("Estimated level 20",1,true))
+assert(w:OptimizationLevelLabel(LongCatalog.runs[2],"ruins-of-lordaeron"):find("Recorded at level 60",1,true))
+`);
  run(`
 local fc=ForeverCoaching;local w=fc.WarcraftLogs
 local fullTimeline={duration=20,rotations={{kind='trash',start=2,['end']=8,reportEvents={{kind='cast',at=2,name='Already in the whole run'}}},
