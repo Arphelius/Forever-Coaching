@@ -1,8 +1,47 @@
--- Toolkit review: November 3 launch tuning, client build 1.60.1.70753.
+-- Launch toolkit with live December 1–4 hotfix guidance.
 local FC=ForeverCoaching
 local catalog=FC.ForeverSpellCatalog
 if not catalog then return end
 local A=FC.ScenarioActions
+-- Overrides client descriptions that can lag live tuning.
+FC.LiveSpellGuidance={
+ HUNTER={
+  ['Arcane Shot']={effect='An instant Arcane shot. The December 4 hotfix reduced damage by about 30% at every rank.', why='Use it when an instant ranged hit fits the pull. Factor in the shared Summon Hawk cooldown if talented.'},
+  ['Summon Hawk']={effect='Summons a hawk to attack your target. Hawk damage was reduced by about 25%.', why='Use it when a target will stay attackable and you have room for a hawk. It shares a cooldown with Arcane Shot.'},
+  ["Hunter's Mark"]={effect='Increases ranged attack power against the marked enemy. The highest rank grants 90, with smaller bonuses at lower ranks.'},
+  ['Trueshot Aura']={effect='Increases ranged attack power for the party. The highest rank grants 90, with smaller bonuses at lower ranks.'},
+  ['Lone Wolf']={effect='Increases your damage by 15% while you have no active pet.'},
+  ['Volley']={effect='Channels ranged area damage over the targeted pack. Volley has a 30-second cooldown.', when='At level 40 or higher, use it when the cooldown is ready and a stacked pack will stay in the area long enough to channel.', why='Save Volley for a large pack. Use Multi-Shot for smaller groups or between channels when it is safe to hit extra targets.'},
+  ['Strider Kick']={effect='A melee strike that briefly increases movement speed and shares a cooldown with Aimed Shot and Multi-Shot.', when='Use it in safe melee range when its shared cooldown is ready and you can spare Aimed Shot or Multi-Shot.', why='Choose one attack for this cooldown. Save Multi-Shot for cleave or Aimed Shot when you need the ranged hit.'},
+  ['Aimed Shot']={why='Aimed Shot shares its cooldown with Strider Kick. Keep it available for the priority target if you plan to attack from range.'},
+  ['Multi-Shot']={why='Use it for cleave when the extra targets are safe to hit. It shares a cooldown with Strider Kick.'},
+ },
+ MAGE={
+  Blizzard={why='Channel on a stacked pack. Fingers of Frost rolls once per wave of Blizzard, regardless of how many targets that wave hits.'},
+  ['Frostfire Bolt']={why='Use it where your build calls for Frostfire damage. Arcane Blast stacks no longer grant Frostfire Bolt double benefit.'},
+  Pyroblast={why='Use Heating Up to shorten the cast. A second Pyroblast no longer inherits stacks from the first.'},
+  ['Frigid Power']={effect='Applies a Magic effect that enemies can dispel in PvP.'},
+ },
+ PRIEST={
+  ['Mana Burn']={why='Use it when draining enemy Mana matters and you can finish the cast. Shadow Focus now improves its chance to land.'},
+ },
+ SHAMAN={
+  ['Windfury Totem']={why='Use it when your group benefits from Windfury. The December 1 hotfix restored the attack power bonus on the triggered attack.'},
+ },
+ ROGUE={
+  ['Relentless Strikes']={effect='Your actual talent rank determines the effect. The December 3 hotfix corrected an issue that always treated it as rank 5.'},
+  ['Preparation']={why='Use Preparation when resetting the relevant cooldowns helps the encounter. It now correctly resets Shank.'},
+ },
+ PALADIN={
+  ['Eye for an Eye']={effect='Reflects damage to the attacker who triggered the effect. Critical healing ticks do not trigger it.'},
+  ['Sanctified Judgements']={effect='Restores Mana through Judgements. The December 3 hotfix corrected excess Mana returned with Benediction.'},
+ },
+ WARLOCK={
+  ['Bane of Havoc']={why='Use it when your build can benefit from damage on a second target. The hotfix corrected cases where moving the Bane or losing its old target stopped the effect.'},
+  ['Demon Armor']={why='Keep the armor active when you need its defensive benefits. Demonic Aegis no longer causes it to fall off when zoning into or out of instances.'},
+  ['Demon Skin']={why='Keep the armor active when you need its defensive benefits. Demonic Aegis no longer causes it to fall off when zoning into or out of instances.'},
+ },
+}
 local notes={
  WARRIOR={
   ['Rend']='Bloodthrill can enable Overpower against your Rend target; watch the actual trigger.',
@@ -22,7 +61,7 @@ local notes={
   ['Strider Kick']='A melee weapon attack that briefly improves movement speed.',
   ['Mongoose Bite']='Expose Prey can enable Mongoose Bite against a marked enemy; use the observed trigger.',
   ['Explosive Trap']='All fire and frost traps share a 30-second cooldown. Reserve it for required control; do not break crowd control with damage.',
-  ['Volley']='Use Multi-Shot for smaller groups. Keep crowd-controlled enemies outside the Volley area.',
+  ['Volley']='Volley has a 30-second cooldown. Use Multi-Shot for smaller groups and keep crowd-controlled enemies outside the area.',
  },
  MAGE={
   ['Arcane Blast']='Stacks raise spell damage from Intellect and increase Arcane Blast cost. Budget the stack window.',
@@ -101,7 +140,7 @@ FC.HarmfulSpellUses={
   {'Auto Shot','Keep firing while the priority enemy is in ranged reach.'},
   {'Arcane Shot|Aimed Shot|Sniper Shot','Use on the priority enemy. Fit the cast before movement and account for Summon Hawk when it shares your cooldown.'},
   {'Multi-Shot','Use for a small group when the extra shots will miss controlled enemies.'},
-  {'Volley','Channel over a stacked pack once trained at level 40. Use Multi-Shot for smaller groups.'},
+  {'Volley','Channel over a stacked pack once trained at level 40. Volley has a 30-second cooldown. Use Multi-Shot for smaller groups.'},
   {'Explosive Trap|Immolation Trap','Place a damage trap where the pack or priority enemy will stay, when the trap cooldown is free of control assignments.'},
   {'Serpent Sting|Lacerate','Use on an enemy that will survive enough ticks for the damage to matter.'},
   {'Raptor Strike|Mongoose Bite|Strider Kick|Counterattack','Use while safely in melee. Check whether a reaction or talent is required before committing.'},
@@ -249,7 +288,7 @@ local conditions={
  ['Eviscerate']='You have combo points and Energy, and a direct finisher fits the remaining target lifetime.',
  ['Wrack']='Your Shadow periodic effects are active on this target and you have a safe channel window.',
  ['Explosive Trap']='A safe placement can damage only the intended enemies without breaking control.',
- ['Volley']='You have learned Volley (level 40), a large pack is stacked, and you can channel safely.',
+ ['Volley']='You have learned Volley (level 40), its 30-second cooldown is ready, and a large pack is stacked.',
 }
 local function action(class,name,when,talent)
  return A.basic(name,when,(notes[class] or {})[name] or 'Use this learned action only when its target and resource requirements are satisfied.',talent)

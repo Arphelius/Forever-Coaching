@@ -172,7 +172,7 @@ end
 function Guide:ForBuild(class,build,level)
  level=math.max(1,math.min(60,math.floor(tonumber(level) or 1)))
  local out={url=self.url,level=level,
-  limits='These are comparison priorities, with provisional orders where the source is based on beta or simulation. Level-60 Hit and Expertise targets depend on your enemy, talents, and attack type. They do not apply throughout leveling.'}
+  limits='Stamina above 20 grants 15 health per point in WoW: Forever. These are comparison priorities, with provisional orders where the source is based on beta or simulation. Level-60 Hit and Expertise targets depend on your enemy, talents, and attack type. They do not apply throughout leveling.'}
  if not build or not endgame[class] then out.available=false;out.notice='Choose a class and specialization to see gear guidance.';return out end
  out.available=true;out.title=build.title;out.role=build.role;out.buildId=build.id;out.source=build.source
  out.guideReference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)

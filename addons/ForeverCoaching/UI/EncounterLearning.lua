@@ -734,20 +734,22 @@ local function buildLessonBook(owner,parent,mode)
    return
   end
   local spell=setSpellIcon(icon,item,catalog)
-  local reason=step and step.why
+  local liveSpells=not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
+  local live=liveSpells and liveSpells[item.name]
+  local reason=live and live.why or step and step.why
   local explanation=isScenario and reason and reason~='' and 'Why here\n'..reason or reason
   if page.url or isScenario and not rotationPage then
    whenTitle:SetShown(not page.url)
-   when:SetText(step.when or '')
+   when:SetText(live and live.when or step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
    actionTitle:SetShown(step.action~=nil);action:SetShown(step.action~=nil)
    action:SetText(step.action or '')
    effect:SetText(explanation or '')
    return
   end
-  local spellEffect=not isScenario and (step and step.learnEffect or spell and spell.description)
+  local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or spell and spell.description)
   actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
-  local condition=step and step.when
+  local condition=live and live.when or step and step.when
   whenTitle:SetShown(condition~=nil and condition~='')
   when:SetText(condition or '')
   action:SetText(spellEffect or step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
