@@ -318,6 +318,11 @@ assert(verified.selectedRun==uncachedKey and verified.verifiedOverall:find('Reco
 assert(verified.referenceRun.verifiedCount==7 and not verified.referenceRun.rotations,
  'Display the verified overall score even if the winning log has no cached events')
 audited.verifiedCount=nil;fc.VerifiedDungeonRuns=nil;w.publicRunIndex=nil
+fc.PublicReportCatalog={schema=1,source='Warcraft Logs',examples={},runs={LongCatalog.runs[2],LongCatalog.runs[3]}}
+local fallback=w:GetPublicReportModel()
+assert(fallback.ready and fallback.selectedRun:find(':8889$',1) and not fallback.levelMatched,
+ 'Keep the earlier reference when every recorded example is out of range or has no level')
+assert(fallback.verifiedOverall:find('Showing the previous reference',1,true))
 fc.PublicReportCatalog={schema=1,source='Warcraft Logs',examples={}}
 fc:RefreshCombatReview()
 assert(not fc.testPanel.model.ready and #fc.testPanel.model.rows==0)

@@ -875,9 +875,11 @@ function W:GetPublicReportModel(skipDetails)
  local firstAvailable,covered=nil,0
  for _,dungeon in ipairs(roster)do
   local range=dungeonLevels[dungeon.key]
-  local run=optimizationWinner(selected,groups[dungeon.key],function(entry)return inDungeonLevelRange(entry,dungeon.key)end)
+  local entries=groups[dungeon.key]
+  local matched=optimizationWinner(selected,entries,function(entry)return inDungeonLevelRange(entry,dungeon.key)end)
+  local run=matched or optimizationWinner(selected,entries)
   local key='dungeon:'..dungeon.key
-  choices[key]={instance=dungeon.name,run=run,range=range,hasReports=groups[dungeon.key]~=nil,otherSpecs=allDungeons[dungeon.key]}
+  choices[key]={instance=dungeon.name,run=run,range=range,hasReports=entries~=nil,otherSpecs=allDungeons[dungeon.key],levelMatched=matched~=nil}
   if run then covered=covered+1;firstAvailable=firstAvailable or key end
   encounters[#encounters+1]={value=key,dungeonKey=dungeon.key,label=dungeon.name..(run and '' or groups[dungeon.key] and (range and ' / no level-matched report' or ' / awaiting encounter rotations') or allDungeons[dungeon.key] and ' / other specs available' or ' / no reports loaded')}
  end
@@ -903,7 +905,10 @@ function W:GetPublicReportModel(skipDetails)
   model.ready=true;model.rows=cached.rows;model.sections=cached.sections;model.selectedRun=entry.run.key;model.metrics=entry.instance..(entry.run.metric=='hps' and ' / healing overview' or ' / damage overview')
   model.referenceRun=self:GetPublicRunDetails(entry.run)
   model.status='This is not a verified ranking across every log on Warcraft Logs.'
-  if entry.range then
+  model.levelMatched=entry.levelMatched
+  if entry.range and not entry.levelMatched then
+   model.verifiedOverall=string.format('Showing the previous reference. No run matched the Dungeon Journal level range of %d–%d.',entry.range[1],entry.range[2])
+  elseif entry.range then
    model.verifiedOverall=self:OptimizationLevelLabel(entry.run,entry.run.dungeonKey)
   elseif entry.run.verifiedCount then
    local label=entry.run.verifiedCount==1 and 'One comparable public run entry checked.' or

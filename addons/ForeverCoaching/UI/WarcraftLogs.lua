@@ -682,12 +682,20 @@ function FC:BuildOptimizationPage(parent)
     view.lastRun=model.referenceRun;view.lastScope=selectedSection
     view.lastSpec=model.selectedSpec;view.lastDungeon=model.selectedEncounter
     local scope=selectedSection:gsub('^journal:','boss:')
-    view.reportRun,view.analysis,view.paired=FC:ResolveOptimizationReport(model.referenceRun,model.selectedSpec,dungeonKey,scope,metric,bossKeys,true)
+    view.reportRun,view.analysis,view.paired=FC:ResolveOptimizationReport(model.referenceRun,model.selectedSpec,dungeonKey,scope,metric,bossKeys,model.levelMatched or not model.referenceRun)
+    view.levelFallback=false
+    if not view.analysis and scope~='overall' then
+     local prior=W:SelectOptimizationRun(model.selectedSpec,dungeonKey)
+     view.reportRun,view.analysis,view.paired=FC:ResolveOptimizationReport(prior,model.selectedSpec,dungeonKey,scope,metric,bossKeys)
+     view.levelFallback=view.analysis~=nil
+    end
    end
    if view.paired then document:Line('Warcraft Logs records Mograine and Whitemane as a single encounter.',false,'muted') end
    if view.analysis and view.reportRun~=model.referenceRun then document:Line('This encounter uses another recorded run for the selected spec.',false,'muted') end
-   local verified=view.analysis and W.OptimizationLevelLabel and W:OptimizationLevelLabel(view.reportRun,dungeonKey)
+   local verified=view.analysis and model.levelMatched and W.OptimizationLevelLabel and W:OptimizationLevelLabel(view.reportRun,dungeonKey)
     or selectedSection=='overall' and model.verifiedOverall or view.analysis and view.analysis.verifiedStatus
+   if view.analysis and model.referenceRun and not model.levelMatched and model.verifiedOverall then verified=model.verifiedOverall end
+   if view.levelFallback then verified='Showing the previous reference. No level-matched example is available for this encounter.' end
    document:Line(verified or model.status,false,'muted')
    report:Draw(view.analysis,sectionLabel)
    local url=view.reportRun and view.reportRun.scenario and view.reportRun.scenario.sourceURL
