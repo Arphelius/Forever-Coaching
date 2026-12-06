@@ -873,13 +873,26 @@ function W:GetPublicReportModel(skipDetails)
  end
  local roster=FC.SupportedDungeons or {};if not FC.SupportedDungeons then for key,entries in pairs(groups)do roster[#roster+1]={key=key,name=entries[1].instance}end;table.sort(roster,function(a,b)return a.name<b.name end)end
  local firstAvailable,covered=nil,0
+ local function hasDetails(entry)
+  if FC.PublicReportExactDetails and FC.PublicReportExactDetails[entry.key] then return true end
+  for _,detail in ipairs(index.details[entry.key] or {}) do
+   if type(detail.rotations)=='table' and #detail.rotations>0 then return true end
+  end
+  return false
+ end
  for _,dungeon in ipairs(roster)do
   local range=dungeonLevels[dungeon.key]
   local entries=groups[dungeon.key]
   local matched=optimizationWinner(selected,entries,function(entry)return inDungeonLevelRange(entry,dungeon.key)end)
-  local run=matched or optimizationWinner(selected,entries)
+  local run=matched
+  if not matched or not hasDetails(matched) then
+   run=optimizationWinner(selected,entries,function(entry)
+    return inDungeonLevelRange(entry,dungeon.key) and hasDetails(entry)
+   end) or optimizationWinner(selected,entries,hasDetails) or matched
+  end
+  run=run or optimizationWinner(selected,entries)
   local key='dungeon:'..dungeon.key
-  choices[key]={instance=dungeon.name,run=run,range=range,hasReports=entries~=nil,otherSpecs=allDungeons[dungeon.key],levelMatched=matched~=nil}
+  choices[key]={instance=dungeon.name,run=run,range=range,hasReports=entries~=nil,otherSpecs=allDungeons[dungeon.key],levelMatched=run~=nil and not not inDungeonLevelRange(run,dungeon.key)}
   if run then covered=covered+1;firstAvailable=firstAvailable or key end
   encounters[#encounters+1]={value=key,dungeonKey=dungeon.key,label=dungeon.name..(run and '' or groups[dungeon.key] and (range and ' / no level-matched report' or ' / awaiting encounter rotations') or allDungeons[dungeon.key] and ' / other specs available' or ' / no reports loaded')}
  end
@@ -907,7 +920,7 @@ function W:GetPublicReportModel(skipDetails)
   model.status='This is not a verified ranking across every log on Warcraft Logs.'
   model.levelMatched=entry.levelMatched
   if entry.range and not entry.levelMatched then
-   model.verifiedOverall=string.format('Showing the previous reference. No run matched the Dungeon Journal level range of %d–%d.',entry.range[1],entry.range[2])
+   model.verifiedOverall=string.format('Showing the previous reference. No detailed example matched the Dungeon Journal level range of %d–%d.',entry.range[1],entry.range[2])
   elseif entry.range then
    model.verifiedOverall=self:OptimizationLevelLabel(entry.run,entry.run.dungeonKey)
   elseif entry.run.verifiedCount then

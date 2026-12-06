@@ -313,10 +313,14 @@ local audited=LongCatalog.runs[1]
 audited.verifiedCount=7
 fc.VerifiedDungeonRuns={audited};w.publicRunIndex=nil
 local verified=w:GetPublicReportModel()
-assert(verified.selectedRun==uncachedKey and verified.verifiedOverall:find('Recorded at level 22',1,true),
- 'The indexed winner from the checked cohort replaces the older example and carries its sample size')
-assert(verified.referenceRun.verifiedCount==7 and not verified.referenceRun.rotations,
- 'Display the verified overall score even if the winning log has no cached events')
+assert(verified.selectedRun==winnerKey and #verified.referenceRun.rotations>0,
+ 'A level-matched report with combat details wins over an audited totals-only report')
+local previous=fc.PublicReportCatalog
+fc.PublicReportCatalog={schema=1,source='Warcraft Logs',examples={}}
+local summary=w:GetPublicReportModel()
+assert(summary.selectedRun==uncachedKey and summary.referenceRun.verifiedCount==7 and not summary.referenceRun.rotations,
+ 'Keep the overall score available if the only report has no cached combat details')
+fc.PublicReportCatalog=previous
 audited.verifiedCount=nil;fc.VerifiedDungeonRuns=nil;w.publicRunIndex=nil
 fc.PublicReportCatalog={schema=1,source='Warcraft Logs',examples={},runs={LongCatalog.runs[2],LongCatalog.runs[3]}}
 local fallback=w:GetPublicReportModel()
