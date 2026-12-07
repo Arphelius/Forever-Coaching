@@ -170,7 +170,7 @@ function Coach:Sample()
   local guid=read(UnitGUID,unit)
   if guid and not enemySeen[guid] and read(UnitCanAttack,'player',unit)==true then
    enemySeen[guid]=true
-   if read(UnitAffectingCombat,unit)==true and read(UnitIsDeadOrGhost,unit)==false then engaged=engaged+1 end
+   if read(UnitAffectingCombat,unit)==true and not read(UnitIsDeadOrGhost,unit) then engaged=engaged+1 end
    local cast,_,_,startTime,endTime,_,castID,notInterruptible,enemySpell=read(UnitCastingInfo,unit)
    if not cast then local name,_,_,start,ending,_,blocked,id=read(UnitChannelInfo,unit);cast,startTime,endTime,notInterruptible,enemySpell=name,start,ending,blocked,id end
    if cast and notInterruptible==false and type(endTime)=='number' and endTime/1000>now() then
@@ -230,8 +230,11 @@ function Coach:RecordCast(spellID,targetGUID)
  if type(spellID)~="number" then return end
  if #self.casts<5000 then
   local at,sample=now(),self.practiceSample
+  local targets=sample and at-sample.at<=1 and sample.targets or nil
+  if (not targets or targets==0) and self.build.role~='healer' and
+   read(UnitCanAttack,'player','target')==true and not read(UnitIsDeadOrGhost,'target') then targets=1 end
   self.casts[#self.casts+1]={at=at,spellID=spellID,targetGUID=targetGUID,mana=read(UnitPower,"player",0),speed=read(GetUnitSpeed,"player"),
-   practiceTargets=sample and at-sample.at<=1 and sample.targets or nil}
+   practiceTargets=targets}
  else self.truncated=true end
  for _,o in pairs(self.opportunities) do
   if o.spellID==spellID and o.expires>=now() and o.status=="observed" and targetGUID and o.targetGUID==targetGUID then
@@ -255,7 +258,7 @@ function Coach:Finish()
   progress[key].observed=progress[key].observed+1
   if o.status=="responded" then progress[key].responded=progress[key].responded+1 end
  end
- if FC.RecordJourneyRotationPractice and read(UnitIsDeadOrGhost,'player')==false then FC:RecordJourneyRotationPractice(result) end
+ if FC.RecordJourneyRotationPractice and not read(UnitIsDeadOrGhost,'player') then FC:RecordJourneyRotationPractice(result) end
  return result
 end
 function Coach:Summarize(result)

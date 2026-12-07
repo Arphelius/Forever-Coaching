@@ -531,48 +531,47 @@ local function ReadProfessions()
 end
 
 local practiceTargets = {single=1, cleave=2, aoe=3, burst=0}
+local gatheringProfessions = {Herbalism=true, Mining=true, Skinning=true}
 
 local function MatchesPracticeRotation(steps, spells, casts, targetCount)
-    local positions, sequence, previousName = {}, {}, nil
+    local names, spellNames, available = {}, {}, 0
     for _, step in ipairs(steps or {}) do
         local name = step.spell
         if name == "Judgment" then name = "Judgement" elseif name == "Swipe (Bear)" then name = "Swipe" end
         if name then
             local spell = spells[name]
-            if not spell or not spell.ids or #spell.ids == 0 then return false end
-            if name ~= previousName then
-                local stepIDs = {}
-                sequence[#sequence+1] = stepIDs
-                previousName = name
+            if spell and spell.ids and #spell.ids > 0 and not names[name] then
+                names[name] = true
+                available = available + 1
                 for _, id in ipairs(spell.ids) do
-                    stepIDs[id] = true
-                    positions[id] = #sequence
+                    spellNames[id] = name
                 end
             end
         end
     end
-    local length = #sequence
-    if length == 0 then return false end
-    if length == 1 then sequence[2] = sequence[1] end
-    local expected = 1
+    if available == 0 then return false end
+    local required = math.min(available, math.max(2, math.ceil(available * 0.6)))
+    local seen, matched, matchingCasts, sawContext = {}, 0, 0, false
     for _, cast in ipairs(casts) do
-        local position, targets = positions[cast.spellID], cast.practiceTargets
-        local matchesTargets = targets and (targetCount==3 and targets>=3 or targetCount==0 and targets>0 or targets==targetCount)
-        if not matchesTargets then
-            if position then expected = 1 end
-        elseif sequence[expected][cast.spellID] then
-            expected = expected + 1
-            if expected > math.max(2, length) then return true end
-        elseif position and position > expected then
-            expected = sequence[1][cast.spellID] and 2 or 1
+        local name, targets = spellNames[cast.spellID], cast.practiceTargets
+        if targets and (targetCount == 3 and targets >= 3 or targets == targetCount and targetCount > 0) then
+            sawContext = true
+        end
+        if name then
+            matchingCasts = matchingCasts + 1
+            if not seen[name] then
+                seen[name] = true
+                matched = matched + 1
+            end
         end
     end
-    return false
+    return (sawContext or targetCount == 0) and matched >= required
+        and (targetCount == 0 or matchingCasts >= 2)
 end
 
 function FC:RecordJourneyRotationPractice(result)
     local context, casts = result.build, result.casts
-    if result.truncated or not context or not context.tree or not casts or #casts < 2 then return end
+    if result.truncated or not context or not context.tree or not casts or #casts == 0 then return end
     local awards = JourneyAwards(true)
     if not awards or awards.scenarioRotationPractice then return end
     local catalog = FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[context.class]
@@ -1168,8 +1167,8 @@ local journeyGoals = {
         {"Unlock your first talent point", "Open Talent Builds and choose a route for your spec.", 10, rarity=journeyCoreAwards.firstTalent},
     },
     ["Spell practice"] = {
-        {"Complete your core rotation", "Match the full learned single-target sequence in combat."},
-        {"Complete every scenario rotation", "Match your single-target, cleave, AoE and burst sequences in combat for the same spec."},
+        {"Complete your core rotation", "Use most of your learned single-target abilities in one fight, in any order."},
+        {"Complete every scenario rotation", "Use most of the abilities for single-target, cleave, AoE and burst in combat for the same spec. Cast order is flexible."},
         {"Test your spell knowledge", "Answer 20 questions about your class and specialization.", destination={quiz=true}},
     },
 }
@@ -1420,8 +1419,10 @@ local function BuildJourneyPage(parent)
                 local detail = not reached and pointsEarned and "Points already earned with another profession." or "Reach this skill in " .. profession.name .. ". Journey Points are awarded once per skill target."
                 goals[#goals+1] = {"Reach skill " .. target, detail, nil, reached and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
             end
-            local recipeStatus = awards.professionRecipe and "Reached" or SimGearStatus() == "Ready" and "Upcoming" or SimGearStatus()
-            goals[#goals+1] = {"Learn a rare recipe for your spec", "Open your profession and SimGearForever's Best at 60 to verify a learned recipe for a recommended item.", nil, recipeStatus, icon, rarity=journeyCoreAwards.professionRecipe, destination={tab="Gear", simGear="best"}}
+            if not gatheringProfessions[profession.name] then
+                local recipeStatus = awards.professionRecipe and "Reached" or SimGearStatus() == "Ready" and "Upcoming" or SimGearStatus()
+                goals[#goals+1] = {"Learn a rare recipe for your spec", "Open your profession and SimGearForever's Best at 60 to verify a learned recipe for a recommended item.", nil, recipeStatus, icon, rarity=journeyCoreAwards.professionRecipe, destination={tab="Gear", simGear="best"}}
+            end
             return goals
         end
         if category == "Talents" then

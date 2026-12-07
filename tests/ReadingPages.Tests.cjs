@@ -682,9 +682,7 @@ local function practice(targets,first,second)
   {spellID=first,practiceTargets=targets},{spellID=second,practiceTargets=targets}}})
 end
 practice(1,686,172)
-assert(not ForeverCoachingDB.journeyAwards[journeyGuid].learnRotationPractice,'Reversed casts do not earn the milestone')
-practice(1,172,686)
-assert(ForeverCoachingDB.journeyAwards[journeyGuid].learnRotationPractice=='Common','A matched single-target sequence earns Common')
+assert(ForeverCoachingDB.journeyAwards[journeyGuid].learnRotationPractice=='Common','Core abilities can earn Common in a different order')
 practice(2,172,686)
 practice(3,172,686)
 assert(not ForeverCoachingDB.journeyAwards[journeyGuid].scenarioRotationPractice,'Burst still needs to be matched')
@@ -704,12 +702,13 @@ end
 local journeyFC=ForeverCoaching
 local originalProfessionRank=journeyFC.CraftedItems.GetProfessionRank
 journeyFC.CraftedItems.GetProfessionRank=function(_,id)
- if id==333 then return 120 elseif id==197 then return 174 end
+ if id==333 then return 120 elseif id==197 then return 174 elseif id==393 then return 300 end
 end
 journeyFilter('Professions')
-local tailoring,rankLabel,finishLabel
+local tailoring,skinning,rankLabel,finishLabel
 for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
+ if widget.text=='Skinning' and widget.underline and widget:IsShown() then skinning=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
  if widget.parent==journeyPanel and widget.text=='1700' and widget:IsShown() then finishLabel=widget end
 end
@@ -717,6 +716,10 @@ assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'T
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')
 tailoring.scripts.OnClick(tailoring)
 assert(rankLabel.text=='Skill 174 / 300' and tailoring.underline:IsShown(),'Selecting Tailoring switches the active profession and its rank')
+assert(skinning).scripts.OnClick(skinning)
+for _,widget in ipairs(TestFrames) do
+ assert(widget.text~='Learn a rare recipe for your spec' or not widget:IsShown(),'Skinning has no recipe milestone')
+end
 journeyFC.CraftedItems.GetProfessionRank=originalProfessionRank
 local originalContext=journeyFC.EncounterCoach.GetCombatContext
 journeyFC.EncounterCoach.GetCombatContext=function()return {class='WARLOCK',tree=1,spec='Affliction',role='damage'}end
