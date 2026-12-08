@@ -561,7 +561,7 @@ function FC:BuildOptimizationPage(parent)
   for i,row in ipairs(rows) do
    local entry=matches[(catalogPage-1)*#rows+i];row.entry=entry;row:SetShown(entry~=nil)
    if entry then
-    row.label:SetText(entry.players and (entry.name..'\n'..entry.players..' players') or entry.name);row.icon:SetTexture(entry.icon or 'Interface\\Icons\\INV_Misc_Map_01')
+    row.label:SetText(entry.name);row.icon:SetTexture(entry.icon or 'Interface\\Icons\\INV_Misc_Map_01')
     if type(entry.coords)=='table' then row.icon:SetTexCoord(unpack(entry.coords))else row.icon:SetTexCoord(0,1,0,1)end
     Theme:SetSelected(row,entry.value==(view.raidMode and view.raid or view.model and view.model.selectedEncounter))
    end
@@ -597,7 +597,16 @@ function FC:BuildOptimizationPage(parent)
   view.baseSection=model.selectedSection;view.baseEncounter=model.selectedEncounter
   if view.resetCatalog then catalogPage=1;view.resetCatalog=nil end
   if view.raidMode then
-   catalogEntries=raids
+   local journal=_G.ForeverDungeonJournal_NS
+   local art={}
+   for _,raid in ipairs(journal and journal.RAIDS or {}) do
+    if type(raid.art)=='string' and raid.art~='' then art[key(raid.page)]=raid.art end
+   end
+   catalogEntries={}
+   for _,raid in ipairs(raids) do
+    catalogEntries[#catalogEntries+1]={value=raid.value,name=raid.name,players=raid.players,
+     bosses=raid.bosses,icon=art[key(raid.name)] or raid.icon}
+   end
    local chosen
    for _,entry in ipairs(catalogEntries) do
     if entry.value==view.raid then chosen=entry end
@@ -612,11 +621,7 @@ function FC:BuildOptimizationPage(parent)
    encounter:SetOptions(sections,selected.value,'Choose encounter')
    document:ReportHeading(chosen.name)
    document:Line(('Level 60 / %d players / %d %s'):format(chosen.players,#chosen.bosses,#chosen.bosses==1 and 'boss' or 'bosses'),true)
-   if selected.value=='overall' then
-    for _,boss in ipairs(chosen.bosses) do document:Line(boss,false) end
-   else
-    document:ReportHeading(selected.label)
-   end
+   document:ReportHeading(selected.label)
    local raidReports=FC.PublicRaidReports and FC.PublicRaidReports[chosen.value]
    local specReports=raidReports and raidReports[model.selectedSpec]
    local run=specReports and specReports[selected.value]

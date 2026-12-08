@@ -211,6 +211,9 @@ for i,expected in ipairs({{"Onyxia's Lair",40,1},{"Hyjal Summit",20,13},{"Barrow
  assert(raid.name==expected[1] and raid.players==expected[2] and #raid.bosses==expected[3],
   'The Forever raid roster is available without Encounter Journal APIs')
 end
+ForeverDungeonJournal_NS.RAIDS={{page='Hyjal Summit',art='HyjalJournalArt'}}
+page.refresh()
+assert(page.catalogRows[2].icon.texture=='HyjalJournalArt','Raid cards use DungeonJournal artwork when available')
 page.raidMode=false;page.refresh()
 page.sectionPicker.scripts.OnClick(page.sectionPicker)
 local journalBoss
