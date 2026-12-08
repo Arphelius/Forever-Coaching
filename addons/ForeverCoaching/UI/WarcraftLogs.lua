@@ -482,28 +482,26 @@ function FC:GetReviewEncounterOptions(run,reference)
  for _,entry in ipairs(ordered) do if entry.recorded then options[#options+1]=entry end end
  return options
 end
-local function raidJournal()
- local raids={}
- if not EJ_GetInstanceByIndex or not EJ_GetEncounterInfoByIndex then return raids end
- for index=1,100 do
-  local ok,id,name,_,_,art=pcall(EJ_GetInstanceByIndex,index,true)
-  if not ok or not id or not name then break end
-  local bosses={}
-  for encounter=1,60 do
-   local available,boss=pcall(EJ_GetEncounterInfoByIndex,encounter,id)
-   if not available or not boss then break end
-   bosses[#bosses+1]={name=boss}
-  end
-  raids[#raids+1]={value='raid:'..id,name=name,icon=art,bosses=bosses}
- end
- return raids
-end
+-- Level 60 raid roster, with encounter names in client achievement order.
+local raids={
+ {value='raid:onyxias-lair',name="Onyxia's Lair",players=40,
+  icon='Interface\\Icons\\INV_Misc_Head_Dragon_01',bosses={'Onyxia'}},
+ {value='raid:hyjal-summit',name='Hyjal Summit',players=20,
+  icon='Interface\\Icons\\INV_Misc_Herb_19',bosses={
+   'Bandalar','Ancient of Decay','Time-Lost Battalion','Sylvestris Dusksong','Old Gloomlurker',
+   'Gharalis the Abyssal','Kathris the Haunted','Anara Chillwind','Elder Minderel','Tracker Stillwind',
+   'Council of Thorns','Nythus the Dreambound','The Wild King'}},
+ {value='raid:barrow-deeps',name='Barrow Deeps',players=10,
+  icon='Interface\\Icons\\INV_Misc_Key_03',bosses={
+   'Chillhowl','Elder Tangleclaw','Khalith the Dreadspinner','Well of Sorrow',
+   'Amethrax',"Del'lynar Songwood",'Ravus and Darlissa','Sonya Darkhallow'}},
+}
 
 function FC:BuildOptimizationPage(parent)
  local W=self.WarcraftLogs;local Theme=self.ClassicTheme;local M=Theme.METRICS
  local document=Theme:Document(parent,M.documentTop,'report')
  document.panel:ClearAllPoints()
- document.panel:SetPoint('TOPLEFT',parent,'TOPLEFT',235,M.documentTop)
+ document.panel:SetPoint('TOPLEFT',parent,'TOPLEFT',269,M.documentTop)
  document.panel:SetPoint('BOTTOMRIGHT',parent,'BOTTOMRIGHT',-14,14)
  local toolbar=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
  local view={parent=parent,document=document,toolbar=toolbar}
@@ -519,7 +517,7 @@ function FC:BuildOptimizationPage(parent)
  toolbar:Add(spec,0);toolbar:Add(encounter,8)
  view.specPicker=spec;view.sectionPicker=encounter
  local catalog=CreateFrame('Frame',nil,parent,'BackdropTemplate')
- catalog:SetPoint('TOPLEFT',parent,'TOPLEFT',14,M.documentTop);catalog:SetWidth(211)
+ catalog:SetPoint('TOPLEFT',parent,'TOPLEFT',14,M.documentTop);catalog:SetWidth(245)
  catalog:SetPoint('BOTTOMLEFT',parent,'BOTTOMLEFT',14,14)
  Theme:DressReportJournal(catalog,true)
  local title=catalog:CreateFontString(nil,'OVERLAY','GameFontNormal');title:SetPoint('TOPLEFT',10,-9);title:SetText('Instance catalog')
@@ -528,18 +526,18 @@ function FC:BuildOptimizationPage(parent)
  end)
  journalType:SetPoint('TOPLEFT',10,-29);journalType:Select(1)
  local search=CreateFrame('EditBox',nil,catalog,'InputBoxTemplate')
- search:SetPoint('TOPLEFT',12,-56);search:SetSize(188,24);search:SetAutoFocus(false)
+ search:SetPoint('TOPLEFT',12,-56);search:SetSize(222,24);search:SetAutoFocus(false)
  search:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  search:SetScript('OnEnterPressed',function(self)self:ClearFocus()end)
  local hint=catalog:CreateFontString(nil,'OVERLAY','GameFontDisableSmall')
  hint:SetPoint('LEFT',search,'LEFT',4,0);hint:SetText('Search instances')
  local rows={}
  for i=1,6 do
-  local row=Theme:NewButton(catalog,'',192)
-  row:SetWidth(191);row:SetHeight(38);row:SetPoint('TOPLEFT',10,-86-(i-1)*41)
+  local row=Theme:NewButton(catalog,'',225)
+  row:SetWidth(225);row:SetHeight(38);row:SetPoint('TOPLEFT',10,-86-(i-1)*41)
   row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(39,29);row.icon:SetPoint('LEFT',4,0)
   row.label=row:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
-  row.label:SetPoint('LEFT',row.icon,'RIGHT',8,0);row.label:SetWidth(132)
+  row.label:SetPoint('LEFT',row.icon,'RIGHT',8,0);row.label:SetWidth(166)
   row.label:SetJustifyH('LEFT');row.label:SetWordWrap(true);row.label:SetMaxLines(2)
   row:SetScript('OnClick',function(self)if self.entry then chooseDungeon(self.entry.value) end end)
   rows[i]=row
@@ -563,7 +561,7 @@ function FC:BuildOptimizationPage(parent)
   for i,row in ipairs(rows) do
    local entry=matches[(catalogPage-1)*#rows+i];row.entry=entry;row:SetShown(entry~=nil)
    if entry then
-    row.label:SetText(entry.name);row.icon:SetTexture(entry.icon or 'Interface\\Icons\\INV_Misc_Map_01')
+    row.label:SetText(entry.players and (entry.name..'\n'..entry.players..' players') or entry.name);row.icon:SetTexture(entry.icon or 'Interface\\Icons\\INV_Misc_Map_01')
     if type(entry.coords)=='table' then row.icon:SetTexCoord(unpack(entry.coords))else row.icon:SetTexCoord(0,1,0,1)end
     Theme:SetSelected(row,entry.value==(view.raidMode and view.raid or view.model and view.model.selectedEncounter))
    end
@@ -599,7 +597,7 @@ function FC:BuildOptimizationPage(parent)
   view.baseSection=model.selectedSection;view.baseEncounter=model.selectedEncounter
   if view.resetCatalog then catalogPage=1;view.resetCatalog=nil end
   if view.raidMode then
-   catalogEntries=raidJournal()
+   catalogEntries=raids
    local chosen
    for _,entry in ipairs(catalogEntries) do
     if entry.value==view.raid then chosen=entry end
@@ -608,12 +606,23 @@ function FC:BuildOptimizationPage(parent)
    drawCatalog()
    spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
    local sections={{value='overall',label='Overall'},{value='trash',label='Trash mobs'}}
-   for _,boss in ipairs(chosen and chosen.bosses or {}) do sections[#sections+1]={value='journal:'..boss.name,label=boss.name} end
-   encounter:SetOptions(chosen and sections or {},view.unrecorded or 'overall','Choose encounter')
-   document:Line(chosen and chosen.name or 'Raid catalog',true)
-   for _,section in ipairs(sections) do if section.value==view.unrecorded then document:Line(section.label,true);break end end
-   document:Line(chosen and 'Raid entries come from the client journal. The current report catalog contains dungeon logs.' or
-    'This client has no raid entries available through its Encounter Journal.',false,'muted')
+   for _,boss in ipairs(chosen.bosses) do sections[#sections+1]={value='boss:'..key(boss),label=boss} end
+   local selected=sections[1]
+   for _,section in ipairs(sections) do if section.value==view.unrecorded then selected=section;break end end
+   encounter:SetOptions(sections,selected.value,'Choose encounter')
+   document:ReportHeading(chosen.name)
+   document:Line(('Level 60 / %d players / %d %s'):format(chosen.players,#chosen.bosses,#chosen.bosses==1 and 'boss' or 'bosses'),true)
+   if selected.value=='overall' then
+    for _,boss in ipairs(chosen.bosses) do document:Line(boss,false) end
+   else
+    document:ReportHeading(selected.label)
+   end
+   local raidReports=FC.PublicRaidReports and FC.PublicRaidReports[chosen.value]
+   local specReports=raidReports and raidReports[model.selectedSpec]
+   local run=specReports and specReports[selected.value]
+   local analysis=run and FC:BuildReportAnalysis(run,'overall',true)
+   if analysis then report:Draw(analysis,selected.label)
+   else document:Line('No raid combat report is available for this selection yet.',false,'muted') end
    document:Finish();return
   end
   local journal,lookup=journalIndex()

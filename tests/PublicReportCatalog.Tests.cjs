@@ -204,6 +204,14 @@ fc.RefreshCombatReview=function(self)self.testPanel.refresh();if self.optimizati
 assert(page.document and page.specPicker and page.sectionPicker and not page.dungeonPicker,'Select instances only from the catalog')
 page.catalogSearch:SetText('lordaeron');page.catalogSearch.scripts.OnTextChanged()
 assert(page.catalogRows[1].entry.name=='Ruins of Lordaeron' and page.catalogRows[1].icon.texture=='JournalArt','Search uses artwork from the installed journal')
+page.catalogSearch:SetText('');page.catalogSearch.scripts.OnTextChanged()
+page.raidMode=true;page.refresh()
+for i,expected in ipairs({{"Onyxia's Lair",40,1},{"Hyjal Summit",20,13},{"Barrow Deeps",10,8}}) do
+ local raid=page.catalogRows[i].entry
+ assert(raid.name==expected[1] and raid.players==expected[2] and #raid.bosses==expected[3],
+  'The Forever raid roster is available without Encounter Journal APIs')
+end
+page.raidMode=false;page.refresh()
 page.sectionPicker.scripts.OnClick(page.sectionPicker)
 local journalBoss
 for _,widget in ipairs(TestFrames) do if widget:IsShown() and widget.text=='Journal-only boss' then journalBoss=widget end end
