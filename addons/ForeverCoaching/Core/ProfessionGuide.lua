@@ -448,9 +448,9 @@ function G:PreparationForProfession(guide,profession)
  return cards
 end
 
-function G:ForBuild(class,build,goal)
+function G:ForBuild(class,build,goal,identity)
  if not armor[class] then return {available=false,notice='Choose a class and specialization.'}end
- local spec=build and FC.SpecScenarios and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build)
+ local spec=identity or (build and FC.SpecScenarios and FC.SpecScenarios.ForPreview and FC.SpecScenarios:ForPreview(class,build))
  local tree=spec and spec.treeIndex or 1;local role=build and build.role or 'damage';goal=goal or 'leveling'
  local out={available=true,class=class,spec=spec and spec.spec or build and build.title or class,role=role,goal=goal,sources={G.sources.overview},
   approach='Ranked for the selected goal by useful crafts, material supply and build fit. Recipe access, gear already owned and realm prices can change the order.'}

@@ -1151,6 +1151,9 @@ local function OpenJourneyGoal(category, goal)
         browser.class, browser.buildID, browser.activity = context.class, buildID or fallback or context.id, activity
     end
     ShowTab(destination.tab, destination)
+    if destination.dungeon and FC.WarcraftLogs then
+        FC.WarcraftLogs:SetPublicEncounter("dungeon:" .. destination.dungeon)
+    end
 end
 local journeyCategories = {
     {"Leveling", "INV_Misc_Book_11"},
@@ -1160,6 +1163,9 @@ local journeyCategories = {
     {"Gear", "INV_Chest_Chain_05"},
     {"Dungeon reviews", "INV_Misc_Spyglass_03"},
 }
+if FC.CharacterAdvisor then
+    table.insert(journeyCategories, 1, {"Next steps", "INV_Misc_Spyglass_03"})
+end
 
 local journeyGoals = {
     Talents = {
@@ -1314,17 +1320,17 @@ local function BuildJourneyPage(parent)
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
-    local category, level = "Leveling", 1
+    local category, level = FC.CharacterAdvisor and "Next steps" or "Leveling", 1
     local sidebar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     sidebar:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -10)
     sidebar:SetSize(188, 346)
     MakeBackdrop(sidebar, {.14,.075,.039,.93}, metal, theme)
     Theme:CopperSurface(sidebar,.42)
     local rarityKey = AddText(sidebar, "Milestone rarities", 13, TEXT)
-    rarityKey:SetPoint("TOPLEFT", 13, -234)
+    rarityKey:SetPoint("TOPLEFT", 13, FC.CharacterAdvisor and -270 or -234)
     for i, name in ipairs(journeyRarityOrder) do
         local tier = journeyRarities[name]
-        local y = -255 - (i - 1) * 16
+        local y = FC.CharacterAdvisor and (-287 - (i - 1) * 13) or (-255 - (i - 1) * 16)
         local rarity = AddText(sidebar, name, 12, {tier[2], tier[3], tier[4]})
         rarity:SetPoint("TOPLEFT", 13, y)
         local points = AddText(sidebar, tier[1] .. " pts", 11, TEXT)
@@ -1386,6 +1392,11 @@ local function BuildJourneyPage(parent)
     end
 
     local function Goals(profession)
+        if category == "Next steps" then
+            local coach = FC.EncounterCoach
+            local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+            return FC.CharacterAdvisor:GetActions(level, context, ReadProfessions())
+        end
         if category == "Leveling" then
             local goals = {}
             for i, milestone in ipairs(journeyMilestones) do
@@ -1517,7 +1528,7 @@ local function BuildJourneyPage(parent)
         scroll:SetPoint("TOPLEFT", 10, active and -74 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
         local goals = Goals(active)
-        listTitle:SetText(category .. " milestones")
+        listTitle:SetText(category == "Next steps" and "Smart Character Advisor" or category .. " milestones")
         local offset = 0
         for i, goal in ipairs(goals) do
             local row = rows[i] or NewRow()
@@ -1586,13 +1597,34 @@ local function BuildJourneyPage(parent)
         level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
         DrawGoals()
     end
-    panel:SetScript("OnEvent", function(_, _, newLevel) Refresh(newLevel) end)
-    panel:SetScript("OnShow", function()
+    local pending = false
+    panel:SetScript("OnEvent", function(_, event, newLevel)
+        if event == "PLAYER_LEVEL_UP" then Refresh(newLevel); return end
+        if category ~= "Next steps" or pending then return end
+        if not (C_Timer and C_Timer.After) then Refresh(); return end
+        pending = true
+        C_Timer.After(0, function()
+            pending = false
+            if panel:IsVisible() and category == "Next steps" then Refresh() end
+        end)
+    end)
+    local function RegisterJourneyEvents()
         panel:RegisterEvent("PLAYER_LEVEL_UP")
+        for _, event in ipairs(FC.CharacterAdvisor and FC.CharacterAdvisor.events or {}) do
+            pcall(panel.RegisterEvent, panel, event)
+        end
+    end
+    panel:SetScript("OnShow", function()
+        RegisterJourneyEvents()
         Refresh()
     end)
-    panel:SetScript("OnHide", function() panel:UnregisterEvent("PLAYER_LEVEL_UP") end)
-    if frame:IsShown() then panel:RegisterEvent("PLAYER_LEVEL_UP") end
+    panel:SetScript("OnHide", function()
+        panel:UnregisterEvent("PLAYER_LEVEL_UP")
+        for _, event in ipairs(FC.CharacterAdvisor and FC.CharacterAdvisor.events or {}) do
+            pcall(panel.UnregisterEvent, panel, event)
+        end
+    end)
+    if frame:IsShown() then RegisterJourneyEvents() end
     Refresh()
 end
 

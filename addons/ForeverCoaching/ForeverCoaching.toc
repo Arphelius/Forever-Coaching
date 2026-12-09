@@ -63,6 +63,7 @@ UI\WarcraftLogs.lua
 UI\MyLogs.lua
 UI\BlizzardTalentGuide.lua
 UI\TalentArtPreview.lua
+Core\CharacterAdvisor.lua
 ForeverCoaching.lua
 UI\MinimapButton.lua
 UI\CombatNotification.lua
