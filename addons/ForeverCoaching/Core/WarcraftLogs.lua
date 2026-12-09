@@ -660,21 +660,7 @@ function W:GetPublicRecordedBosses(specKey,dungeonKey,metric)
  local referenceKey=specKey..'@'..dungeonKey..':'
  return references and (references[referenceKey..(metric or 'dps')] or not metric and references[referenceKey..'hps'])
 end
--- Recommended character levels from https://foreverjournal.pro/.
-local dungeonLevels={
- ['hall-of-thanes']={13,20},['ragefire-chasm']={13,18},['ruins-of-lordaeron']={15,22},
- deadmines={17,26},['wailing-caverns']={15,24},['shadowfang-keep']={20,30},
- ['blackfathom-deeps']={24,32},['excavation-site-wetlands']={26,33},['the-stockade']={24,32},
- ['city-of-dalaran']={28,35},gnomeregan={29,38},['razorfen-kraul']={29,38},
- ['scarlet-monastery-graveyard']={30,38},['scarlet-monastery-library']={33,41},
- ['the-drowned-city']={35,42},['scarlet-monastery-armory']={36,44},['scarlet-monastery-cathedral']={38,46},
- ['razorfen-downs']={37,46},uldaman={41,51},['kroldok-stronghold']={40,47},
- ['zul-farrak']={44,54},maraudon={46,55},['alcaz-prison']={48,55},['sunken-temple']={50,60},
- ['blackrock-depths']={52,60},['lower-blackrock-spire']={55,60},['upper-blackrock-spire']={59,60},
- ['dire-maul-east']={54,60},['dire-maul-west']={56,60},['dire-maul-north']={56,60},
- ['blackmaw-hold']={55,60},['stratholme-living']={58,60},['stratholme-undead']={58,60},
- scholomance={58,60},['shapers-terrace']={58,60},
-}
+local dungeonLevels=FC.DungeonLevels or {}
 local function exampleLevel(entry)
  if not entry then return end
  local recorded=entry.playerLevel

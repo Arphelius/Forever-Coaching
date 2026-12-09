@@ -111,6 +111,20 @@ assert(w:OptimizationLevelLabel(LongCatalog.runs[2],"ruins-of-lordaeron"):find("
 `);
  run(`
 local fc=ForeverCoaching;local w=fc.WarcraftLogs
+local function includesDungeon(level, dungeonKey)
+ for _, dungeon in ipairs(fc:GetDungeonsForLevel(level)) do
+  if dungeon.key==dungeonKey then return true end
+ end
+ return false
+end
+assert(not includesDungeon(19,'shadowfang-keep'))
+assert(includesDungeon(20,'shadowfang-keep'))
+assert(includesDungeon(30,'shadowfang-keep'))
+assert(not includesDungeon(31,'shadowfang-keep'))
+assert(#fc:GetDungeonsForLevel(nil)==0 and #fc:GetDungeonsForLevel(20.5)==0)
+for _, dungeon in ipairs(fc.SupportedDungeons) do
+ assert(fc.DungeonLevels[dungeon.key],'Missing dungeon level range for '..dungeon.key)
+end
 local fullTimeline={duration=20,rotations={{kind='trash',start=2,['end']=8,reportEvents={{kind='cast',at=2,name='Already in the whole run'}}},
  {kind='trash',start=5,['end']=10,reportEvents={}},{kind='boss',name='Timeline boss',start=14,['end']=19,reportEvents={}}},
  castTimeline={{at=1,name='Pre-pull buff'},{at=4,name='Trash cast'},{at=6,name='Overlapping trash cast'},
