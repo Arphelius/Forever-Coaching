@@ -2427,6 +2427,26 @@ function FC:ToggleWindow()
     end
 end
 
+-- For companion addons (SimGear Forever): opens the window on a page ("Talents", "Learn", "MyLogs", ...),
+-- with the guides on that class token and talent tree (1-3) when given. Returns whether it opened.
+function FC:OpenPage(tabName, class, tree)
+    if guidedTab or not pages[tabName] then return false end
+    local browser = FC.GuideBrowser
+    if class and browser and FC.BuildPlanner then
+        local activity = (UnitLevel("player") or 60) < 60 and "leveling" or "raids"
+        for _, choice in ipairs(FC.BuildPlanner:GetVisibleSpecBuilds(class, activity, 60)) do
+            if choice.build and choice.specIndex == tree then
+                browser.class, browser.buildID, browser.activity = class, choice.build.id, activity
+                break
+            end
+        end
+    end
+    ShowTab(tabName)
+    UpdateCharacterInfo()
+    frame:Show()
+    return true
+end
+
 function FC:OpenCombatReview()
     if FC.GuideBrowser then FC.GuideBrowser.class=nil;FC.GuideBrowser.buildID=nil end
     ShowTab("Rotation")
