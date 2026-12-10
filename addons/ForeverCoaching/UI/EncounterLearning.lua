@@ -522,7 +522,7 @@ local function scenarioBookPages(scenario)
   end
   return pages
  end
- return {{item={name=scenario.title},heading=scenario.heading or 'Available guidance',
+ return {{item={name=scenario.title},heading='Available guidance',
   step={when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid}}}
 end
 
@@ -585,6 +585,7 @@ local function buildLessonBook(owner,parent,mode)
  local activeClass,healing,sourceNote,scenarioPicker
  local destination=parent.journeyDestination
  local selectedScenario=destination and destination.scenario
+ if selectedScenario=='preparation' then selectedScenario='single' end
  local turning=false
  local function edgeButton(direction)
   local button=CreateFrame('Button',nil,book)
@@ -811,9 +812,6 @@ local function buildLessonBook(owner,parent,mode)
    end
    for i,scenario in ipairs(model and model.scenarios or {}) do
     add(scenario,scenario.id or i)
-    if scenario.id=='single' and scenario.prepare then
-     add({id='preparation',title='Pre-combat preparation',prepare=scenario.prepare,heading='Before the pull'},'preparation')
-    end
    end
    for _,scenario in ipairs(model and model.rotationChapters or {}) do add(scenario,scenario.id) end
    selectedScenario=selectedValue

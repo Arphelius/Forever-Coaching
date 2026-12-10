@@ -220,19 +220,27 @@ turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
 assert(hasBookText('2. Test spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Repeated spells retain their separate action and position')
 pickers[3].scripts.OnClick(pickers[3])
 for _,widget in ipairs(TestFrames)do
- assert(not (widget.text=='Normal pull rotation' and widget:IsShown()),'Scenarios omit the duplicate rotation chapter')
+ assert(not ((widget.text=='Normal pull rotation' or widget.text=='Pre-combat preparation') and widget:IsShown()),
+  'Scenarios omit the former standalone chapters')
 end
 pickers[3].scripts.OnClick(pickers[3])
 clickScenario('First scenario')
 assert(hasBookText('First action') and hasBookText('Priority') and not hasBookText('Shared single action'),'Single target retains its authored priority independently of Learn')
 local opened=0
-for _,destination in ipairs({'aoe','missing'}) do
+for _,destination in ipairs({'aoe','missing','preparation'}) do
  local routedPage=CreateFrame('Frame')
  routedPage:SetSize(730,580)
  routedPage.IsVisible=routedPage.IsShown
  routedPage.journeyDestination={scenario=destination,onScenarioOpened=function() opened=opened+1 end}
  fc:BuildEncounterLearningPage(routedPage,'Scenarios')
  assert(opened==1,'A recommendation is acknowledged only when its requested scenario opens')
+ if destination=='preparation' then
+  local selected
+  for _,widget in ipairs(TestFrames) do
+   if widget.parent==routedPage and widget.guideMenu and widget.text=='First scenario' then selected=widget end
+  end
+  assert(selected,'An old preparation destination opens the single-target scenario')
+ end
 end
 fc.GetLearnSpellbookPages=originalLearn
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')

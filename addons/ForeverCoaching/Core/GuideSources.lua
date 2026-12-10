@@ -53,7 +53,7 @@ function Sources:RotationForBuild(class,build)
  }
 end
 local icyMelee={WARRIOR=true,ROGUE=true,PALADIN=true,enhancement=true,survival=true}
-local rotationScenarios={single=true,cleave=true,aoe=true,burst=true,opener=true,execute=true,preparation=true}
+local rotationScenarios={single=true,cleave=true,aoe=true,burst=true,opener=true,execute=true}
 function Sources:ScenarioForBuild(class,build,scenario)
  local class,slug,role=guideIdentity(self,class,build)
  if not class then return end
