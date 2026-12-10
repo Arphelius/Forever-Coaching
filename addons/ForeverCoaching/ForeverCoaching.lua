@@ -867,30 +867,31 @@ local function NextQuizVersion(key)
     return rotation.last
 end
 
-local function BuildCombatQuiz(context, version)
+local previousQuiz = {}
+local function BuildCombatQuiz(context, identity, version)
     local model = context and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context)
     local questions, seen, byScenario = {}, {}, {}
     local choices = {
-        aoe={"Break crowd control to increase the target count.", "Ignore the pack and focus a random enemy.", "Attack before the group commits to the pull."},
-        movement={"Finish a stationary cast inside the hazard.", "Run through allies with the hazard.", "Stand still and spend offensive cooldowns."},
-        interrupt={"Continue your optional rotation through the cast.", "Assume another player covers your assignment.", "Wait until the cast finishes."},
-        resources={"Spend your remaining resource before the required action.", "Start another pull immediately.", "Ignore what the next action costs."},
-        heal={"Wait for the next dangerous hit.", "Use the next action on an uninjured ally.", "Continue optional damage and ignore the urgent recovery."},
-        burst={"Spend the cooldown before the target becomes unavailable.", "Wait until the agreed window ends.", "Ignore the stated conditions and commit immediately."},
+        aoe={"Keep your single-target priority on the marked enemy.", "Spread your sustained effects before committing to area damage.", "Wait for another enemy to join the group."},
+        movement={"Finish the current cast before repositioning.", "Reposition and wait until the entire mechanic ends to act.", "Save movement tools and take the shortest path back into range."},
+        interrupt={"Finish your next rotation action before trying to interrupt.", "Reserve your interrupt for the next cast in the sequence.", "Use a defensive and plan to take the cast instead."},
+        resources={"Continue your normal priority until your resource is empty.", "Spend the resource on burst while the target remains available.", "Pause your assigned action until your resource recovers naturally."},
+        heal={"Use a slower efficient heal and trust it to land in time.", "Use group healing to cover possible follow-up damage.", "Hold the emergency response for the next damage window."},
+        burst={"Use filler until the next window so more cooldowns can line up.", "Use the cooldown now but hold the rest of the sequence for a later window.", "Save the cooldown for the last part of the encounter."},
     }
-    local default = {"Switch to an unassigned target.", "Wait until the opportunity ends.", "Continue filler actions and ignore the situation."}
+    local default = {"Continue your usual filler priority.", "Save the action for the next similar opportunity.", "Spend the next action preparing for the follow-up mechanic."}
     for _, scenario in ipairs(model and model.scenarios or {}) do
         local pool = {}
         byScenario[#byScenario+1] = pool
         local alternatives = choices[scenario.id] or default
         for _, step in ipairs(scenario.steps or {}) do
-            local key = scenario.id .. ":" .. step.when
+            local key = step.spell and (step.spell .. ":" .. step.action:lower():gsub("[^%w]", ""))
             if step.spell and not seen[key] and not step.when:lower():find(step.spell:lower(), 1, true) then
                 seen[key] = true
                 pool[#pool+1] = {
                     scenario.title .. "\n" .. step.when .. "\nWhat should you do?",
                     step.action, alternatives[1], alternatives[2], alternatives[3], step.why,
-                    topic=scenario.id,
+                    topic=scenario.id, ability=step.spell, signature=key,
                 }
             end
         end
@@ -909,14 +910,35 @@ local function BuildCombatQuiz(context, version)
     if #questions > 1 then
         for _ = 1, (version - 1) % #questions do questions[#questions+1] = table.remove(questions, 1) end
     end
-    while #questions > 20 do table.remove(questions) end
-    return questions
+    local selected, recent, abilityCount = {}, previousQuiz[identity] or {}, {}
+    local used = {}
+    for pass = 1, 2 do
+        for _, question in ipairs(questions) do
+            if #selected < 20 and (recent[question.signature] == true) == (pass == 2)
+                and (abilityCount[question.ability] or 0) < 2 then
+                abilityCount[question.ability] = (abilityCount[question.ability] or 0) + 1
+                used[question.signature] = true
+                selected[#selected+1] = question
+                question.options = {2, 3, 4, 5}
+                for i = 4, 2, -1 do
+                    local j = math.random(i)
+                    question.options[i], question.options[j] = question.options[j], question.options[i]
+                end
+            end
+        end
+    end
+    if #selected > 1 and selected[1].signature == recent.first then
+        selected[#selected+1] = table.remove(selected, 1)
+    end
+    used.first = selected[1] and selected[1].signature
+    previousQuiz[identity] = used
+    return selected
 end
 
 local function OpenJourneyQuiz(context)
     local class, tree, role, key = QuizIdentity(context)
     if not class then return end
-    local questions = BuildCombatQuiz(context, NextQuizVersion(key))
+    local questions = BuildCombatQuiz(context, key, NextQuizVersion(key))
     local quiz = _G.ForeverCoachingJourneyQuiz
     if not quiz then
         quiz = CreateFrame("Frame", "ForeverCoachingJourneyQuiz", UIParent, "BackdropTemplate")
@@ -991,7 +1013,7 @@ local function OpenJourneyQuiz(context)
             button:SetShown(question ~= nil)
             button:SetAlpha(1)
             if question then
-                local option = (i + index - 2) % 4 + 2
+                local option = question.options[i]
                 button:SetText(("%s. %s"):format(string.char(64 + i), question[option]))
                 button:SetScript("OnClick", function()
                     if answered then return end
@@ -1010,7 +1032,7 @@ local function OpenJourneyQuiz(context)
                     quiz.bar:SetValue(index)
                     quiz.feedback:SetText((option == 2 and "Correct. " or "Answer: " .. question[2] .. ". ") .. question[6])
                     for position, choice in ipairs(quiz.options) do
-                        choice:SetAlpha((position + index - 2) % 4 == 0 and 1 or .6)
+                        choice:SetAlpha(question.options[position] == 2 and 1 or .6)
                     end
                     quiz.advance:Show()
                 end)
@@ -1048,6 +1070,15 @@ end
 
 local function OpenJourneyGoal(category, goal)
     local destination = goal.destination or {tab = journeyTabs[category], review = category == "Dungeon reviews"}
+    if destination.tab == "DungeonJournal" then
+        FC.CharacterAdvisor:OpenDungeon(destination)
+        return
+    end
+    if destination.tab == "MyLogs" and destination.dungeon and FC.MyLogs then
+        local _, notice = FC.MyLogs:OpenLatestSavedReview(destination.dungeon)
+        FC:OpenMyLogs(nil, notice)
+        return
+    end
     if destination.simGear and OpenSimGear(destination.simGear) then return end
     local browser, coach = FC.GuideBrowser, FC.EncounterCoach
     local context = coach and coach.GetCombatContext and coach:GetCombatContext()
@@ -1265,7 +1296,11 @@ local function BuildJourneyPage(parent)
     local professionRank = AddText(professionHeader, "", 13, accent)
     professionRank:SetPoint("RIGHT", -4, 0)
     local professionTabs, selectedProfession = {}, nil
-    local advisorGroup, advisorTabs, dismissed = "All", {}, {}
+    local advisorGroup, advisorTabs = "All", {}
+    local advisorNotice = AddText(list, "", 11, TEXT)
+    advisorNotice:SetPoint("TOPLEFT", 12, -65)
+    advisorNotice:SetPoint("RIGHT", list, "RIGHT", -20, 0)
+    advisorNotice:SetJustifyH("LEFT")
     local drawAdvisorPage
     if FC.CharacterAdvisor then
         for i, group in ipairs({"All", "Character", "Gear", "Progression"}) do
@@ -1472,14 +1507,22 @@ local function BuildJourneyPage(parent)
             button:SetShown(isAdvisor)
             Theme:SelectTab(button, group == advisorGroup)
         end
-        scroll:SetPoint("TOPLEFT", 10, active and -74 or isAdvisor and -67 or -33)
+        advisorNotice:SetShown(isAdvisor)
+        if isAdvisor then
+            local journal = _G.ForeverDungeonJournal_NS
+            local message = journal and journal.OpenBossPage
+                and "Dungeon recommendations use active quests. SimGearForever comparisons open separately."
+                or "Enable ForeverDungeonJournal for active dungeon quest recommendations."
+            if advisorGroup == "Gear" then message = "Automatic gear and enchant recommendations require a SimGearForever scoring API." end
+            advisorNotice:SetText(message)
+        end
+        scroll:SetPoint("TOPLEFT", 10, active and -74 or isAdvisor and -91 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
         local goals = Goals(active)
         if isAdvisor then
             local filtered = {}
             for _, goal in ipairs(goals) do
-                goal.dismissKey = goal[1] .. "|" .. tostring(goal.destination.spell or goal.destination.dungeon or goal.destination.profession or "")
-                if not dismissed[goal.dismissKey] and (advisorGroup == "All" or advisorGroup == goal.group) then
+                if advisorGroup == "All" or advisorGroup == goal.group then
                     filtered[#filtered+1] = goal
                 end
             end
@@ -1493,6 +1536,7 @@ local function BuildJourneyPage(parent)
             rows[i] = row
             row[1]:ClearAllPoints()
             row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
+            local dungeon = isAdvisor and goal.destination.tab == "DungeonJournal"
             row[1]:SetHeight(isAdvisor and 77 or 53)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
@@ -1510,14 +1554,12 @@ local function BuildJourneyPage(parent)
             row[6]:SetText(reward and (reward[1] .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
             if isAdvisor then
-                row[7]:SetText(goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
+                row[7]:SetText(dungeon and "Active quests" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
                 row[7]:SetTextColor(unpack(accent))
                 row[4]:SetText("")
                 if not row.action then
                     row.action = theme:NewButton(row[1], "", 145)
                     row.action:SetPoint("BOTTOMLEFT", 42, 6)
-                    row.dismiss = theme:NewButton(row[1], "Dismiss", 76)
-                    row.dismiss:SetPoint("BOTTOMRIGHT", -8, 6)
                     row.progress = row[1]:CreateTexture(nil, "ARTWORK")
                     row.progress:SetPoint("BOTTOMLEFT", 196, 16)
                     row.progress:SetHeight(3)
@@ -1525,12 +1567,32 @@ local function BuildJourneyPage(parent)
                 end
                 row.action:SetText(goal.button)
                 row.action:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
-                row.dismiss:SetScript("OnClick", function() dismissed[goal.dismissKey] = true; DrawGoals() end)
                 row.progress:SetWidth(math.max(1, 180 * (goal.progress or 0)))
+            end
+            if dungeon then
+                row[1]:SetHeight(math.max(92, row[3]:GetStringHeight() + 60))
+                if not row.workflow then
+                    row.workflow = {}
+                    local previous = row.action
+                    for i, label in ipairs({"View Quest", "Compare Gear", "Study Fights", "Review Run"}) do
+                        local button = theme:NewButton(row[1], label, 85)
+                        button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+                        row.workflow[i], previous = button, button
+                    end
+                end
+                local destination = goal.destination
+                local routes = {{tab="DungeonJournal", journalName=destination.journalName, quest=goal.quest},
+                    {tab="Gear", simGear="gear"}, {tab="Rotation", dungeon=destination.dungeon},
+                    {tab="MyLogs", dungeon=destination.dungeon}}
+                for i, button in ipairs(row.workflow) do
+                    button:SetShown(i ~= 1 or goal.quest ~= nil)
+                    button:SetScript("OnClick", function() OpenJourneyGoal(category, {destination=routes[i]}) end)
+                end
+            elseif row.workflow then
+                for _, button in ipairs(row.workflow) do button:Hide() end
             end
             if row.action then
                 row.action:SetShown(isAdvisor)
-                row.dismiss:SetShown(isAdvisor)
                 row.progress:SetShown(isAdvisor and goal.progress ~= nil)
             end
             if reward then
@@ -1552,7 +1614,7 @@ local function BuildJourneyPage(parent)
                 MakeBackdrop(button, cardColor, border, theme)
                 if completed then button:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
             end or nil)
-            offset = offset + (isAdvisor and 85 or 62)
+            offset = offset + row[1]:GetHeight() + 8
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
         contents:SetHeight(math.max(1, offset))

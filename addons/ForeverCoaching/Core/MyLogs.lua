@@ -192,12 +192,15 @@ function M:CaptureQuickPull(visit,session,timeline,boss,healing,spellName)
  visit.pendingPulls=math.max(0,(visit.pendingPulls or 1)-1)
  completeQuickReview(visit)
 end
-function M:OpenLatestSavedReview()
+function M:OpenLatestSavedReview(dungeon)
  local saved,guid=state()
- local latest=availableRuns(saved,guid)[1]
+ local latest
+ for _,run in ipairs(availableRuns(saved,guid)) do
+  if not dungeon or run.dungeonKey==dungeon then latest=run;break end
+ end
  if not latest then
   self:CloseReview()
-  return false,'No saved dungeon review yet. Import your logs first.'
+  return false,dungeon and 'No saved review for this dungeon.' or 'No saved dungeon review yet. Import your logs first.'
  end
  saved.fight=latest.id;saved.dungeonReview=nil
  self.reviewOpen=true

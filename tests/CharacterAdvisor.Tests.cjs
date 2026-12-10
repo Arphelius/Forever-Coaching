@@ -25,17 +25,30 @@ local advisor=fc.CharacterAdvisor
 local function find(rows,title)
  for _,row in ipairs(rows) do if row[1]==title then return row end end
 end
-assert(advisor:PermanentEnchant("|Hitem:123:0:0|h[Chest]|h")==0)
-assert(advisor:PermanentEnchant("|Hitem:123:456:0|h[Chest]|h")==456)
-assert(advisor:PermanentEnchant("item:123")==nil)
 local rows=advisor:GetActions(20)
-assert(find(rows,"Find a dungeon for your level").destination.dungeon=="hall-of-thanes")
+assert(#rows==0)
+local open, completed
+ForeverDungeonJournal_NS={DB={["Hall of Thanes"]={icon="Journal icon",quests={
+ {id=96395,name="An Ancient Grudge",requires=10,rewardItems={{279899,"Catacomb Cloak"}}},
+ {id=96403,name="Important Heirlooms",requires=10},
+}}},OpenBossPage=function(name,index)open=name..":"..index end,OpenQuestPage=function(name,id)open=name..":"..id end}
+C_QuestLog={GetLogIndexForQuestID=function(id)return id==96395 and 1 or nil end,
+ IsQuestFlaggedCompleted=function()return completed==true end,IsComplete=function()return false end}
+local hall=find(advisor:GetActions(60),"Hall of Thanes")
+assert(hall and hall.questCount==1 and hall[2]:find("Catacomb Cloak",1,true))
+assert(hall.destination.dungeon=="hall-of-thanes" and hall[5]=="Journal icon")
+advisor:OpenDungeon(hall.destination)
+assert(open=="Hall of Thanes:1")
+advisor:OpenDungeon({journalName=hall.destination.journalName,quest=hall.quest})
+assert(open=="Hall of Thanes:96395")
+completed=true
+assert(not find(advisor:GetActions(60),"Hall of Thanes"))
 assert(not find(rows,"Enchant your chest"))
 assert(not find(rows,"Stock up on healing potions"))
 GetInventoryItemLink=function()return "|Hitem:123:0:0|h[Chest]|h" end
 C_Item={GetItemInfo=function()return "Potion",nil,nil,nil,10 end,GetItemCount=function()return 0 end}
 rows=advisor:GetActions(20)
-assert(find(rows,"Enchant your chest"))
+assert(not find(rows,"Enchant your chest"))
 assert(find(rows,"Stock up on healing potions").destination.professionView=="preparation")
 fc.ForeverSpellCatalog={classes={MAGE={spells={Fireball={ids={133}}}}}}
 GetNumTrainerServices=function()return 2 end

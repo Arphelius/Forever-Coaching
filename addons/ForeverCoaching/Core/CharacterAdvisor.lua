@@ -15,7 +15,7 @@ end
 local actionStyles = {
     Learn={"Character", "INV_Misc_Book_11", "View ability", 1},
     Gear={"Gear", "INV_Chest_Chain_05", "Open Gear", 5},
-    Rotation={"Progression", "INV_Misc_Map_01", "View dungeon", 6},
+    DungeonJournal={"Progression", "INV_Misc_Map_01", "View Dungeon", 4},
     Professions={"Progression", "Trade_Engineering", "View profession guide", 7},
 }
 local function action(title, detail, status, destination)
@@ -24,11 +24,63 @@ local function action(title, detail, status, destination)
         destination=destination, group=style[1], button=style[3], priority=style[4]}
 end
 
--- A zero in the permanent-enchant field is different from an unreadable link.
-function Advisor:PermanentEnchant(link)
-    if type(link) ~= "string" then return end
-    local field = link:match("|Hitem:%d+:(%d*):")
-    if field then return tonumber(field) or 0 end
+function Advisor:OpenDungeon(destination)
+    local journal = _G.ForeverDungeonJournal_NS
+    local open = journal and (destination.quest and journal.OpenQuestPage or journal.OpenBossPage)
+    if not open then return end
+    local window = _G.ForeverDungeonJournalFrame
+    if window then window:Show() end
+    read(open, destination.journalName, destination.quest or 1)
+end
+
+local function dungeonActions(level, rows)
+    local journal = _G.ForeverDungeonJournal_NS
+    local quests = C_QuestLog
+    if not (journal and journal.DB and journal.OpenBossPage and quests) then return end
+    local candidates = {}
+    for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
+        local name = dungeon.name
+        if not journal.DB[name] then
+            for _, alias in ipairs(dungeon.aliases or {}) do
+                if journal.DB[alias] then name = alias; break end
+            end
+        end
+        local entry = journal.DB[name]
+        if entry and not entry.previewOnly and read(journal.IsDungeonLocked, name) ~= true then
+            local titles, seen, firstQuest = {}, {}, nil
+            for _, quest in ipairs(entry.quests or {}) do
+                local id = quest.id
+                if type(id) == "number" and id > 0 and not seen[id] and type(quest.name) == "string"
+                    and (not tonumber(quest.requires) or level >= tonumber(quest.requires))
+                    and (tonumber(read(quests.GetLogIndexForQuestID, id)) or 0) > 0
+                    and read(quests.IsQuestFlaggedCompleted, id) == false
+                    and read(quests.IsComplete, id) == false then
+                    seen[id] = true
+                    local title = read(quests.GetTitleForQuestID, id)
+                    title = type(title) == "string" and title ~= "" and title or quest.name
+                    local rewards = {}
+                    for _, reward in ipairs(quest.rewardItems or {}) do
+                        if type(reward) == "table" and type(reward[2]) == "string" then rewards[#rewards+1] = reward[2] end
+                    end
+                    titles[#titles+1] = #rewards > 0 and (title .. " — " .. table.concat(rewards, ", ")) or title
+                    firstQuest = firstQuest or id
+                end
+            end
+            if firstQuest then
+                local row = action(name, table.concat(titles, "\n"), "Active dungeon quests",
+                    {tab="DungeonJournal", journalName=name, dungeon=dungeon.key})
+                row.quest = journal.OpenQuestPage and firstQuest
+                row.questCount = #titles
+                row[5] = entry.icon or row[5]
+                candidates[#candidates+1] = row
+            end
+        end
+    end
+    table.sort(candidates, function(a, b)
+        if a.questCount == b.questCount then return a[1] < b[1] end
+        return a.questCount > b.questCount
+    end)
+    for _, row in ipairs(candidates) do rows[#rows+1] = row end
 end
 
 local healingPotions = {118, 858, 929, 1710, 3928, 13446}
@@ -86,18 +138,6 @@ function Advisor:GetActions(level, context, learned)
     local rows = self:TrainingActions(context and context.class)
     if type(level) ~= "number" or level < 1 then return rows end
 
-    local chest = read(GetInventoryItemLink, "player", 5)
-    if level >= 10 and self:PermanentEnchant(chest) == 0 then
-        local recommendation = "Enchant Chest - Inferior Stamina is a budget option for leveling gear."
-        if level >= 60 then
-            recommendation = context and context.role == "tank" and "Consider Enchant Chest - Major Stamina for your tank set."
-                or "Consider Enchant Chest - Greater Stats for a chest piece you plan to keep."
-        end
-        rows[#rows + 1] = action("Enchant your chest",
-            recommendation,
-            "Equipment", {tab="Gear"})
-        rows[#rows].priority = 3
-    end
     local potionChecks = {{"healing", healingPotions, "INV_Potion_54"}}
     if context and context.powerType == 0 then
         potionChecks[2] = {"mana", manaPotions, "INV_Potion_76"}
@@ -113,13 +153,7 @@ function Advisor:GetActions(level, context, learned)
         end
     end
 
-    for index, dungeon in ipairs(FC:GetDungeonsForLevel(level)) do
-        if index > 3 then break end
-        local range = FC.DungeonLevels[dungeon.key]
-        rows[#rows + 1] = action(index == 1 and "Find a dungeon for your level" or dungeon.name,
-            ("%s / Level %d–%d"):format(dungeon.name, range[1], range[2]), "Dungeon",
-            {tab="Rotation", dungeon=dungeon.key})
-    end
+    dungeonActions(level, rows)
     if context and context.class and context.tree and FC.ProfessionGuide then
         local profession
         for _, entry in ipairs(learned or {}) do
@@ -146,9 +180,6 @@ function Advisor:GetActions(level, context, learned)
             end
         end
     end
-    rows[#rows + 1] = action("Compare your equipment",
-        "Open Gear for stat priorities and the SimGearForever equipment comparison.",
-        "Equipment", {tab="Gear", simGear="gear"})
     for index, row in ipairs(rows) do row.order = index end
     table.sort(rows, function(a, b)
         if a.priority == b.priority then return a.order < b.order end
@@ -158,7 +189,8 @@ function Advisor:GetActions(level, context, learned)
 end
 
 Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
-    "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE"}
+    "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE",
+    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ADDON_LOADED"}
 local trainer = CreateFrame("Frame")
 for _, event in ipairs({"TRAINER_SHOW", "TRAINER_CLOSED"}) do pcall(trainer.RegisterEvent, trainer, event) end
 trainer:SetScript("OnEvent", function(_, event) Advisor.trainerOpen = event == "TRAINER_SHOW" end)

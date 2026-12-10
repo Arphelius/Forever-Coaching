@@ -554,22 +554,20 @@ end
 assert(firstMark,'The checkpoint diamond is centered inside the fill bar')
 assert(firstDivider,'A vertical divider crosses the track at the checkpoint')
 do
- local advisor, gearFilter, leveling, action
+ local advisor, gearFilter, leveling
  for _,widget in ipairs(TestFrames) do
   local parent=widget.parent
   while parent and parent~=journeyPanel.parent do parent=parent.parent end
   if parent and widget:IsShown() then
    if type(widget.text)=='string' and widget.text:match('^Smart Character Advisor') then advisor=widget end
-   if widget.text=='Open Gear' and widget.scripts.OnClick then action=widget end
    if widget.text=='Gear' and widget.width==100 then gearFilter=widget end
    if widget.text=='Leveling' and widget.width==172 then leveling=widget end
   end
  end
- assert(advisor and action and gearFilter,'Advisor opens with category filters and a visible Gear action')
+ assert(advisor and gearFilter,'Advisor opens with category filters')
  gearFilter.scripts.OnClick(gearFilter)
- assert(action:IsShown(),'Gear recommendation remains visible in Gear filter')
+ assert(advisor.text=='Smart Character Advisor  (0)','Gear filter has no invented upgrade recommendations')
  assert(leveling).scripts.OnClick(leveling)
- assert(not action:IsShown(),'Milestone rows hide Advisor actions when reused')
 end
 local levels={}
 for _,widget in ipairs(TestFrames) do
@@ -789,7 +787,9 @@ assert(quiz:IsShown() and not ForeverCoachingFrame:IsShown(),'The quiz opens sep
 local firstPrompt=quiz.prompt.text
 assert(firstPrompt:find('short-lived pack',1,true) and not firstPrompt:find('Hellfire',1,true))
 for question=1,2 do
-  local correct=quiz.options[(1-question)%4+1]
+  local expected=question==1 and 'Channel Hellfire.' or 'Use Life Tap.'
+  local correct
+  for _,button in ipairs(quiz.options) do if button.text:sub(4)==expected then correct=button end end
  correct.scripts.OnClick(correct)
  assert(quiz.feedback.text:find('Correct.',1,true))
  quiz.advance.scripts.OnClick(quiz.advance)
