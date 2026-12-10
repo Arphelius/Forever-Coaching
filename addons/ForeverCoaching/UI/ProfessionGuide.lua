@@ -35,7 +35,7 @@ function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme:ForFrame(parent),self.ProfessionGuide
  local document=theme:Document(parent,theme.METRICS.documentTop-34,'papyrus')
  local destination=parent.journeyDestination
- local goal,profession='leveling',destination and destination.profession
+ local goal,profession=destination and destination.goal or 'leveling',destination and destination.profession
  local goalPicker,professionPicker,views
  local links={}
  for i=1,2 do

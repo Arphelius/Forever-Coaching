@@ -1327,10 +1327,10 @@ local function BuildJourneyPage(parent)
     MakeBackdrop(sidebar, {.14,.075,.039,.93}, metal, theme)
     Theme:CopperSurface(sidebar,.42)
     local rarityKey = AddText(sidebar, "Milestone rarities", 13, TEXT)
-    rarityKey:SetPoint("TOPLEFT", 13, FC.CharacterAdvisor and -270 or -234)
+    rarityKey:SetPoint("TOPLEFT", 13, FC.CharacterAdvisor and -257 or -234)
     for i, name in ipairs(journeyRarityOrder) do
         local tier = journeyRarities[name]
-        local y = FC.CharacterAdvisor and (-287 - (i - 1) * 13) or (-255 - (i - 1) * 16)
+        local y = FC.CharacterAdvisor and (-276 - (i - 1) * 13) or (-255 - (i - 1) * 16)
         local rarity = AddText(sidebar, name, 12, {tier[2], tier[3], tier[4]})
         rarity:SetPoint("TOPLEFT", 13, y)
         local points = AddText(sidebar, tier[1] .. " pts", 11, TEXT)
@@ -1349,6 +1349,17 @@ local function BuildJourneyPage(parent)
     local professionRank = AddText(professionHeader, "", 13, accent)
     professionRank:SetPoint("RIGHT", -4, 0)
     local professionTabs, selectedProfession = {}, nil
+    local advisorGroup, advisorTabs, dismissed = "All", {}, {}
+    local drawAdvisorPage
+    if FC.CharacterAdvisor then
+        for i, group in ipairs({"All", "Character", "Gear", "Progression"}) do
+            local button = Theme:Tab(list, group)
+            button:SetPoint("TOPLEFT", 10 + (i - 1) * 104, -34)
+            button:SetSize(100, 26)
+            button:SetScript("OnClick", function() advisorGroup = group; drawAdvisorPage(true) end)
+            advisorTabs[group] = button
+        end
+    end
 
     local scroll = CreateFrame("ScrollFrame", nil, list)
     scroll:SetPoint("TOPLEFT", 10, -33)
@@ -1525,16 +1536,33 @@ local function BuildJourneyPage(parent)
         end
         for i = #learned + 1, #professionTabs do professionTabs[i]:Hide() end
         scroll:ClearAllPoints()
-        scroll:SetPoint("TOPLEFT", 10, active and -74 or -33)
+        local isAdvisor = category == "Next steps"
+        for group, button in pairs(advisorTabs) do
+            button:SetShown(isAdvisor)
+            Theme:SelectTab(button, group == advisorGroup)
+        end
+        scroll:SetPoint("TOPLEFT", 10, active and -74 or isAdvisor and -67 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
         local goals = Goals(active)
+        if isAdvisor then
+            local filtered = {}
+            for _, goal in ipairs(goals) do
+                goal.dismissKey = goal[1] .. "|" .. tostring(goal.destination.spell or goal.destination.dungeon or goal.destination.profession or "")
+                if not dismissed[goal.dismissKey] and (advisorGroup == "All" or advisorGroup == goal.group) then
+                    filtered[#filtered+1] = goal
+                end
+            end
+            goals = filtered
+        end
         listTitle:SetText(category == "Next steps" and "Smart Character Advisor" or category .. " milestones")
+        if isAdvisor then listTitle:SetText(("Smart Character Advisor  (%d)"):format(#goals)) end
         local offset = 0
         for i, goal in ipairs(goals) do
             local row = rows[i] or NewRow()
             rows[i] = row
             row[1]:ClearAllPoints()
             row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
+            row[1]:SetHeight(isAdvisor and 77 or 53)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
             row[2]:SetText(goal[1])
@@ -1550,6 +1578,30 @@ local function BuildJourneyPage(parent)
             local reward = goal.rarity and journeyRarities[goal.rarity]
             row[6]:SetText(reward and (reward[1] .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
+            if isAdvisor then
+                row[7]:SetText(goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
+                row[7]:SetTextColor(unpack(accent))
+                row[4]:SetText("")
+                if not row.action then
+                    row.action = theme:NewButton(row[1], "", 145)
+                    row.action:SetPoint("BOTTOMLEFT", 42, 6)
+                    row.dismiss = theme:NewButton(row[1], "Dismiss", 76)
+                    row.dismiss:SetPoint("BOTTOMRIGHT", -8, 6)
+                    row.progress = row[1]:CreateTexture(nil, "ARTWORK")
+                    row.progress:SetPoint("BOTTOMLEFT", 196, 16)
+                    row.progress:SetHeight(3)
+                    row.progress:SetColorTexture(unpack(accent))
+                end
+                row.action:SetText(goal.button)
+                row.action:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
+                row.dismiss:SetScript("OnClick", function() dismissed[goal.dismissKey] = true; DrawGoals() end)
+                row.progress:SetWidth(math.max(1, 180 * (goal.progress or 0)))
+            end
+            if row.action then
+                row.action:SetShown(isAdvisor)
+                row.dismiss:SetShown(isAdvisor)
+                row.progress:SetShown(isAdvisor and goal.progress ~= nil)
+            end
             if reward then
                 if completed then row[7]:SetTextColor(.69,.69,.69)
                 else row[7]:SetTextColor(reward[2], reward[3], reward[4]) end
@@ -1569,7 +1621,7 @@ local function BuildJourneyPage(parent)
                 MakeBackdrop(button, cardColor, border, theme)
                 if completed then button:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
             end or nil)
-            offset = offset + 62
+            offset = offset + (isAdvisor and 85 or 62)
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
         contents:SetHeight(math.max(1, offset))
@@ -1593,6 +1645,7 @@ local function BuildJourneyPage(parent)
         filters[name] = filter
     end
 
+    drawAdvisorPage = DrawGoals
     local function Refresh(newLevel)
         level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
         DrawGoals()

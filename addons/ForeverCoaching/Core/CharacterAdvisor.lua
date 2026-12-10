@@ -12,8 +12,16 @@ local function read(api, ...)
     return a, b, c, d, e
 end
 
+local actionStyles = {
+    Learn={"Character", "INV_Misc_Book_11", "View ability", 1},
+    Gear={"Gear", "INV_Chest_Chain_05", "Open Gear", 5},
+    Rotation={"Progression", "INV_Misc_Map_01", "View dungeon", 6},
+    Professions={"Progression", "Trade_Engineering", "View profession guide", 7},
+}
 local function action(title, detail, status, destination)
-    return {title, detail, nil, status, destination=destination}
+    local style = actionStyles[destination.tab]
+    return {title, detail, nil, status, "Interface\\Icons\\"..style[2],
+        destination=destination, group=style[1], button=style[3], priority=style[4]}
 end
 
 -- A zero in the permanent-enchant field is different from an unreadable link.
@@ -24,12 +32,13 @@ function Advisor:PermanentEnchant(link)
 end
 
 local healingPotions = {118, 858, 929, 1710, 3928, 13446}
+local manaPotions = {2455, 3385, 3827, 6149, 13443, 13444}
 local requested = {}
-local function countHealingPotions(level)
+local function countPotions(level, items)
     local info = C_Item and C_Item.GetItemInfo or GetItemInfo
     local count = C_Item and C_Item.GetItemCount or GetItemCount
-    local total = 0
-    for _, id in ipairs(healingPotions) do
+    local total, eligible = 0, false
+    for _, id in ipairs(items) do
         local _, _, _, _, required = read(info, id)
         if type(required) ~= "number" then
             if not requested[id] then
@@ -39,12 +48,13 @@ local function countHealingPotions(level)
             return
         end
         if level >= required then
+            eligible = true
             local amount = read(count, id, false, false, false)
             if type(amount) ~= "number" then return end
             total = total + amount
         end
     end
-    return total
+    if eligible then return total end
 end
 
 function Advisor:TrainingActions(class)
@@ -78,22 +88,36 @@ function Advisor:GetActions(level, context, learned)
 
     local chest = read(GetInventoryItemLink, "player", 5)
     if level >= 10 and self:PermanentEnchant(chest) == 0 then
+        local recommendation = "Enchant Chest - Inferior Stamina is a budget option for leveling gear."
+        if level >= 60 then
+            recommendation = context and context.role == "tank" and "Consider Enchant Chest - Major Stamina for your tank set."
+                or "Consider Enchant Chest - Greater Stats for a chest piece you plan to keep."
+        end
         rows[#rows + 1] = action("Enchant your chest",
-            "This chest has no permanent enchant. Consider a Stamina chest enchant for survivability.",
+            recommendation,
             "Equipment", {tab="Gear"})
+        rows[#rows].priority = 3
     end
-    local potions = countHealingPotions(level)
-    if potions ~= nil and potions < 3 then
-        rows[#rows + 1] = action("Stock up on healing potions",
-            ("%d / %d standard healing potions in your bags."):format(potions, 3),
-            "Preparation", {tab="Professions", professionView="preparation"})
+    local potionChecks = {{"healing", healingPotions, "INV_Potion_54"}}
+    if context and context.powerType == 0 then
+        potionChecks[2] = {"mana", manaPotions, "INV_Potion_76"}
+    end
+    for _, check in ipairs(potionChecks) do
+        local count = countPotions(level, check[2])
+        if count and count < 3 then
+            local row = action(check[1] == "mana" and "Stock up on mana potions" or "Stock up on healing potions",
+                ("%d / 3 usable standard potions of this type in your bags."):format(count),
+                "Preparation", {tab="Professions", professionView="preparation", goal=level < 60 and "leveling" or "dungeons"})
+            row[5], row.group, row.button, row.priority = "Interface\\Icons\\"..check[3], "Character", "View preparation", 2
+            rows[#rows+1] = row
+        end
     end
 
-    local dungeon = FC:GetDungeonsForLevel(level)[1]
-    if dungeon then
+    for index, dungeon in ipairs(FC:GetDungeonsForLevel(level)) do
+        if index > 3 then break end
         local range = FC.DungeonLevels[dungeon.key]
-        rows[#rows + 1] = action("Find a dungeon for your level",
-            ("%s / %d–%d"):format(dungeon.name, range[1], range[2]), "Dungeon",
+        rows[#rows + 1] = action(index == 1 and "Find a dungeon for your level" or dungeon.name,
+            ("%s / Level %d–%d"):format(dungeon.name, range[1], range[2]), "Dungeon",
             {tab="Rotation", dungeon=dungeon.key})
     end
     if context and context.class and context.tree and FC.ProfessionGuide then
@@ -105,6 +129,9 @@ function Advisor:GetActions(level, context, learned)
             rows[#rows + 1] = action("Continue your profession",
                 ("%s / %d / 300"):format(profession.name, profession.rank),
                 "Profession", {tab="Professions", profession=profession.name})
+            local row = rows[#rows]
+            row.progress = profession.rank / 300
+            if profession.icon then row[5] = "Interface\\Icons\\"..profession.icon end
         elseif #(learned or {}) < 2 then
             local guide = FC.ProfessionGuide:ForBuild(context.class, context, level < 60 and "leveling" or "dungeons",
                 {treeIndex=context.tree, spec=context.spec})
@@ -122,6 +149,11 @@ function Advisor:GetActions(level, context, learned)
     rows[#rows + 1] = action("Compare your equipment",
         "Open Gear for stat priorities and the SimGearForever equipment comparison.",
         "Equipment", {tab="Gear", simGear="gear"})
+    for index, row in ipairs(rows) do row.order = index end
+    table.sort(rows, function(a, b)
+        if a.priority == b.priority then return a.order < b.order end
+        return a.priority < b.priority
+    end)
     return rows
 end
 
