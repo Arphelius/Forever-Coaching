@@ -43,6 +43,7 @@ Core\GearGuide.lua
 Core\ProfessionGuide.lua
 Data\ProfessionItems.lua
 Core\ProfessionItems.lua
+Core\ProfessionProgress.lua
 Core\FightRecorder.lua
 Core\TalentSnapshot.lua
 Core\EncounterCoach.lua

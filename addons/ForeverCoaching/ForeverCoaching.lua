@@ -516,18 +516,22 @@ SlashCmdList.FOREVERCOACHINGTOAST = function()
     QueueJourneyToast("Preview · Reached level 40", "INV_Misc_Book_11")
 end
 
-local function ReadProfessions()
+local function ReadProfessions(includeSecondary)
     local learned = {}
-    for name, skill in pairs(FC.ProfessionSkills or {}) do
-        local rank = FC.CraftedItems and FC.CraftedItems:GetProfessionRank(skill[1], skill[2])
-        if rank and rank > 0 then
-            local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
-            learned[#learned+1] = {name=name, rank=rank, icon=icon}
+    for index, skills in ipairs({FC.ProfessionSkills or {}, includeSecondary and FC.SecondaryProfessionSkills or {}}) do
+        for name, skill in pairs(skills) do
+            local rank, cap
+            if FC.CraftedItems then rank, cap = FC.CraftedItems:GetProfessionRank(skill[1], skill[2]) end
+            if rank and rank > 0 then
+                local icon = FC.ProfessionIcons and FC.ProfessionIcons[name]
+                learned[#learned+1] = {name=name, rank=rank, cap=cap, icon=icon, secondary=index==2}
+            end
         end
     end
     table.sort(learned, function(a, b) return a.name < b.name end)
     return learned
 end
+FC.ReadProfessions=ReadProfessions
 
 local practiceTargets = {single=1, cleave=2, aoe=3, burst=0}
 local gatheringProfessions = {Herbalism=true, Mining=true, Skinning=true}
@@ -1377,7 +1381,7 @@ local function BuildJourneyPage(parent)
         if category == "Next steps" then
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
-            local actions = FC.CharacterAdvisor:GetActions(level, context, ReadProfessions())
+            local actions = FC.CharacterAdvisor:GetActions(level, context, ReadProfessions(true))
             local _, _, _, key = QuizIdentity(context)
             local records = QuizRecords()
             local topics = records and records.practice and records.practice[key]

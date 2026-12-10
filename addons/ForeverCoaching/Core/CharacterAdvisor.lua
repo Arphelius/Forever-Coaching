@@ -191,24 +191,33 @@ function Advisor:GetActions(level, context, learned)
     end
 
     dungeonActions(level, rows)
-    if context and context.class and context.tree and FC.ProfessionGuide then
-        local profession
+    do
+        local primaryCount = 0
         for _, entry in ipairs(learned or {}) do
-            if entry.rank < 300 then profession = entry; break end
+            if not entry.secondary then primaryCount=primaryCount+1 end
+            if entry.rank < 300 then
+                local plan = FC.ProfessionProgress and FC.ProfessionProgress:ForProfession(entry)
+                local detail = ("%d / %s"):format(entry.rank,tostring(entry.cap or "?"))
+                if plan then
+                    local state = FC.Localization and FC.Localization:Text(plan.status) or plan.status
+                    detail = detail .. " · " .. state .. (plan.recipe and (" · " .. plan.recipe.name) or "")
+                end
+                local row = action(entry.name, detail, "Profession",
+                    {tab="Professions", profession=entry.name, professionView="progress"})
+                row.button = "View Progress"
+                row.progress = entry.rank / (entry.cap and entry.cap >= entry.rank and entry.cap or 300)
+                if plan and plan.ready then row.priority=2 end
+                if entry.icon then row[5] = "Interface\\Icons\\"..entry.icon end
+                rows[#rows+1] = row
+            end
         end
-        if profession then
-            rows[#rows + 1] = action("Continue your profession",
-                ("%s / %d / 300"):format(profession.name, profession.rank),
-                "Profession", {tab="Professions", profession=profession.name})
-            local row = rows[#rows]
-            row.progress = profession.rank / 300
-            if profession.icon then row[5] = "Interface\\Icons\\"..profession.icon end
-        elseif #(learned or {}) < 2 then
+        if primaryCount < 2 and context and context.class and context.tree and FC.ProfessionGuide then
             local guide = FC.ProfessionGuide:ForBuild(context.class, context, level < 60 and "leveling" or "dungeons",
                 {treeIndex=context.tree, spec=context.spec})
-            local known = learned and learned[1] and learned[1].name
+            local known = {}
+            for _,entry in ipairs(learned or {}) do known[entry.name]=true end
             for _, entry in ipairs(guide.rankings or {}) do
-                if entry.value ~= known then
+                if not known[entry.value] then
                     rows[#rows + 1] = action("Explore a profession for your spec",
                         entry.value.." / "..(guide.spec or context.class),
                         "Profession", {tab="Professions", profession=entry.value})
@@ -227,7 +236,8 @@ end
 
 Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
     "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE",
-    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ADDON_LOADED"}
+    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
+    "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", "NEW_RECIPE_LEARNED"}
 local trainer = CreateFrame("Frame")
 for _, event in ipairs({"TRAINER_SHOW", "TRAINER_CLOSED"}) do pcall(trainer.RegisterEvent, trainer, event) end
 trainer:SetScript("OnEvent", function(_, event) Advisor.trainerOpen = event == "TRAINER_SHOW" end)

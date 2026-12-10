@@ -16,7 +16,8 @@ function run(source) {
     if (result !== lua.LUA_OK) throw Error(to_jsstring(lua.lua_tostring(state, -1)));
 }
 run(fs.readFileSync('tests/CombatReviewHarness.lua', 'utf8'));
-for (const file of ['Data/SupportedDungeons.lua', 'UI/WarcraftLogs.lua', 'Core/CharacterAdvisor.lua']) {
+for (const file of ['Data/SupportedDungeons.lua', 'UI/WarcraftLogs.lua', 'Core/ProfessionItems.lua',
+    'Core/ProfessionProgress.lua', 'Core/CharacterAdvisor.lua']) {
     run(fs.readFileSync(path.join('addons/ForeverCoaching', file), 'utf8'));
 }
 run(`
@@ -89,4 +90,28 @@ assert(#advisor:TrainingActions("MAGE")==0)
 advisor.trainerOpen=true
 local training=advisor:TrainingActions("MAGE")
 assert(#training==1 and training[1][2]=="Fireball (Rank 2)" and training[1].destination.spell=="Fireball")
+GetProfessions=function()return 1,nil,2 end
+GetProfessionInfo=function(index)
+ if index==1 then return "Tailoring",nil,50,75,nil,nil,197 end
+ return "Cooking",nil,150,150,nil,nil,185
+end
+local rank,cap=fc.CraftedItems:GetProfessionRank(197,3908)
+assert(rank==50 and cap==75)
+fc.ProfessionSkills={Tailoring={197,3908}}
+fc.SecondaryProfessionSkills={Cooking={185,2550}}
+local progress=fc.ProfessionProgress
+local cloth={name="Linen Cloth",amount=2}
+local bolts={name="Bolt of Linen Cloth",amount=1}
+local belt={name="Linen Belt",color="optimal",reagents={[1]=cloth,[2]=bolts}}
+local book={line="Tailoring",recipes={belt},producers={[2]={yield=1,reagents={[1]=cloth}}}}
+local list=progress:ShoppingList(book,belt,2,function(id)return id==1 and 5 or 1 end)
+assert(#list==1 and list[1].name=="Linen Cloth" and list[1].amount==1)
+progress.book=book
+C_Item.GetItemCount=function(id)return id==1 and 5 or id==2 and 1 or 10 end
+local plan=progress:ForProfession({name="Tailoring",rank=50,cap=75})
+assert(plan.ready and plan.capacity==1 and plan.recipe.name=="Linen Belt")
+local two=advisor:GetActions(20,nil,{{name="Tailoring",rank=50,cap=75},{name="Cooking",rank=150,cap=150,secondary=true}})
+assert(find(two,"Tailoring").priority==2)
+assert(find(two,"Cooking")[2]:find("Trainer required",1,true))
+assert(progress:ForProfession({name="Tailoring",rank=300,cap=300}).status=="Maximum skill reached")
 `);

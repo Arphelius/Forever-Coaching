@@ -1282,6 +1282,30 @@ assert(learned and not learned:IsShown(),'Rankings remembers the learned profess
 local leveling=assert(find('Leveling'));leveling.scripts.OnClick(leveling);local raids=assert(find('Raids'));raids.scripts.OnClick(raids)
 finishTurn()
 assert(learned.text:find('Skinning',1,true) and find('Top pick for Raids: Alchemy'),'An automatic learned selection also survives goal changes')
+GetProfessions=function()return 1,2,3 end
+GetProfessionInfo=function(index)
+ if index==1 then return 'Skinning',nil,300,300,nil,nil,393 end
+ if index==2 then return 'Mining',nil,175,225,nil,nil,186 end
+ return 'Cooking',nil,120,150,nil,nil,185
+end
+local live=assert(find('My Progress'))
+live.scripts.OnClick(live)
+finishTurn()
+assert(find('Skill 300 / 300'),'The progression view reads the actual cap for the selected profession')
+local secondary
+for _,widget in ipairs(TestFrames) do
+ if widget.guideMenu and widget:IsShown() and widget.text=='Skinning' then secondary=widget end
+end
+assert(secondary,'The progression view has a profession selector')
+secondary.scripts.OnClick(secondary)
+local cook
+for _,widget in ipairs(TestFrames) do
+ if widget:IsShown() and widget.text=='Cooking' and widget.scripts.OnClick then cook=widget end
+end
+assert(cook,'Secondary professions appear in My Progress')
+cook.scripts.OnClick(cook)
+finishTurn()
+assert(find('Skill 120 / 150'),'Selecting Cooking uses its own live rank and cap')
 GetProfessions,GetProfessionInfo=oldProfessions,oldProfessionInfo
 print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);
 run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and f.text=='Optimization' then reviewButton=f end end

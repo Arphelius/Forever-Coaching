@@ -13,14 +13,14 @@ function Items:GetProfessionRank(id,spellID)
  if GetProfessions and GetProfessionInfo then
   local indices={read(GetProfessions)}
   for _,index in pairs(indices)do
-   local rank,line=read(function()local _,_,r,_,_,_,skill=GetProfessionInfo(index);return r,skill end)
-   if line==id and type(rank)=='number' then return rank end
+   local rank,line,cap=read(function()local _,_,r,m,_,_,skill=GetProfessionInfo(index);return r,skill,m end)
+   if line==id and type(rank)=='number' then return rank,cap end
   end
  end
  -- Classic clients expose localized skill names rather than profession indices.
  local info=C_Spell and read(C_Spell.GetSpellInfo,spellID);local name=info and read(function()return info.name end) or read(GetSpellInfo,spellID)
  local count=read(GetNumSkillLines)
- if name and type(count)=='number' then for i=1,count do local skill,header,_,rank=read(GetSkillLineInfo,i);if skill==name and not header and type(rank)=='number'then return rank end end end
+ if name and type(count)=='number' then for i=1,count do local skill,header,_,rank,_,_,cap=read(GetSkillLineInfo,i);if skill==name and not header and type(rank)=='number'then return rank,cap end end end
 end
 local function ready(item)
  local count=C_Item and read(C_Item.GetItemCount,item.id,false,false,false) or read(GetItemCount,item.id,false,false)

@@ -10,14 +10,24 @@ local professionIcons={
  Mining='Trade_Mining',
  Skinning='INV_Misc_Pelt_Wolf_01',
  Tailoring='Trade_Tailoring',
+ Cooking='INV_Misc_Food_15',
+ Fishing='Trade_Fishing',
+ ['First Aid']='Spell_Holy_SealOfSacrifice',
 }
 local professionSkills={
  Alchemy={171,2259}, Blacksmithing={164,2018}, Enchanting={333,7411},
  Engineering={202,4036}, Herbalism={182,2366}, Leatherworking={165,2108},
  Mining={186,2575}, Skinning={393,8613}, Tailoring={197,3908},
 }
+FC.SecondaryProfessionSkills={Cooking={185,2550},Fishing={356,7620},['First Aid']={129,3273}}
 FC.ProfessionSkills=professionSkills
 FC.ProfessionIcons=professionIcons
+
+local secondaryGuide={
+ Cooking={source='cooking', body='Keep fish from Fishing or choose meat recipes that fit your bags. Cook at a fire. For Artisan Cooking, check Dirge Quikcleave in Gadgetzan for Clamlette Surprise at level 35 and skill 225.'},
+ Fishing={source='fishing', body='Start in low-skill water and use lures if fish escape. Get the Expert book from Old Man Heming in Booty Bay. Nat Pagle in Dustwallow Marsh offers Artisan Fishing at level 35 and skill 225.'},
+ ['First Aid']={source='first-aid', body='Keep cloth for bandages and check the Forever First Aid recipes for healing potions. Use the current recipe list to see what your cloth and other reagents can support.'},
+}
 
 local function learnedProfession(rankings)
  local crafted=FC.CraftedItems
@@ -55,11 +65,72 @@ function FC:BuildProfessionGuidePage(parent)
  end)
  updateCrafted()
 
+ local function drawProgress()
+  local learned=FC.ReadProfessions and FC.ReadProfessions(true) or {}
+  local options,chosen={},nil
+  for _,entry in ipairs(learned) do
+   options[#options+1]={value=entry.name,label=entry.name,icon='Interface\\Icons\\'..entry.icon}
+   if entry.name==profession then chosen=entry end
+  end
+  chosen=chosen or learned[1]
+  professionPicker:SetOptions(options,chosen and chosen.name)
+  if not chosen then document:Line('No readable learned professions.');return end
+  profession=chosen.name
+  local plan=FC.ProfessionProgress and FC.ProfessionProgress:ForProfession(chosen)
+  document:Group(chosen.name,('Skill %d / %s'):format(chosen.rank,tostring(chosen.cap or '?')))
+  if plan then
+   document:Group(plan.status, plan.hint or (plan.recipe and plan.recipe.name) or
+    (plan.status=='Trainer required' and 'Check the next rank trainer, book, or quest before using more materials.' or 'Your profession skill has reached 300.'))
+   if plan.recipe then
+    if plan.capacity then document:Line(('Bag materials cover %d direct crafts. Check tools, stations and cooldowns before crafting.'):format(plan.capacity)) end
+    for _,material in ipairs(plan.materials) do
+     document:Line(('%s · %d per craft · %s in bags'):format(material.name,material.amount,tostring(material.have or '?')))
+    end
+    if plan.shopping then
+     document:Line(('Shopping list for %d crafts'):format(plan.batch),true)
+     if #plan.shopping==0 then document:Line('No additional materials found for this batch.') end
+     for _,material in ipairs(plan.shopping) do document:Line(('%s × %d'):format(material.name,material.amount)) end
+     document:Line('The list uses known intermediate recipes. Craft intermediates first if needed.',false,'muted')
+    end
+    if plan.alternative then document:Group('Alternative learned recipe',plan.alternative) end
+    document:Line('Craft count is a material estimate. Yellow and green recipes can take several attempts per skill point.',false,'muted')
+   end
+  end
+  local secondary=secondaryGuide[chosen.name]
+  if secondary then document:Group('Leveling route',secondary.body)
+  else
+   local class,build=FC.GuideBrowser:GetContext()
+   local guide=provider:ForBuild(class,build,'leveling')
+   for _,entry in ipairs(guide.rankings or {}) do
+    if entry.value==chosen.name then
+     for _,step in ipairs(entry.training or {}) do
+      local first,last=step[1]:match('^(%d+)%D+(%d+)')
+      if first and chosen.rank>=tonumber(first) and chosen.rank<tonumber(last) then
+       document:Group('Suggested skill bracket · '..step[1],step[2]);break
+      end
+     end
+     if plan and plan.status=='Trainer required' then
+      for _,trainer in ipairs(entry.trainers or {}) do document:Group(trainer[1],trainer[2]) end
+     end
+     break
+    end
+   end
+  end
+  if chosen.name=='Tailoring' or chosen.name=='Enchanting' then
+   document:Group('Tailoring and Enchanting','Disenchant suitable spare tailoring crafts to recover enchanting materials. A disenchant yield can vary, so it is excluded from shopping lists.')
+  end
+  local source=secondary and secondary.source or chosen.name:lower()
+  document:Line('WoW-Professions Forever',true)
+  links[1]:SetText('https://www.wow-professions.com/forever/'..source..'-leveling-guide')
+  links[1]:Show();document:AddWidget(links[1],28)
+ end
+
  local function draw()
-  local class,build=FC.GuideBrowser:GetContext()
-  local guide=provider:ForBuild(class,build,goal)
   document:Reset()
   for _,box in ipairs(links) do box:ClearFocus();box:Hide() end
+  if views.selected==4 then drawProgress();document:Finish();return end
+  local class,build=FC.GuideBrowser:GetContext()
+  local guide=provider:ForBuild(class,build,goal)
   if not guide.available then
    professionPicker:SetOptions({})
    document:Line(guide.notice)
@@ -73,6 +144,7 @@ function FC:BuildProfessionGuidePage(parent)
    options[rank]={value=entry.value,label=isGuide and entry.label or rank..'. '..entry.label,icon='Interface\\Icons\\'..professionIcons[entry.value]}
    if entry.value==profession then selected=entry end
   end
+  selected=selected or guide.rankings[1]
   if isGuide then table.sort(options,function(a,b)return a.label<b.label end) end
   professionPicker:SetOptions(options,selected.value)
   document:Line(guide.spec..' / '..guide.role,true)
@@ -83,6 +155,7 @@ function FC:BuildProfessionGuidePage(parent)
    document:Group('Profession specialization',selected.specialization)
    theme:SetPapyrusTitle(document:Line('Leveling route',true),25)
    document:Line('The ranges are skill brackets. Check recipe color before buying materials. Yellow and green recipes may take extra crafts.',false,'muted')
+   document:Group('Working Overtime','If this Legacy perk is active, use smaller batches and check your skill between crafts. The shopping plan measures materials for a craft count.')
    for _,step in ipairs(selected.training) do document:Group(step[1],step[2]) end
    theme:SetPapyrusTitle(document:Line('Trainers and skill requirements',true),25)
    for _,rank in ipairs(selected.trainers) do document:Group(rank[1],rank[2]) end
@@ -112,7 +185,7 @@ function FC:BuildProfessionGuidePage(parent)
 
  local _,toolbar=self:BuildGuideSelectors(parent,draw,175)
  local function layoutToolbar()
-  local isGuide=views.selected==2
+  local isGuide=views.selected==2 or views.selected==4
   local isRankings=views.selected==1
   goalPicker:SetShown(not isGuide)
   professionPicker:SetShown(not isRankings)
@@ -131,12 +204,32 @@ function FC:BuildProfessionGuidePage(parent)
  end)
  goalPicker:SetOptions(provider.goals,goal)
  professionPicker=self:GuidePicker(parent,0,0,160,function(value)
-  profession=value;views:Select(2);turnPapyrus()
+  profession=value;if views.selected~=4 then views:Select(2) end;turnPapyrus()
  end)
  toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
- views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
+ views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation','My Progress'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
- views:Select(destination and destination.professionView=='preparation' and 3 or profession and 2 or 1)
+ views:Select(destination and destination.professionView=='progress' and 4 or
+  destination and destination.professionView=='preparation' and 3 or profession and 2 or 1)
+ local watcher=CreateFrame('Frame',nil,parent)
+ local events={'BAG_UPDATE_DELAYED','SKILL_LINES_CHANGED','PLAYER_LEVEL_UP','TRADE_SKILL_SHOW','TRADE_SKILL_UPDATE',
+  'TRADE_SKILL_CLOSE','CRAFT_SHOW','CRAFT_UPDATE','CRAFT_CLOSE','NEW_RECIPE_LEARNED'}
+ local function register() for _,event in ipairs(events) do pcall(watcher.RegisterEvent,watcher,event) end end
+ local pending
+ watcher:SetScript('OnEvent',function()
+  if views.selected~=4 or pending then return end
+  if not (C_Timer and C_Timer.After) then draw();return end
+  pending=true
+  C_Timer.After(0,function()
+   pending=false
+   if parent:IsVisible() and views.selected==4 then draw() end
+  end)
+ end)
+ parent:HookScript('OnShow',register)
+ parent:HookScript('OnHide',function()
+  for _,event in ipairs(events) do pcall(watcher.UnregisterEvent,watcher,event) end
+ end)
+ if parent:IsShown() then register() end
  layoutToolbar()
  document:OpenPapyrus(draw)
 end
