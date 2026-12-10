@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path');
-const {createClient,profile,recordedCastTimeline,HOST}=require('./warcraftlogs-client.cjs');
+const {createClient,profile,HOST}=require('./warcraftlogs-client.cjs');
 const {raidEncounterRotation}=require('./combat-rotations.cjs');
 const {scanReports}=require('./public-report-scan.cjs');
 const {toLua}=require('./lua-data.cjs');
@@ -10,8 +10,8 @@ const specKey=(className,spec)=>className+':'+spec.toLowerCase().replace(/[^a-z0
 const budgetError=error=>['WCL_RATE_LIMIT','WCL_REQUEST_BUDGET'].includes(error.code);
 
 async function collectRaids(client,{reports=[],zoneIDs=[],maxReports=30,maxPages=2,onProgress=()=>{}}={}){
- const available=await client.zones();
  const requested=new Set([...launchZones,...zoneIDs]);
+ const available=await client.zones(3000,[...requested]);
  const zones=available.filter(zone=>zone.id!==3000&&Array.isArray(zone.encounters)&&zone.encounters.length
   &&(requested.has(zone.id)||zone.difficulties?.some(difficulty=>[3,4,5].includes(difficulty.id))));
  if(!zones.length)throw Error('No verified Forever raid zones were returned.');
@@ -68,6 +68,11 @@ async function collectRaids(client,{reports=[],zoneIDs=[],maxReports=30,maxPages
     if(!stream.complete){scan.incomplete=true;continue;}
     const player=profile(report,fight,actor,stream);
     const breakdown=raidEncounterRotation(player);
+    // The raid view reads exact cast timestamps from reportEvents. The
+    // compact dungeon sequences are redundant for a single boss.
+    delete breakdown.steps;
+    delete breakdown.opener;
+    delete breakdown.repeated;
     if(!contexts.has(id)){
      try{contexts.set(id,await client.raidFightContext?.(report.code,fight));}
      catch(error){if(budgetError(error))throw error;contexts.set(id,undefined);notes.push(id+': raid phase or NPC context unavailable.');}
@@ -78,7 +83,7 @@ async function collectRaids(client,{reports=[],zoneIDs=[],maxReports=30,maxPages
      duration,totalDamage:d?.total,totalHealing:h?.total,recordedDeaths:player.deaths.length,
      performance:output.total/duration,kill:true,complete:true,rankingScope:'raid',
      link:`${HOST}/reports/${report.code}#fight=${fight.id}&source=${actor.id}`,
-     rotations:[breakdown],castTimeline:recordedCastTimeline(player),context:contexts.get(id)});
+     rotations:[breakdown],context:contexts.get(id)});
     break;
    }catch(error){if(budgetError(error))throw error;scan.incomplete=true;notes.push(id+': '+error.message);}
   }

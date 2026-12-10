@@ -14,4 +14,14 @@ The catalog requires successful, completed boss fights and keeps class, spec, ro
 
 The report importer emits raid summary codes for My Logs. It compares with the matching raid bracket within 20% of the player's fight duration. Your imported summary currently includes throughput, deaths and cast counts. Detailed local combat log raid capture and per-phase personal comparisons are outside this update.
 
-The live collection attempt in this workspace stopped before authenticated requests because no Warcraft Logs client credentials or token were configured. The bundled raid data therefore has zero measured examples, and the encounter ID discovery path is verified with fixtures.
+## Live collection on December 10, 2026
+
+The raid collector reused the client credentials from the prior Windows DPAPI dungeon workflow. The expansion-wide API query returned an empty zone list, but direct lookups verified all three zones and 22 encounter IDs. The public report listing was sparse, so public encounter rankings supplied additional report codes. A bounded collection, resumed through the existing cache, produced 274 examples from seven public reports.
+
+| Raid | Bosses with examples | Examples |
+| --- | ---: | ---: |
+| Onyxia | 1 of 1 | 25 |
+| Hyjal Summit | 13 of 13 | 246 |
+| Barrow Deeps | 3 of 8 | 3 |
+
+The catalog contains 172 DPS, 57 healer and 45 tank examples. Coverage is limited to the collected sample. Some public reports return usable spec and role data for only a subset of participants. An uncovered boss or spec means the catalog lacks a qualifying sample. The live [Onyxia source](https://forever.warcraftlogs.com/reports/ZR6JfP7VnLcvkXYy#fight=11&source=34) confirmed the encounter ID, kill, duration and damage from the bundled example.

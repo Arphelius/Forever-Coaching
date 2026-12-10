@@ -145,13 +145,23 @@ function createClient({clientId=process.env.WCL_CLIENT_ID,clientSecret=process.e
   if(!data.rateLimitData)throw Error('Warcraft Logs rate limit data was unavailable.');
   return data.rateLimitData;
  }
- async function zones(anchorID=3000){
+ async function zones(anchorID=3000, verifiedIDs=[3001,3002,3003]){
   const anchor=await query('query($id:Int!){worldData{zone(id:$id){expansion{id}}}}',{id:anchorID});
   const id=anchor.worldData?.zone?.expansion?.id;
   if(!Number.isSafeInteger(id))throw Error('Warcraft Logs did not identify the Forever expansion.');
   const data=await query('query($id:Int!){worldData{zones(expansion_id:$id){id name encounters{id name journalID} difficulties{id name}}}}',{id});
   if(!Array.isArray(data.worldData?.zones))throw Error('Forever zone metadata unavailable.');
-  return data.worldData.zones;
+  const zones=new Map(data.worldData.zones.map(zone=>[zone.id,zone]));
+  // The central service can return an empty expansion list for Forever
+  // while direct ranking-zone lookups still resolve.
+  for(const zoneID of verifiedIDs){
+   if(!Number.isSafeInteger(zoneID)||zoneID<1)throw Error('Invalid Warcraft Logs zone ID.');
+   if(zones.has(zoneID))continue;
+   const direct=await query('query($id:Int!){worldData{zone(id:$id){id name encounters{id name journalID} difficulties{id name}}}}',{id:zoneID});
+   const zone=direct.worldData?.zone;
+   if(zone?.id===zoneID)zones.set(zoneID,zone);
+  }
+  return [...zones.values()];
  }
  async function raidFightContext(code,fight){
   const data=await query('query($code:String!,$fight:Int!){reportData{report(code:$code){fights(fightIDs:[$fight]){id phaseTransitions{id startTime} enemyNPCs{id instanceCount}}}}}',{code:reportCode(code),fight:fight.id});

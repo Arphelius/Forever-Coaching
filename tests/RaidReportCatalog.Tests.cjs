@@ -2,6 +2,18 @@ const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {collectRaids}=require('../tools/Build-RaidReportCatalog.cjs');
 const {prepare}=require('../tools/archon-import.cjs');
+const {createClient}=require('../tools/warcraftlogs-client.cjs');
+
+test('direct raid zone lookup recovers metadata when the Forever expansion list is empty',async()=>{
+ const client=createClient({accessToken:'fixture-token',fetcher:async(_,options)=>{
+  const {query,variables}=JSON.parse(options.body);
+  const worldData=query.includes('expansion{id}')?{zone:{expansion:{id:99}}}
+   :query.includes('zones(')?{zones:[]}
+   :{zone:{id:variables.id,name:'Fixture raid',encounters:[{id:7,name:'Boss'}]}};
+  return {ok:true,text:async()=>JSON.stringify({data:{worldData}})};
+ }});
+ assert.deepEqual((await client.zones(3000,[3001])).map(zone=>zone.id),[3001]);
+});
 
 test('raid collector scopes successful bosses and separates raid brackets and roles',async()=>{
  const code='RaidFixture00001';
@@ -32,7 +44,7 @@ test('raid collector scopes successful bosses and separates raid brackets and ro
  assert.equal(tank.rotations[0].damageTaken,50);
  assert.equal(tank.context.phases[0].at,4);
  assert.equal(result.examples.find(row=>row.role==='healer').performance,50);
- assert.equal(result.examples.find(row=>row.role==='dps').castTimeline[0][1],879);
+ assert.equal(result.examples.find(row=>row.role==='dps').rotations[0].reportEvents.find(e=>e.kind==='cast').spellID,879);
  const token=await prepare(client,code,1,3);
  assert.equal(token.split('|')[0],'FCRUN2');
  assert.deepEqual(token.split('|').slice(14,21),['3001','23','3','0','3','7','Onyxia']);
