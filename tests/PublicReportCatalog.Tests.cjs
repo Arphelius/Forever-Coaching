@@ -81,7 +81,20 @@ assert(#c.additionalExamples==1 and c.additionalExamples[1].actorID==2)
 assert(c.scan.incomplete)`);
  }finally{fs.rmSync(updateDir,{recursive:true,force:true});}
  run('unpack=unpack or table.unpack');
- for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/SupportedDungeons.lua','addons/ForeverCoaching/Core/WarcraftLogs.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/WarcraftLogs.lua','addons/ForeverCoaching/UI/EncounterLearning.lua'])run(fs.readFileSync(file,'utf8'));
+ run(fs.readFileSync('tests/CombatReviewHarness.lua','utf8'));
+ run(`
+ local createFrame=CreateFrame
+ CreateFrame=function(kind,...)
+  local frame=createFrame(kind,...)
+  if kind=='ScrollFrame' then
+   function frame:SetScrollChild(child) self.scrollChild=child end
+   function frame:GetVerticalScroll() return self.offset or 0 end
+   function frame:SetVerticalScroll(offset) self.offset=offset end
+   function frame:GetVerticalScrollRange() return math.max(0,self.scrollChild:GetHeight()-self:GetHeight()) end
+  end
+  return frame
+ end`);
+ for(const file of ['addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/SupportedDungeons.lua','addons/ForeverCoaching/Core/WarcraftLogs.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/WarcraftLogs.lua','addons/ForeverCoaching/UI/EncounterLearning.lua'])run(fs.readFileSync(file,'utf8'));
  for(const dungeonKey of ['stratholme-living','shapers-terrace']){
   const example=aliased.examples.find(e=>e.dungeonKey===dungeonKey);
   run(`assert(ForeverCoaching.WarcraftLogs:PreparePublicExample(${toLua(example)}))`);
@@ -214,10 +227,15 @@ ForeverDungeonJournal_NS={
  DUNGEON_HOME_TEXCOORD={['Ruins of Lordaeron']={0,1,.1,.9}},
 }
 local page=fc:BuildOptimizationPage(parent)
-page.catalog:SetHeight(500)
+page.catalogScroll:SetHeight(390)
+page.refresh()
+assert(page.catalogScrollbar:IsShown() and #page.catalogRows>6,'The catalog scrolls a single list of instance cards')
+page.catalogScroll.scripts.OnMouseWheel(page.catalogScroll,-100)
+assert(page.catalogScroll:GetVerticalScroll()==page.catalogScroll:GetVerticalScrollRange(),'Scrolling reaches the last card')
 fc.RefreshCombatReview=function(self)self.testPanel.refresh();if self.optimizationView and self.optimizationView.parent:IsShown()then self.optimizationView.refresh()end end
 assert(page.document and page.specPicker and page.sectionPicker and not page.dungeonPicker,'Select instances only from the catalog')
 page.catalogSearch:SetText('lordaeron');page.catalogSearch.scripts.OnTextChanged()
+assert(page.catalogScroll:GetVerticalScroll()==0 and not page.catalogScrollbar:IsShown(),'Search resets scrolling and hides an unnecessary scrollbar')
 assert(page.catalogRows[1].entry.name=='Ruins of Lordaeron' and page.catalogRows[1].icon.texture=='JournalArt','Search uses artwork from the installed journal')
 assert(page.catalogRows[1].icon.height>29 and math.abs(page.catalogRows[1].icon.width/page.catalogRows[1].icon.height-2.5)<.01,'Artwork remains proportional at catalog size')
 page.catalogSearch:SetText('');page.catalogSearch.scripts.OnTextChanged()

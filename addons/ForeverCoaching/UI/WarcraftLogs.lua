@@ -547,26 +547,34 @@ function FC:BuildOptimizationPage(parent)
  search:SetScript('OnEnterPressed',function(self)self:ClearFocus()end)
  local hint=catalog:CreateFontString(nil,'OVERLAY','GameFontDisableSmall')
  hint:SetPoint('LEFT',search,'LEFT',4,0);hint:SetText('Search instances')
+ local list=CreateFrame('ScrollFrame',nil,catalog)
+ list:SetPoint('TOPLEFT',10,-86);list:SetPoint('BOTTOMRIGHT',-23,10)
+ if list.SetClipsChildren then list:SetClipsChildren(true) end
+ local listContent=CreateFrame('Frame',nil,list)
+ listContent:SetSize(212,1);list:SetScrollChild(listContent)
+ local scrollbar=Theme:ScrollBar(catalog,list)
+ local empty=catalog:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
+ empty:SetPoint('TOPLEFT',list,'TOPLEFT',2,-4);empty:SetText('No matching instance')
  local rows={}
  local cardHeight=82
- for i=1,6 do
-  local row=Theme:NewButton(catalog,'',225)
-  row:SetWidth(225);row:SetHeight(cardHeight);row:SetPoint('TOPLEFT',10,-86-(i-1)*(cardHeight+5))
+ local stride=cardHeight+5
+ local function createRow(i)
+  local row=Theme:NewButton(listContent,'',212)
+  row:SetWidth(212);row:SetHeight(cardHeight);row:SetPoint('TOPLEFT',0,-(i-1)*stride)
   row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetPoint('CENTER')
   local shade=row:CreateTexture(nil,'ARTWORK',nil,2)
   shade:SetPoint('TOPLEFT',4,-4);shade:SetPoint('TOPRIGHT',-4,-4);shade:SetHeight(30)
   shade:SetColorTexture(0,0,0,.65)
   row.label=row:CreateFontString(nil,'OVERLAY','GameFontNormal')
-  row.label:SetPoint('TOPLEFT',9,-7);row.label:SetWidth(207)
+  row.label:SetPoint('TOPLEFT',9,-7);row.label:SetWidth(194)
   row.label:SetJustifyH('LEFT');row.label:SetWordWrap(true);row.label:SetMaxLines(2)
   row:SetScript('OnClick',function(self)if self.entry then chooseDungeon(self.entry.value) end end)
   rows[i]=row
+  return row
  end
- local previous=Theme:NewButton(catalog,'‹',35);previous:SetPoint('BOTTOMLEFT',10,10)
- local nextPage=Theme:NewButton(catalog,'›',35);nextPage:SetPoint('BOTTOMRIGHT',-10,10)
- local pageLabel=catalog:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall');pageLabel:SetPoint('BOTTOM',0,14)
- local catalogPage,catalogEntries=1,{}
+ local catalogEntries={}
  local function drawCatalog()
+  local offset=list:GetVerticalScroll()
   local query=key(search:GetText())
   hint:SetShown(query=='')
   local matches={}
@@ -575,29 +583,28 @@ function FC:BuildOptimizationPage(parent)
    for _,alias in ipairs(entry.aliases or {}) do match=match or key(alias):find(query,1,true) end
    if match then matches[#matches+1]=entry end
   end
-  local pageSize=math.max(1,math.min(#rows,math.floor((catalog:GetHeight()-116)/(cardHeight+5))))
-  local count=math.max(1,math.ceil(#matches/pageSize));catalogPage=math.min(catalogPage,count)
-  previous:SetEnabled(catalogPage>1);nextPage:SetEnabled(catalogPage<count)
-  pageLabel:SetText(#matches==0 and 'No matching instance' or catalogPage..' / '..count)
-  for i,row in ipairs(rows) do
-   local entry=i<=pageSize and matches[(catalogPage-1)*pageSize+i] or nil;row.entry=entry;row:SetShown(entry~=nil)
-   if entry then
-    row.label:SetText(entry.name)
-    FC:SetJournalArtwork(row.icon,entry.art,entry.coords,217,entry.art and 74 or 34)
-    Theme:SetSelected(row,entry.value==(view.raidMode and view.raid or view.model and view.model.selectedEncounter))
-   end
+  empty:SetShown(#matches==0)
+  for i,entry in ipairs(matches) do
+   local row=rows[i] or createRow(i)
+   row.entry=entry;row:Show()
+   row.label:SetText(entry.name)
+   FC:SetJournalArtwork(row.icon,entry.art,entry.coords,204,entry.art and 74 or 34)
+   Theme:SetSelected(row,entry.value==(view.raidMode and view.raid or view.model and view.model.selectedEncounter))
   end
+  for i=#matches+1,#rows do rows[i].entry=nil;rows[i]:Hide() end
+  listContent:SetHeight(math.max(1,#matches*stride-5))
+  local range=math.max(0,listContent:GetHeight()-list:GetHeight())
+  list:SetVerticalScroll(math.min(offset,range))
+  scrollbar:SetShown(range>0)
  end
- search:SetScript('OnTextChanged',function()catalogPage=1;drawCatalog()end)
- previous:SetScript('OnClick',function()catalogPage=catalogPage-1;drawCatalog()end)
- nextPage:SetScript('OnClick',function()catalogPage=catalogPage+1;drawCatalog()end)
- catalog:EnableMouseWheel(true)
- catalog:SetScript('OnMouseWheel',function(_,delta)
-  if delta>0 and previous:IsEnabled() then catalogPage=catalogPage-1;drawCatalog()
-  elseif delta<0 and nextPage:IsEnabled() then catalogPage=catalogPage+1;drawCatalog() end
+ search:SetScript('OnTextChanged',function()list:SetVerticalScroll(0);drawCatalog()end)
+ list:EnableMouseWheel(true)
+ list:SetScript('OnMouseWheel',function(_,delta)
+  list:SetVerticalScroll(math.max(0,math.min(list:GetVerticalScrollRange(),list:GetVerticalScroll()-delta*stride)))
  end)
- catalog:SetScript('OnSizeChanged',drawCatalog)
+ list:SetScript('OnSizeChanged',drawCatalog)
  view.catalog=catalog;view.catalogRows=rows;view.catalogSearch=search
+ view.catalogScroll=list;view.catalogScrollbar=scrollbar
  drawCatalog()
  local report=FC:NewReportControls(document,function()view.refresh()end,true);view.reportControls=report
  local source=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate')
@@ -624,7 +631,7 @@ function FC:BuildOptimizationPage(parent)
    view.unrecorded=nil
   end
   view.baseSection=model.selectedSection;view.baseEncounter=model.selectedEncounter
-  if view.resetCatalog then catalogPage=1;view.resetCatalog=nil end
+  if view.resetCatalog then list:SetVerticalScroll(0);view.resetCatalog=nil end
   if view.raidMode then
    local journal=_G.ForeverDungeonJournal_NS
    local art={}
