@@ -607,13 +607,15 @@ do
  local oldAddons,oldPanel,oldCommand=C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER
  C_AddOns={IsAddOnLoaded=function(name)return name=='SimGearForever'end}
  SimGearForeverPanel=CreateFrame('Frame')
+ local dungeonTabOpened
+ SimGearForeverPanel.viewTabs={dungeons={Click=function()dungeonTabOpened=true end}}
  SimGearForeverPanel:Hide()
  SlashCmdList.SIMGEARFOREVER=function(command)
   assert(command=='panel' and not ForeverCoachingFrame:IsShown())
   SimGearForeverPanel:Show()
  end
  compare.scripts.OnClick(compare)
- assert(SimGearForeverPanel:IsShown() and not ForeverCoachingFrame:IsShown())
+ assert(dungeonTabOpened and SimGearForeverPanel:IsShown() and not ForeverCoachingFrame:IsShown())
  ForeverCoaching:ToggleWindow()
  assert(not SimGearForeverPanel:IsShown() and action:IsShown() and scroll:GetVerticalScroll()==9)
  C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER=oldAddons,oldPanel,oldCommand

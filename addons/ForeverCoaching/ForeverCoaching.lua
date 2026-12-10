@@ -831,8 +831,8 @@ local function OpenSimGear(mode, item)
         local panel = _G.SimGearForeverPanel
         if not panel or not panel:IsShown() then command("panel") end
         panel = _G.SimGearForeverPanel
-        local gear = panel and panel.viewTabs and panel.viewTabs.gear
-        if gear then gear:Click() end
+        local tab = panel and panel.viewTabs and panel.viewTabs[mode == "dungeons" and "dungeons" or "gear"]
+        if tab then tab:Click() end
     end
     local panel = _G.SimGearForeverPanel
     if panel and panel:IsShown() then return panel end
@@ -1535,8 +1535,8 @@ local function BuildJourneyPage(parent)
         if isAdvisor then
             local journal = _G.ForeverDungeonJournal_NS
             local message = journal and journal.OpenBossPage
-                and "Dungeon recommendations use active quests. SimGearForever comparisons open separately."
-                or "Enable ForeverDungeonJournal for active dungeon quest recommendations."
+                and "Dungeons for your level appear here, along with older dungeons that have unfinished quests."
+                or "Dungeons are listed by level. Enable ForeverDungeonJournal for artwork and quest details."
             if advisorGroup == "Gear" then message = "Check your missing enchants here, then open SimGearForever for recommendations." end
             advisorNotice:SetText(message)
         end
@@ -1589,7 +1589,7 @@ local function BuildJourneyPage(parent)
             row[6]:SetText(reward and (reward[1] .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
             if isAdvisor then
-                row[7]:SetText(dungeon and "Active quests" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
+                row[7]:SetText(dungeon and (goal.levelRange or "") or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
                 row[7]:SetTextColor(unpack(accent))
                 row[4]:SetText("")
                 if not row.action then
@@ -1617,7 +1617,7 @@ local function BuildJourneyPage(parent)
                 end
                 local destination = goal.destination
                 local routes = {{tab="DungeonJournal", journalName=destination.journalName, quest=goal.quest},
-                    {tab="Gear", simGear="gear", item=goal.gearSearch}, {tab="Rotation", dungeon=destination.dungeon},
+                    {tab="Gear", simGear="dungeons"}, {tab="Rotation", dungeon=destination.dungeon},
                     {tab="MyLogs", dungeon=destination.dungeon}}
                 for i, button in ipairs(row.workflow) do
                     button:SetShown(i ~= 1 or goal.quest ~= nil)

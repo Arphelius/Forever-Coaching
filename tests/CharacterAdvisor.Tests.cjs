@@ -27,7 +27,9 @@ local function find(rows,title)
  for _,row in ipairs(rows) do if row[1]==title then return row end end
 end
 local rows=advisor:GetActions(20)
-assert(#rows==0)
+assert(#rows==#fc:GetDungeonsForLevel(20) and #rows>3)
+assert(find(rows,"Hall of Thanes")[2]:find("SimGearForever required",1,true))
+assert(not find(rows,"Gnomeregan"))
 local open, completed
 local selected
 ForeverDungeonJournalFrame=CreateFrame("Frame")
@@ -38,13 +40,21 @@ ForeverDungeonJournal_NS={DB={["Hall of Thanes"]={icon="Journal icon",quests={
  DUNGEON_HOME_ART={["Hall of Thanes"]="Hall art",["Scarlet Monastery: Armory"]="Armory art",["Scarlet Monastery: Cathedral"]="Cathedral art"},
  DUNGEON_HOME_TEXCOORD={["Hall of Thanes"]={0,1,.1,.9}},
  GetSelectedDungeon=function()return selected end,
+ QuestChainUnlocked=function(quest)return quest.id==96403 and not completed end,
  OpenBossPage=function(name,index)selected=name;open=name..":"..index end,
  OpenQuestPage=function(name,id)selected=name;open=name..":"..id end}
 C_QuestLog={GetLogIndexForQuestID=function(id)return id==96395 and 1 or nil end,
  IsQuestFlaggedCompleted=function()return completed==true end,IsComplete=function()return false end}
 local hall=find(advisor:GetActions(60),"Hall of Thanes")
-assert(hall and hall.questCount==1 and hall[2]:find("Catacomb Cloak",1,true))
-assert(hall.destination.dungeon=="hall-of-thanes" and hall.art=="Hall art" and hall.gearSearch=="Catacomb Cloak")
+assert(hall and hall.questCount==2 and hall[2]:find("Catacomb Cloak",1,true))
+assert(hall[2]:find("Quest prerequisites met",1,true))
+assert(hall.destination.dungeon=="hall-of-thanes" and hall.art=="Hall art")
+local mid=advisor:GetActions(37)
+assert(mid[1][1]=="Hall of Thanes" and find(mid,"Gnomeregan") and find(mid,"Scarlet Monastery: Armory"))
+assert(find(mid,"Scarlet Monastery: Armory")[2]:find("No active quests",1,true))
+assert(not find(mid,"Scarlet Monastery: Cathedral"))
+C_AddOns={IsAddOnLoaded=function(name)return name=="SimGearForever" end}
+assert(find(advisor:GetActions(37),"Gnomeregan")[2]:find("unavailable here",1,true))
 assert(advisor:OpenDungeon(hall.destination)==ForeverDungeonJournalFrame)
 assert(open=="Hall of Thanes:1")
 advisor:OpenDungeon({journalName=hall.destination.journalName,quest=hall.quest})
@@ -64,6 +74,7 @@ fc:SetJournalArtwork(texture,nil,nil,94,52)
 assert(texture.width==52 and texture.height==52 and texture.coords[3]==0)
 completed=true
 assert(not find(advisor:GetActions(60),"Hall of Thanes"))
+assert(find(advisor:GetActions(20),"Hall of Thanes").questCount==0)
 assert(not find(rows,"Enchant your chest"))
 assert(not find(rows,"Stock up on healing potions"))
 local enchant = 0

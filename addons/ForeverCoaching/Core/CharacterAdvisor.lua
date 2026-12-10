@@ -41,48 +41,70 @@ end
 local function dungeonActions(level, rows)
     local journal = _G.ForeverDungeonJournal_NS
     local quests = C_QuestLog
-    if not (journal and journal.DB and journal.OpenBossPage and quests) then return end
+    local loaded = read(C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded, "SimGearForever")
+    local gearStatus = loaded and "Gear evaluation unavailable here. See SimGearForever."
+        or "Gear evaluation unavailable — SimGearForever required."
     local candidates = {}
     for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
         local entry, art, coords, name = FC:GetJournalDungeonEntry(dungeon)
-        if entry and not entry.previewOnly and read(journal.IsDungeonLocked, name) ~= true then
-            local titles, seen, firstQuest, items = {}, {}, nil, {}
-            for _, quest in ipairs(entry.quests or {}) do
+        local range = FC.DungeonLevels[dungeon.key]
+        if range and level >= range[1] and not (entry and (entry.previewOnly or read(journal.IsDungeonLocked, name) == true)) then
+            local appropriate = level <= range[2]
+            local active, unlocked, seen, firstActive, firstUnlocked = {}, {}, {}, nil, nil
+            for _, quest in ipairs(quests and entry and entry.quests or {}) do
                 local id = quest.id
                 if type(id) == "number" and id > 0 and not seen[id] and type(quest.name) == "string"
                     and (not tonumber(quest.requires) or level >= tonumber(quest.requires))
-                    and (tonumber(read(quests.GetLogIndexForQuestID, id)) or 0) > 0
-                    and read(quests.IsQuestFlaggedCompleted, id) == false
-                    and read(quests.IsComplete, id) == false then
-                    seen[id] = true
-                    local title = read(quests.GetTitleForQuestID, id)
-                    title = type(title) == "string" and title ~= "" and title or quest.name
-                    local rewards = {}
-                    for _, reward in ipairs(quest.rewardItems or {}) do
-                        if type(reward) == "table" and type(reward[2]) == "string" then
-                            rewards[#rewards+1] = reward[2]
-                            items[reward[2]] = true
+                    and read(quests.IsQuestFlaggedCompleted, id) == false then
+                    local index = read(quests.GetLogIndexForQuestID, id)
+                    local inLog = type(index) == "number" and index > 0
+                    local chainReady = not inLog and not quest.noPickUp
+                        and read(journal.IsQuestUnavailable, quest) ~= true
+                        and read(journal.QuestChainUnlocked, quest) == true
+                    if inLog or chainReady then
+                        seen[id] = true
+                        local title = read(quests.GetTitleForQuestID, id)
+                        title = type(title) == "string" and title ~= "" and title or quest.name
+                        local rewards = {}
+                        for _, reward in ipairs(quest.rewardItems or {}) do
+                            if type(reward) == "table" and type(reward[2]) == "string" then rewards[#rewards+1] = reward[2] end
                         end
+                        local list = inLog and active or unlocked
+                        list[#list+1] = #rewards > 0 and (title .. " — " .. table.concat(rewards, ", ")) or title
+                        if inLog then firstActive = firstActive or id else firstUnlocked = firstUnlocked or id end
                     end
-                    titles[#titles+1] = #rewards > 0 and (title .. " — " .. table.concat(rewards, ", ")) or title
-                    firstQuest = firstQuest or id
                 end
             end
-            if firstQuest then
-                local row = action(name, table.concat(titles, "\n"), "Active dungeon quests",
+            local questCount = #active + #unlocked
+            if appropriate or questCount > 0 then
+                local L = FC.Localization
+                local function localized(text) return L and L:Text(text) or text end
+                local lines = {localized(gearStatus)}
+                if #active > 0 then
+                    lines[#lines+1] = localized("Active quests") .. ": " .. table.concat(active, "; ")
+                elseif entry and quests and type(quests.GetLogIndexForQuestID) == "function"
+                    and type(quests.IsQuestFlaggedCompleted) == "function" then
+                    lines[#lines+1] = localized("No active quests")
+                else
+                    lines[#lines+1] = localized("Dungeon quest information unavailable")
+                end
+                if #unlocked > 0 then
+                    lines[#lines+1] = localized("Quest prerequisites met") .. ": " .. table.concat(unlocked, "; ")
+                end
+                local row = action(name or dungeon.name, table.concat(lines, "\n"), "Dungeon",
                     {tab="DungeonJournal", journalName=name, dungeon=dungeon.key})
-                row.quest = journal.OpenQuestPage and firstQuest
-                row.questCount = #titles
+                row.quest = journal and journal.OpenQuestPage and (firstActive or firstUnlocked)
+                row.questCount, row.appropriate = questCount, appropriate
+                row.levelRange = localized("Level") .. (" %d–%d"):format(range[1], range[2])
                 row.art, row.artCoords = art, coords
-                local item = next(items)
-                if item and not next(items, item) then row.gearSearch = item end
                 candidates[#candidates+1] = row
             end
         end
     end
     table.sort(candidates, function(a, b)
-        if a.questCount == b.questCount then return a[1] < b[1] end
-        return a.questCount > b.questCount
+        if a.questCount ~= b.questCount then return a.questCount > b.questCount end
+        if a.appropriate ~= b.appropriate then return a.appropriate end
+        return a[1] < b[1]
     end)
     for _, row in ipairs(candidates) do rows[#rows+1] = row end
 end
