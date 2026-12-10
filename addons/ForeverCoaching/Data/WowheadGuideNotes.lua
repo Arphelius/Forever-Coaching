@@ -192,6 +192,186 @@ for index,profile in ipairs(A.profiles.WARLOCK) do
   end
  end
 end
+
+-- Forever 1.60.1 guide audit. Lists here preserve decision order; conditions
+-- come from the individual guide and the existing Forever spell model.
+local function guideAction(name, kind, condition, reason, talent, requires)
+ local action=A.basic(name,condition,reason,talent)
+ action.kind=kind;action.requires=requires
+ return action
+end
+local g=guideAction
+local function replace(profile, field, steps)
+ local original=profile[field]
+ profile[field]=A.recipe(original.prepare,steps,original.avoid)
+end
+local function chapter(profile, field, title, mode, prepare, steps)
+ profile[field]=A.recipe(prepare,steps,'Adjust to your assignment and the enemy’s remaining lifetime.')
+ profile[field].title=title;profile[field].mode=mode
+end
+local function order(profile, field, ...)
+ local old, byName, steps = profile[field].steps, {}, {}
+ for _,action in ipairs(old) do if action.spell and not byName[action.spell] then byName[action.spell]=action end end
+ for _,name in ipairs({...}) do if byName[name] then steps[#steps+1]=byName[name];byName[name]=nil end end
+ for _,action in ipairs(old) do if not action.spell or byName[action.spell] then steps[#steps+1]=action; if action.spell then byName[action.spell]=nil end end end
+ replace(profile,field,steps)
+end
+local P=A.profiles
+local hunter=P.HUNTER
+for i=1,2 do
+ local ranged={
+  g("Hunter's Mark",'Maintenance','The kill target needs your assigned mark.','Set it up before spending globals on damage.'),
+  g('Serpent Sting','Maintenance','Your Sting is absent and will have time to tick.','Maintain it on durable targets.'),
+ }
+ if i==1 then
+  ranged[#ranged+1]=g('Summon Hawk','Conditional','A long enough fight remains for the hawk to attack.','Give the summon time to contribute.')
+ end
+ ranged[#ranged+1]=g('Arcane Shot','Conditional',i==1 and 'Use it in place of the hawk on the guide’s third pass, or when the hawk is unavailable.' or 'The shot is ready and the target is in range.','Continue damage between maintenance actions.')
+ ranged[#ranged+1]=g('Aimed Shot','Filler','The target is in range and the shot can finish safely.','Use the available shot after the higher priorities.')
+ if i==2 then ranged[#ranged+1]=g('Sniper Shot','Conditional','You have the talent and can complete its shot.','Use the extra talented shot when it fits.','Sniper Shot') end
+ replace(hunter[i],'single',ranged)
+ replace(hunter[i],'group',{
+  ranged[1],
+  g('Multi-Shot','Conditional','Four or fewer enemies may be hit safely.','Use the shot on smaller groups without hitting control.'),
+  g('Explosive Trap','Conditional','You can reach the pack safely, have Mana and do not need another trap.','Place it before returning to range.'),
+  g('Volley','Filler','The pack will stay inside the area long enough to finish the channel.','Spend the channel on sustained pack damage.'),
+ })
+end
+replace(hunter[3],'single',{
+ g("Hunter's Mark",'Maintenance','Your assigned mark is missing.','Set up the kill target before melee damage.'),
+ g('Raptor Strike','Maintenance','You are in melee and can queue the next strike.','Keep the melee attack queued while other abilities are available.'),
+ g('Serpent Sting','Conditional','The effect is missing and Strider Kick has opened a safe ranged weave.','Apply the Sting from range and return to melee.',nil,{'Strider Kick'}),
+ g('Mongoose Bite','Conditional','The melee attack is ready.','Use it while you remain in melee.'),
+ g('Immolation Trap','Conditional','The enemy can trigger the trap safely.','Use the trap without displacing an assigned control effect.'),
+ g('Strider Kick','Conditional','The kick is ready and you can maintain melee uptime.','Use its movement window to set up a later weave.'),
+ g('Summon Hawk','Conditional','The summon is learned and has time to attack.','Use it on durable targets.'),
+})
+local balance=P.DRUID[1]
+replace(balance,'single',{
+ g('Insect Swarm','Maintenance','Its effect has expired and the enemy will live through several ticks.','Refresh between Eclipse cycles.','Insect Swarm'),
+ g('Moonfire','Maintenance','Your Moonfire expired and the enemy will live long enough.','Maintain it when Mana permits; let it go when resources run low.'),
+ g('Wrath','Setup','Your Eclipse charges are spent, or the previous Wrath missed.','A landed Wrath builds the charges Starfire spends.'),
+ g('Starfire','Conditional','A landed Wrath has banked an Eclipse charge.','Spend up to two charges, then refresh effects or rebuild with Wrath.','Eclipse',{'Wrath'}),
+})
+replace(balance,'group',{
+ g('Hurricane','Conditional','Five or more enemies are stacked, or a short-lived pack of at least four will die before DoTs pay off.','Use the channel when the pack will stay in its area.'),
+ g('Insect Swarm','Maintenance','A durable enemy can safely receive another DoT.','Apply it before Moonfire on that enemy.','Insect Swarm'),
+ g('Moonfire','Maintenance','A durable enemy lacks Moonfire and you can afford it.','Finish each target before moving on; drop side-target Moonfire first if Mana is tight.'),
+ balance.single.steps[3],balance.single.steps[4],
+})
+chapter(balance,'opener','Boss opener','Sequence','Agree who applies Faerie Fire. This is the Eclipse opener when its tools are learned.',{
+ g('Wrath','Setup','The tank is pulling and your cast can land safely.','Build your first Eclipse charges if the cast lands.'),
+ balance.single.steps[1],balance.single.steps[2],balance.single.steps[4],balance.single.steps[4],
+})
+local feral=P.DRUID[2]
+replace(feral,'single',{
+ g('Rake','Maintenance','The bleed is missing and the target has time to bleed.','Keep it ticking on durable targets.'),
+ g('Rip','Maintenance','Five Combo Points are ready and the bleed will have time to tick.','Spend points on sustained damage.'),
+ g('Shred','Conditional','Clearcasting is active and you are behind the target.','Spend the free cast on a strong builder.'),
+ g('Ferocious Bite','Execute','The enemy is about to die and you have more than three Combo Points.','Take immediate damage when Rip will not pay off.'),
+ g('Shifting Power','Cooldown','It can restore Energy without overcapping you.','Pool or spend around the reset so none of the Energy is wasted.'),
+ g('Shred','Filler','No bleed refresh is due, you can get behind the enemy and Energy allows it.','Build the points needed for your next Rip.'),
+ g('Claw','Filler','You cannot get behind the target for Shred.','Build points from the front while reserving Energy for bleeds.'),
+})
+replace(A.bear,'single',{
+ g('Primal Bite','Conditional','The tanked enemy is in reach and the attack is ready.','Use your main threat hit.'),
+ g('Lacerate','Maintenance','The target can bleed and needs its stacks built or refreshed.','Keep five stacks; use additional casts for threat.'),
+ g('Swipe','Filler','The target is bleed-immune.','Use a direct alternative when Lacerate cannot contribute.'),
+ g('Maul','Conditional','Rage is above 35 and the next core action is funded.','Queue it with surplus Rage.'),
+})
+order(A.bear,'group','Lacerate','Primal Bite','Swipe','Maul')
+replace(P.DRUID[3],'single',{
+ g('Rejuvenation','Maintenance','Your ally is taking light damage or will be hit soon.','Start with efficient periodic recovery.'),
+ g('Regrowth','Conditional','The target took a larger hit and can survive the cast.','Recover the spike and leave healing over time.'),
+ g('Swiftmend','Emergency','A target with an eligible heal over time cannot wait for a cast.','Spend the instant recovery before the next hit.','Swiftmend'),
+ g("Nature's Swiftness",'Cooldown','Swiftmend is unavailable or cannot save the ally in time.','Follow immediately with Healing Touch.',"Nature's Swiftness",{'Healing Touch'}),
+ g('Healing Touch','Emergency','Nature’s Swiftness is active.','Land the instant emergency heal.',"Nature's Swiftness",{"Nature's Swiftness"}),
+})
+replace(P.DRUID[3],'group',{
+ g('Wild Growth','Conditional','Three or more injured players are in the same party and you can finish the cast.','Direct group recovery to the party that will use it.','Wild Growth'),
+ P.DRUID[3].single.steps[1],P.DRUID[3].single.steps[2],P.DRUID[3].single.steps[3],
+})
+order(P.ROGUE[1],'single','Slice and Dice','Mutilate','Eviscerate','Shank')
+order(P.ROGUE[2],'single','Slice and Dice','Sinister Strike','Backstab','Eviscerate','Shank')
+replace(P.ROGUE[3],'single',{
+ g('Garrote','Maintenance','The bleed is due and Ghostly Strike or Vanish lets you apply it.','Refresh the bleed before the damage window.'),
+ g('Death Mark','Cooldown','The Deep Subtlety talent is learned and you have at least four Combo Points.','Spend on the mark before Rupture when both are due.','Death Mark'),
+ g('Rupture','Maintenance','Your bleed needs refreshing and you have at least four Combo Points.','Keep it ticking on durable targets.'),
+ g('Hemorrhage','Filler','No higher priority is due and you have room for Combo Points.','Build points and maintain its debuff.','Hemorrhage'),
+ g('Shank','Resource','You have room for Energy and any Combo Points granted by Boot Knife.','Recover Energy without overcapping.'),
+})
+order(P.WARRIOR[1],'single','Rend','Mortal Strike','Overpower','Slam','Sunder Armor','Heroic Strike')
+replace(P.WARRIOR[2],'single',{
+ g('Battle Shout','Maintenance','The assigned attack-power buff is absent.','Maintain physical throughput.'),
+ g('Sunder Armor','Maintenance','Your group uses Sunder and you are assigned to build or refresh it.','Keep the raid’s armor debuff active.'),
+ g('Execute','Execute','The target is in execute range and the Rage cost fits.','Take the execute opportunity before regular strikes.'),
+ g('Whirlwind','Conditional','You have sufficient Rage and are in the correct stance and range.','Use it before Bloodthirst when both are ready.'),
+ g('Bloodthirst','Conditional','Whirlwind and Execute are unavailable.','Spend Rage on the core Fury attack.','Bloodthirst'),
+ g('Overpower','Conditional','The trigger is active and your Rage is below 40.','Avoid sacrificing a large Rage pool for the stance change.'),
+ g('Heroic Strike','Resource','You have more than 65 Rage.','Spend excess Rage without delaying the core attacks.'),
+})
+order(P.WARRIOR[3],'single','Shield Block','Revenge','Shield Slam','Bloodthirst','Sunder Armor','Thunder Clap')
+order(P.PALADIN[2],'single','Seal of Fury','Judgement','Consecration','Holy Shock','Holy Shield','Holy Strike')
+order(P.PALADIN[3],'single','Judgement','Hammer of Wrath','Holy Strike','Exorcism','Consecration')
+order(P.PALADIN[1],'group',"Light's Vigil",'Holy Shock','Holy Light','Flash of Light')
+order(P.PRIEST[1],'single','Power Word: Shield','Penance','Renew','Heal','Greater Heal')
+order(P.PRIEST[2],'single','Renew','Greater Heal','Heal','Flash Heal','Prayer of Mending','Power Word: Shield')
+order(P.PRIEST[2],'group','Renew','Prayer of Mending','Prayer of Healing','Holy Nova')
+order(P.PRIEST[3],'single','Shadow Word: Pain','Devouring Plague','Mind Blast','Shadow Word: Death','Vampiric Embrace','Mind Flay')
+order(P.SHAMAN[1],'single','Strength of Earth Totem','Windfury Totem','Searing Totem','Flame Shock','Lightning Mastery','Chain Lightning','Lightning Bolt')
+order(P.SHAMAN[2],'single','Magma Totem','Flame Shock','Stormstrike','Lightning Bolt','Earth Shock','Fire Nova')
+order(P.SHAMAN[2],'group','Magma Totem','Fire Nova','Flame Shock','Stormstrike','Lightning Bolt','Earth Shock')
+order(P.SHAMAN[3],'single','Strength of Earth Totem','Windfury Totem','Searing Totem','Riptide','Healing Wave')
+order(P.SHAMAN[3],'group','Strength of Earth Totem','Windfury Totem','Riptide','Chain Heal','Magma Totem','Fire Nova')
+order(P.MAGE[1],'single','Pyroblast','Fire Blast','Arcane Missiles','Arcane Blast','Arcane Wrath','Fireball')
+order(P.MAGE[2],'single','Scorch','Pyroblast','Fire Blast','Arcane Missiles','Fireball')
+local frost=P.MAGE[3]
+replace(frost,'single',{
+ g('Cold Snap','Cooldown','Cone of Cold has more than seven seconds left and its next cast will benefit from Winter\'s Chill.','Reset it when you can make immediate use of the reset.','Cold Snap',{'Cone of Cold'}),
+ g('Cone of Cold','Conditional','You are in range and have five Winter\'s Chill stacks.','Spend the stacks on the strengthened Cone of Cold.'),
+ g('Ice Lance','Proc','One Fingers of Frost stack remains. Queue Ice Lance as your Frostbolt cast finishes.','The two hits can benefit from the last charge.','Fingers of Frost',{'Frostbolt'}),
+ g('Frostbolt','Filler','No higher priority is due or you are playing without the proc talents.','Continue building stacks and looking for your next proc.'),
+})
+frost.single.steps[2].talent="Winter's Chill"
+replace(frost,'group',{
+ g('Blizzard','Setup','A group will stay in the area and can safely be hit.','Use Blizzard to deal sustained damage and trigger Fingers of Frost when talented.'),
+ g('Cone of Cold','Conditional','The pack is close enough to hit safely.','Use it between Blizzard channels to hit the group.'),
+ g('Ice Lance','Proc','Fingers of Frost is active and you have a useful target.','Spend your proc before returning to the group priority.','Fingers of Frost'),
+})
+for _,kind in ipairs({'single','group'}) do
+ for _,step in ipairs(P.WARLOCK[3][kind].steps) do
+  if step.spell=='Conflagrate' then step.requires={'Immolate'} end
+ end
+end
+wrack.requires={'Corruption','Bane of Agony'}
+for index,profile in ipairs(P.SHAMAN) do
+ for _,field in ipairs({'single','group'}) do
+  for _,step in ipairs(profile[field].steps) do
+   if step.spell=='Fire Nova' then step.requiresAny={'Magma Totem','Searing Totem'} end
+  end
+ end
+end
+chapter(P.PRIEST[3],'opener','Boss opener','Sequence','Start your opener so its first damage lands after the tank engages.',{
+ g('Mind Blast','Opener','You can time your cast to the pull.','Land the first hit after the tank engages.'),
+ g('Shadow Word: Pain','Maintenance','The enemy is engaged and will survive the ticks.','Apply the first periodic effect.'),
+ g('Devouring Plague','Maintenance','Your second periodic effect is available.','Start both DoTs before filling.'),
+ g('Shadow Word: Death','Conditional','You can survive any backlash.','Add the instant hit before the next cast.'),
+ g('Vampiric Embrace','Maintenance','The effect will support your group.','Apply it before continuing sustained damage.'),
+ g('Mind Blast','Conditional','Mind Blast is ready again.','Use it before committing a full Mind Flay.'),
+ g('Mind Flay','Filler','No higher-priority cast is due.','Finish the channel if mechanics allow.'),
+})
+chapter(P.MAGE[2],'opener','Boss opener','Sequence','Confirm whether you maintain Improved Scorch and when the tank will pull.',{
+ g('Pyroblast','Opener','The tank has called the pull and the cast can land after they engage.','Use the long cast during the countdown.','Pyroblast'),
+ g('Scorch','Maintenance','You are assigned Improved Scorch and its stacks are missing.','Establish the vulnerability before the sustained priority.','Improved Scorch'),
+})
+chapter(A.bear,'opener','Tank opener','Sequence','Start in Bear Form. Reserve Rage for Primal Bite before queuing Maul.',{
+ g('Enrage','Setup','It is safe to generate Rage before first contact.','Build a reserve for your opening threat actions.'),
+ A.bear.single.steps[2],A.bear.single.steps[1],
+})
+chapter(P.WARRIOR[2],'execute','Execute phase','Priority','Recheck target health, Rage and your interrupt assignment.',{
+ P.WARRIOR[2].single.steps[3],P.WARRIOR[2].single.steps[4],P.WARRIOR[2].single.steps[5],
+})
+chapter(feral,'execute','Finishing a short-lived target','Priority','Estimate remaining lifetime before spending Combo Points.',{feral.single.steps[4]})
 promote('DRUID',A.bear,'group','Swipe','The assigned pack is in Bear Swipe range and no controlled enemy will be hit.','Establish threat across useful targets, then use Primal Bite on the priority enemy.')
 FC.ForeverSpellNotes.WARLOCK.Wrack='While channeled, it accelerates ticks of Corruption, Siphon Life and Bane of Agony on the target.'
 FC.WowheadGuideReview.reviewed='2026-11-30'

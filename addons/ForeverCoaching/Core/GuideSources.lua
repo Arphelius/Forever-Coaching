@@ -53,7 +53,7 @@ function Sources:RotationForBuild(class,build)
  }
 end
 local icyMelee={WARRIOR=true,ROGUE=true,PALADIN=true,enhancement=true,survival=true}
-local rotationScenarios={single=true,cleave=true,aoe=true,burst=true}
+local rotationScenarios={single=true,cleave=true,aoe=true,burst=true,opener=true,execute=true,preparation=true}
 function Sources:ScenarioForBuild(class,build,scenario)
  local class,slug,role=guideIdentity(self,class,build)
  if not class then return end
@@ -61,7 +61,7 @@ function Sources:ScenarioForBuild(class,build,scenario)
  local wowhead={title='Wowhead Forever',
   url='https://www.wowhead.com/forever/guide/classes/'..class:lower()..'/'..slug..'/'..
    (rotation and 'rotation-cooldowns-pve-'..role or role..'-abilities'),
-  scope=rotation and 'Rotation and cooldown priorities for the selected specialization.' or
+  scope=rotation and 'Forever patch 1.60.1. Rotation guide reviewed December 10, 2026.' or
    'Spell effects and conditions for this spec. Use the scenario pages for timing and target choice.'}
  local icyRole=role
  if class=='DRUID' and slug=='feral' then icyRole='melee-dps-and-tank'
@@ -94,6 +94,7 @@ function Sources:ForBuild(class,build)
   end;if class then break end end
  end
  if not class then return end
+ if build.treeIndex then return self:ForSpec(class,build.treeIndex,build.role) end
  local totals={0,0,0};for _,talent in ipairs(build.talents or {})do if totals[talent.treeIndex]then totals[talent.treeIndex]=totals[talent.treeIndex]+(talent.rank or 0)end end
  local tree=1;for i=2,3 do if totals[i]>totals[tree]then tree=i end end
  return self:ForSpec(class,tree,build.role)

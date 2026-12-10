@@ -512,70 +512,18 @@ local scenarioStyle={
  utility={'Spell_Holy_DispelMagic',r=.79,g=.83,b=1},
  resources={'INV_Potion_76',r=.75,g=.88,b=1},
 }
-local function scenarioRotationPages(rotation,id,healing)
- local pages={}
- local function applies(page)
-  local phase=page.phase
-  if phase=='single' or phase=='aoe' or phase=='cleave' then
-   return phase==id or id=='cleave' and phase=='single'
-  end
-  return phase~='healing' or not healing or id~='single'
- end
- for _,page in ipairs(rotation) do
-  if page.choices then
-   local first,second=page.choices[1],page.choices[2]
-   if id=='cleave' and page.title=='Fire Totem' or applies(first) and applies(second) then
-    pages[#pages+1]={rotationPage=page}
-   elseif applies(first) then pages[#pages+1]={rotationPage=first}
-   elseif applies(second) then pages[#pages+1]={rotationPage=second} end
-  elseif applies(page) then
-   pages[#pages+1]={rotationPage=page}
-  end
- end
- return pages
-end
-local function scenarioBookPages(scenario,rotation,contextFirst)
+local function scenarioBookPages(scenario)
  if not scenario then return {} end
- local preparation={item={name=scenario.title},heading='Before the pull',step={
-  when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid,
- }}
  local pages={}
- if contextFirst then
-  local used={}
-  local function key(name)return name:lower():gsub('[^%w]',''):gsub('judgement','judgment'):gsub('swipebear','swipe') end
-  local choices={}
-  for _,entry in ipairs(rotation or {}) do
-   for _,choice in ipairs(entry.rotationPage.choices or {}) do choices[key(choice.item.name)]=entry end
+ if #(scenario.steps or {})>0 then
+  for index,step in ipairs(scenario.steps) do
+   pages[index]={item={name=step.spell or 'Action'},number=index,step=step,
+    situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
   end
-  local function add(entry)
-   local page=entry.rotationPage
-   local id=key(page.item.name)
-   if used[id] then return end
-   used[id]=true
-   for _,choice in ipairs(page.choices or {}) do used[key(choice.item.name)]=true end
-   pages[#pages+1]={rotationPage=page,number=#pages+1}
-  end
-  for index,step in ipairs(scenario.steps or {}) do
-   if step.spell then
-    add(choices[key(step.spell)] or {rotationPage={item={name=step.spell},step=step}})
-   else
-    pages[#pages+1]={item={name='Step '..index},step=step}
-   end
-  end
-  if #pages>0 then return pages end
+  return pages
  end
- pages[1]=preparation
- if rotation and #rotation>0 then
-  for _,page in ipairs(rotation) do pages[#pages+1]=page end
- elseif #(scenario.steps or {})==0 and scenario.prepare and scenario.react then
-  pages[#pages+1]={item={name='What to do'},heading='Action',step={when=scenario.trigger,action=scenario.react}}
- end
- if not contextFirst and (not rotation or #rotation==0) then
-  for index,step in ipairs(scenario.steps or {}) do
-   pages[#pages+1]={item={name=step.spell or ('Step '..index)},step=step,situation='Step '..index}
-  end
- end
- return pages
+ return {{item={name=scenario.title},heading=scenario.heading or 'Available guidance',
+  step={when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid}}}
 end
 
 local function buildLessonBook(owner,parent,mode)
@@ -672,6 +620,19 @@ local function buildLessonBook(owner,parent,mode)
  local labels={rotation='Harmful spells',utility='Helpful & utility'}
  local timings={aoe='AoE',cleave='Two Targets',single='Single Target',mana='Mana Recovery',healing='Group Healing',
   protection='Physical Protection',melee='Melee Support',dot='Damage Over Time',instant='Instant Damage'}
+ local spellTooltip=CreateFrame('Frame',nil,book)
+ spellTooltip:SetAllPoints(icon)
+ spellTooltip:EnableMouse(true)
+ spellTooltip:Hide()
+ spellTooltip:SetScript('OnEnter',function(self)
+  if not GameTooltip or not GameTooltip.SetSpellByID then return end
+  GameTooltip:SetOwner(self,'ANCHOR_RIGHT')
+  GameTooltip:SetSpellByID(self.spellID)
+  GameTooltip:Show()
+ end)
+ spellTooltip:SetScript('OnLeave',function(self)
+  if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+ end)
  local function setSpellIcon(texture,item,catalog)
   local spellName=canonicalSpellName(item.name)
   local spell=catalog and catalog.spells[spellName]
@@ -679,22 +640,23 @@ local function buildLessonBook(owner,parent,mode)
    return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
     or GetSpellTexture and GetSpellTexture(id)
   end
-  local image
+  local image,textureID
   for _,id in ipairs(spell and spell.ids or {}) do
    image=spellTexture(id)
-   if image then break end
+   if image then textureID=id;break end
   end
   if not image then
    for id in pairs(item.spellIDs or {}) do
     id=tonumber(id)
     if id then image=spellTexture(id) end
-    if image then break end
+    if image then textureID=id;break end
    end
   end
   texture:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
-  return spell
+  return spell,textureID
  end
  local function draw()
+  spellTooltip:Hide()
   local entry=pages[index]
   local rotationPage=entry and entry.rotationPage
   local page=rotationPage or entry
@@ -733,11 +695,18 @@ local function buildLessonBook(owner,parent,mode)
     'This build has no damage spells in its standard rotation. See Helpful & utility for its other spells.' or 'Choose a specialization to see its utility spells.')
    return
   end
-  local spell=setSpellIcon(icon,item,catalog)
-  local liveSpells=not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
+  local spell,spellID=setSpellIcon(icon,item,catalog)
+  if isScenario and spellID then
+   spellTooltip.spellID=spellID
+   spellTooltip:Show()
+  end
+  local liveSpells=not isScenario and not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
   local live=liveSpells and liveSpells[item.name]
   local reason=live and live.why or step and step.why
   local explanation=isScenario and reason and reason~='' and 'Why here\n'..reason or reason
+  if isScenario and step and step.talent then
+   explanation=(explanation and explanation..'\n\n' or '')..'Talent required: '..step.talent
+  end
   if page.url or isScenario and not rotationPage then
    whenTitle:SetShown(not page.url)
    when:SetText(live and live.when or step.when or '')
@@ -804,9 +773,22 @@ local function buildLessonBook(owner,parent,mode)
  previous:SetScript('OnClick',function()turn(index-1)end)
  nextPage:SetScript('OnClick',function()turn(index+1)end)
  local sourceButton=theme:NewButton(parent,'Sources',76)
+ local currentButton
+ local useCurrent=false
  local function refresh(reset)
   cancelTurn()
   local class,build,live=FC.GuideBrowser:GetContext()
+  local provider=FC.SpecScenarios
+  local model
+  if isScenario and provider then
+   if useCurrent and live and live.class then
+    model=provider:ForCurrent(live)
+    class=live.class
+    build=model.treeIndex and {role=model.role,treeIndex=model.treeIndex,talents=live.activeTalents} or nil
+   else
+    model=build and provider.ForPreview and provider:ForPreview(class,build) or live and provider:ForCurrent(live)
+   end
+  end
   activeClass=class
   healing=build and build.role=='healer'
   local sources=FC.GuideSources and FC.GuideSources.RotationForBuild and FC.GuideSources:RotationForBuild(class,build)
@@ -821,27 +803,26 @@ local function buildLessonBook(owner,parent,mode)
     pages[#pages+1]={item={name=source.title},step={when=source.scope},url=source.url}
    end
   elseif isScenario then
-   local provider=FC.SpecScenarios
-   local model=provider and (build and provider.ForPreview and provider:ForPreview(class,build) or provider:ForCurrent(live))
    local options,selected,selectedValue={}
-   for i,scenario in ipairs(model and model.scenarios or {}) do
-    if rotationScenarios[scenario.id] or not sources then
-     local value=scenario.id or i
+   local function add(scenario,value)
      local style=scenarioStyle[scenario.id]
      options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
      if value==selectedScenario or not selectedValue then selected=scenario;selectedValue=value end
+   end
+   for i,scenario in ipairs(model and model.scenarios or {}) do
+    add(scenario,scenario.id or i)
+    if scenario.id=='single' and scenario.prepare then
+     add({id='preparation',title='Pre-combat preparation',prepare=scenario.prepare,heading='Before the pull'},'preparation')
     end
    end
+   for _,scenario in ipairs(model and model.rotationChapters or {}) do add(scenario,scenario.id) end
    selectedScenario=selectedValue
    scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')
    sourceNote=model and model.spec
    if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
-   if selected and (selected.id=='single' or selected.id=='cleave' or selected.id=='aoe') then
-    local rotation=FC:GetLearnSpellbookPages(class,build,'rotation')
-    local shared=scenarioRotationPages(rotation,selected.id,healing)
-    pages=scenarioBookPages(selected,shared,sources~=nil)
-   else
-    pages=scenarioBookPages(selected,nil,sources~=nil)
+   pages=scenarioBookPages(selected)
+   if not selected and model and model.notice then
+    pages=scenarioBookPages({title='Rotation unavailable',react=model.notice})
    end
   else
    pages,sourceNote=FC:GetLearnReferencePages(class,build,category)
@@ -879,10 +860,23 @@ local function buildLessonBook(owner,parent,mode)
   end
   draw()
  end
- local _,toolbar=owner:BuildGuideSelectors(parent,function()selectedScenario=nil;refresh(true)end)
+ local _,toolbar=owner:BuildGuideSelectors(parent,function()
+  selectedScenario=nil
+  useCurrent=false
+  if currentButton then theme:SetSelected(currentButton,false) end
+  refresh(true)
+ end)
  if isScenario then
   scenarioPicker=owner:GuidePicker(parent,0,0,250,function(value)sourcesOpen=false;selectedScenario=value;refresh(true)end)
   toolbar:Add(scenarioPicker,10);toolbar:SetFlexible(scenarioPicker,145)
+  currentButton=theme:NewButton(parent,'Current character',136)
+  currentButton:SetScript('OnClick',function()
+   useCurrent=not useCurrent
+   theme:SetSelected(currentButton,useCurrent)
+   sourcesOpen=false
+   refresh(true)
+  end)
+  toolbar:Add(currentButton,8)
  else
   local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
    sourcesOpen=false;category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
@@ -893,7 +887,7 @@ local function buildLessonBook(owner,parent,mode)
  toolbar:Add(sourceButton,8)
  refresh(true)
  local listener=CreateFrame('Frame',nil,parent)
- for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
+ for _,event in ipairs({'PLAYER_LEVEL_UP','PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
  listener:SetScript('OnEvent',function()if parent:IsShown() then refresh(false) end end)
 end
 
@@ -946,6 +940,6 @@ function FC:BuildEncounterLearningPage(parent,mode)
  nextButton:SetScript('OnClick',function()positions[mode]=positions[mode]+1;draw()end)
  draw()
  local listener=CreateFrame('Frame',nil,parent)
- for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
+ for _,event in ipairs({'PLAYER_LEVEL_UP','PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
  listener:SetScript('OnEvent',function()if parent:IsShown() then draw()end end)
 end

@@ -103,18 +103,38 @@ function S:ApplyActions(result,talents,current,buildTitle)
   triggers.burst='A predictable incoming damage window is about to start. Reserve the defensive and resources it requires.'
  end
  result.scenarios={};result.confidence='Check priorities from the top again after each action. Use the first action whose conditions are true. Movement, assigned stops and lifesaving actions override optional damage. This is a walkthrough, not a live readiness notification.'
- for _,kind in ipairs({'single','cleave','aoe','pvp','kite','heal','interrupt','burst','movement','utility','resources'}) do
-  local recipe=profile[kind];local steps,unavailable={},{}
+ local function scenario(kind,recipe)
+  local steps,unavailable={},{}
   for _,instruction in ipairs(recipe.steps) do
    local talentAllowed=not instruction.talent or ranks[instruction.talent] or (current and isKnown(instruction.talent))
    local spellAllowed=not instruction.spell or not current or isKnown(instruction.spell,instruction.pet)
-   if talentAllowed and spellAllowed then steps[#steps+1]=instruction else unavailable[#unavailable+1]=instruction.spell..(instruction.talent and ' (requires '..instruction.talent..')' or '') end
+   local dependenciesAllowed=true
+   if current then
+    for _,spell in ipairs(instruction.requires or {}) do
+     if not isKnown(spell) then dependenciesAllowed=false;break end
+    end
+    if dependenciesAllowed and instruction.requiresAny then
+     dependenciesAllowed=false
+     for _,spell in ipairs(instruction.requiresAny) do
+      if isKnown(spell) then dependenciesAllowed=true;break end
+     end
+    end
+   end
+   if talentAllowed and spellAllowed and dependenciesAllowed then steps[#steps+1]=instruction
+   elseif instruction.spell then unavailable[#unavailable+1]=instruction.spell end
   end
   local lines={};for i,instruction in ipairs(steps) do lines[#lines+1]=i..'. '..instruction.when..'\n'..instruction.action..'\nWhy: '..instruction.why end
   if #steps==0 then lines[1]='No verified action is available in this checklist for your current toolkit. Missing or unreadable abilities: '..table.concat(unavailable,', ')..'.' end
   if #steps==0 and kind=='interrupt' then lines[1]='No learned, readable interrupt is confirmed. Ask a teammate to cover the cast; do not assume a slow, dispel or stun will interrupt an immune target. Missing or unchecked: '..table.concat(unavailable,', ')..'.' end
-  result.scenarios[#result.scenarios+1]={id=kind,title=titles[kind],trigger=triggers[kind],prepare=recipe.prepare,steps=steps,unavailable=unavailable,avoid=recipe.avoid,
+  return {id=kind,title=recipe.title or titles[kind],mode=recipe.mode or 'Priority',trigger=triggers[kind],prepare=recipe.prepare,steps=steps,unavailable=unavailable,avoid=recipe.avoid,
    react=table.concat(lines,'\n\n'),performance=result.contribution,brings=table.concat((function() local names={} for _,s in ipairs((profile.utility or {}).steps or {}) do if s.spell and (not current or isKnown(s.spell)) then names[#names+1]=s.spell end end return names end)(),', ')}
+ end
+ for _,kind in ipairs({'single','cleave','aoe','pvp','kite','heal','interrupt','burst','movement','utility','resources'}) do
+  result.scenarios[#result.scenarios+1]=scenario(kind,profile[kind])
+ end
+ result.rotationChapters={}
+ for _,kind in ipairs({'opener','execute'}) do
+  if profile[kind] then result.rotationChapters[#result.rotationChapters+1]=scenario(kind,profile[kind]) end
  end
  return result
 end

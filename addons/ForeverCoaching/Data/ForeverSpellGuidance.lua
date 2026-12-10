@@ -370,7 +370,7 @@ local function reconcile(class,value,seen)
    if s.spell then
     s.spell=(aliases[class] or {})[s.spell] or s.spell
     if catalog.classes[class].spells[s.spell] then
-     if (notes[class] or {})[s.spell] then s.why=notes[class][s.spell] end
+     if not s.kind and (notes[class] or {})[s.spell] then s.why=notes[class][s.spell] end
      -- A trained spell must not be hidden behind an obsolete talent gate.
      if s.spell=='Aimed Shot' or s.spell=='Consecration' then s.talent=nil end
      steps[#steps+1]=s

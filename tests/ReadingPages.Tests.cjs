@@ -150,7 +150,9 @@ fc.BuildPlanner.classes={'ROGUE','MAGE'}
 fc.BuildPlanner.GetBuilds=function(_,class)return {{id=class..'-guide',title=class..' specialization',talents={}}}end
 fc.SpecScenarios.ForPreview=function(_,class,build)return {available=true,scenarios={
  {id='single',title='First scenario',trigger='First condition',prepare='Prepare',steps={{action='First action',when='Ready',why='Useful'}},avoid='Avoid first'},
- {id='aoe',title='Second scenario',trigger='Second condition',prepare='Prepare',steps={{action='Second action',when='Ready',why='Useful'}},avoid='Avoid second'}}}end
+ {id='aoe',title='Second scenario',mode='Sequence',trigger='Second condition',prepare='Prepare',steps={
+  {spell='Test spell',action='Open with the test spell',when='First',why='Setup'},
+  {spell='Test spell',action='Second action',when='Second',why='Follow-up'}},avoid='Avoid second'}}}end
 local page=CreateFrame('Frame');page:SetSize(730,580);fc:BuildEncounterLearningPage(page,'Scenarios')
 local pickers={};for _,frame in ipairs(TestFrames)do if frame.parent==page and frame.guideMenu then pickers[#pickers+1]=frame end end
 assert(#pickers==3,'Class, specialization and scenario menus are required')
@@ -213,16 +215,16 @@ local function hasBookText(text)
  for _,widget in ipairs(TestFrames)do if widget.parent==scenarioBook and widget:IsShown() and widget.text==text then return true end end
 end
 clickScenario('Second scenario')
+assert(hasBookText('1. Test spell') and hasBookText('Sequence') and hasBookText('Open with the test spell'),'Scenarios start on the authored first action')
 turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
-assert(hasBookText('Shared area action') and hasBookText('What to press') and not hasBookText('Shared single action'),'AoE uses the contextual Learn lesson')
+assert(hasBookText('2. Test spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Repeated spells retain their separate action and position')
 pickers[3].scripts.OnClick(pickers[3])
 for _,widget in ipairs(TestFrames)do
  assert(not (widget.text=='Normal pull rotation' and widget:IsShown()),'Scenarios omit the duplicate rotation chapter')
 end
 pickers[3].scripts.OnClick(pickers[3])
 clickScenario('First scenario')
-turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
-assert(hasBookText('Shared single action') and not hasBookText('Shared area action'),'Single target uses the contextual Learn lesson')
+assert(hasBookText('First action') and hasBookText('Priority') and not hasBookText('Shared single action'),'Single target retains its authored priority independently of Learn')
 fc.GetLearnSpellbookPages=originalLearn
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
@@ -233,7 +235,7 @@ for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lu
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0
 local packActions={
- DRUID={'Hurricane','Rake','Tranquility'},
+ DRUID={'Hurricane','Rake','Rejuvenation'},
  HUNTER={'Volley','Volley','Volley'},
  MAGE={'Arcane Explosion','Flamestrike','Cone of Cold'},
  PALADIN={'Holy Light','Consecration','Consecration'},
