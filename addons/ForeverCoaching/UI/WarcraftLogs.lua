@@ -529,8 +529,7 @@ function FC:BuildOptimizationPage(parent)
  end)
  toolbar:Add(spec,0);toolbar:Add(encounter,8)
  local raidRole=self:GuidePicker(parent,0,0,130,function(value)view.raidRole=value;view.refresh()end)
- local raidMode=self:GuidePicker(parent,0,0,180,function(value)view.raidBracket=value;view.refresh()end)
- toolbar:Add(raidRole,8);toolbar:Add(raidMode,8)
+ toolbar:Add(raidRole,8)
  view.specPicker=spec;view.sectionPicker=encounter
  local catalog=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  catalog:SetPoint('TOPLEFT',parent,'TOPLEFT',14,M.documentTop);catalog:SetWidth(245)
@@ -619,7 +618,6 @@ function FC:BuildOptimizationPage(parent)
   report:Hide()
   source:Hide()
   raidRole:SetShown(view.raidMode==true)
-  raidMode:SetShown(view.raidMode==true)
   if W.QueuePublicRunIndex and W:QueuePublicRunIndex(indexReady) then
    view.model=nil;document:Reset()
    spec:SetOptions({},nil,'Choose spec');encounter:SetOptions({},nil,'Choose encounter')
@@ -676,25 +674,17 @@ function FC:BuildOptimizationPage(parent)
    if selected then document:ReportHeading(selected.label) end
    local roles={{value='all',label='Any role'},{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
    raidRole:SetOptions(roles,view.raidRole or 'all','Role')
-   local candidates,brackets,seen={}, {}, {}
+   local run,runBracket
    local difficultyNames={}
    for _,difficulty in ipairs(chosen.zone and chosen.zone.difficulties or {}) do difficultyNames[difficulty.id]=difficulty.name end
    for _,entry in ipairs(saved.examples or {}) do
     if selected and entry.zoneID==chosen.zoneID and entry.encounterID==selected.id and entry.specKey==model.selectedSpec
      and (not view.raidRole or view.raidRole=='all' or view.raidRole==entry.role) and entry.kill and entry.complete then
-     local bracket=table.concat({entry.difficulty,entry.hardMode,entry.size,entry.gameVersion,entry.role},':')
-     if not seen[bracket] then
-      brackets[#brackets+1]={value=bracket,label=(difficultyNames[entry.difficulty] or ('Difficulty '..entry.difficulty))..' / '..entry.size..' / '..entry.role..
-       (entry.hardMode>0 and (' / Mode '..entry.hardMode) or '')..' / v'..entry.gameVersion}
-      seen[bracket]=true
-     end
-     candidates[bracket]=entry
+     local bracket=(difficultyNames[entry.difficulty] or ('Difficulty '..entry.difficulty))..' / '..entry.size..' / '..entry.role..
+      (entry.hardMode>0 and (' / Mode '..entry.hardMode) or '')..' / v'..entry.gameVersion
+     if not runBracket or bracket<runBracket then run,runBracket=entry,bracket end
     end
    end
-   table.sort(brackets,function(a,b)return a.label<b.label end)
-   local bracket=seen[view.raidBracket] and view.raidBracket or brackets[1] and brackets[1].value
-   raidMode:SetOptions(brackets,bracket,'Difficulty / raid size')
-   local run=candidates[bracket]
    local analysis=run and FC:BuildReportAnalysis(run,'overall',true)
    if analysis then
     document:Line(('Successful encounter / %.1fs'):format(run.duration),true)
