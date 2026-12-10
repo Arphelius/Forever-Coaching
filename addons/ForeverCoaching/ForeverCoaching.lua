@@ -828,45 +828,6 @@ end
 
 -- Spell names and effects follow the Wowhead Forever spell catalog.
 -- Options are authored here and the correct answer is stored first.
-local quizQuestions = {
-    DRUID = {
-        {"Which spell removes a curse from a friendly target?", "Remove Curse", "Rejuvenation", "Entangling Roots", "Faerie Fire", "Remove Curse handles curses. Rejuvenation provides healing over time."},
-        {"Which spell can pin a susceptible enemy in place from range?", "Entangling Roots", "Thorns", "Barkskin", "Moonfire", "Entangling Roots restricts movement. It does not stop the enemy from casting."},
-    },
-    HUNTER = {
-        {"Which ability can make enemies drop their attention from you?", "Feign Death", "Volley", "Hunter's Mark", "Serpent Sting", "Feign Death can drop threat. Check that the enemy has switched targets before resuming fire."},
-        {"Which ability channels damage over an area at range?", "Volley", "Arcane Shot", "Concussive Shot", "Scorpid Sting", "Volley hits enemies in the chosen area while you channel."},
-    },
-    MAGE = {
-        {"Which spell stops a dangerous enemy cast and locks its school?", "Counterspell", "Frost Nova", "Blink", "Fire Blast", "Counterspell interrupts the cast and prevents spells from that school for a short time."},
-        {"Which spell can hold a nearby pack in place so you can create distance?", "Frost Nova", "Arcane Missiles", "Scorch", "Evocation", "Frost Nova roots nearby enemies. Damage can break the root."},
-    },
-    PALADIN = {
-        {"Which spell can free a friendly target from a movement slow?", "Blessing of Freedom", "Blessing of Wisdom", "Seal of Righteousness", "Judgement", "Blessing of Freedom counters movement impairments."},
-        {"Which spell can protect an ally from physical attacks?", "Blessing of Protection", "Blessing of Might", "Holy Light", "Consecration", "Blessing of Protection grants physical immunity and prevents the target from making physical attacks."},
-    },
-    PRIEST = {
-        {"Which spell absorbs damage before it lands?", "Power Word: Shield", "Renew", "Flash Heal", "Prayer of Healing", "Power Word: Shield absorbs incoming damage. Renew heals over time."},
-        {"Which spell can shackle an Undead enemy?", "Shackle Undead", "Shadow Word: Pain", "Power Word: Fortitude", "Fade", "Shackle Undead controls an Undead target. Damage can break it."},
-    },
-    ROGUE = {
-        {"Which ability stops an enemy cast in melee range?", "Kick", "Sinister Strike", "Slice and Dice", "Eviscerate", "Kick is your direct melee interrupt."},
-        {"Which ability raises your dodge chance against melee attacks?", "Evasion", "Sprint", "Vanish", "Sap", "Evasion helps against attacks that can be dodged."},
-    },
-    SHAMAN = {
-        {"Which spell removes a beneficial magic effect from an enemy?", "Purge", "Healing Wave", "Flame Shock", "Water Walking", "Purge removes beneficial magic from hostile targets."},
-        {"Which totem can slow a group of enemies near it?", "Earthbind Totem", "Searing Totem", "Strength of Earth Totem", "Mana Spring Totem", "Earthbind Totem slows nearby enemies and helps your group create distance."},
-    },
-    WARLOCK = {
-        {"Three enemies will die quickly and you can safely stand among them. Which spell fits?", "Hellfire", "Drain Soul", "Shadow Bolt", "Siphon Life", "Hellfire damages nearby enemies and also damages you. Use Rain of Fire when you need to stay at range."},
-        {"Which spell trades some of your health for mana?", "Life Tap", "Drain Life", "Fear", "Corruption", "Life Tap restores mana at a health cost. Wait until it is safe to spend that health."},
-    },
-    WARRIOR = {
-        {"With a shield equipped, which ability can interrupt a cast?", "Shield Bash", "Shield Block", "Heroic Strike", "Rend", "Shield Bash interrupts a cast. Shield Block is for physical defense."},
-        {"Which ability forces an enemy to attack you briefly in Defensive Stance?", "Taunt", "Sunder Armor", "Battle Shout", "Demoralizing Shout", "Taunt brings the enemy back to you briefly. Follow it with threat-generating attacks."},
-    },
-}
-
 local function QuizIdentity(context)
     local _, playerClass = UnitClass("player")
     local class = context and context.class or playerClass
@@ -884,119 +845,6 @@ local function QuizRecords(create)
         records[guid] = records[guid] or {}
     end
     return ForeverCoachingDB.journeyQuizzes and ForeverCoachingDB.journeyQuizzes[guid]
-end
-
-local function QuizFinalQuestion(class, tree, role)
-    if class == "WARLOCK" and tree == 1 then
-        return {"With the Wrack build, what do you channel after applying your damage-over-time spells to a boss?",
-            "Wrack", "Drain Soul", "Hellfire", "Rain of Fire", "Wrack fills spare time and speeds up your key damage-over-time effects on that target."}
-    end
-    local layouts = FC.WowheadTalentLayouts and FC.WowheadTalentLayouts.classes
-    local trees = layouts and layouts[class]
-    local answers, correct = {}, nil
-    for treeIndex, talents in ipairs(trees or {}) do
-        for _, talent in ipairs(talents) do
-            if talent.row == 6 then
-                if treeIndex ~= tree then answers[#answers+1] = talent.name
-                elseif not correct or (role == "tank" and talent.name == "Primal Bite")
-                    or (role ~= "tank" and talent.name == "Shifting Power") then correct = talent.name end
-            elseif treeIndex ~= tree and talent.row == 4 and talent.maxRank == 1 and #answers < 3 then
-                answers[#answers+1] = talent.name
-            end
-        end
-    end
-    if correct and #answers >= 3 then
-        return {"Which talent is in the final row of your specialization tree?", correct, answers[1], answers[2], answers[3],
-            correct .. " is in your tree's final row. Open Talent Builds to see where to spend the point."}
-    end
-    return {"Where can you check how a new spell fits into your normal combat priorities?",
-        "Learn, with your class and spec selected", "Professions rankings", "Gear stat priorities", "The Resources journal",
-        "The Learn spellbook explains when to use abilities for your chosen specialization."}
-end
-
-local quizLength = 20
-
-local quizDecisions = {
-    DRUID = {"When is Rejuvenation the better fit?", "An ally is taking steady damage", "A curse needs removing", "An enemy needs rooting", "A lethal hit needs an instant rescue", "Rejuvenation heals over time, so it works best while several ticks can help."},
-    HUNTER = {"A melee enemy is chasing you and your goal is to create space. What is your next move?", "Slow it with Concussive Shot and move", "Stand still and channel Volley", "Apply Hunter's Mark and stand still", "Wait for the enemy to reach you", "Concussive Shot slows the enemy so you can put distance between you."},
-    MAGE = {"An interruptible heal is about to finish. Which plan stops it immediately?", "Use Counterspell now", "Save Counterspell and cast Scorch", "Root the caster with Frost Nova", "Blink away and let the cast finish", "Counterspell stops the heal and briefly locks that spell school."},
-    PALADIN = {"When should you use Blessing of Freedom on an ally?", "A slow is stopping them from moving", "They need immediate healing", "They want more attack power", "They are low on mana", "Use Blessing of Freedom when a movement impairment prevents an ally from repositioning."},
-    PRIEST = {"You expect a heavy hit on an ally. Which plan absorbs some damage before it lands?", "Apply Power Word: Shield now", "Wait for damage and cast Flash Heal", "Cast Fade", "Use Shackle Undead on a different enemy", "Power Word: Shield absorbs damage if it is active when the hit lands."},
-    ROGUE = {"When does Kick have the most value?", "During a dangerous interruptible cast", "After the cast has finished", "While the enemy is only auto-attacking", "While you are outside melee range", "Kick needs a cast in progress and an enemy within melee range."},
-    SHAMAN = {"An enemy gains a removable magic buff. What should you do if it needs to come off quickly?", "Purge the buff", "Drop Mana Spring Totem", "Use Healing Wave on yourself", "Drop Earthbind Totem", "Purge removes beneficial magic effects from enemies."},
-    WARLOCK = {"Hellfire would put you in a dangerous melee area. What's your ranged AoE alternative?", "Rain of Fire", "Drain Soul", "Life Tap", "Shadow Bolt", "Rain of Fire lets you channel area damage from range when standing in the pack is unsafe."},
-    WARRIOR = {"A loose enemy attacks your healer. What should follow a successful Taunt?", "Build threat on that enemy", "Switch away immediately", "Wait until Taunt expires to attack", "Ignore it until the healer stops casting", "Taunt redirects the enemy briefly. Build threat so it stays on you afterward."},
-}
-
-local function BuildQuizQuestions(class, tree, role, spec, version)
-    local questions = {quizQuestions[class][1], quizQuestions[class][2], QuizFinalQuestion(class, tree, role), quizDecisions[class]}
-    local classCatalog = FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
-    local level = UnitLevel("player") or 60
-    local candidates, usedNames, usedEffects = {}, {}, {}
-    for _, question in ipairs(questions) do usedNames[question[2]] = true end
-    for name, spell in pairs(classCatalog and classCatalog.spells or {}) do
-        local description = spell.description
-        if type(description) == "string" and not spell.passive and not usedNames[name] then
-            -- Keep complete, readable effect descriptions and omit clues that name the answer.
-            local effect = description:match("^([^\r\n]+)")
-            if effect and #effect > 18 and #effect <= 175
-                and not effect:lower():find(name:lower(), 1, true)
-                and not effect:find("|", 1, true) then
-                candidates[#candidates+1] = {
-                    name=name, effect=effect,
-                    priority=(spell.tab == spec and 2 or 0) + (spell.level and spell.level > 0 and spell.level <= level and 4 or 0),
-                }
-            end
-        end
-    end
-    table.sort(candidates, function(a, b)
-        if a.priority ~= b.priority then return a.priority > b.priority end
-        return a.name < b.name
-    end)
-    if version > 1 then
-        local seed = version
-        for i = math.min(#candidates, 32), 2, -1 do
-            seed = (seed * 16807) % 2147483647
-            local j = seed % i + 1
-            candidates[i], candidates[j] = candidates[j], candidates[i]
-        end
-    end
-    for index, entry in ipairs(candidates) do
-        if not usedEffects[entry.effect] then
-            local choices, effects = {}, {}
-            for offset = 1, #candidates - 1 do
-                local other = candidates[(index + offset - 1) % #candidates + 1]
-                if other.name ~= entry.name and other.effect ~= entry.effect then
-                    if #choices < 3 then choices[#choices+1] = other.name end
-                    if #other.effect <= 65 and not effects[other.effect] then
-                        effects[other.effect] = true
-                        effects[#effects+1] = other.effect
-                    end
-                    if #choices == 3 and (#effects == 3 or #entry.effect > 65 or #questions % 2 == 0) then break end
-                end
-            end
-            if #questions % 2 == 1 and #entry.effect <= 65 and #effects >= 3 then
-                questions[#questions+1] = {
-                    "What does " .. entry.name .. " do?",
-                    entry.effect, effects[1], effects[2], effects[3],
-                    entry.name .. ": " .. entry.effect,
-                }
-                usedEffects[entry.effect] = true
-            elseif #choices == 3 then
-                questions[#questions+1] = {
-                    "Which spell matches this effect?\n" .. entry.effect,
-                    entry.name, choices[1], choices[2], choices[3],
-                    entry.name .. ": " .. entry.effect,
-                }
-                usedEffects[entry.effect] = true
-            end
-            if #questions == quizLength then break end
-        end
-    end
-    if version > 1 and questions[5] then
-        questions[1], questions[5] = questions[5], questions[1]
-    end
-    return questions
 end
 
 local quizVersions = {}
@@ -1019,15 +867,61 @@ local function NextQuizVersion(key)
     return rotation.last
 end
 
+local function BuildCombatQuiz(context, version)
+    local model = context and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context)
+    local questions, seen, byScenario = {}, {}, {}
+    local choices = {
+        aoe={"Break crowd control to increase the target count.", "Ignore the pack and focus a random enemy.", "Attack before the group commits to the pull."},
+        movement={"Finish a stationary cast inside the hazard.", "Run through allies with the hazard.", "Stand still and spend offensive cooldowns."},
+        interrupt={"Continue your optional rotation through the cast.", "Assume another player covers your assignment.", "Wait until the cast finishes."},
+        resources={"Spend your remaining resource before the required action.", "Start another pull immediately.", "Ignore what the next action costs."},
+        heal={"Wait for the next dangerous hit.", "Use the next action on an uninjured ally.", "Continue optional damage and ignore the urgent recovery."},
+        burst={"Spend the cooldown before the target becomes unavailable.", "Wait until the agreed window ends.", "Ignore the stated conditions and commit immediately."},
+    }
+    local default = {"Switch to an unassigned target.", "Wait until the opportunity ends.", "Continue filler actions and ignore the situation."}
+    for _, scenario in ipairs(model and model.scenarios or {}) do
+        local pool = {}
+        byScenario[#byScenario+1] = pool
+        local alternatives = choices[scenario.id] or default
+        for _, step in ipairs(scenario.steps or {}) do
+            local key = scenario.id .. ":" .. step.when
+            if step.spell and not seen[key] and not step.when:lower():find(step.spell:lower(), 1, true) then
+                seen[key] = true
+                pool[#pool+1] = {
+                    scenario.title .. "\n" .. step.when .. "\nWhat should you do?",
+                    step.action, alternatives[1], alternatives[2], alternatives[3], step.why,
+                    topic=scenario.id,
+                }
+            end
+        end
+    end
+    local more, round = true, 1
+    while more do
+        more = false
+        for _, pool in ipairs(byScenario) do
+            if pool[round] then
+                questions[#questions+1] = pool[round]
+                more = true
+            end
+        end
+        round = round + 1
+    end
+    if #questions > 1 then
+        for _ = 1, (version - 1) % #questions do questions[#questions+1] = table.remove(questions, 1) end
+    end
+    while #questions > 20 do table.remove(questions) end
+    return questions
+end
+
 local function OpenJourneyQuiz(context)
     local class, tree, role, key = QuizIdentity(context)
-    if not quizQuestions[class] then return end
-    local questions = BuildQuizQuestions(class, tree, role, context and context.spec, NextQuizVersion(key))
+    if not class then return end
+    local questions = BuildCombatQuiz(context, NextQuizVersion(key))
     local quiz = _G.ForeverCoachingJourneyQuiz
     if not quiz then
         quiz = CreateFrame("Frame", "ForeverCoachingJourneyQuiz", UIParent, "BackdropTemplate")
         quiz:SetPoint("CENTER")
-        quiz:SetSize(482, 398)
+        quiz:SetSize(570, 465)
         quiz:SetFrameStrata("DIALOG")
         quiz:SetClampedToScreen(true)
         quiz:SetMovable(true)
@@ -1055,24 +949,29 @@ local function OpenJourneyQuiz(context)
         close:SetPoint("TOPRIGHT", -4, -4)
         close:SetScript("OnClick", function() quiz:Hide() end)
         table.insert(UISpecialFrames, "ForeverCoachingJourneyQuiz")
-        quiz.heading = AddText(quiz, "Spell knowledge", 19, GOLD)
+        quiz.heading = AddText(quiz, "Test Your Combat Knowledge", 19, GOLD)
         quiz.heading:SetPoint("TOPLEFT", 18, -16)
         quiz.progress = AddText(quiz, "", 12, TEXT)
         quiz.progress:SetPoint("TOPLEFT", 18, -43)
+        quiz.bar = CreateFrame("StatusBar", nil, quiz)
+        quiz.bar:SetPoint("TOPLEFT", 18, -64)
+        quiz.bar:SetSize(534, 5)
+        quiz.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        quiz.bar:SetStatusBarColor(.82, .58, .24)
         quiz.prompt = AddText(quiz, "", 14, TEXT)
-        quiz.prompt:SetPoint("TOPLEFT", 18, -66)
-        quiz.prompt:SetWidth(446)
+        quiz.prompt:SetPoint("TOPLEFT", 18, -82)
+        quiz.prompt:SetWidth(534)
         quiz.prompt:SetJustifyH("LEFT")
         quiz.options = {}
         for i = 1, 4 do
-            local option = NewButton(quiz, "", 446)
-            option:SetSize(446, 28)
-            option:SetPoint("TOPLEFT", 18, -150 - (i - 1) * 34)
+            local option = NewButton(quiz, "", 534)
+            option:SetSize(534, 38)
+            option:SetPoint("TOPLEFT", 18, -150 - (i - 1) * 43)
             quiz.options[i] = option
         end
         quiz.feedback = AddText(quiz, "", 12, TEXT)
-        quiz.feedback:SetPoint("TOPLEFT", 18, -287)
-        quiz.feedback:SetWidth(446)
+        quiz.feedback:SetPoint("TOPLEFT", 18, -340)
+        quiz.feedback:SetWidth(534)
         quiz.feedback:SetJustifyH("LEFT")
         quiz.advance = NewButton(quiz, "Next question", 115)
         quiz.advance:SetPoint("BOTTOMRIGHT", -18, 14)
@@ -1081,9 +980,11 @@ local function OpenJourneyQuiz(context)
     local function Draw()
         answered = false
         local question = questions[index]
-        quiz.progress:SetText(("%s  /  %d of %d"):format(tree > 0 and context.spec or class:sub(1,1)..class:sub(2):lower(), math.min(index,#questions), #questions))
-        quiz.prompt:SetText(question and question[1] or ("You got %d out of %d correct."):format(score,#questions))
-        quiz.feedback:SetText(question and "" or (score == #questions and "Milestone complete." or "Try again to complete the milestone."))
+        quiz.bar:SetMinMaxValues(0, math.max(1, #questions))
+        quiz.bar:SetValue(math.min(index - 1, #questions))
+        quiz.progress:SetText(("%s  /  %s  /  %d of %d  /  Score %d"):format(tree > 0 and context.spec or class, role, math.min(index,#questions), #questions, score))
+        quiz.prompt:SetText(question and question[1] or (#questions == 0 and "No combat questions are available for your current specialization and learned abilities." or ("You got %d out of %d correct."):format(score,#questions)))
+        quiz.feedback:SetText((question or #questions == 0) and "" or (score == #questions and "Milestone complete." or "Try again to complete the milestone."))
         quiz.advance:SetText(question and "Next question" or score == #questions and "Done" or "Retry")
         quiz.advance:SetShown(not question)
         for i, button in ipairs(quiz.options) do
@@ -1091,11 +992,22 @@ local function OpenJourneyQuiz(context)
             button:SetAlpha(1)
             if question then
                 local option = (i + index - 2) % 4 + 2
-                button:SetText(question[option])
+                button:SetText(("%s. %s"):format(string.char(64 + i), question[option]))
                 button:SetScript("OnClick", function()
                     if answered then return end
                     answered = true
                     if option == 2 then score = score + 1 end
+                    if option ~= 2 and question.topic then
+                        local records = QuizRecords(true)
+                        if records then
+                            records.practice = records.practice or {}
+                            records.practice[key] = records.practice[key] or {}
+                            local topics = records.practice[key]
+                            topics[question.topic] = (topics[question.topic] or 0) + 1
+                        end
+                    end
+                    quiz.progress:SetText(("%s  /  %s  /  %d of %d  /  Score %d"):format(context.spec or class, role, index, #questions, score))
+                    quiz.bar:SetValue(index)
                     quiz.feedback:SetText((option == 2 and "Correct. " or "Answer: " .. question[2] .. ". ") .. question[6])
                     for position, choice in ipairs(quiz.options) do
                         choice:SetAlpha((position + index - 2) % 4 == 0 and 1 or .6)
@@ -1109,7 +1021,7 @@ local function OpenJourneyQuiz(context)
         if index <= #questions then
             if not answered then return end
             index = index + 1
-            if index > #questions and score == #questions then
+            if index > #questions and score == #questions and questions[1].topic then
                 local records = QuizRecords(true)
                 if records and not records[key] then
                     records[key] = true
@@ -1120,10 +1032,14 @@ local function OpenJourneyQuiz(context)
             Draw()
         elseif score == #questions then quiz:Hide()
         else
-            questions = BuildQuizQuestions(class, tree, role, context and context.spec, NextQuizVersion(key))
-            index, score = 1, 0
-            Draw()
+            OpenJourneyQuiz(FC.EncounterCoach and FC.EncounterCoach:GetCombatContext())
         end
+    end)
+    for _, event in ipairs({"PLAYER_TALENT_UPDATE", "PLAYER_SPECIALIZATION_CHANGED", "SPELLS_CHANGED", "PLAYER_LEVEL_UP"}) do
+        pcall(quiz.RegisterEvent, quiz, event)
+    end
+    quiz:SetScript("OnEvent", function(self)
+        if self:IsShown() and FC.EncounterCoach then OpenJourneyQuiz(FC.EncounterCoach:GetCombatContext()) end
     end)
     frame:Hide()
     Draw()
@@ -1174,7 +1090,7 @@ local journeyGoals = {
     ["Spell practice"] = {
         {"Complete your core rotation", "Use most of your learned single-target abilities in one fight, in any order."},
         {"Complete every scenario rotation", "Use most of the abilities for single-target, cleave, AoE and burst in combat for the same spec. Cast order is flexible."},
-        {"Test your spell knowledge", "Answer 20 questions about your class and specialization.", destination={quiz=true}},
+        {"Test Your Combat Knowledge", "Make combat decisions with your current class and learned abilities.", destination={quiz=true}},
     },
 }
 
@@ -1406,7 +1322,22 @@ local function BuildJourneyPage(parent)
         if category == "Next steps" then
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
-            return FC.CharacterAdvisor:GetActions(level, context, ReadProfessions())
+            local actions = FC.CharacterAdvisor:GetActions(level, context, ReadProfessions())
+            local _, _, _, key = QuizIdentity(context)
+            local records = QuizRecords()
+            local topics = records and records.practice and records.practice[key]
+            local model = topics and FC.SpecScenarios:ForCurrent(context)
+            local weakest, misses
+            for _, scenario in ipairs(model and model.scenarios or {}) do
+                local count = topics[scenario.id] or 0
+                if count >= 2 and count > (misses or 0) then weakest, misses = scenario, count end
+            end
+            if weakest then
+                table.insert(actions, 1, {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
+                    "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario",
+                    destination={tab="Scenarios", scenario=weakest.id}})
+            end
+            return actions
         end
         if category == "Leveling" then
             local goals = {}

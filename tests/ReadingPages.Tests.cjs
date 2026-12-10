@@ -22,6 +22,7 @@ CreateFrame=function(...)
  local frame=factory(...)
  frame.GetFrameLevel=function()return 1 end
  frame.HookScript=function(self,event,callback)self.scripts[event]=callback end
+ frame.SetStatusBarTexture=function()end frame.SetStatusBarColor=function()end frame.SetMinMaxValues=function()end frame.SetValue=function()end
  frame.SetSize=function(self,w,h)self.width=w;self.height=h end
  frame.SetWidth=function(self,w)self.width=w end
  frame.SetHeight=function(self,h)self.height=h end
@@ -772,42 +773,35 @@ journeyButton.scripts.OnClick(journeyButton)
 journeyFilter('Spell practice')
 local quizCard
 for _,widget in ipairs(TestFrames) do
- if widget.text=='Test your spell knowledge' and widget:IsShown() then quizCard=widget end
+ if widget.text=='Test Your Combat Knowledge' and widget:IsShown() then quizCard=widget end
 end
 local oldQuizzes=ForeverCoachingDB.journeyQuizzes
 ForeverCoachingDB.journeyQuizzes=nil
+local realScenarios=journeyFC.SpecScenarios.ForCurrent
+journeyFC.SpecScenarios.ForCurrent=function(self,context,...)
+ if context.class~='WARLOCK' then return {scenarios={}} end
+ return {scenarios={{id='aoe',title='Area damage',steps={{spell='Hellfire',when='A short-lived pack surrounds you.',action='Channel Hellfire.',why='The pack is close.'}}},
+  {id='resources',title='Mana',steps={{spell='Life Tap',when='You are low on mana and safe.',action='Use Life Tap.',why='Recover mana safely.'}}}}}
+end
 assert(quizCard).parent.scripts.OnClick(quizCard.parent)
 local quiz=ForeverCoachingJourneyQuiz
-assert(quiz:IsShown() and not ForeverCoachingFrame:IsShown(),'The quiz opens separately and hides the dashboard')
-local authoredAnswers={'Hellfire','Life Tap','Wrack','Rain of Fire'}
-local effectQuestions, spellQuestions=0,0
-local firstQuizPrompt=quiz.prompt.text
-for question=1,20 do
- local answer=authoredAnswers[question]
- if quiz.prompt.text:find('Which spell matches this effect?',1,true) then effectQuestions=effectQuestions+1 end
- if quiz.prompt.text:find('What does ',1,true)==1 then spellQuestions=spellQuestions+1 end
- local options,chosen=0,nil
- local choices={}
- for position,button in ipairs(quiz.options) do
-  if button:IsShown() then options=options+1 end
-  assert(not choices[button.text],'Each answer option is unique')
-  choices[button.text]=true
-  if (position+question-2)%4==0 then chosen=button end
- end
- assert(options==4 and chosen and (not answer or chosen.text==answer),'The quiz offers four choices on question '..question)
- chosen.scripts.OnClick(chosen)
+assert(quiz:IsShown() and not ForeverCoachingFrame:IsShown(),'The quiz opens separately')
+local firstPrompt=quiz.prompt.text
+assert(firstPrompt:find('short-lived pack',1,true) and not firstPrompt:find('Hellfire',1,true))
+for question=1,2 do
+  local correct=quiz.options[(1-question)%4+1]
+ correct.scripts.OnClick(correct)
+ assert(quiz.feedback.text:find('Correct.',1,true))
  quiz.advance.scripts.OnClick(quiz.advance)
 end
-assert(effectQuestions>0 and spellQuestions>0,'The quiz mixes both directions of spell knowledge with tactical decisions')
-assert(ForeverCoachingDB.journeyQuizzes[UnitGUID('player')]['WARLOCK:1:damage'],'A perfect quiz saves the specialization milestone')
+assert(ForeverCoachingDB.journeyQuizzes[UnitGUID('player')]['WARLOCK:1:damage'])
 quiz.advance.scripts.OnClick(quiz.advance)
 quizCard.parent.scripts.OnClick(quizCard.parent)
-assert(quiz.progress.text:find('1 of 20',1,true) and quiz.prompt.text~=firstQuizPrompt,'Retaking the same spec starts a different full quiz')
-for _,class in ipairs({'DRUID','HUNTER','MAGE','PALADIN','PRIEST','ROGUE','SHAMAN','WARRIOR'}) do
- journeyFC.EncounterCoach.GetCombatContext=function()return {class=class,tree=1,spec='Test',role='damage'}end
- quizCard.parent.scripts.OnClick(quizCard.parent)
- assert(quiz.progress.text:find('1 of 20',1,true),class..' needs a full 20-question quiz')
-end
+assert(quiz.prompt.text~=firstPrompt,'Retakes rotate the live scenario pool')
+journeyFC.EncounterCoach.GetCombatContext=function()return {class='MAGE',tree=1,spec='Arcane',role='damage'}end
+quiz.scripts.OnEvent(quiz,'PLAYER_SPECIALIZATION_CHANGED')
+assert(quiz.prompt.text:find('No combat questions',1,true) and not quiz.options[1]:IsShown())
+journeyFC.SpecScenarios.ForCurrent=realScenarios
 quiz:Hide()
 ForeverCoachingDB.journeyQuizzes=oldQuizzes
 ForeverCoachingFrame:Show()
