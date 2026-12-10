@@ -800,6 +800,7 @@ function FC:BuildOptimizationPage(parent)
   document:Finish()
  end
  self.optimizationView=view;view.refresh()
+ parent.refreshLanguage=view.refresh
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED'})do pcall(listener.RegisterEvent,listener,event)end
  listener:SetScript('OnEvent',function()if parent:IsShown()then view.refresh()end end)

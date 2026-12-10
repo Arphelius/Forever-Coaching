@@ -34,16 +34,19 @@ def build_font(source, output, name, characters):
         return font.getBestCmap()
 
 
-def main(source_directory):
+def main(source_directory, fonts_only=False):
     output = Path("addons/ForeverCoaching/Media/Fonts")
     output.mkdir(parents=True, exist_ok=True)
     with Path("localization/additional-languages.tsv").open(encoding="utf-8", newline="") as stream:
         translations = list(csv.reader(stream, delimiter="\t"))[1:]
+    with Path("localization/dynamic-messages.tsv").open(encoding="utf-8", newline="") as stream:
+        translations.extend(row[:1] + row[6:] for row in list(csv.reader(stream, delimiter="\t"))[1:])
     shared = set(range(32, 0x0250)) | set(range(0x0400, 0x0530)) | set(range(0x2000, 0x2070))
     shared.update({0x2713, 0x2717, 0x2190, 0x2192})
     for source, name, columns, native_name, extra in [
         ("notosanssc", "Chinese", (1,), "简体中文", set()),
-        ("notosansjp", "Japanese", (2, 6), "日本語Русский", set()),
+        ("notosansjp", "Japanese", (6,), "日本語", set()),
+        ("notosans", "Latin", (2,), "РусскийRomânășțȘȚItaliano", set()),
         ("notosansarabic", "Arabic", (7,), "العربية", set(range(0x0600, 0x0700)) | set(range(0xFB50, 0xFEFF))),
     ]:
         required = {ord(char) for row in translations for column in columns for char in row[column] if not char.isspace()}
@@ -54,11 +57,12 @@ def main(source_directory):
             raise ValueError(f"{name} font is missing {''.join(map(chr, sorted(missing)))}")
         if name == "Arabic" and not set(range(0xFE80, 0xFEF5)).issubset(cmap):
             raise ValueError("Arabic font is missing contextual presentation forms")
-        license_text = (source_directory / (source + "-OFL.txt")).read_text(encoding="utf-8")
-        (output / (name + "-OFL.txt")).write_text(
-            "\n".join(line.rstrip() for line in license_text.splitlines()) + "\n", encoding="utf-8"
-        )
+        if not fonts_only or not (output / (name + "-OFL.txt")).exists():
+            license_text = (source_directory / (source + "-OFL.txt")).read_text(encoding="utf-8")
+            (output / (name + "-OFL.txt")).write_text(
+                "\n".join(line.rstrip() for line in license_text.splitlines()) + "\n", encoding="utf-8"
+            )
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), fonts_only="--fonts-only" in sys.argv[2:])

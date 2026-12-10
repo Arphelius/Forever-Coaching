@@ -277,4 +277,5 @@ function FC:BuildProfessionGuidePage(parent)
  if parent:IsShown() then register() end
  layoutToolbar()
  document:OpenPapyrus(draw)
+ parent.refreshLanguage=draw
 end

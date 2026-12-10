@@ -1,19 +1,22 @@
 ForeverCoaching=ForeverCoaching or {}
 local FC=ForeverCoaching
--- The game font has no ă, ș or ț (they render as boxes), so Romanian is named and shown
--- without diacritics; the translation file keeps the proper spelling (as SimGear does).
-local L={languages={{code='en',name='English'},{code='ro',name='Romana'},{code='es',name='Español'},{code='fr',name='Français'},{code='de',name='Deutsch'},{code='pt',name='Português'}},bindings=setmetatable({},{__mode='k'})}
+local L={languages={{code='en',name='English'},{code='ro',name='Română'},{code='es',name='Español'},{code='fr',name='Français'},{code='de',name='Deutsch'},{code='pt',name='Português'},{code='it',name='Italiano'}},bindings=setmetatable({},{__mode='k'})}
 FC.Localization=L
 for _, language in ipairs({
  {code='zhcn',name='简体中文'},{code='ru',name='Русский'},{code='da',name='Dansk'},
- {code='nb',name='Norsk'},{code='sv',name='Svenska'},{code='ja',name='日本語'},{code='ar',name='العربية'},
+ {code='nb',name='Norsk bokmål'},{code='sv',name='Svenska'},{code='ja',name='日本語'},{code='ar',name='العربية'},
 }) do L.languages[#L.languages+1]=language end
 local languageCodes={}
 for _,language in ipairs(L.languages) do languageCodes[language.name]=language.code end
+local clientLocales={enUS='en',enGB='en',itIT='it',esES='es',esMX='es',frFR='fr',deDE='de',ptBR='pt',ptPT='pt',
+ zhCN='zhcn',ruRU='ru',roRO='ro',daDK='da',nbNO='nb',svSE='sv',jaJP='ja',arSA='ar'}
+function L:GetClientLanguage()
+ return GetLocale and clientLocales[GetLocale()]
+end
 function L:GetLanguage()
  local code=ForeverCoachingDB and ForeverCoachingDB.settings and ForeverCoachingDB.settings.language
  for _,language in ipairs(self.languages)do if language.code==code then return code end end
- return 'en'
+ return self:GetClientLanguage() or 'en'
 end
 local function boundary(text,start,finish)
  return (start==1 or not text:sub(start-1,start-1):match('[%w_]')) and (finish==#text or not text:sub(finish+1,finish+1):match('[%w_]'))
@@ -27,12 +30,6 @@ function L:GetProtectedNames()
  for _,builds in pairs(ForeverCoachingDB and ForeverCoachingDB.customTalentBuilds or {})do for _,build in ipairs(builds)do if type(build.title)=='string' then names[build.title]=true end end end
  local result={};for name in pairs(names)do result[#result+1]=name end
  table.sort(result,function(a,b)return #a>#b end);return result
-end
-local PLAIN={['\196\131']='a',['\196\130']='A',['\195\162']='a',['\195\130']='A',['\195\174']='i',['\195\142']='I',
- ['\200\153']='s',['\200\152']='S',['\200\155']='t',['\200\154']='T',['\197\159']='s',['\197\158']='S',['\197\163']='t',['\197\162']='T'}
-local PLAIN_CODES={ro=true}
-function L:Plain(text)
- return (text:gsub('[\195\196\197\200][\128-\191]',function(c)return PLAIN[c] or c end))
 end
 local function replaceLiteral(text,key,callback,eligible)
  local from,out=1,{}
@@ -51,20 +48,22 @@ local function labelBoundary(text,first,last)
  return (before=='' or before:match('[\n:/\002]$') or before:sub(-2)=='·')
     and (after=='' or after:match('^[\n:/%d\001]') or after:sub(1,2)=='·')
 end
-local partialLocales={zhcn=true,ru=true,da=true,nb=true,sv=true,ja=true,ar=true}
+local partialLocales={zhcn=true,ru=true,da=true,nb=true,sv=true,ja=true,ar=true,it=true}
 function L:Text(value,code)
  if type(value)~='string' or value=='' then return value end
  code=code or self:GetLanguage();if code=='en' then return value end
  self.cache=self.cache or {};self.cache[code]=self.cache[code] or {}
  if self.cache[code][value] then return self.cache[code][value] end
  local dictionary=FC.LocaleMessages and FC.LocaleMessages[code];if not dictionary then return value end
+ if languageCodes[value] then return value end
  if not self.protected then self.protected=self:GetProtectedNames() end
  local function maskNames(input)
   for index,name in ipairs(self.protected)do if input:find(name,1,true)then input=replaceLiteral(input,name,function()return '\003'..index..'\004'end)end end
   return input
  end
  local tokens={};local function hold(text)tokens[#tokens+1]=text;return '\001'..#tokens..'\002' end
- local text=value:gsub('https?://[^%s]+',hold):gsub('|c%x%x%x%x%x%x%x%x',hold):gsub('|r',hold)
+ local text=value:gsub('|H.-|h.-|h',hold):gsub('|T.-|t',hold):gsub('|A.-|a',hold)
+  :gsub('https?://[^%s]+',hold):gsub('|c%x%x%x%x%x%x%x%x',hold):gsub('|r',hold)
  text=maskNames(text)
  self.keys=self.keys or {};local keys=self.keys[code]
  if not keys then keys={};for key,translation in pairs(dictionary)do local masked=maskNames(key);if not masked:match('^\003%d+\004$')then keys[#keys+1]={key=masked,target=translation}end end;table.sort(keys,function(a,b)return #a.key>#b.key end);self.keys[code]=keys end
@@ -76,12 +75,31 @@ function L:Text(value,code)
  end
  local result=text:gsub('\001(%d+)\002',function(index)return tokens[tonumber(index)]end)
  result=result:gsub('\003(%d+)\004',function(index)return self.protected[tonumber(index)]end)
- if PLAIN_CODES[code] then result=self:Plain(result) end
  self.cacheCount=(self.cacheCount or 0)+1;if self.cacheCount>2000 then self.cache={};self.cache[code]={};self.cacheCount=0 end
  self.cache[code][value]=result
  return result
 end
 function FC:Text(value)return L:Text(value)end
+
+function L:Message(template,values,code)
+ code=code or self:GetLanguage()
+ local translated=code~='en' and FC.LocaleMessages and FC.LocaleMessages[code] and FC.LocaleMessages[code][template] or template
+ return (translated:gsub('{([%a_][%w_]*)}',function(key)
+  local value=values[key]
+  return value==nil and '{'..key..'}' or tostring(value)
+ end))
+end
+
+-- Display only. Gameplay lookups continue to use original IDs and keys.
+function L:GameName(kind,id,canonical)
+ if type(id)~='number' or self:GetLanguage()~=self:GetClientLanguage() then return canonical end
+ local api=kind=='spell' and ((C_Spell and C_Spell.GetSpellName) or GetSpellInfo)
+  or kind=='item' and ((C_Item and C_Item.GetItemNameByID) or GetItemInfo)
+ if not api then return canonical end
+ local ok,name=pcall(api,id)
+ if ok and not (issecretvalue and issecretvalue(name)) and type(name)=='string' and name~='' then return name end
+ return canonical
+end
 
 local measureArabic
 local function displayArabic(text,font)
@@ -148,7 +166,7 @@ local function displayArabic(text,font)
   end))
  end
  local cursor,out=1,{}
- local tags={'|c%x%x%x%x%x%x%x%x','|r','|T.-|t','|A.-|a','|H.-|h'}
+ local tags={'|c%x%x%x%x%x%x%x%x','|r','|T.-|t','|A.-|a','|H.-|h.-|h'}
  while true do
   local first,last
   for _,pattern in ipairs(tags) do
@@ -164,7 +182,7 @@ local function displayArabic(text,font)
  return table.concat(out)
 end
 
-local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ru='Japanese.ttf',ar='Arabic.ttf'}
+local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ru='Latin.ttf',ro='Latin.ttf',ar='Arabic.ttf'}
 local function setWidgetText(widget,record,value,code)
  local font=widget.GetFontString and widget:GetFontString() or widget
  if font and font.GetFont and font.SetFont then
@@ -176,7 +194,7 @@ local function setWidgetText(widget,record,value,code)
    if chosen and chosen~=path and font:SetFont(chosen,size,flags) then record.activeFont=chosen end
   end
  end
- local translated=L:Text(value,code)
+ local translated=record.values and L:Message(value,record.values,code) or L:Text(value,code)
  return record.set(widget,(code=='ar' or languageCodes[value]=='ar') and type(translated)=='string' and displayArabic(translated,font) or translated)
 end
 function L:Bind(widget)
@@ -184,7 +202,11 @@ function L:Bind(widget)
  -- Edit boxes hold user input, links, talent codes and exported JSON.
  if widget.IsObjectType and widget:IsObjectType('EditBox') then return widget end
  local original=widget.SetText;local record={set=original};self.bindings[widget]=record
- widget.SetText=function(target,value)record.source=value;return setWidgetText(target,record,value,L:GetLanguage())end
+ widget.SetText=function(target,value)record.source=value;record.values=nil;return setWidgetText(target,record,value,L:GetLanguage())end
+ widget.SetMessage=function(target,template,values)
+  record.source=template;record.values=values
+  return setWidgetText(target,record,template,L:GetLanguage())
+ end
  if widget.SetFormattedText then widget.SetFormattedText=function(target,format,...)target:SetText(string.format(format,...))end end
  return widget
 end

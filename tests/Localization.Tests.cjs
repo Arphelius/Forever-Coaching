@@ -30,26 +30,42 @@ assert(label.text~=l:Text('Combat Review'),'Arabic font strings receive contextu
 label:SetText('Combat Review: Warrior / Fireball')
 assert(label.text:find('Warrior / Fireball',1,true),'Arabic display preserves English names and their order')
 label:SetText('Combat Review')
-assert(l:SetLanguage('ro'));local plain=l:Text('Use this spec')..l:Text('Low health — reduce damage and get to safety.')
-for _,bytes in ipairs({{196,131},{200,153},{200,155},{195,162},{195,174}})do assert(not plain:find(string.char(bytes[1],bytes[2]),1,true),'Romanian must be shown without letters the game font lacks')end
-assert(plain~='Use this spec','Romanian text must still be translated')
+assert(l:SetLanguage('ro'))
+assert(l:Text('Use this spec')=='Folosește această specializare','Romanian keeps its diacritics')
+assert(l:SetLanguage('it') and label.text=='Analisi del combattimento')
+label:SetMessage('Page {current} / {total}',{current=2,total=5})
+assert(label.text=='Pagina 2 di 5')
+assert(l:SetLanguage('fr') and label.text=='Page 2 sur 5','Parameterized widgets redraw in place')
+label:SetText('Combat Review')
+local link='|Hspell:133|h[Fireball]|h'
+local texture='|TInterface/Icons/Spell_Fire_FlameBolt:14|t'
+assert(l:Text(link..texture)==link..texture)
+GetLocale=function()return 'itIT' end
+C_Spell={GetSpellName=function(id)assert(id==133);return 'Palla di Fuoco' end}
+ForeverCoachingDB.settings.language=nil
+assert(l:GetLanguage()=='it' and l:GameName('spell',133,'Fireball')=='Palla di Fuoco')
+assert(l:SetLanguage('de') and l:GameName('spell',133,'Fireball')=='Fireball','Different client locale keeps the canonical name')
+GetLocale=function()return 'koKR' end
+ForeverCoachingDB.settings.language=nil
+assert(l:GetLanguage()=='en')
 assert(l:SetLanguage('pt'))
 assert(not l:SetLanguage('xx'));assert(l:GetLanguage()=='pt')
 assert(l:SetLanguage('en'));assert(label.text=='Combat Review','Switching back must restore original text')
 assert(l:Text('Unknown future text')=='Unknown future text','Missing strings need an English fallback')
 local original=CreateFrame('Frame');original:SetText('Combat Review');l:SetLanguage('ro');assert(original.text=='Combat Review','Must not translate Blizzard or other addon frames')
-print('PASS: thirteen languages, English default, saved choice, live switching, protected names, formatting and scoped widgets.')`);
+print('PASS: fourteen languages, client fallback, saved choice, live switching, protected names, formatting and scoped widgets.')`);
 const context={window:{}};vm.runInNewContext(fs.readFileSync('tools/talent-preview/locale-messages.js','utf8'),context);
 for(const code of ['ro','es','fr','de','pt'])assert(Object.keys(context.window.AddonLocaleMessages[code]).length>=170);
 for(const code of ['zhcn','ru','da','nb','sv','ja','ar'])assert(Object.keys(context.window.AddonLocaleMessages[code]).length>=140);
-console.log('PASS: browser and addon dictionaries include all twelve translations.');
+assert(Object.keys(context.window.AddonLocaleMessages.it).length>=150);
+console.log('PASS: browser and addon dictionaries include all thirteen translations.');
 const pending=[],storage={},nodes=[{nodeValue:'Combat Review: Warrior / Fireball / Heating Up',parentElement:{closest:()=>null}},{nodeValue:'https://example.test/Combat Review',parentElement:{closest:()=>null}},{nodeValue:'Combat Review',parentElement:{closest:()=>true}}];
 function element(){return {dataset:{},append(){},add(){},setAttribute(){}};}
 const browser={window:{AddonLocaleMessages:context.window.AddonLocaleMessages},localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},queueMicrotask:fn=>pending.push(fn),Option:function(){},MutationObserver:class{observe(){}},NodeFilter:{SHOW_TEXT:4},document:{documentElement:{},body:{},createElement:element,createTextNode:value=>({nodeValue:value}),querySelector:element,createTreeWalker(){let i=0;return {nextNode:()=>nodes[i++]||null}}}};
 vm.runInNewContext(fs.readFileSync('tools/talent-preview/localization.js','utf8'),browser);
 const api=browser.window.AddonI18n,flush=()=>{while(pending.length)pending.shift()();};
 api.setProtectedNames(['Fireball','Heating Up']);flush();
-for(const code of ['ro','es','fr','de','pt','zhcn','ru','da','nb','sv','ja','ar']){assert(api.setLanguage(code));flush();assert(nodes[0].nodeValue.includes('Warrior / Fireball / Heating Up'));assert(!nodes[0].nodeValue.startsWith('Combat Review'));assert.equal(nodes[2].nodeValue,'Combat Review');assert.equal(browser.document.documentElement.lang,code);assert.equal(storage['fc-language'],code);}
+for(const code of ['ro','es','fr','de','pt','zhcn','ru','da','nb','sv','ja','ar','it']){assert(api.setLanguage(code));flush();assert(nodes[0].nodeValue.includes('Warrior / Fireball / Heating Up'));assert(!nodes[0].nodeValue.startsWith('Combat Review'));assert.equal(nodes[2].nodeValue,'Combat Review');assert.equal(browser.document.documentElement.lang,code);assert.equal(storage['fc-language'],code);}
 api.setLanguage('en');flush();assert.equal(nodes[0].nodeValue,'Combat Review: Warrior / Fireball / Heating Up');
 nodes[0].nodeValue='Talent Builds';api.setLanguage('ro');flush();assert.equal(nodes[0].nodeValue,'Configurații de talente');
 console.log('PASS: browser language switching, new rendered text, saved preferences and name/input protection.');

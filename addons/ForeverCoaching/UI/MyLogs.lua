@@ -178,5 +178,7 @@ function FC:BuildMyLogsPage(parent)
    if FC.MyLogs.reviewOpen and model and model.ready and not model.loading and model.fight then FC:RecordJourneyDungeonReview(model) end
   end)
  end
- view.refresh();return view
+ view.refresh()
+ parent.refreshLanguage=view.refresh
+ return view
 end

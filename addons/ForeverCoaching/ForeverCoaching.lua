@@ -1022,19 +1022,44 @@ local function OpenJourneyQuiz(context)
         quiz.prompt:SetPoint("TOPLEFT", 18, -82)
         quiz.prompt:SetWidth(534)
         quiz.prompt:SetJustifyH("LEFT")
+        quiz.prompt:SetWordWrap(true)
         quiz.options = {}
         for i = 1, 4 do
             local option = NewButton(quiz, "", 534)
             option:SetSize(534, 38)
-            option:SetPoint("TOPLEFT", 18, -150 - (i - 1) * 43)
+            local label = option:GetFontString()
+            label:SetWidth(508)
+            label:SetWordWrap(true)
             quiz.options[i] = option
         end
         quiz.feedback = AddText(quiz, "", 12, TEXT)
-        quiz.feedback:SetPoint("TOPLEFT", 18, -340)
         quiz.feedback:SetWidth(534)
         quiz.feedback:SetJustifyH("LEFT")
+        quiz.feedback:SetWordWrap(true)
         quiz.advance = NewButton(quiz, "Next question", 115)
         quiz.advance:SetPoint("BOTTOMRIGHT", -18, 14)
+        function quiz:LayoutText()
+            local offset = math.max(150, 100 + self.prompt:GetStringHeight())
+            for _, button in ipairs(self.options) do
+                if button:IsShown() then
+                    local height = math.max(38, button:GetFontString():GetStringHeight() + 14)
+                    button:ClearAllPoints()
+                    button:SetPoint("TOPLEFT", self, "TOPLEFT", 18, -offset)
+                    button:SetHeight(height)
+                    offset = offset + height + 5
+                end
+            end
+            self.feedback:ClearAllPoints()
+            self.feedback:SetPoint("TOPLEFT", self, "TOPLEFT", 18, -(offset + 7))
+            Theme:FitButton(self.advance, 115)
+            local height = math.max(465, offset + self.feedback:GetStringHeight() + 62)
+            self:SetHeight(height)
+            self:SetScale(math.min(1, (UIParent:GetHeight() - 24) / height))
+        end
+        FC.languageListeners = FC.languageListeners or {}
+        table.insert(FC.languageListeners, function()
+            if quiz:IsShown() then quiz:LayoutText() end
+        end)
     end
     local index, score, answered = 1, 0, false
     local function Draw()
@@ -1043,7 +1068,11 @@ local function OpenJourneyQuiz(context)
         quiz.bar:SetMinMaxValues(0, math.max(1, #questions))
         quiz.bar:SetValue(math.min(index - 1, #questions))
         quiz.progress:SetText(("%s  /  %s  /  %d of %d  /  Score %d"):format(tree > 0 and context.spec or class, role, math.min(index,#questions), #questions, score))
-        quiz.prompt:SetText(question and question[1] or (#questions == 0 and "No combat questions are available for your current specialization and learned abilities." or ("You got %d out of %d correct."):format(score,#questions)))
+        if not question and #questions>0 and FC.Localization and quiz.prompt.SetMessage then
+            quiz.prompt:SetMessage("You got {score} out of {total} correct.",{score=score,total=#questions})
+        else
+            quiz.prompt:SetText(question and question[1] or (#questions == 0 and "No combat questions are available for your current specialization and learned abilities." or ("You got %d out of %d correct."):format(score,#questions)))
+        end
         quiz.feedback:SetText((question or #questions == 0) and "" or (score == #questions and "Milestone complete." or "Try again to complete the milestone."))
         quiz.advance:SetText(question and "Next question" or score == #questions and "Done" or "Retry")
         quiz.advance:SetShown(not question)
@@ -1069,6 +1098,7 @@ local function OpenJourneyQuiz(context)
                     quiz.progress:SetText(("%s  /  %s  /  %d of %d  /  Score %d"):format(context.spec or class, role, index, #questions, score))
                     quiz.bar:SetValue(index)
                     quiz.feedback:SetText((option == 2 and "Correct. " or "Answer: " .. question[2] .. ". ") .. question[6])
+                    quiz:LayoutText()
                     for position, choice in ipairs(quiz.options) do
                         choice:SetAlpha(question.options[position] == 2 and 1 or .6)
                     end
@@ -1076,6 +1106,7 @@ local function OpenJourneyQuiz(context)
                 end)
             end
         end
+        quiz:LayoutText()
     end
     quiz.advance:SetScript("OnClick", function()
         if index <= #questions then
@@ -1416,7 +1447,7 @@ local function BuildJourneyPage(parent)
             if weakest then
                 local scenarioID = weakest.id
                 table.insert(actions, 1, {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
-                    "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario",
+                    "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario", practiceScenario=weakest.title,
                     destination={tab="Scenarios", scenario=scenarioID, onScenarioOpened=function()
                         topics[scenarioID] = nil
                     end}})
@@ -1507,7 +1538,8 @@ local function BuildJourneyPage(parent)
         fill:SetWidth(math.max(1, trackWidth * earned / scale))
         fill:SetShown(earned > 0)
         highlight:SetShown(earned > 0)
-        pointsText:SetText(("%d / %d points"):format(earned, total))
+        if FC.Localization and pointsText.SetMessage then pointsText:SetMessage("{earned} / {total} points",{earned=earned,total=total})
+        else pointsText:SetText(("%d / %d points"):format(earned,total)) end
         nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
         local closeToCheckpoint = false
         for _, marker in ipairs(markers) do
@@ -1590,7 +1622,9 @@ local function BuildJourneyPage(parent)
             row.gear:SetShown(dungeon and goal.gearStatus ~= nil)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
-            row[2]:SetText(goal[1])
+            if goal.practiceScenario and FC.Localization and row[2].SetMessage then
+                row[2]:SetMessage("Practice {scenario}",{scenario=FC:Text(goal.practiceScenario)})
+            else row[2]:SetText(goal[1]) end
             if dungeon then
                 row[3]:SetText(goal.hasActiveQuests and "Active quests" or goal.hasActiveQuests == false and "No active quests" or "Dungeon quest information unavailable")
                 row[3]:SetTextColor(unpack(goal.hasActiveQuests and {1,.72,.20} or theme.MUTED))
@@ -1724,6 +1758,7 @@ local function BuildJourneyPage(parent)
     end
 
     drawAdvisorPage = DrawGoals
+    parent.refreshLanguage = DrawGoals
     local function Refresh(newLevel)
         level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
         DrawGoals()
@@ -2133,7 +2168,10 @@ StyleMyJourneyButton(false)
 FC.languageListeners = FC.languageListeners or {}
 table.insert(FC.languageListeners, function()
     LayoutTabs()
-    if frame:IsShown() then ShowTab(currentTab) end
+    if frame:IsShown() then
+        if currentPage and currentPage.refreshLanguage then currentPage.refreshLanguage()
+        else ShowTab(currentTab) end
+    end
 end)
 
 -- Window controls

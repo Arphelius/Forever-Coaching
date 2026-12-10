@@ -1,0 +1,175 @@
+English	Italian
+Combat Review	Analisi del combattimento
+Talent Builds	Configurazioni dei talenti
+Talent Studio	Studio dei talenti
+Published builds	Configurazioni pubblicate
+Custom Builds	Configurazioni personalizzate
+Choose a build	Scegli una configurazione
+Select a build	Seleziona una configurazione
+Talent progression	Progressione dei talenti
+Talent code	Codice dei talenti
+Class	Classe
+Specializations	Specializzazioni
+Learn	Impara
+Learn Your Class	Impara a giocare la tua classe
+Harmful spells	Incantesimi offensivi
+Helpful & utility	Cure e utilità
+When to use it	Quando usarlo
+What it does	Cosa fa
+What to press	Quale abilità usare
+Why here	Perché usarla qui
+Talent required	Talento richiesto
+Choose one	Scegline uno
+Sources	Fonti
+Current character	Personaggio attuale
+Page	Pagina
+Scenarios	Scenari
+Combat Scenarios	Scenari di combattimento
+Choose a scenario	Scegli uno scenario
+Priority	Priorità
+Sequence	Sequenza
+Single target (ST)	Bersaglio singolo
+Cleave (two targets)	Due bersagli
+Area damage / group pressure (AoE)	Danni ad area (AoE)
+Burst and cooldown windows	Finestre di burst e tempi di recupero
+Focused healing	Cure mirate
+Healing two allies	Cura di due alleati
+Group healing	Cure di gruppo
+Hold one enemy	Mantieni la minaccia su un nemico
+Hold two enemies	Mantieni la minaccia su due nemici
+Hold a pack	Mantieni la minaccia sul gruppo
+Movement and positioning	Movimento e posizionamento
+Dispels and group utility	Dissipazioni e supporto al gruppo
+Resource pressure and next pull	Gestione delle risorse e prossimo pull
+Optimization	Ottimizzazione
+Instance catalog	Catalogo delle istanze
+Search instances	Cerca istanze
+Dungeons	Spedizioni
+Raids	Incursioni
+Choose encounter	Scegli uno scontro
+Overall	Riepilogo
+Trash	Nemici comuni
+Bosses	Boss
+Damage	Danni
+Damage done	Danni inflitti
+Damage Done	Danni inflitti
+Healing	Cure
+Healing done	Cure effettuate
+Healing Done	Cure effettuate
+Damage taken	Danni subiti
+Cast sequence	Sequenza delle abilità
+Start of fight	Inizio dello scontro
+During the fight	Durante lo scontro
+Deaths	Morti
+Dispels	Dissipazioni
+Interrupts	Interruzioni
+By ability	Per abilità
+Source report on Warcraft Logs	Report originale su Warcraft Logs
+No successful raid example has been collected for this encounter and selection.	Non sono ancora disponibili esempi di uno scontro d’incursione vinto per questa selezione.
+Warcraft Logs raid data is unavailable for this zone.	I dati d’incursione di Warcraft Logs non sono disponibili per questa zona.
+My Logs	I miei registri
+Import	Importa
+Import logs	Importa registri
+Check latest review	Apri l’ultima analisi
+Start logging	Avvia registrazione
+Stop logging	Interrompi registrazione
+Your run	La tua spedizione
+Optimization reference	Esempio di riferimento
+What you did well	Cosa hai fatto bene
+Next Run Review	Consigli per la prossima spedizione
+No event details are available for this selection.	Non ci sono dettagli sugli eventi per questa selezione.
+The player survived this selection.	Il giocatore è sopravvissuto in questa sezione.
+No ability breakdown is available for this metric.	Non è disponibile un dettaglio per abilità per questa metrica.
+Gear	Equipaggiamento
+Open Gear	Apri Equipaggiamento
+Compare Gear	Confronta equipaggiamento
+Professions	Professioni
+My Progress	I miei progressi
+Rankings	Classifica
+Profession guide	Guida alle professioni
+Preparation	Preparazione
+View preparation	Vedi preparazione
+View profession guide	Apri la guida alla professione
+Recommended pairs	Abbinamenti consigliati
+Gold	Oro
+Leveling	Avanzamento di livello
+Resources	Risorse
+Resource journal	Diario delle risorse
+Objective	Obiettivo
+Tutorial	Tutorial
+Guided tour	Tour guidato
+Start guided tutorial	Avvia il tutorial guidato
+Skip tutorial	Salta il tutorial
+Record dungeon runs	Registra le spedizioni
+Set up the log helper	Configura lo strumento per i registri
+My Journey	Il mio percorso
+Journey Points	Punti percorso
+Browse milestones for your character.	Consulta i traguardi del tuo personaggio.
+Next steps	Prossimi passi
+Smart Character Advisor	Consigli per il personaggio
+Recommended	Consigliato
+High priority	Priorità alta
+Spell practice	Allenamento con le abilità
+Dungeon reviews	Analisi delle spedizioni
+Milestone rarities	Rarità dei traguardi
+Common	Comune
+Uncommon	Non comune
+Rare	Raro
+Epic	Epico
+Legendary	Leggendario
+Complete	Completato
+Reached	Raggiunto
+Upcoming	Da raggiungere
+Goal	Obiettivo
+View Dungeon	Vedi spedizione
+View Quest	Vedi missione
+Study Fights	Studia gli scontri
+Review Run	Analizza spedizione
+Open scenario	Apri scenario
+Review decisions you missed in the combat quiz.	Ripassa le decisioni che hai sbagliato nel quiz di combattimento.
+Active quests	Missioni attive
+No active quests	Nessuna missione attiva
+Dungeon quest information unavailable	Informazioni sulle missioni della spedizione non disponibili
+Gear worth checking out	Possibili miglioramenti all’equipaggiamento
+No equipment upgrades found	Nessun miglioramento all’equipaggiamento trovato
+Evaluating equipment	Valutazione dell’equipaggiamento in corso
+Gear evaluation unavailable	Valutazione dell’equipaggiamento non disponibile
+Install SimGearForever	Installa SimGearForever
+Gear evaluation unavailable — enable SimGearForever.	Valutazione dell’equipaggiamento non disponibile. Attiva SimGearForever.
+Gear evaluation unavailable — this version of SimGearForever does not share dungeon results.	Valutazione non disponibile. Questa versione di SimGearForever non condivide i risultati delle spedizioni.
+Test Your Combat Knowledge	Metti alla prova le tue conoscenze di combattimento
+Spell knowledge	Conoscenza delle abilità
+Which spell matches this effect?	Quale incantesimo ha questo effetto?
+Next question	Prossima domanda
+Correct.	Esatto.
+Answer:	Risposta:
+Retry	Riprova
+Milestone complete.	Traguardo completato.
+Try again to complete the milestone.	Riprova per completare il traguardo.
+No combat questions are available for your current specialization and learned abilities.	Non ci sono domande per la specializzazione e le abilità che hai appreso.
+Language	Lingua
+Back	Indietro
+Previous	Precedente
+Next	Avanti
+Close	Chiudi
+Copy	Copia
+Ctrl+C to copy	Ctrl+C per copiare
+Done	Fine
+Unavailable	Non disponibile
+Level	Livello
+Rank	Grado
+On	Attivo
+Off	Disattivato
+DPS	DPS
+Healer	Guaritore
+Tank	Difensore
+Health	Salute
+Mana	Mana
+No matching fight recorded yet.	Non è stato ancora registrato uno scontro corrispondente.
+Could not open this dungeon in ForeverDungeonJournal.	Impossibile aprire questa spedizione in ForeverDungeonJournal.
+Could not open SimGearForever. Check that it is installed and enabled.	Impossibile aprire SimGearForever. Controlla che sia installato e attivo.
+You're all set! Enjoy the journey, and we'll see you at the finish line!	Tutto pronto! Buon viaggio, ci vediamo al traguardo!
+Page {current} / {total}	Pagina {current} di {total}
+You got {score} out of {total} correct.	Hai risposto correttamente a {score} domande su {total}.
+{earned} / {total} points	{earned} punti su {total}
+Practice {scenario}	Esercitati con questo scenario: {scenario}

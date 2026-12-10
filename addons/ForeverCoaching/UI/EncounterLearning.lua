@@ -668,7 +668,9 @@ local function buildLessonBook(owner,parent,mode)
   local prefix=entry and entry.number and (entry.number..'. ') or ''
   chapter:SetText(sourcesOpen and 'WoW: Forever references' or (isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))
   situation:SetText(paired and 'Choose one' or page and (page.situation or timings[page.phase]) or '')
-  counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0')
+  if FC.Localization and counter.SetMessage then
+   counter:SetMessage('Page {current} / {total}',{current=item and index or 0,total=#pages})
+  else counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0') end
   previous:SetShown(index>1);nextPage:SetShown(index<#pages)
   for _,widget in ipairs({icon,iconBorder,whenTitle,actionTitle,action,effect}) do widget:SetShown(item~=nil and not paired) end
   actionRule:SetShown(item~=nil and not paired and step~=nil and step.when~=nil and step.when~='' and not page.url)
@@ -697,6 +699,9 @@ local function buildLessonBook(owner,parent,mode)
    return
   end
   local spell,spellID=setSpellIcon(icon,item,catalog)
+  if spellID and FC.Localization and FC.Localization.GameName then
+   name:SetText(prefix..FC.Localization:GameName('spell',spellID,item.name))
+  end
   if isScenario and spellID then
    spellTooltip.spellID=spellID
    spellTooltip:Show()
@@ -890,6 +895,7 @@ local function buildLessonBook(owner,parent,mode)
  sourceButton:SetScript('OnClick',function()sourcesOpen=not sourcesOpen;refresh(true)end)
  toolbar:Add(sourceButton,8)
  refresh(true)
+ parent.refreshLanguage=function()refresh(false)end
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_LEVEL_UP','PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
  listener:SetScript('OnEvent',function()if parent:IsShown() then refresh(false) end end)

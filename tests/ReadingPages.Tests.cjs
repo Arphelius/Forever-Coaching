@@ -921,7 +921,7 @@ end
 assert(linkVisible,'Selecting a resource updates the copyable link on the card')
 -- The Language list belongs to the dashboard (it opened behind it as a separate window).
 local languageRow
-for _,frame in ipairs(TestFrames)do if frame.text=='Romana' then languageRow=frame end end
+for _,frame in ipairs(TestFrames)do if frame.text=='Română' then languageRow=frame end end
 local inside=false;local up=languageRow and languageRow.parent;while up do if up==ForeverCoachingFrame then inside=true end;up=up.parent end
 assert(inside,'Language menu must be part of the dashboard')
 print('PASS: all nine dashboard tabs share compact navigation and non-overlapping toolbars; talent class icons retain their original colors.')`);

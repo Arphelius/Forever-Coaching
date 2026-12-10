@@ -105,4 +105,5 @@ function FC:BuildGearGuidePage(parent)
  parent:HookScript('OnHide',function()parent:UnregisterEvent('PLAYER_LEVEL_UP')end)
  parent:HookScript('OnShow',function()liveLevel=nil;parent:RegisterEvent('PLAYER_LEVEL_UP');draw()end)
  draw()
+ parent.refreshLanguage=draw
 end

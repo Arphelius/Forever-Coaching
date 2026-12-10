@@ -1,8 +1,8 @@
 // Translate only addon-owned text nodes. Form values, links and game names stay intact.
 window.AddonI18n=(()=>{
- const languages=[['en','English'],['ro','Română'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português']];
+ const languages=[['en','English'],['ro','Română'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português'],['it','Italiano']];
  let language='en',names=[],entries=[],queued=false,selector;
- languages.push(['zhcn','简体中文'],['ru','Русский'],['da','Dansk'],['nb','Norsk'],['sv','Svenska'],['ja','日本語'],['ar','العربية']);
+ languages.push(['zhcn','简体中文'],['ru','Русский'],['da','Dansk'],['nb','Norsk bokmål'],['sv','Svenska'],['ja','日本語'],['ar','العربية']);
  const original=new WeakMap(),last=new WeakMap(),attributes=new WeakMap();
  try{const saved=localStorage.getItem('fc-language');if(languages.some(([code])=>code===saved))language=saved;}catch{}
  const boundary=(s,a,b)=>(a===0||!/[A-Za-z0-9_]/.test(s[a-1]))&&(b===s.length||!/[A-Za-z0-9_]/.test(s[b]));
