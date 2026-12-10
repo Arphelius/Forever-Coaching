@@ -46,7 +46,7 @@ ForeverDungeonJournal_NS={DB={["Hall of Thanes"]={icon="Journal icon",quests={
 C_QuestLog={GetLogIndexForQuestID=function(id)return id==96395 and 1 or nil end,
  IsQuestFlaggedCompleted=function()return completed==true end,IsComplete=function()return false end}
 local hall=find(advisor:GetActions(60),"Hall of Thanes")
-assert(hall and hall.questCount==2 and hall[2]:find("Catacomb Cloak",1,true))
+assert(hall and hall.hasActiveQuests==true and hall.questCount==2 and hall[2]:find("Catacomb Cloak",1,true))
 assert(hall[2]:find("Quest prerequisites met",1,true))
 assert(hall.destination.dungeon=="hall-of-thanes" and hall.art=="Hall art")
 local mid=advisor:GetActions(37)
@@ -74,7 +74,8 @@ fc:SetJournalArtwork(texture,nil,nil,94,52)
 assert(texture.width==52 and texture.height==52 and texture.coords[3]==0)
 completed=true
 assert(not find(advisor:GetActions(60),"Hall of Thanes"))
-assert(find(advisor:GetActions(20),"Hall of Thanes").questCount==0)
+local questless=find(advisor:GetActions(20),"Hall of Thanes")
+assert(questless.questCount==0 and questless.hasActiveQuests==false)
 assert(not find(rows,"Enchant your chest"))
 assert(not find(rows,"Stock up on healing potions"))
 local enchant = 0

@@ -95,6 +95,12 @@ local function dungeonActions(level, rows)
                     {tab="DungeonJournal", journalName=name, dungeon=dungeon.key})
                 row.quest = journal and journal.OpenQuestPage and (firstActive or firstUnlocked)
                 row.questCount, row.appropriate = questCount, appropriate
+                if #active > 0 then
+                    row.hasActiveQuests = true
+                elseif entry and quests and type(quests.GetLogIndexForQuestID) == "function"
+                    and type(quests.IsQuestFlaggedCompleted) == "function" then
+                    row.hasActiveQuests = false
+                end
                 row.levelRange = localized("Level") .. (" %d–%d"):format(range[1], range[2])
                 row.art, row.artCoords = art, coords
                 candidates[#candidates+1] = row

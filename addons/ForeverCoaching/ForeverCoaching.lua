@@ -1578,19 +1578,25 @@ local function BuildJourneyPage(parent)
             row[1]:ClearAllPoints()
             row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
             local dungeon = isAdvisor and goal.destination.tab == "DungeonJournal"
-            row[1]:SetHeight(isAdvisor and 77 or 53)
+            row[1]:SetHeight(dungeon and 68 or isAdvisor and 77 or 53)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
             row[2]:SetText(goal[1])
-            row[3]:SetText(goal[2])
+            if dungeon then
+                row[3]:SetText(goal.hasActiveQuests and "Active quests" or goal.hasActiveQuests == false and "No active quests" or "")
+                row[3]:SetTextColor(unpack(goal.hasActiveQuests and {1,.72,.20} or theme.MUTED))
+            else
+                row[3]:SetText(goal[2])
+                row[3]:SetTextColor(unpack(TEXT))
+            end
             local completed = status == "Reached"
             row[4]:SetText(completed and "Complete" or status)
             row[2]:ClearAllPoints()
-            row[2]:SetPoint("TOPLEFT", dungeon and 112 or 43, -7)
+            row[2]:SetPoint("TOPLEFT", dungeon and 96 or 43, -7)
             row[5]:ClearAllPoints()
             if dungeon then
-                row[5]:SetPoint("TOPLEFT", 9, -9)
-                FC:SetJournalArtwork(row[5], goal.art, goal.artCoords, 94, 52)
+                row[5]:SetPoint("LEFT", 9, 0)
+                FC:SetJournalArtwork(row[5], goal.art, goal.artCoords, 78, 44)
             else
                 row[5]:SetPoint("LEFT", 9, 0)
                 row[5]:SetSize(26, 26)
@@ -1606,38 +1612,43 @@ local function BuildJourneyPage(parent)
             row[6]:SetText(reward and (reward[1] .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
             if isAdvisor then
-                row[7]:SetText(dungeon and (goal.levelRange or "") or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
+                row[7]:SetText(dungeon and "" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
                 row[7]:SetTextColor(unpack(accent))
                 row[4]:SetText("")
                 if not row.action then
                     row.action = theme:NewButton(row[1], "", 145)
-                    row.action:SetPoint("BOTTOMLEFT", 42, 6)
                     row.progress = row[1]:CreateTexture(nil, "ARTWORK")
                     row.progress:SetPoint("BOTTOMLEFT", 196, 16)
                     row.progress:SetHeight(3)
                     row.progress:SetColorTexture(unpack(accent))
                 end
+                row.action:ClearAllPoints()
+                row.action:SetPoint("BOTTOMLEFT", dungeon and 95 or 42, 5)
                 row.action:SetText(goal.button)
                 row.action:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
                 row.progress:SetWidth(math.max(1, 180 * (goal.progress or 0)))
             end
             if dungeon then
-                row[1]:SetHeight(math.max(92, row[3]:GetStringHeight() + 60))
                 if not row.workflow then
                     row.workflow = {}
-                    local previous = row.action
                     for i, label in ipairs({"View Quest", "Compare Gear", "Study Fights", "Review Run"}) do
                         local button = theme:NewButton(row[1], label, 85)
-                        button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-                        row.workflow[i], previous = button, button
+                        row.workflow[i] = button
                     end
                 end
                 local destination = goal.destination
                 local routes = {{tab="DungeonJournal", journalName=destination.journalName, quest=goal.quest},
                     {tab="Gear", simGear="dungeons"}, {tab="Rotation", dungeon=destination.dungeon},
                     {tab="MyLogs", dungeon=destination.dungeon}}
+                local previous = row.action
                 for i, button in ipairs(row.workflow) do
-                    button:SetShown(i ~= 1 or goal.quest ~= nil)
+                    local visible = i ~= 1 or goal.quest ~= nil
+                    button:SetShown(visible)
+                    if visible then
+                        button:ClearAllPoints()
+                        button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+                        previous = button
+                    end
                     button:SetScript("OnClick", function() OpenJourneyGoal(category, {destination=routes[i]}) end)
                 end
             elseif row.workflow then
@@ -1666,7 +1677,7 @@ local function BuildJourneyPage(parent)
                 MakeBackdrop(button, cardColor, border, theme)
                 if completed then button:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
             end or nil)
-            offset = offset + row[1]:GetHeight() + 8
+            offset = offset + row[1]:GetHeight() + (dungeon and 5 or 8)
         end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
         contents:SetHeight(math.max(1, offset))
