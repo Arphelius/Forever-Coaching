@@ -110,8 +110,13 @@ function FC:BuildMyLogsPage(parent)
    encounter:SetOptions(view.options,scope,'Choose encounter')
    if view.lastScope~=scope or view.lastReference~=model.reference or view.lastSpec~=model.selectedSpec then
     view.yourAnalysis=FC:BuildReportAnalysis(run,scope,false,selected.keys)
-    view.referenceRun,view.referenceAnalysis=FC:ResolveOptimizationReport(model.reference,model.selectedSpec,run.dungeonKey,
-     scope,model.selectedRole=='healer' and 'hps' or 'dps',selected.keys)
+    if run.raid then
+     view.referenceRun=model.reference
+     view.referenceAnalysis=FC:BuildReportAnalysis(model.reference,'overall',true)
+    else
+     view.referenceRun,view.referenceAnalysis=FC:ResolveOptimizationReport(model.reference,model.selectedSpec,run.dungeonKey,
+      scope,model.selectedRole=='healer' and 'hps' or 'dps',selected.keys)
+    end
     local peer=view.referenceRun
     if peer and peer~=model.reference and (peer.role~=model.selectedRole or peer.difficulty~=10
       or peer.key==run.id or not run.reportRole and run.difficulty~=1) then
@@ -128,14 +133,17 @@ function FC:BuildMyLogsPage(parent)
    sources:Show();sources:Select(showExample and 2 or 1)
    document:AddWidget(sources,26)
    local peer=view.referenceRun
-   local url=peer and peer.scenario and peer.scenario.sourceURL
+   local url=peer and (peer.link or peer.scenario and peer.scenario.sourceURL)
    if url then
     document:Line('Optimization source on Warcraft Logs',false,'muted')
     reference:SetText(url);reference:Show();document:AddWidget(reference,28)
    end
    view.analysis=showExample and view.referenceAnalysis or not showExample and view.yourAnalysis or nil
    report:Draw(view.analysis,selected.label)
-   if not showExample then
+   if run.raid then
+    if model.missing then document:Line(model.missing,false,'muted') end
+    document:Line('Imported raid summary. Phase, target and assignment differences can affect throughput.',false,'muted')
+   elseif not showExample then
    local review=FC.MyLogs:GetSectionReview(model,view.yourAnalysis,view.referenceAnalysis,view.referenceRun,scope,selected.keys,section)
    if review.summary then document:Group(selected.label..' review',review.summary) end
    if review.good then document:Group('What you did well',review.good,true) end

@@ -145,7 +145,24 @@ function createClient({clientId=process.env.WCL_CLIENT_ID,clientSecret=process.e
   if(!data.rateLimitData)throw Error('Warcraft Logs rate limit data was unavailable.');
   return data.rateLimitData;
  }
- return {report,events,topRanks,percentile,currentUser,recentReports,partitionFor,observedPlayers,instanceReports,rateLimit,requestStats};
+ async function zones(anchorID=3000){
+  const anchor=await query('query($id:Int!){worldData{zone(id:$id){expansion{id}}}}',{id:anchorID});
+  const id=anchor.worldData?.zone?.expansion?.id;
+  if(!Number.isSafeInteger(id))throw Error('Warcraft Logs did not identify the Forever expansion.');
+  const data=await query('query($id:Int!){worldData{zones(expansion_id:$id){id name encounters{id name journalID} difficulties{id name}}}}',{id});
+  if(!Array.isArray(data.worldData?.zones))throw Error('Forever zone metadata unavailable.');
+  return data.worldData.zones;
+ }
+ async function raidFightContext(code,fight){
+  const data=await query('query($code:String!,$fight:Int!){reportData{report(code:$code){fights(fightIDs:[$fight]){id phaseTransitions{id startTime} enemyNPCs{id instanceCount}}}}}',{code:reportCode(code),fight:fight.id});
+  const row=data.reportData?.report?.fights?.find(item=>item.id===fight.id);
+  if(!row)return;
+  const phases=row.phaseTransitions?.filter(phase=>Number.isSafeInteger(phase.id)&&phase.startTime>=fight.startTime&&phase.startTime<=fight.endTime)
+   .map(phase=>({id:phase.id,at:(phase.startTime-fight.startTime)/1000}));
+  const enemies=row.enemyNPCs?.filter(npc=>Number.isSafeInteger(npc.instanceCount)&&npc.instanceCount>0);
+  return {phases,enemyCount:enemies?.length?enemies.reduce((count,npc)=>count+npc.instanceCount,0):undefined};
+ }
+ return {report,events,topRanks,percentile,currentUser,recentReports,partitionFor,observedPlayers,instanceReports,rateLimit,requestStats,zones,raidFightContext};
 }
 function specFor(report,fight,actor){const index=fight.friendlyPlayers?.indexOf(actor.id);return index>=0?fight.friendlySpecs?.[index]:null;}
 function profile(report,fight,actor,stream){

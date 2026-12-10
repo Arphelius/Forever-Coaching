@@ -25,7 +25,7 @@ lookup.addEventListener('submit',async event=>{
  const data=await request('/inspect',{report:link},lookup.querySelector('button'));
  if(!data)return;
  report=link;fights=data.fights;
- if(!fights.length){status.textContent='No completed supported dungeon runs were found.';return;}
+ if(!fights.length){status.textContent='No completed supported dungeon runs or raid encounters were found.';return;}
  options(fight,fights,row=>row.name+' · Fight '+row.id);players();form.hidden=false;
 });
 fight.addEventListener('change',players);

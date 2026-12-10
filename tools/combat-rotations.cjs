@@ -119,6 +119,7 @@ function encounterSegments(p){
  return segments.filter(s=>Number.isFinite(s.startTime)&&Number.isFinite(s.endTime)&&s.endTime>s.startTime&&s.startTime>=p.fight.startTime&&s.endTime<=p.fight.endTime&&Number.isSafeInteger(s.encounterID)&&s.encounterID>=0&&typeof s.name==='string');
 }
 function encounterRotations(p){return encounterSegments(p).map(s=>summarize(p,s));}
+function raidEncounterRotation(p){return summarize(p,p.fight);}
 function encounterDamageSummaries(p){
  const own={...p,events:p.events.filter(e=>e.sourceID===p.actor.id)};
  const actorNames=new Map((p.report?.masterData?.actors||[]).map(actor=>[actor.id,actor.name]));
@@ -134,4 +135,4 @@ function encounterDamageSummaries(p){
 function isClassSpell(className,id){
  return knownSpells().get(className.toUpperCase())?.has(id)===true;
 }
-module.exports={encounterRotations,encounterDamageSummaries,combatCasts,nonCombat,isDungeonRun,isClassSpell};
+module.exports={encounterRotations,raidEncounterRotation,encounterDamageSummaries,combatCasts,nonCombat,isDungeonRun,isClassSpell};

@@ -214,10 +214,12 @@ ForeverDungeonJournal_NS={
  DUNGEON_HOME_TEXCOORD={['Ruins of Lordaeron']={0,1,.1,.9}},
 }
 local page=fc:BuildOptimizationPage(parent)
+page.catalog:SetHeight(500)
 fc.RefreshCombatReview=function(self)self.testPanel.refresh();if self.optimizationView and self.optimizationView.parent:IsShown()then self.optimizationView.refresh()end end
 assert(page.document and page.specPicker and page.sectionPicker and not page.dungeonPicker,'Select instances only from the catalog')
 page.catalogSearch:SetText('lordaeron');page.catalogSearch.scripts.OnTextChanged()
 assert(page.catalogRows[1].entry.name=='Ruins of Lordaeron' and page.catalogRows[1].icon.texture=='JournalArt','Search uses artwork from the installed journal')
+assert(page.catalogRows[1].icon.height>29 and math.abs(page.catalogRows[1].icon.width/page.catalogRows[1].icon.height-2.5)<.01,'Artwork remains proportional at catalog size')
 page.catalogSearch:SetText('');page.catalogSearch.scripts.OnTextChanged()
 page.raidMode=true;page.refresh()
 for i,expected in ipairs({{"Onyxia's Lair",40,1},{"Hyjal Summit",20,13},{"Barrow Deeps",10,8}}) do

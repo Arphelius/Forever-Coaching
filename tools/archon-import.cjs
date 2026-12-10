@@ -13,15 +13,28 @@ function dungeonFights(report){
   return dungeon&&fight.kill&&!fight.inProgress&&fight.difficulty===10&&fight.endTime>fight.startTime&&isDungeonRun(fight)?[{fight,dungeon}]:[];
  });
 }
+async function supportedFights(client,report){
+ const dungeon=dungeonFights(report);
+ const candidates=report.fights.filter(fight=>fight.encounterID>0&&fight.difficulty!==10&&fight.kill===true&&!fight.inProgress);
+ if(!client.zones||!candidates.length)return dungeon;
+ const zones=(await client.zones()).filter(zone=>zone.id!==3000
+  &&([3001,3002,3003].includes(zone.id)||zone.difficulties?.some(d=>[3,4,5].includes(d.id))));
+ return dungeon.concat(candidates.flatMap(fight=>{
+  const zone=zones.find(zone=>zone.encounters?.some(boss=>boss.id===fight.encounterID));
+  const boss=zone?.encounters.find(boss=>boss.id===fight.encounterID);
+  return boss&&fight.kill===true&&!fight.inProgress&&fight.endTime>fight.startTime&&Number.isSafeInteger(fight.difficulty)
+   &&Number.isSafeInteger(report.masterData.gameVersion)?[{fight,dungeon:{key:'raid-'+zone.id,name:boss.name},zone,boss}]:[];
+ }));
+}
 async function inspect(client,code){
  const report=await client.report(code);
- return dungeonFights(report).map(({fight,dungeon})=>({id:fight.id,name:dungeon.name,players:report.masterData.actors.filter(actor=>actor.type==='Player'&&playerSpec(report,fight,actor)).map(({id,name,server})=>({id,name,server}))})).filter(fight=>fight.players.length);
+ return (await supportedFights(client,report)).map(({fight,dungeon,zone})=>({id:fight.id,name:zone?zone.name+' / '+dungeon.name:dungeon.name,players:report.masterData.actors.filter(actor=>actor.type==='Player'&&playerSpec(report,fight,actor)).map(({id,name,server})=>({id,name,server}))})).filter(fight=>fight.players.length);
 }
 async function prepare(client,code,fightID,actorID){
  const report=await client.report(code);
- const entry=dungeonFights(report).find(({fight})=>fight.id===fightID);
+ const entry=(await supportedFights(client,report)).find(({fight})=>fight.id===fightID);
  const actor=report.masterData.actors.find(a=>a.id===actorID&&a.type==='Player'&&entry?.fight.friendlyPlayers?.includes(a.id));
- if(!entry||!actor)throw Error('Choose a player from a completed dungeon run.');
+ if(!entry||!actor)throw Error('Choose a player from a completed dungeon run or raid encounter.');
  const {fight,dungeon}=entry,spec=playerSpec(report,fight,actor);
  if(!spec||!actor.subType)throw Error('The report does not identify this player’s spec.');
  const [damage,healing]=await Promise.all([client.observedPlayers(code,fight,'dps'),client.observedPlayers(code,fight,'hps')]);
@@ -37,6 +50,11 @@ async function prepare(client,code,fightID,actorID){
  }
  const fields=['FCRUN1',code,fightID,actorID,actor.name,actor.server||'',actor.subType.toUpperCase(),spec,dungeon.key,
   Math.round(report.startTime+fight.startTime),Math.round(fight.endTime-fight.startTime),output.role,output.total,target.deaths.length];
+ if(entry.zone){
+  fields[0]='FCRUN2';
+  fields.push(entry.zone.id,entry.boss.id,fight.difficulty,fight.hardModeLevel??0,fight.friendlyPlayers.length,
+   report.masterData.gameVersion,entry.boss.name);
+ }
  const token=[...fields.map(v=>encodeURIComponent(String(v))),...[...counts].sort((a,b)=>b[1]-a[1]).slice(0,150).map(([name,count])=>count+':'+encodeURIComponent(name))].join('|');
  if(token.length>16000)throw Error('The review exceeds the in-game import limit.');
  return token;

@@ -36,18 +36,29 @@ async function main(){
  const run=lua=>{if(f.lauxlib.luaL_dostring(L,f.to_luastring(lua)))throw Error(f.to_jsstring(f.lua.lua_tostring(L,-1)));};
  run(fs.readFileSync('tests/CombatReviewHarness.lua','utf8'));
  run('ForeverCoaching={};unpack=unpack or table.unpack');
- for(const file of ['Data/SupportedDungeons.lua','Core/MyLogs.lua','UI/GuideSelectors.lua','UI/ClassicTheme.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+ for(const file of ['Data/SupportedDungeons.lua','Core/MyLogs.lua','UI/GuideSelectors.lua','UI/ClassicTheme.lua','UI/WarcraftLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
  run(`
  UnitClass=function()return 'Mage','MAGE'end
  local fc=ForeverCoaching
  local ref={key='PublicReport0002:3:4',specKey='MAGE:fire',spec='Fire',class='MAGE',dungeonKey='blackfathom-deeps',difficulty=10,role='dps',complete=true,kill=true,rankingScope='dungeon',performance=250,duration=60,rotations={}}
  fc.WarcraftLogs={PublicExamples=function()return {ref}end,PublicRuns=function()return {ref}end,GetLiveSpecKey=function()return 'MAGE:fire'end,GetLogging=function()return false end}
- local view=fc:BuildMyLogsPage(UIParent)
  local code=${JSON.stringify(code)}
  assert(fc.MyLogs:ImportReport(code))
- view.refresh()
- assert(view.model.ready and view.model.yourOutput:find('150 DPS',1,true))
- assert(view.model.reference==ref and view.model.referenceOutput:find('250 DPS',1,true))
+ local model=fc.MyLogs:GetModel()
+ assert(model.ready and model.yourOutput:find('150 DPS',1,true))
+ assert(model.reference==ref and model.referenceOutput:find('250 DPS',1,true))
+ local raid=code:gsub('^FCRUN1','FCRUN2'):gsub('blackfathom%-deeps','raid-3001'):gsub('|1:Fireball$','')
+ raid=raid..'|3001|23|3|0|40|7|Onyxia|1:Fireball'
+ assert(fc.MyLogs:ImportReport(raid))
+ model=fc.MyLogs:GetModel()
+ assert(model.fight.raid.name=='Onyxia' and not model.reference and model.missing)
+ local raidRef={code='PublicReport0002',fightID=4,actorID=2,specKey='MAGE:fire',role='dps',zoneID=3001,encounterID=23,
+  difficulty=3,hardMode=0,size=40,gameVersion=7,duration=model.fight.duration,kill=true,complete=true}
+ fc.PublicRaidReports={examples={raidRef}}
+ assert(fc.MyLogs:GetModel().reference==raidRef)
+ assert(fc:GetReviewEncounterOptions(model.fight)[1].label=='Onyxia')
+ raidRef.difficulty=4
+ assert(not fc.MyLogs:GetModel().reference)
  assert(not fc.MyLogs:ImportReport('https://forever.warcraftlogs.com/reports/PublicReport0001'))
  assert(not fc.MyLogs:ImportReport(code..'|2:%00'))
  UnitName=function()return 'AnotherPlayer'end

@@ -457,6 +457,7 @@ function FC:SetJournalArtwork(texture, art, coords, maxWidth, maxHeight)
  texture:SetTexCoord(unpack(crop))
 end
 function FC:GetReviewEncounterOptions(run,reference)
+ if run.raid then return {{value='overall',label=run.raid.name}} end
  local journal,lookup=journalIndex()
  local dungeon
  for _,entry in ipairs(self.SupportedDungeons or {}) do
@@ -496,14 +497,14 @@ function FC:GetReviewEncounterOptions(run,reference)
 end
 -- Level 60 raid roster, with encounter names in client achievement order.
 local raids={
- {value='raid:onyxias-lair',name="Onyxia's Lair",players=40,
+ {value='raid:onyxias-lair',zoneID=3001,name="Onyxia's Lair",players=40,
   icon='Interface\\Icons\\INV_Misc_Head_Dragon_01',bosses={'Onyxia'}},
- {value='raid:hyjal-summit',name='Hyjal Summit',players=20,
+ {value='raid:hyjal-summit',zoneID=3002,name='Hyjal Summit',players=20,
   icon='Interface\\Icons\\INV_Misc_Herb_19',bosses={
    'Bandalar','Ancient of Decay','Time-Lost Battalion','Sylvestris Dusksong','Old Gloomlurker',
    'Gharalis the Abyssal','Kathris the Haunted','Anara Chillwind','Elder Minderel','Tracker Stillwind',
    'Council of Thorns','Nythus the Dreambound','The Wild King'}},
- {value='raid:barrow-deeps',name='Barrow Deeps',players=10,
+ {value='raid:barrow-deeps',zoneID=3003,name='Barrow Deeps',players=10,
   icon='Interface\\Icons\\INV_Misc_Key_03',bosses={
    'Chillhowl','Elder Tangleclaw','Khalith the Dreadspinner','Well of Sorrow',
    'Amethrax',"Del'lynar Songwood",'Ravus and Darlissa','Sonya Darkhallow'}},
@@ -527,6 +528,9 @@ function FC:BuildOptimizationPage(parent)
   if view.raidMode or not W:SetPublicSection(value) then view.unrecorded=value;view.refresh() end
  end)
  toolbar:Add(spec,0);toolbar:Add(encounter,8)
+ local raidRole=self:GuidePicker(parent,0,0,130,function(value)view.raidRole=value;view.refresh()end)
+ local raidMode=self:GuidePicker(parent,0,0,180,function(value)view.raidBracket=value;view.refresh()end)
+ toolbar:Add(raidRole,8);toolbar:Add(raidMode,8)
  view.specPicker=spec;view.sectionPicker=encounter
  local catalog=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  catalog:SetPoint('TOPLEFT',parent,'TOPLEFT',14,M.documentTop);catalog:SetWidth(245)
@@ -544,12 +548,16 @@ function FC:BuildOptimizationPage(parent)
  local hint=catalog:CreateFontString(nil,'OVERLAY','GameFontDisableSmall')
  hint:SetPoint('LEFT',search,'LEFT',4,0);hint:SetText('Search instances')
  local rows={}
+ local cardHeight=82
  for i=1,6 do
   local row=Theme:NewButton(catalog,'',225)
-  row:SetWidth(225);row:SetHeight(38);row:SetPoint('TOPLEFT',10,-86-(i-1)*41)
-  row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(39,29);row.icon:SetPoint('LEFT',4,0)
-  row.label=row:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
-  row.label:SetPoint('LEFT',row.icon,'RIGHT',8,0);row.label:SetWidth(166)
+  row:SetWidth(225);row:SetHeight(cardHeight);row:SetPoint('TOPLEFT',10,-86-(i-1)*(cardHeight+5))
+  row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetPoint('CENTER')
+  local shade=row:CreateTexture(nil,'ARTWORK',nil,2)
+  shade:SetPoint('TOPLEFT',4,-4);shade:SetPoint('TOPRIGHT',-4,-4);shade:SetHeight(30)
+  shade:SetColorTexture(0,0,0,.65)
+  row.label=row:CreateFontString(nil,'OVERLAY','GameFontNormal')
+  row.label:SetPoint('TOPLEFT',9,-7);row.label:SetWidth(207)
   row.label:SetJustifyH('LEFT');row.label:SetWordWrap(true);row.label:SetMaxLines(2)
   row:SetScript('OnClick',function(self)if self.entry then chooseDungeon(self.entry.value) end end)
   rows[i]=row
@@ -567,15 +575,15 @@ function FC:BuildOptimizationPage(parent)
    for _,alias in ipairs(entry.aliases or {}) do match=match or key(alias):find(query,1,true) end
    if match then matches[#matches+1]=entry end
   end
-  local count=math.max(1,math.ceil(#matches/#rows));catalogPage=math.min(catalogPage,count)
+  local pageSize=math.max(1,math.min(#rows,math.floor((catalog:GetHeight()-116)/(cardHeight+5))))
+  local count=math.max(1,math.ceil(#matches/pageSize));catalogPage=math.min(catalogPage,count)
   previous:SetEnabled(catalogPage>1);nextPage:SetEnabled(catalogPage<count)
   pageLabel:SetText(#matches==0 and 'No matching instance' or catalogPage..' / '..count)
   for i,row in ipairs(rows) do
-   local entry=matches[(catalogPage-1)*#rows+i];row.entry=entry;row:SetShown(entry~=nil)
+   local entry=i<=pageSize and matches[(catalogPage-1)*pageSize+i] or nil;row.entry=entry;row:SetShown(entry~=nil)
    if entry then
     row.label:SetText(entry.name)
-    FC:SetJournalArtwork(row.icon,entry.art,entry.coords,39,29)
-    if not entry.art and entry.icon then row.icon:SetTexture(entry.icon) end
+    FC:SetJournalArtwork(row.icon,entry.art,entry.coords,217,entry.art and 74 or 34)
     Theme:SetSelected(row,entry.value==(view.raidMode and view.raid or view.model and view.model.selectedEncounter))
    end
   end
@@ -583,6 +591,12 @@ function FC:BuildOptimizationPage(parent)
  search:SetScript('OnTextChanged',function()catalogPage=1;drawCatalog()end)
  previous:SetScript('OnClick',function()catalogPage=catalogPage-1;drawCatalog()end)
  nextPage:SetScript('OnClick',function()catalogPage=catalogPage+1;drawCatalog()end)
+ catalog:EnableMouseWheel(true)
+ catalog:SetScript('OnMouseWheel',function(_,delta)
+  if delta>0 and previous:IsEnabled() then catalogPage=catalogPage-1;drawCatalog()
+  elseif delta<0 and nextPage:IsEnabled() then catalogPage=catalogPage+1;drawCatalog() end
+ end)
+ catalog:SetScript('OnSizeChanged',drawCatalog)
  view.catalog=catalog;view.catalogRows=rows;view.catalogSearch=search
  drawCatalog()
  local report=FC:NewReportControls(document,function()view.refresh()end,true);view.reportControls=report
@@ -597,6 +611,8 @@ function FC:BuildOptimizationPage(parent)
  function view.refresh()
   report:Hide()
   source:Hide()
+  raidRole:SetShown(view.raidMode==true)
+  raidMode:SetShown(view.raidMode==true)
   if W.QueuePublicRunIndex and W:QueuePublicRunIndex(indexReady) then
    view.model=nil;document:Reset()
    spec:SetOptions({},nil,'Choose spec');encounter:SetOptions({},nil,'Choose encounter')
@@ -616,9 +632,19 @@ function FC:BuildOptimizationPage(parent)
     if type(raid.art)=='string' and raid.art~='' then art[key(raid.page)]=raid.art end
    end
    catalogEntries={}
+   local saved=FC.PublicRaidReports or {}
+   local zones={}
+   for _,zone in ipairs(saved.zones or {}) do zones[zone.id]=zone end
    for _,raid in ipairs(raids) do
+    local zoneID=raid.zoneID
     catalogEntries[#catalogEntries+1]={value=raid.value,name=raid.name,players=raid.players,
-     bosses=raid.bosses,art=art[key(raid.name)],icon=raid.icon}
+     bosses=raid.bosses,art=art[key(raid.name)],zoneID=zoneID,zone=zones[zoneID]}
+    zones[zoneID]=nil
+   end
+   for _,zone in ipairs(saved.zones or {}) do
+    if zones[zone.id] then
+     catalogEntries[#catalogEntries+1]={value='raid:'..zone.id,name=zone.name,bosses={},zone=zone,zoneID=zone.id,art=art[key(zone.name)]}
+    end
    end
    local chosen
    for _,entry in ipairs(catalogEntries) do
@@ -627,20 +653,56 @@ function FC:BuildOptimizationPage(parent)
    chosen=chosen or catalogEntries[1];view.raid=chosen and chosen.value
    drawCatalog()
    spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
-   local sections={{value='overall',label='Overall'},{value='trash',label='Trash mobs'}}
-   for _,boss in ipairs(chosen.bosses) do sections[#sections+1]={value='boss:'..key(boss),label=boss} end
+   local sections={}
+   for _,boss in ipairs(chosen.zone and chosen.zone.encounters or {}) do
+    sections[#sections+1]={value='boss:'..boss.id,label=boss.name,id=boss.id}
+   end
+   if #sections==0 then
+    for _,boss in ipairs(chosen.bosses) do sections[#sections+1]={value='boss:'..key(boss),label=boss} end
+   end
    local selected=sections[1]
    for _,section in ipairs(sections) do if section.value==view.unrecorded then selected=section;break end end
-   encounter:SetOptions(sections,selected.value,'Choose encounter')
+   encounter:SetOptions(sections,selected and selected.value,'Choose encounter')
    document:ReportHeading(chosen.name)
-   document:Line(('Level 60 / %d players / %d %s'):format(chosen.players,#chosen.bosses,#chosen.bosses==1 and 'boss' or 'bosses'),true)
-   document:ReportHeading(selected.label)
-   local raidReports=FC.PublicRaidReports and FC.PublicRaidReports[chosen.value]
-   local specReports=raidReports and raidReports[model.selectedSpec]
-   local run=specReports and specReports[selected.value]
+   if chosen.players then document:Line(('Level 60 / %d players / %d bosses'):format(chosen.players,#sections),true) end
+   if chosen.zone and saved.scan and saved.scan.incomplete then document:Line('Public report collection is incomplete.',false,'muted') end
+   if selected then document:ReportHeading(selected.label) end
+   local roles={{value='all',label='Any role'},{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
+   raidRole:SetOptions(roles,view.raidRole or 'all','Role')
+   local candidates,brackets,seen={}, {}, {}
+   local difficultyNames={}
+   for _,difficulty in ipairs(chosen.zone and chosen.zone.difficulties or {}) do difficultyNames[difficulty.id]=difficulty.name end
+   for _,entry in ipairs(saved.examples or {}) do
+    if selected and entry.zoneID==chosen.zoneID and entry.encounterID==selected.id and entry.specKey==model.selectedSpec
+     and (not view.raidRole or view.raidRole=='all' or view.raidRole==entry.role) and entry.kill and entry.complete then
+     local bracket=table.concat({entry.difficulty,entry.hardMode,entry.size,entry.gameVersion,entry.role},':')
+     if not seen[bracket] then
+      brackets[#brackets+1]={value=bracket,label=(difficultyNames[entry.difficulty] or ('Difficulty '..entry.difficulty))..' / '..entry.size..' / '..entry.role..
+       (entry.hardMode>0 and (' / Mode '..entry.hardMode) or '')..' / v'..entry.gameVersion}
+      seen[bracket]=true
+     end
+     candidates[bracket]=entry
+    end
+   end
+   table.sort(brackets,function(a,b)return a.label<b.label end)
+   local bracket=seen[view.raidBracket] and view.raidBracket or brackets[1] and brackets[1].value
+   raidMode:SetOptions(brackets,bracket,'Difficulty / raid size')
+   local run=candidates[bracket]
    local analysis=run and FC:BuildReportAnalysis(run,'overall',true)
-   if analysis then report:Draw(analysis,selected.label)
-   else document:Line('No raid combat report is available for this selection yet.',false,'muted') end
+   if analysis then
+    document:Line(('Successful encounter / %.1fs'):format(run.duration),true)
+    if run.context and run.context.enemyCount then document:Line(('Recorded enemy NPCs: %d'):format(run.context.enemyCount),false,'muted') end
+    local phases={}
+    for _,phase in ipairs(run.context and run.context.phases or {}) do
+     phases[#phases+1]=('Phase %d at %.1fs'):format(phase.id,phase.at)
+    end
+    if #phases>0 then document:Line(table.concat(phases,' / '),false,'muted') end
+    document:Line(run.role=='tank' and 'Tank example. Use incoming damage, deaths and cast timing in context. Tank assignments and mitigation rankings are unavailable.' or
+     'Observed throughput example. Phase timing, assignments and target count can change the result.',false,'muted')
+    report:Draw(analysis,selected.label)
+    source:SetText(run.link);source:Show();document:AddWidget(source,24)
+   elseif not chosen.zone then document:Line('Warcraft Logs raid data is unavailable for this zone.',false,'muted')
+   else document:Line('No successful raid example has been collected for this encounter and selection.',false,'muted') end
    document:Finish();return
   end
   local journal,lookup=journalIndex()

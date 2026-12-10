@@ -18,6 +18,7 @@ Data\TalentBorderStyles.lua
 Data\ForeverLogsReview.lua
 Data\CompanionReviews.lua
 Data\PublicReportCatalog.lua
+Data\PublicRaidReports.lua
 Data\VerifiedDungeonRuns.lua
 Data\PersonalCombatLog.lua
 Data\SupportedDungeons.lua
