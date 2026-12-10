@@ -1,0 +1,16 @@
+# SimGearForever dungeon evaluation interface
+
+The installed SimGearForever 0.19.3 uses a private addon namespace. Its Dungeons tab builds its index with `Dungeons.index`. `Panel.lua` combines the scoring context, inventory, filters and AtlasLoot data, then uses `Dungeons.drops` and `rankJob` / `rankStep`. The named panel frame exposes no results contract. The private ranking includes positive dungeons only, so absence from that list cannot establish that an evaluation completed with zero upgrades.
+
+## Proposed version 1 contract
+
+Expose `SimGearForeverAPI.dungeonEvaluationVersion = 1` and these two functions. Keep the scoring implementation and its cache owned by SimGearForever.
+
+- `GetDungeonEvaluation(request)` takes `{key, name, journalName, aliases}`. Match the ForeverCoaching catalog key via a verified crosswalk or a unique canonical dungeon-and-wing match. `journalName` is the canonical ForeverDungeonJournal key when available. Resolve wing aliases explicitly, including Armory/Armoury. Return an unavailable result for ambiguous or unmapped entries.
+- Return `{state="pending"}` while required context or item data is loading, or while deferred work is ongoing. Return `{state="unavailable", reason=localizedReason}` when essential context or source data is missing and a reliable result cannot be produced.
+- Return `{state="ready", count=n, items={...}}` only for a complete result for the active player context. Use the same reach, item eligibility, gain and best-per-slot rules as the Dungeons tab. Count the same winners the tab counts, returning the corresponding item ID, name and sources (`kind`, boss name or quest name and ID where available). Evaluate indexed quest rewards through the same SimGear scoring path as boss drops. Group duplicate sources under their item. If a valid evaluation has no winners, return `count=0` explicitly. Distinguish missing coverage from a completed zero.
+- `RegisterDungeonEvaluationCallback(callback)` registers a no-argument notification for completed or invalidated results. Registration is session-wide and does not synchronously call the listener. Notify after updating the cache. Invalidate on gear, active spec, level, weight or source changes and relevant item results. Reuse the panel’s staged work and avoid opening the window or performing a full synchronous evaluation from the getter. Evaluate the player's character even if the panel is previewing another character, build or level.
+
+## Acceptance check after SimGearForever ships the interface
+
+Open both views with the same live character, weights, sources and level. Check a dungeon with both boss and quest upgrades, both wings of a winged instance, a completed zero, an unloaded item and an ambiguous mapping. Compare the winner count against the Dungeons list and the returned items against its detail list. Swap an equipped item and then switch specialization while Next Steps is visible. Confirm that stale results are invalidated and the refreshed cards agree with SimGearForever. Repeat with SimGearForever disabled and uninstalled. ForeverCoaching's fixture covers the response states, but real parity requires a SimGearForever build that implements the contract.

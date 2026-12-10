@@ -583,6 +583,7 @@ do
  journal:Hide()
  ForeverCoaching.CharacterAdvisor.GetActions=function()return {{
   'Test wing','An active quest with rewards',group='Progression',priority=4,button='View Dungeon',hasActiveQuests=true,
+  gearStatus='Gear worth checking out',gearCount=1,gearItems={'Test reward'},
   destination={tab='DungeonJournal',journalName='Test wing',dungeon='test-wing'},art='Journal art',artCoords={0,1,.1,.9},
  }}end
  local canOpen=true
@@ -597,14 +598,15 @@ do
   if widget:IsShown() and widget.text=='Compare Gear' then compare=widget end
  end
  assert(action and compare)
- local compactStatus
+ local compactStatus, gearStatus
  for _,widget in ipairs(TestFrames) do
   if widget.parent==action.parent and widget:IsShown() then
    assert(widget.text~='An active quest with rewards','Dungeon cards omit long recommendation details')
    if widget.text=='Active quests' then compactStatus=widget end
+   if widget.text=='Gear worth checking out (1) — Test reward' then gearStatus=widget end
   end
  end
- assert(compactStatus and action.parent:GetHeight()==68,'Dungeon cards use a short quest status and compact height')
+ assert(compactStatus and gearStatus and action.parent:GetHeight()>=86,'Dungeon cards display independent quest and gear statuses above the actions')
  local scroll=action.parent.parent.parent
  scroll:SetVerticalScroll(9)
  action.scripts.OnClick(action)

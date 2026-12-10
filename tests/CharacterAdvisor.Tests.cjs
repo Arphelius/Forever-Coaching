@@ -28,7 +28,7 @@ local function find(rows,title)
 end
 local rows=advisor:GetActions(20)
 assert(#rows==#fc:GetDungeonsForLevel(20) and #rows>3)
-assert(find(rows,"Hall of Thanes")[2]:find("SimGearForever required",1,true))
+assert(find(rows,"Hall of Thanes").gearStatus=="Install SimGearForever")
 assert(not find(rows,"Gnomeregan"))
 local open, completed
 local selected
@@ -54,7 +54,30 @@ assert(mid[1][1]=="Hall of Thanes" and find(mid,"Gnomeregan") and find(mid,"Scar
 assert(find(mid,"Scarlet Monastery: Armory")[2]:find("No active quests",1,true))
 assert(not find(mid,"Scarlet Monastery: Cathedral"))
 C_AddOns={IsAddOnLoaded=function(name)return name=="SimGearForever" end}
-assert(find(advisor:GetActions(37),"Gnomeregan")[2]:find("unavailable here",1,true))
+assert(find(advisor:GetActions(37),"Gnomeregan").gearStatus:find("does not share dungeon results",1,true))
+C_AddOns.GetAddOnInfo=function()return "SimGearForever" end
+C_AddOns.IsAddOnLoaded=function()return false end
+assert(find(advisor:GetActions(37),"Gnomeregan").gearStatus:find("enable SimGearForever",1,true))
+C_AddOns.IsAddOnLoaded=function()return true end
+local evaluation={state="pending"}
+SimGearForeverAPI={dungeonEvaluationVersion=1,GetDungeonEvaluation=function(dungeon)
+ if dungeon.journalName=="Scarlet Monastery: Armory" then
+  assert(dungeon.name:find("Arm",1,true) and dungeon.key)
+  return evaluation
+ end
+ return {state="unavailable",reason="No verified dungeon match"}
+end}
+local function armoryGear() return find(advisor:GetActions(37),"Scarlet Monastery: Armory") end
+assert(armoryGear().gearStatus=="Evaluating equipment" and armoryGear().hasActiveQuests==false)
+evaluation={state="ready",count=2,items={{name="Boss drop"},{name="Quest reward"}}}
+local upgrades=armoryGear()
+assert(upgrades.gearStatus=="Gear worth checking out" and upgrades.gearCount==2 and #upgrades.gearItems==2)
+evaluation={state="ready",count=0}
+assert(armoryGear().gearStatus=="No equipment upgrades found")
+evaluation={state="ready"}
+assert(armoryGear().gearStatus:find("no usable result",1,true) and not armoryGear().gearCount)
+assert(find(advisor:GetActions(37),"Gnomeregan").gearReason=="No verified dungeon match")
+SimGearForeverAPI=nil
 assert(advisor:OpenDungeon(hall.destination)==ForeverDungeonJournalFrame)
 assert(open=="Hall of Thanes:1")
 advisor:OpenDungeon({journalName=hall.destination.journalName,quest=hall.quest})

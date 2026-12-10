@@ -38,12 +38,42 @@ function Advisor:OpenDungeon(destination)
     if not wasShown then window:Hide() end
 end
 
+local function dungeonGear(dungeon, journalName)
+    local loaded = read(C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded, "SimGearForever")
+    if not loaded then
+        local installed = read(C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo, "SimGearForever")
+        return installed and "Gear evaluation unavailable — enable SimGearForever." or "Install SimGearForever"
+    end
+    local api = _G.SimGearForeverAPI
+    if type(api) ~= "table" or api.dungeonEvaluationVersion ~= 1 or type(api.GetDungeonEvaluation) ~= "function" then
+        return "Gear evaluation unavailable — this version of SimGearForever does not share dungeon results."
+    end
+    local result = read(api.GetDungeonEvaluation, {
+        key=dungeon.key, name=dungeon.name, journalName=journalName, aliases=dungeon.aliases,
+    })
+    if type(result) == "table" then
+        if result.state == "pending" then return "Evaluating equipment" end
+        if result.state == "ready" and type(result.count) == "number"
+            and result.count >= 0 and result.count % 1 == 0 then
+            if result.count == 0 then return "No equipment upgrades found" end
+            local items = {}
+            for _, item in ipairs(type(result.items) == "table" and result.items or {}) do
+                if type(item) == "table" and type(item.name) == "string" and item.name ~= "" then
+                    items[#items+1] = item.name
+                end
+            end
+            return "Gear worth checking out", result.count, items
+        end
+        if result.state == "unavailable" and type(result.reason) == "string" and result.reason ~= "" then
+            return "Gear evaluation unavailable", nil, nil, result.reason
+        end
+    end
+    return "Gear evaluation unavailable — SimGearForever returned no usable result for this dungeon."
+end
+
 local function dungeonActions(level, rows)
     local journal = _G.ForeverDungeonJournal_NS
     local quests = C_QuestLog
-    local loaded = read(C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded, "SimGearForever")
-    local gearStatus = loaded and "Gear evaluation unavailable here. See SimGearForever."
-        or "Gear evaluation unavailable — SimGearForever required."
     local candidates = {}
     for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
         local entry, art, coords, name = FC:GetJournalDungeonEntry(dungeon)
@@ -79,7 +109,7 @@ local function dungeonActions(level, rows)
             if appropriate or questCount > 0 then
                 local L = FC.Localization
                 local function localized(text) return L and L:Text(text) or text end
-                local lines = {localized(gearStatus)}
+                local lines = {}
                 if #active > 0 then
                     lines[#lines+1] = localized("Active quests") .. ": " .. table.concat(active, "; ")
                 elseif entry and quests and type(quests.GetLogIndexForQuestID) == "function"
@@ -103,6 +133,7 @@ local function dungeonActions(level, rows)
                 end
                 row.levelRange = localized("Level") .. (" %d–%d"):format(range[1], range[2])
                 row.art, row.artCoords = art, coords
+                row.gearStatus, row.gearCount, row.gearItems, row.gearReason = dungeonGear(dungeon, name)
                 candidates[#candidates+1] = row
             end
         end
@@ -268,6 +299,7 @@ end
 
 Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
     "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE",
+    "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "ITEM_DATA_LOAD_RESULT", "PLAYER_REGEN_ENABLED",
     "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
     "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", "NEW_RECIPE_LEARNED"}
 local trainer = CreateFrame("Frame")

@@ -1391,7 +1391,12 @@ local function BuildJourneyPage(parent)
         check:SetSize(18, 18)
         check:SetPoint("RIGHT", status, "LEFT", -4, 0)
         check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-        return {card, title, detail, status, icon, reward, rarity, check}
+        local gear = AddText(card, "", 11, TEXT)
+        gear:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -3)
+        gear:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+        gear:SetJustifyH("LEFT")
+        gear:SetWordWrap(true)
+        return {card, title, detail, status, icon, reward, rarity, check, gear=gear}
     end
 
     local function Goals(profession)
@@ -1578,13 +1583,27 @@ local function BuildJourneyPage(parent)
             row[1]:ClearAllPoints()
             row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
             local dungeon = isAdvisor and goal.destination.tab == "DungeonJournal"
-            row[1]:SetHeight(dungeon and 68 or isAdvisor and 77 or 53)
+            row[1]:SetHeight(dungeon and 86 or isAdvisor and 77 or 53)
+            row.gear:SetShown(dungeon and goal.gearStatus ~= nil)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
             row[2]:SetText(goal[1])
             if dungeon then
-                row[3]:SetText(goal.hasActiveQuests and "Active quests" or goal.hasActiveQuests == false and "No active quests" or "")
+                row[3]:SetText(goal.hasActiveQuests and "Active quests" or goal.hasActiveQuests == false and "No active quests" or "Dungeon quest information unavailable")
                 row[3]:SetTextColor(unpack(goal.hasActiveQuests and {1,.72,.20} or theme.MUTED))
+                if goal.gearStatus then
+                    local L = FC.Localization
+                    local message = L and L:Text(goal.gearStatus) or goal.gearStatus
+                    if goal.gearCount then
+                        message = message .. " (" .. goal.gearCount .. ")"
+                        if #goal.gearItems > 0 then message = message .. " — " .. table.concat(goal.gearItems, ", ") end
+                    elseif goal.gearReason then
+                        message = message .. " — " .. goal.gearReason
+                    end
+                    row.gear:SetText(message)
+                    row.gear:SetTextColor(unpack(goal.gearCount and {.54,.88,.53} or theme.MUTED))
+                    row[1]:SetHeight(74 + math.max(12, row.gear:GetStringHeight()))
+                end
             else
                 row[3]:SetText(goal[2])
                 row[3]:SetTextColor(unpack(TEXT))
@@ -1707,8 +1726,7 @@ local function BuildJourneyPage(parent)
         DrawGoals()
     end
     local pending = false
-    panel:SetScript("OnEvent", function(_, event, newLevel)
-        if event == "PLAYER_LEVEL_UP" then Refresh(newLevel); return end
+    local function RefreshAdvisor()
         if category ~= "Next steps" or pending then return end
         if not (C_Timer and C_Timer.After) then Refresh(); return end
         pending = true
@@ -1716,8 +1734,25 @@ local function BuildJourneyPage(parent)
             pending = false
             if panel:IsVisible() and category == "Next steps" then Refresh() end
         end)
+    end
+    local subscribedGearAPI
+    local function WatchDungeonEvaluation()
+        local api = _G.SimGearForeverAPI
+        if type(api) == "table" and api.dungeonEvaluationVersion == 1 and api ~= subscribedGearAPI
+            and type(api.RegisterDungeonEvaluationCallback) == "function" then
+            local ok = pcall(api.RegisterDungeonEvaluationCallback, function()
+                if panel:IsVisible() then RefreshAdvisor() end
+            end)
+            if ok then subscribedGearAPI = api end
+        end
+    end
+    panel:SetScript("OnEvent", function(_, event, newLevel)
+        if event == "PLAYER_LEVEL_UP" then Refresh(newLevel); return end
+        if event == "ADDON_LOADED" then WatchDungeonEvaluation() end
+        RefreshAdvisor()
     end)
     local function RegisterJourneyEvents()
+        WatchDungeonEvaluation()
         panel:RegisterEvent("PLAYER_LEVEL_UP")
         for _, event in ipairs(FC.CharacterAdvisor and FC.CharacterAdvisor.events or {}) do
             pcall(panel.RegisterEvent, panel, event)
