@@ -809,10 +809,19 @@ gearObserver:SetScript("OnUpdate", function(_, elapsed)
     ObserveSimGear()
 end)
 
-local function OpenSimGear(mode)
+local journeyCompanion
+local function OpenSimGear(mode, item)
     local command = SlashCmdList and SlashCmdList.SIMGEARFOREVER
     if SimGearStatus() ~= "Ready" or type(command) ~= "function" then return false end
-    if mode == "best" then
+    if item then
+        command("search " .. item)
+    elseif mode == "enchants" then
+        command("weights")
+        local panel = _G.SimGearForeverPanel
+        local weights = panel and panel.weightsView
+        local enchants = weights and weights.pageTabs and weights.pageTabs.enchants
+        if enchants and enchants.Click then enchants:Click() end
+    elseif mode == "best" then
         command("best")
     else
         local panel = _G.SimGearForeverPanel
@@ -821,9 +830,17 @@ local function OpenSimGear(mode)
         local gear = panel and panel.viewTabs and panel.viewTabs.gear
         if gear then gear:Click() end
     end
-    if not (_G.SimGearForeverPanel and _G.SimGearForeverPanel:IsShown()) then return false end
+    local panel = _G.SimGearForeverPanel
+    if panel and panel:IsShown() then return panel end
+end
+
+local function OpenJourneyCompanion(open, unavailable)
     frame:Hide()
-    return true
+    if frame:IsShown() then return end
+    local ok, window = pcall(open)
+    if ok and window then journeyCompanion = window; return end
+    frame:Show()
+    print(FC.Localization and FC.Localization:Text(unavailable) or unavailable)
 end
 
 -- Spell names and effects follow the Wowhead Forever spell catalog.
@@ -1071,15 +1088,18 @@ end
 local function OpenJourneyGoal(category, goal)
     local destination = goal.destination or {tab = journeyTabs[category], review = category == "Dungeon reviews"}
     if destination.tab == "DungeonJournal" then
-        FC.CharacterAdvisor:OpenDungeon(destination)
-        return
+        return OpenJourneyCompanion(function() return FC.CharacterAdvisor:OpenDungeon(destination) end,
+            "Could not open this dungeon in ForeverDungeonJournal.")
     end
     if destination.tab == "MyLogs" and destination.dungeon and FC.MyLogs then
         local _, notice = FC.MyLogs:OpenLatestSavedReview(destination.dungeon)
         FC:OpenMyLogs(nil, notice)
         return
     end
-    if destination.simGear and OpenSimGear(destination.simGear) then return end
+    if destination.simGear then
+        return OpenJourneyCompanion(function() return OpenSimGear(destination.simGear, destination.item) end,
+            "Could not open SimGearForever. Check that it is installed and enabled.")
+    end
     local browser, coach = FC.GuideBrowser, FC.EncounterCoach
     local context = coach and coach.GetCombatContext and coach:GetCombatContext()
     if destination.quiz then OpenJourneyQuiz(context); return end
@@ -1111,7 +1131,7 @@ local journeyCategories = {
     {"Dungeon reviews", "INV_Misc_Spyglass_03"},
 }
 if FC.CharacterAdvisor then
-    table.insert(journeyCategories, 1, {"Next steps", "INV_Misc_Spyglass_03"})
+    table.insert(journeyCategories, 1, {"Next steps", "INV_Misc_Map_01"})
 end
 
 local journeyGoals = {
@@ -1513,7 +1533,7 @@ local function BuildJourneyPage(parent)
             local message = journal and journal.OpenBossPage
                 and "Dungeon recommendations use active quests. SimGearForever comparisons open separately."
                 or "Enable ForeverDungeonJournal for active dungeon quest recommendations."
-            if advisorGroup == "Gear" then message = "Automatic gear and enchant recommendations require a SimGearForever scoring API." end
+            if advisorGroup == "Gear" then message = "Check your missing enchants here, then open SimGearForever for recommendations." end
             advisorNotice:SetText(message)
         end
         scroll:SetPoint("TOPLEFT", 10, active and -74 or isAdvisor and -91 or -33)
@@ -1544,7 +1564,18 @@ local function BuildJourneyPage(parent)
             row[3]:SetText(goal[2])
             local completed = status == "Reached"
             row[4]:SetText(completed and "Complete" or status)
-            row[5]:SetTexture(goal[5] or categoryIcons[category])
+            row[2]:ClearAllPoints()
+            row[2]:SetPoint("TOPLEFT", dungeon and 112 or 43, -7)
+            row[5]:ClearAllPoints()
+            if dungeon then
+                row[5]:SetPoint("TOPLEFT", 9, -9)
+                FC:SetJournalArtwork(row[5], goal.art, goal.artCoords, 94, 52)
+            else
+                row[5]:SetPoint("LEFT", 9, 0)
+                row[5]:SetSize(26, 26)
+                row[5]:SetTexCoord(0, 1, 0, 1)
+                row[5]:SetTexture(goal[5] or categoryIcons[category])
+            end
             row[5]:SetDesaturated(completed)
             row[8]:SetShown(completed)
             row[8]:SetVertexColor(.85,.85,.85)
@@ -1582,7 +1613,7 @@ local function BuildJourneyPage(parent)
                 end
                 local destination = goal.destination
                 local routes = {{tab="DungeonJournal", journalName=destination.journalName, quest=goal.quest},
-                    {tab="Gear", simGear="gear"}, {tab="Rotation", dungeon=destination.dungeon},
+                    {tab="Gear", simGear="gear", item=goal.gearSearch}, {tab="Rotation", dungeon=destination.dungeon},
                     {tab="MyLogs", dungeon=destination.dungeon}}
                 for i, button in ipairs(row.workflow) do
                     button:SetShown(i ~= 1 or goal.quest ~= nil)
@@ -2040,7 +2071,7 @@ function FC:ToggleWindow()
     if frame:IsShown() then
         frame:Hide()
     else
-        if ForeverCoachingDB and ForeverCoachingDB.combatAnalysisReady then
+        if not journeyCompanion and ForeverCoachingDB and ForeverCoachingDB.combatAnalysisReady then
             ShowTab("Rotation")
         end
         UpdateCharacterInfo()
@@ -2079,6 +2110,11 @@ frame:SetScript("OnHide",function()
     if FC.myLogsView then FC.myLogsView.notice=nil end
 end)
 frame:SetScript("OnShow", function()
+    if journeyCompanion then
+        local companion = journeyCompanion
+        journeyCompanion = nil
+        if companion:IsShown() then companion:Hide() end
+    end
     UpdateCharacterInfo()
     UpdateReviewText()
     if currentTab=="MyLogs" and FC.myLogsView then

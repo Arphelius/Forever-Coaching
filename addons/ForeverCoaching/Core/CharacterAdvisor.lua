@@ -4,12 +4,12 @@ FC.CharacterAdvisor = Advisor
 
 local function read(api, ...)
     if type(api) ~= "function" then return end
-    local ok, a, b, c, d, e = pcall(api, ...)
+    local ok, a, b, c, d, e, f, g, h, i, j = pcall(api, ...)
     if not ok then return end
-    for _, value in pairs({a, b, c, d, e}) do
+    for _, value in pairs({a, b, c, d, e, f, g, h, i, j}) do
         if issecretvalue and issecretvalue(value) then return end
     end
-    return a, b, c, d, e
+    return a, b, c, d, e, f, g, h, i, j
 end
 
 local actionStyles = {
@@ -27,10 +27,15 @@ end
 function Advisor:OpenDungeon(destination)
     local journal = _G.ForeverDungeonJournal_NS
     local open = journal and (destination.quest and journal.OpenQuestPage or journal.OpenBossPage)
-    if not open then return end
+    if not open or not journal.DB or not journal.DB[destination.journalName]
+        or read(journal.IsDungeonLocked, destination.journalName) == true then return end
     local window = _G.ForeverDungeonJournalFrame
-    if window then window:Show() end
-    read(open, destination.journalName, destination.quest or 1)
+    if not window then return end
+    local wasShown = window:IsShown()
+    window:Show()
+    local ok = pcall(open, destination.journalName, destination.quest or 1)
+    if ok and window:IsShown() and read(journal.GetSelectedDungeon) == destination.journalName then return window end
+    if not wasShown then window:Hide() end
 end
 
 local function dungeonActions(level, rows)
@@ -39,15 +44,9 @@ local function dungeonActions(level, rows)
     if not (journal and journal.DB and journal.OpenBossPage and quests) then return end
     local candidates = {}
     for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
-        local name = dungeon.name
-        if not journal.DB[name] then
-            for _, alias in ipairs(dungeon.aliases or {}) do
-                if journal.DB[alias] then name = alias; break end
-            end
-        end
-        local entry = journal.DB[name]
+        local entry, art, coords, name = FC:GetJournalDungeonEntry(dungeon)
         if entry and not entry.previewOnly and read(journal.IsDungeonLocked, name) ~= true then
-            local titles, seen, firstQuest = {}, {}, nil
+            local titles, seen, firstQuest, items = {}, {}, nil, {}
             for _, quest in ipairs(entry.quests or {}) do
                 local id = quest.id
                 if type(id) == "number" and id > 0 and not seen[id] and type(quest.name) == "string"
@@ -60,7 +59,10 @@ local function dungeonActions(level, rows)
                     title = type(title) == "string" and title ~= "" and title or quest.name
                     local rewards = {}
                     for _, reward in ipairs(quest.rewardItems or {}) do
-                        if type(reward) == "table" and type(reward[2]) == "string" then rewards[#rewards+1] = reward[2] end
+                        if type(reward) == "table" and type(reward[2]) == "string" then
+                            rewards[#rewards+1] = reward[2]
+                            items[reward[2]] = true
+                        end
                     end
                     titles[#titles+1] = #rewards > 0 and (title .. " — " .. table.concat(rewards, ", ")) or title
                     firstQuest = firstQuest or id
@@ -71,7 +73,9 @@ local function dungeonActions(level, rows)
                     {tab="DungeonJournal", journalName=name, dungeon=dungeon.key})
                 row.quest = journal.OpenQuestPage and firstQuest
                 row.questCount = #titles
-                row[5] = entry.icon or row[5]
+                row.art, row.artCoords = art, coords
+                local item = next(items)
+                if item and not next(items, item) then row.gearSearch = item end
                 candidates[#candidates+1] = row
             end
         end
@@ -81,6 +85,38 @@ local function dungeonActions(level, rows)
         return a.questCount > b.questCount
     end)
     for _, row in ipairs(candidates) do rows[#rows+1] = row end
+end
+
+local enchantSlots = {
+    {2, INVTYPE_NECK or "Neck", 40, {INVTYPE_NECK=true}},
+    {5, INVTYPE_CHEST or "Chest", 10, {INVTYPE_CHEST=true, INVTYPE_ROBE=true}},
+    {8, INVTYPE_FEET or "Feet", 10, {INVTYPE_FEET=true}},
+    {9, INVTYPE_WRIST or "Wrists", 10, {INVTYPE_WRIST=true}},
+    {10, INVTYPE_HAND or "Hands", 10, {INVTYPE_HAND=true}},
+    {15, INVTYPE_CLOAK or "Back", 10, {INVTYPE_CLOAK=true}},
+    {16, INVTYPE_WEAPONMAINHAND or "Main Hand", 10, {INVTYPE_WEAPON=true, INVTYPE_WEAPONMAINHAND=true, INVTYPE_2HWEAPON=true}},
+    {17, INVTYPE_WEAPONOFFHAND or "Off Hand", 10, {INVTYPE_WEAPON=true, INVTYPE_WEAPONOFFHAND=true, INVTYPE_SHIELD=true, INVTYPE_HOLDABLE=60}},
+}
+local function enchantActions(level, rows)
+    local itemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+    for _, slot in ipairs(enchantSlots) do
+        if level >= slot[3] then
+            local link = read(GetInventoryItemLink, "player", slot[1])
+            local enchant = type(link) == "string" and link:match("|Hitem:%-?%d+:(%d*):")
+            if enchant and (enchant == "" or tonumber(enchant) == 0) then
+                local name, _, quality, _, required, _, _, _, equip, icon = read(itemInfo, link)
+                local allowed = slot[4][equip]
+                if allowed and level >= (tonumber(allowed) or slot[3]) and type(required) == "number"
+                    and required <= level and type(quality) == "number" and quality > 0 and type(name) == "string" then
+                    local text = "Missing permanent enchant"
+                    if FC.Localization then text = FC.Localization:Text(text) end
+                    local row = action(slot[2] .. " / " .. name, text, "Equipment", {tab="Gear", simGear="enchants"})
+                    row[5], row.button, row.priority = icon or row[5], "View Enchants", 3
+                    rows[#rows+1] = row
+                end
+            end
+        end
+    end
 end
 
 local healingPotions = {118, 858, 929, 1710, 3928, 13446}
@@ -137,6 +173,7 @@ end
 function Advisor:GetActions(level, context, learned)
     local rows = self:TrainingActions(context and context.class)
     if type(level) ~= "number" or level < 1 then return rows end
+    enchantActions(level, rows)
 
     local potionChecks = {{"healing", healingPotions, "INV_Potion_54"}}
     if context and context.powerType == 0 then

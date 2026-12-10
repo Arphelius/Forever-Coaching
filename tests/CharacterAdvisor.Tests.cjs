@@ -16,7 +16,7 @@ function run(source) {
     if (result !== lua.LUA_OK) throw Error(to_jsstring(lua.lua_tostring(state, -1)));
 }
 run(fs.readFileSync('tests/CombatReviewHarness.lua', 'utf8'));
-for (const file of ['Data/SupportedDungeons.lua', 'Core/CharacterAdvisor.lua']) {
+for (const file of ['Data/SupportedDungeons.lua', 'UI/WarcraftLogs.lua', 'Core/CharacterAdvisor.lua']) {
     run(fs.readFileSync(path.join('addons/ForeverCoaching', file), 'utf8'));
 }
 run(`
@@ -28,27 +28,59 @@ end
 local rows=advisor:GetActions(20)
 assert(#rows==0)
 local open, completed
+local selected
+ForeverDungeonJournalFrame=CreateFrame("Frame")
 ForeverDungeonJournal_NS={DB={["Hall of Thanes"]={icon="Journal icon",quests={
  {id=96395,name="An Ancient Grudge",requires=10,rewardItems={{279899,"Catacomb Cloak"}}},
  {id=96403,name="Important Heirlooms",requires=10},
-}}},OpenBossPage=function(name,index)open=name..":"..index end,OpenQuestPage=function(name,id)open=name..":"..id end}
+}},["Scarlet Monastery: Armory"]={},["Scarlet Monastery: Cathedral"]={}},
+ DUNGEON_HOME_ART={["Hall of Thanes"]="Hall art",["Scarlet Monastery: Armory"]="Armory art",["Scarlet Monastery: Cathedral"]="Cathedral art"},
+ DUNGEON_HOME_TEXCOORD={["Hall of Thanes"]={0,1,.1,.9}},
+ GetSelectedDungeon=function()return selected end,
+ OpenBossPage=function(name,index)selected=name;open=name..":"..index end,
+ OpenQuestPage=function(name,id)selected=name;open=name..":"..id end}
 C_QuestLog={GetLogIndexForQuestID=function(id)return id==96395 and 1 or nil end,
  IsQuestFlaggedCompleted=function()return completed==true end,IsComplete=function()return false end}
 local hall=find(advisor:GetActions(60),"Hall of Thanes")
 assert(hall and hall.questCount==1 and hall[2]:find("Catacomb Cloak",1,true))
-assert(hall.destination.dungeon=="hall-of-thanes" and hall[5]=="Journal icon")
-advisor:OpenDungeon(hall.destination)
+assert(hall.destination.dungeon=="hall-of-thanes" and hall.art=="Hall art" and hall.gearSearch=="Catacomb Cloak")
+assert(advisor:OpenDungeon(hall.destination)==ForeverDungeonJournalFrame)
 assert(open=="Hall of Thanes:1")
 advisor:OpenDungeon({journalName=hall.destination.journalName,quest=hall.quest})
 assert(open=="Hall of Thanes:96395")
+assert(not advisor:OpenDungeon({journalName="Missing dungeon"}))
+local _,armory=fc:GetJournalDungeonEntry({name="Scarlet Monastery: Armoury",aliases={"Scarlet Monastery: Armory"}})
+local _,cathedral=fc:GetJournalDungeonEntry({name="Scarlet Monastery: Cathedral"})
+assert(armory=="Armory art" and cathedral=="Cathedral art")
+local texture={
+ SetSize=function(self,w,h)self.width,self.height=w,h end,
+ SetTexture=function(self,art)self.art=art end,
+ SetTexCoord=function(self,...)self.coords={...} end,
+}
+fc:SetJournalArtwork(texture,hall.art,hall.artCoords,94,52)
+assert(texture.width==94 and math.abs(texture.height-37.6)<.01 and texture.coords[3]==.1)
+fc:SetJournalArtwork(texture,nil,nil,94,52)
+assert(texture.width==52 and texture.height==52 and texture.coords[3]==0)
 completed=true
 assert(not find(advisor:GetActions(60),"Hall of Thanes"))
 assert(not find(rows,"Enchant your chest"))
 assert(not find(rows,"Stock up on healing potions"))
-GetInventoryItemLink=function()return "|Hitem:123:0:0|h[Chest]|h" end
-C_Item={GetItemInfo=function()return "Potion",nil,nil,nil,10 end,GetItemCount=function()return 0 end}
+local enchant = 0
+GetInventoryItemLink=function(_,slot)
+ if slot==5 then return "|Hitem:123:"..enchant..":0|h[Chest]|h" end
+ if slot==17 then return "|Hitem:456:0:0|h[Held Item]|h" end
+end
+C_Item={GetItemInfo=function(item)
+ if type(item)=="number" then return "Potion",nil,nil,nil,10 end
+ if item:find("123",1,true) then return "Chestplate",item,2,20,10,nil,nil,nil,"INVTYPE_CHEST",12345 end
+ return "Held Item",item,2,20,10,nil,nil,nil,"INVTYPE_HOLDABLE",45678
+end,GetItemCount=function()return 0 end}
 rows=advisor:GetActions(20)
-assert(not find(rows,"Enchant your chest"))
+assert(find(rows,"Chest / Chestplate").destination.simGear=="enchants")
+assert(not find(rows,"Off Hand / Held Item"))
+enchant=123
+assert(not find(advisor:GetActions(20),"Chest / Chestplate"))
+assert(find(advisor:GetActions(60),"Off Hand / Held Item"))
 assert(find(rows,"Stock up on healing potions").destination.professionView=="preparation")
 fc.ForeverSpellCatalog={classes={MAGE={spells={Fireball={ids={133}}}}}}
 GetNumTrainerServices=function()return 2 end

@@ -444,6 +444,18 @@ local function journalEntry(journal,lookup,dungeon)
  if name then return journal.DB[name],journal.DUNGEON_HOME_ART and journal.DUNGEON_HOME_ART[name],
   journal.DUNGEON_HOME_TEXCOORD and journal.DUNGEON_HOME_TEXCOORD[name],name end
 end
+function FC:GetJournalDungeonEntry(dungeon)
+ local journal,lookup=journalIndex()
+ return journalEntry(journal,lookup,dungeon)
+end
+function FC:SetJournalArtwork(texture, art, coords, maxWidth, maxHeight)
+ local crop=art and type(coords)=='table' and coords or {0,1,0,1}
+ local ratio=art and 2*(crop[2]-crop[1])/(crop[4]-crop[3]) or 1
+ local width=math.min(maxWidth,maxHeight*ratio)
+ texture:SetSize(width,width/ratio)
+ texture:SetTexture(art or 'Interface\\Icons\\INV_Misc_Map_01')
+ texture:SetTexCoord(unpack(crop))
+end
 function FC:GetReviewEncounterOptions(run,reference)
  local journal,lookup=journalIndex()
  local dungeon
@@ -561,8 +573,9 @@ function FC:BuildOptimizationPage(parent)
   for i,row in ipairs(rows) do
    local entry=matches[(catalogPage-1)*#rows+i];row.entry=entry;row:SetShown(entry~=nil)
    if entry then
-    row.label:SetText(entry.name);row.icon:SetTexture(entry.icon or 'Interface\\Icons\\INV_Misc_Map_01')
-    if type(entry.coords)=='table' then row.icon:SetTexCoord(unpack(entry.coords))else row.icon:SetTexCoord(0,1,0,1)end
+    row.label:SetText(entry.name)
+    FC:SetJournalArtwork(row.icon,entry.art,entry.coords,39,29)
+    if not entry.art and entry.icon then row.icon:SetTexture(entry.icon) end
     Theme:SetSelected(row,entry.value==(view.raidMode and view.raid or view.model and view.model.selectedEncounter))
    end
   end
@@ -605,7 +618,7 @@ function FC:BuildOptimizationPage(parent)
    catalogEntries={}
    for _,raid in ipairs(raids) do
     catalogEntries[#catalogEntries+1]={value=raid.value,name=raid.name,players=raid.players,
-     bosses=raid.bosses,icon=art[key(raid.name)] or raid.icon}
+     bosses=raid.bosses,art=art[key(raid.name)],icon=raid.icon}
    end
    local chosen
    for _,entry in ipairs(catalogEntries) do
@@ -638,7 +651,7 @@ function FC:BuildOptimizationPage(parent)
   for _,entry in ipairs(model.encounters or {}) do
    local supported=roster[entry.dungeonKey] or {name=entry.label}
    local item,art,coords,journalName=journalEntry(journal,lookup,supported)
-   catalogEntries[#catalogEntries+1]={value=entry.value,name=supported.name,aliases=supported.aliases,coords=coords,
+   catalogEntries[#catalogEntries+1]={value=entry.value,name=supported.name,aliases=supported.aliases,art=art,coords=coords,
     icon=art or item and item.icon or 'Interface\\Icons\\INV_Misc_Map_01'}
    if entry.value==model.selectedEncounter then selectedJournal=item;selectedJournalName=journalName end
   end

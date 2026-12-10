@@ -554,7 +554,7 @@ end
 assert(firstMark,'The checkpoint diamond is centered inside the fill bar')
 assert(firstDivider,'A vertical divider crosses the track at the checkpoint')
 do
- local advisor, gearFilter, leveling
+ local advisor, gearFilter, leveling, progression, navIcons = nil,nil,nil,nil,{}
  for _,widget in ipairs(TestFrames) do
   local parent=widget.parent
   while parent and parent~=journeyPanel.parent do parent=parent.parent end
@@ -562,11 +562,63 @@ do
    if type(widget.text)=='string' and widget.text:match('^Smart Character Advisor') then advisor=widget end
    if widget.text=='Gear' and widget.width==100 then gearFilter=widget end
    if widget.text=='Leveling' and widget.width==172 then leveling=widget end
+   if widget.text=='Progression' and widget.width==100 then progression=widget end
+   if widget.texture and widget.width==19 and widget.parent and widget.parent.width==172 then
+    assert(not navIcons[widget.texture],'Journey categories have distinct icons')
+    navIcons[widget.texture]=true
+   end
   end
  end
+ local iconCount=0
+ for _ in pairs(navIcons) do iconCount=iconCount+1 end
+ assert(iconCount==7,'All seven Journey categories show an icon')
  assert(advisor and gearFilter,'Advisor opens with category filters')
  gearFilter.scripts.OnClick(gearFilter)
  assert(advisor.text=='Smart Character Advisor  (0)','Gear filter has no invented upgrade recommendations')
+ local oldActions=ForeverCoaching.CharacterAdvisor.GetActions
+ local oldOpen=ForeverCoaching.CharacterAdvisor.OpenDungeon
+ local journal=CreateFrame('Frame')
+ journal:Hide()
+ ForeverCoaching.CharacterAdvisor.GetActions=function()return {{
+  'Test wing','An active quest',group='Progression',priority=4,button='View Dungeon',
+  destination={tab='DungeonJournal',journalName='Test wing',dungeon='test-wing'},art='Journal art',artCoords={0,1,.1,.9},
+ }}end
+ local canOpen=true
+ ForeverCoaching.CharacterAdvisor.OpenDungeon=function(_,destination)
+  assert(destination.journalName=='Test wing' and not ForeverCoachingFrame:IsShown())
+  if canOpen then journal:Show();return journal end
+ end
+ assert(progression).scripts.OnClick(progression)
+ local action,compare
+ for _,widget in ipairs(TestFrames) do
+  if widget:IsShown() and widget.text=='View Dungeon' then action=widget end
+  if widget:IsShown() and widget.text=='Compare Gear' then compare=widget end
+ end
+ assert(action and compare)
+ local scroll=action.parent.parent.parent
+ scroll:SetVerticalScroll(9)
+ action.scripts.OnClick(action)
+ assert(journal:IsShown() and not ForeverCoachingFrame:IsShown())
+ ForeverCoaching:ToggleWindow()
+ assert(not journal:IsShown() and action:IsShown() and scroll:GetVerticalScroll()==9)
+ canOpen=false
+ action.scripts.OnClick(action)
+ assert(ForeverCoachingFrame:IsShown() and action:IsShown(),'Failed external open restores the dashboard')
+ local oldAddons,oldPanel,oldCommand=C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER
+ C_AddOns={IsAddOnLoaded=function(name)return name=='SimGearForever'end}
+ SimGearForeverPanel=CreateFrame('Frame')
+ SimGearForeverPanel:Hide()
+ SlashCmdList.SIMGEARFOREVER=function(command)
+  assert(command=='panel' and not ForeverCoachingFrame:IsShown())
+  SimGearForeverPanel:Show()
+ end
+ compare.scripts.OnClick(compare)
+ assert(SimGearForeverPanel:IsShown() and not ForeverCoachingFrame:IsShown())
+ ForeverCoaching:ToggleWindow()
+ assert(not SimGearForeverPanel:IsShown() and action:IsShown() and scroll:GetVerticalScroll()==9)
+ C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER=oldAddons,oldPanel,oldCommand
+ ForeverCoaching.CharacterAdvisor.GetActions=oldActions
+ ForeverCoaching.CharacterAdvisor.OpenDungeon=oldOpen
  assert(leveling).scripts.OnClick(leveling)
 end
 local levels={}
