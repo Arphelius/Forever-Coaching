@@ -859,6 +859,12 @@ local function buildLessonBook(owner,parent,mode)
    end
   end
   draw()
+  if isScenario and destination and destination.onScenarioOpened and selectedScenario==destination.scenario
+   and not sourcesOpen and #pages>0 and parent:IsVisible() then
+   local onOpened=destination.onScenarioOpened
+   destination.onScenarioOpened=nil
+   onOpened()
+  end
  end
  local _,toolbar=owner:BuildGuideSelectors(parent,function()
   selectedScenario=nil

@@ -1414,9 +1414,12 @@ local function BuildJourneyPage(parent)
                 if count >= 2 and count > (misses or 0) then weakest, misses = scenario, count end
             end
             if weakest then
+                local scenarioID = weakest.id
                 table.insert(actions, 1, {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
                     "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario",
-                    destination={tab="Scenarios", scenario=weakest.id}})
+                    destination={tab="Scenarios", scenario=scenarioID, onScenarioOpened=function()
+                        topics[scenarioID] = nil
+                    end}})
             end
             return actions
         end

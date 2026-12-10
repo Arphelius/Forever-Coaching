@@ -225,6 +225,15 @@ end
 pickers[3].scripts.OnClick(pickers[3])
 clickScenario('First scenario')
 assert(hasBookText('First action') and hasBookText('Priority') and not hasBookText('Shared single action'),'Single target retains its authored priority independently of Learn')
+local opened=0
+for _,destination in ipairs({'aoe','missing'}) do
+ local routedPage=CreateFrame('Frame')
+ routedPage:SetSize(730,580)
+ routedPage.IsVisible=routedPage.IsShown
+ routedPage.journeyDestination={scenario=destination,onScenarioOpened=function() opened=opened+1 end}
+ fc:BuildEncounterLearningPage(routedPage,'Scenarios')
+ assert(opened==1,'A recommendation is acknowledged only when its requested scenario opens')
+end
 fc.GetLearnSpellbookPages=originalLearn
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
