@@ -125,4 +125,15 @@ local two=advisor:GetActions(20,nil,{{name="Tailoring",rank=50,cap=75},{name="Co
 assert(find(two,"Tailoring").priority==2)
 assert(find(two,"Cooking")[2]:find("Trainer required",1,true))
 assert(progress:ForProfession({name="Tailoring",rank=300,cap=300}).status=="Maximum skill reached")
+progress.book=nil
+local before=progress:ForProfession({name="Tailoring",rank=50,cap=75})
+assert(before.recipe.name=="Linen Belt" and before.capacity==10 and not before.ready)
+local armorKit={name="Light Armor Kit",color="medium",output=2304,reagents={[2318]={name="Light Leather",amount=1}}}
+fc.ProfessionSkills.Leatherworking={165,2108}
+progress.book={line="Leatherworking",rank=35,recipes={armorKit},producers={}}
+local alternate=progress:ForProfession({name="Leatherworking",rank=35,cap=75})
+assert(alternate.recipe.name=="Light Armor Kit" and alternate.substituted and alternate.ready)
+C_Item.GetItemCount=function()return 0 end
+local blocked=progress:ForProfession({name="Leatherworking",rank=35,cap=75})
+assert(blocked.recipe.name=="Cured Light Hide" and not blocked.ready and blocked.status=="Missing materials")
 `);

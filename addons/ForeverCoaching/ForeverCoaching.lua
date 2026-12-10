@@ -847,6 +847,23 @@ local function OpenJourneyCompanion(open, unavailable)
     print(FC.Localization and FC.Localization:Text(unavailable) or unavailable)
 end
 
+function FC:OpenProfessionTraining(recipe)
+    OpenJourneyCompanion(function()
+        local command = SlashCmdList and SlashCmdList.WHATSTRAINING
+        if type(command) ~= "function" then return end
+        local window = _G.WhatsTrainingFloatingFrame
+        if not window or not window:IsShown() then command("") end
+        window = _G.WhatsTrainingFloatingFrame
+        if not window or not window:IsShown() then return end
+        if window.SetProfessionView then
+            window:SetProfessionView(true)
+            local list = window.professionsPage and window.professionsPage.recipeList
+            if list and list.searchBox then list.searchBox:SetText(recipe or "") end
+        end
+        return window
+    end, "Could not open What's Training? Check that it is installed and enabled.")
+end
+
 -- Spell names and effects follow the Wowhead Forever spell catalog.
 -- Options are authored here and the correct answer is stored first.
 local function QuizIdentity(context)

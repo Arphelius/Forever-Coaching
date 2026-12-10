@@ -223,6 +223,10 @@ function Advisor:GetActions(level, context, learned)
                 if plan then
                     local state = FC.Localization and FC.Localization:Text(plan.status) or plan.status
                     detail = detail .. " · " .. state .. (plan.recipe and (" · " .. plan.recipe.name) or "")
+                    local missing = plan.shopping and plan.shopping[1]
+                    if plan.status=="Missing materials" and missing then
+                        detail = detail .. (" · %s × %d"):format(missing.name,missing.amount)
+                    end
                 end
                 local row = action(entry.name, detail, "Profession",
                     {tab="Professions", profession=entry.name, professionView="progress"})

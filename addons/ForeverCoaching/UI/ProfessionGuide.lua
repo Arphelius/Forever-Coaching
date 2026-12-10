@@ -47,6 +47,20 @@ function FC:BuildProfessionGuidePage(parent)
  local destination=parent.journeyDestination
  local goal,profession=destination and destination.goal or 'leveling',destination and destination.profession
  local goalPicker,professionPicker,views
+ local progressControls=CreateFrame('Frame',nil,document.content)
+ progressControls:SetHeight(26)
+ local openProfession=CreateFrame('Button',nil,progressControls,'UIPanelButtonTemplate,SecureActionButtonTemplate')
+ openProfession:SetSize(144,26)
+ openProfession:SetPoint('LEFT')
+ openProfession:SetText('Open Profession')
+ if openProfession.RegisterForClicks then openProfession:RegisterForClicks('AnyUp','AnyDown') end
+ local training=theme:NewButton(progressControls,"What's Training?",142)
+ training:SetPoint('LEFT',openProfession,'RIGHT',8,0)
+ local selectRecipe=theme:NewButton(progressControls,'Select Recipe',120)
+ selectRecipe:SetPoint('LEFT',training,'RIGHT',8,0)
+ local bar=CreateFrame('StatusBar',nil,document.content)
+ bar:SetSize(240,7);bar:SetStatusBarTexture('Interface\\Buttons\\WHITE8X8')
+ bar:SetStatusBarColor(.66,.38,.16)
  local links={}
  for i=1,2 do
   local box=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate')
@@ -77,11 +91,33 @@ function FC:BuildProfessionGuidePage(parent)
   if not chosen then document:Line('No readable learned professions.');return end
   profession=chosen.name
   local plan=FC.ProfessionProgress and FC.ProfessionProgress:ForProfession(chosen)
-  document:Group(chosen.name,('Skill %d / %s'):format(chosen.rank,tostring(chosen.cap or '?')))
+  local icon='|TInterface\\Icons\\'..chosen.icon..':19|t '
+  document:Group(icon..chosen.name,('Skill %d / %s'):format(chosen.rank,tostring(chosen.cap or '?')))
+  bar:SetMinMaxValues(0,math.max(chosen.rank,chosen.cap or 300));bar:SetValue(chosen.rank)
+  bar:Show();document:AddWidget(bar,11)
+  local spell=FC.ProfessionProgress and FC.ProfessionProgress:ProfessionSpell(chosen.name)
+  if openProfession.SetAttribute and not (InCombatLockdown and InCombatLockdown()) then
+   openProfession:SetAttribute('type',spell and 'spell' or nil)
+   openProfession:SetAttribute('spell',spell)
+   openProfession:SetShown(spell~=nil)
+  else openProfession:Hide() end
+  local canTrain=FC.OpenProfessionTraining and SlashCmdList and type(SlashCmdList.WHATSTRAINING)=='function'
+  training:SetShown(canTrain==true)
+  training:SetScript('OnClick',function()FC:OpenProfessionTraining(plan and plan.recipe and plan.recipe.name)end)
+  selectRecipe:SetShown(plan and plan.live and plan.observed and plan.observed.index~=nil or false)
+  selectRecipe:SetScript('OnClick',function()FC.ProfessionProgress:SelectObserved(plan and plan.observed)end)
+  if spell or canTrain then progressControls:Show();document:AddWidget(progressControls,32) end
   if plan then
    document:Group(plan.status, plan.hint or (plan.recipe and plan.recipe.name) or
     (plan.status=='Trainer required' and 'Check the next rank trainer, book, or quest before using more materials.' or 'Your profession skill has reached 300.'))
    if plan.recipe then
+    document:Group(('Skill %d–%d · %s'):format(plan.bracket[1],plan.bracket[2],plan.recipe.name),plan.recipe.source)
+    document:Line(plan.observed and (plan.live and 'Learned recipe confirmed in the open profession window.' or 'Learned recipe from a previous scan. Open the profession to refresh its difficulty.')
+     or 'This recipe was not verified in the learned list. Open the profession and clear recipe filters to check.')
+    if plan.substituted then
+     document:Line('This guide alternative has a current skill-up color and its materials are in your bags.')
+    end
+    document:Line(('Reference estimate: %d crafts for the full bracket.'):format(plan.recipe.estimate),false,'muted')
     if plan.capacity then document:Line(('Bag materials cover %d direct crafts. Check tools, stations and cooldowns before crafting.'):format(plan.capacity)) end
     for _,material in ipairs(plan.materials) do
      document:Line(('%s · %d per craft · %s in bags'):format(material.name,material.amount,tostring(material.have or '?')))
@@ -92,8 +128,16 @@ function FC:BuildProfessionGuidePage(parent)
      for _,material in ipairs(plan.shopping) do document:Line(('%s × %d'):format(material.name,material.amount)) end
      document:Line('The list uses known intermediate recipes. Craft intermediates first if needed.',false,'muted')
     end
-    if plan.alternative then document:Group('Alternative learned recipe',plan.alternative) end
+    for i=2,#(plan.alternatives or {}) do
+     local alternative=plan.alternatives[i]
+     document:Group('Guide alternative · '..alternative.recipe.name,alternative.recipe.source)
+    end
+    if not plan.alternatives then document:Line('No verified guide alternative for this bracket.',false,'muted') end
+    if plan.upcoming then
+     document:Group(('Next at skill %d · %s'):format(plan.upcoming[1],plan.upcoming[3].name),plan.upcoming[3].source)
+    end
     document:Line('Craft count is a material estimate. Yellow and green recipes can take several attempts per skill point.',false,'muted')
+    document:Line('With the Working Overtime Legacy perk, check skill more often and buy materials in smaller batches.',false,'muted')
    end
   end
   local secondary=secondaryGuide[chosen.name]
@@ -127,6 +171,7 @@ function FC:BuildProfessionGuidePage(parent)
 
  local function draw()
   document:Reset()
+  progressControls:Hide();bar:Hide()
   for _,box in ipairs(links) do box:ClearFocus();box:Hide() end
   if views.selected==4 then drawProgress();document:Finish();return end
   local class,build=FC.GuideBrowser:GetContext()

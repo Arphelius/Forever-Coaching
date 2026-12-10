@@ -1308,6 +1308,23 @@ assert(cook,'Secondary professions appear in My Progress')
 cook.scripts.OnClick(cook)
 finishTurn()
 assert(find('Skill 120 / 150'),'Selecting Cooking uses its own live rank and cap')
+local oldTraining=SlashCmdList.WHATSTRAINING
+local oldTrainingFrame=WhatsTrainingFloatingFrame
+local training=CreateFrame('Frame')
+training:Hide()
+local requested
+training.professionsPage={recipeList={searchBox={SetText=function(_,value)requested=value end}}}
+training.SetProfessionView=function(_,show)assert(show)end
+WhatsTrainingFloatingFrame=training
+SlashCmdList.WHATSTRAINING=function()training:Show()end
+fc:OpenProfessionTraining('Linen Belt')
+assert(training:IsShown() and requested=='Linen Belt' and not ForeverCoachingFrame:IsShown())
+fc:ToggleWindow()
+assert(not training:IsShown() and ForeverCoachingFrame:IsShown())
+SlashCmdList.WHATSTRAINING=nil
+fc:OpenProfessionTraining('Linen Belt')
+assert(ForeverCoachingFrame:IsShown())
+SlashCmdList.WHATSTRAINING,WhatsTrainingFloatingFrame=oldTraining,oldTrainingFrame
 GetProfessions,GetProfessionInfo=oldProfessions,oldProfessionInfo
 print('PASS: dedicated Professions tab, ranked recommendations, both guide sources and saved item toggle.')`);
 run(`local reviewButton;for _,f in ipairs(TestFrames)do if f.navigationIndex and f.text=='Optimization' then reviewButton=f end end
