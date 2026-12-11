@@ -19,74 +19,23 @@ function L:GetLanguage()
  for _,language in ipairs(self.languages)do if language.code==code then return code end end
  return self:GetClientLanguage() or 'en'
 end
-local function boundary(text,start,finish)
- return (start==1 or not text:sub(start-1,start-1):match('[%w_]')) and (finish==#text or not text:sub(finish+1,finish+1):match('[%w_]'))
-end
-function L:GetProtectedNames()
- local names={['Forever Coaching']=true,['Forever Logs']=true,['MythicSim']=true,['Mobalytics']=true}
- for _,name in ipairs({'Druid','Hunter','Mage','Paladin','Priest','Rogue','Shaman','Warlock','Warrior','DRUID','HUNTER','MAGE','PALADIN','PRIEST','ROGUE','SHAMAN','WARLOCK','WARRIOR'})do names[name]=true end
- for _,class in pairs(FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes or {})do for name in pairs(class.spells)do names[name]=true end;for name in pairs(class.talents or {})do names[name]=true end end
- for _,trees in pairs(FC.TalentTrees or {})do for _,tree in ipairs(trees)do names[tree.name]=true;for _,node in ipairs(tree.nodes)do names[node.name]=true end end end
- for _,profiles in pairs(FC.SpecScenarioProfiles or {})do for _,profile in ipairs(profiles)do names[profile.name]=true end end
- for _,builds in pairs(ForeverCoachingDB and ForeverCoachingDB.customTalentBuilds or {})do for _,build in ipairs(builds)do if type(build.title)=='string' then names[build.title]=true end end end
- local result={};for name in pairs(names)do result[#result+1]=name end
- table.sort(result,function(a,b)return #a>#b end);return result
-end
-local function replaceLiteral(text,key,callback,eligible)
- local from,out=1,{}
- while true do
-  local first,last=text:find(key,from,true)
-  if not first then out[#out+1]=text:sub(from);break end
-  out[#out+1]=text:sub(from,first-1)
-  out[#out+1]=boundary(text,first,last) and (not eligible or eligible(text,first,last)) and callback(key) or key
-  from=last+1
- end
- return table.concat(out)
-end
-local function labelBoundary(text,first,last)
- local before=text:sub(1,first-1):gsub('[ \t]+$','')
- local after=text:sub(last+1):gsub('^[ \t]+','')
- return (before=='' or before:match('[\n:/\002]$') or before:sub(-2)=='·')
-    and (after=='' or after:match('^[\n:/%d\001]') or after:sub(1,2)=='·')
-end
-local partialLocales={zhcn=true,ru=true,da=true,nb=true,sv=true,ja=true,ar=true,it=true}
-function L:Text(value,code)
- if type(value)~='string' or value=='' then return value end
- code=code or self:GetLanguage();if code=='en' then return value end
- self.cache=self.cache or {};self.cache[code]=self.cache[code] or {}
- if self.cache[code][value] then return self.cache[code][value] end
- local dictionary=FC.LocaleMessages and FC.LocaleMessages[code];if not dictionary then return value end
- if languageCodes[value] then return value end
- if not self.protected then self.protected=self:GetProtectedNames() end
- local function maskNames(input)
-  for index,name in ipairs(self.protected)do if input:find(name,1,true)then input=replaceLiteral(input,name,function()return '\003'..index..'\004'end)end end
-  return input
- end
- local tokens={};local function hold(text)tokens[#tokens+1]=text;return '\001'..#tokens..'\002' end
- local text=value:gsub('|H.-|h.-|h',hold):gsub('|T.-|t',hold):gsub('|A.-|a',hold)
-  :gsub('https?://[^%s]+',hold):gsub('|c%x%x%x%x%x%x%x%x',hold):gsub('|r',hold)
- text=maskNames(text)
- self.keys=self.keys or {};local keys=self.keys[code]
- if not keys then keys={};for key,translation in pairs(dictionary)do local masked=maskNames(key);if not masked:match('^\003%d+\004$')then keys[#keys+1]={key=masked,target=translation}end end;table.sort(keys,function(a,b)return #a.key>#b.key end);self.keys[code]=keys end
- for _,entry in ipairs(keys)do
-  if text:find(entry.key,1,true) then
-   local standalone=partialLocales[code] and not entry.key:find('[.!?]$') and labelBoundary or nil
-   text=replaceLiteral(text,entry.key,function()return hold(entry.target)end,standalone)
-  end
- end
- local result=text:gsub('\001(%d+)\002',function(index)return tokens[tonumber(index)]end)
- result=result:gsub('\003(%d+)\004',function(index)return self.protected[tonumber(index)]end)
- self.cacheCount=(self.cacheCount or 0)+1;if self.cacheCount>2000 then self.cache={};self.cache[code]={};self.cacheCount=0 end
- self.cache[code][value]=result
- return result
+-- Legacy callers may supply exact English copy; explicit IDs use the same lookup.
+function L:Text(message,code)
+ if type(message)~='string' or message=='' or languageCodes[message] then return message end
+ local dictionary=FC.LocaleMessages and FC.LocaleMessages[code or self:GetLanguage()]
+ return dictionary and dictionary[message] or FC.LocaleDefaults and FC.LocaleDefaults[message] or message
 end
 function FC:Text(value)return L:Text(value)end
 
-function L:Message(template,values,code)
+function L:Message(key,values,code)
  code=code or self:GetLanguage()
- local translated=code~='en' and FC.LocaleMessages and FC.LocaleMessages[code] and FC.LocaleMessages[code][template] or template
+ local messages=FC.LocaleMessages and FC.LocaleMessages[code]
+ local template=messages and messages[key]
+ local argumentLanguage=template and code or 'en'
+ local translated=template or self:Text(key,'en')
  return (translated:gsub('{([%a_][%w_]*)}',function(key)
-  local value=values[key]
+  local value=values and values[key]
+  if type(value)=='table' and value.message then value=self:Text(value.message,argumentLanguage) end
   return value==nil and '{'..key..'}' or tostring(value)
  end))
 end
@@ -198,10 +147,7 @@ local function setWidgetText(widget,record,value,code)
  end
  local translated
  if record.formatArgs then
-  local dictionary=FC.LocaleMessages and FC.LocaleMessages[code]
-  local template=dictionary and dictionary[value]
-  translated=template and string.format(template,unpack(record.formatArgs,1,record.formatArgs.n))
-   or L:Text(string.format(value,unpack(record.formatArgs,1,record.formatArgs.n)),code)
+  translated=string.format(L:Text(value,code),unpack(record.formatArgs,1,record.formatArgs.n))
  else
   translated=record.values and L:Message(value,record.values,code) or L:Text(value,code)
  end
@@ -241,7 +187,6 @@ function L:SetLanguage(code)
  local valid=false;for _,language in ipairs(self.languages)do if language.code==code then valid=true end end
  if not valid then return false end
  ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.settings=ForeverCoachingDB.settings or {};ForeverCoachingDB.settings.language=code
- self.protected=nil;self.keys=nil;self.cache=nil;self.cacheCount=0
  for widget,record in pairs(self.bindings)do if record.source~=nil then setWidgetText(widget,record,record.source,code)end end
  -- Re-translated labels change width; let open windows re-fit and re-lay out.
  for _,listener in ipairs(FC.languageListeners or {})do pcall(listener,code)end

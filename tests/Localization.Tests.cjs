@@ -13,7 +13,8 @@ for _,code in ipairs({'ro','es','fr','de','pt'})do
  assert(l:Text('Combat Review: Warrior — Fireball'):find('Warrior — Fireball',1,true))
  local note=l:Text('Why: Maelstrom Weapon reduces Lightning Bolt cast time and cost; do not extend the talent to Chain Lightning.')
  assert(note:find('Maelstrom Weapon',1,true) and note:find('Lightning Bolt',1,true) and note:find('Chain Lightning',1,true))
- assert(not note:find('reduces Lightning Bolt cast time',1,true),'Named spell guidance was not translated')
+ assert(note=='Why: Maelstrom Weapon reduces Lightning Bolt cast time and cost; do not extend the talent to Chain Lightning.',
+  'Missing complete sentences fall back as a whole')
  assert(l:Text('https://example.test/Combat Review'):find('https://example.test/Combat',1,true))
  local marked=l:Text('|cffff0000Combat Review|r');assert(marked:find('|cffff0000',1,true) and marked:find('|r',1,true))
 end
@@ -32,6 +33,10 @@ assert(label.text:find('Warrior / Fireball',1,true),'Arabic display preserves En
 label:SetText('Combat Review')
 assert(l:SetLanguage('ro'))
 assert(l:Text('Use this spec')=='Folosește această specializare','Romanian keeps its diacritics')
+assert(l:Text('my_logs.auto_review'):find('Analiza unei temnițe',1,true))
+assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.20_39'}})=='Nivelul 35 / Nivelurile 20–39')
+assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.20_39'}},'ru')=='Level 35 / Levels 20–39')
+assert(l:Text('Dungeon reviews can open automatically...')=='Dungeon reviews can open automatically...')
 assert(l:SetLanguage('it') and label.text=='Analisi del combattimento')
 label:SetMessage('Page {current} / {total}',{current=2,total=5})
 assert(label.text=='Pagina 2 di 5')
@@ -67,11 +72,11 @@ assert(Object.keys(context.window.AddonLocaleMessages.it).length>=150);
 console.log('PASS: browser and addon dictionaries include all thirteen translations.');
 const pending=[],storage={},nodes=[{nodeValue:'Combat Review: Warrior / Fireball / Heating Up',parentElement:{closest:()=>null}},{nodeValue:'https://example.test/Combat Review',parentElement:{closest:()=>null}},{nodeValue:'Combat Review',parentElement:{closest:()=>true}}];
 function element(){return {dataset:{},append(){},add(){},setAttribute(){}};}
-const browser={window:{AddonLocaleMessages:context.window.AddonLocaleMessages},localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},queueMicrotask:fn=>pending.push(fn),Option:function(){},MutationObserver:class{observe(){}},NodeFilter:{SHOW_TEXT:4},document:{documentElement:{},body:{},createElement:element,createTextNode:value=>({nodeValue:value}),querySelector:element,createTreeWalker(){let i=0;return {nextNode:()=>nodes[i++]||null}}}};
+const browser={window:context.window,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},queueMicrotask:fn=>pending.push(fn),Option:function(){},MutationObserver:class{observe(){}},NodeFilter:{SHOW_TEXT:4},document:{documentElement:{},body:{},createElement:element,createTextNode:value=>({nodeValue:value}),querySelector:element,createTreeWalker(){let i=0;return {nextNode:()=>nodes[i++]||null}}}};
 vm.runInNewContext(fs.readFileSync('tools/talent-preview/localization.js','utf8'),browser);
 const api=browser.window.AddonI18n,flush=()=>{while(pending.length)pending.shift()();};
-api.setProtectedNames(['Fireball','Heating Up']);flush();
-for(const code of ['ro','es','fr','de','pt','zhcn','ru','da','nb','sv','ja','ar','it']){assert(api.setLanguage(code));flush();assert(nodes[0].nodeValue.includes('Warrior / Fireball / Heating Up'));assert(!nodes[0].nodeValue.startsWith('Combat Review'));assert.equal(nodes[2].nodeValue,'Combat Review');assert.equal(browser.document.documentElement.lang,code);assert.equal(storage['fc-language'],code);}
+flush();
+for(const code of ['ro','es','fr','de','pt','zhcn','ru','da','nb','sv','ja','ar','it']){assert(api.setLanguage(code));flush();assert.equal(nodes[0].nodeValue,'Combat Review: Warrior / Fireball / Heating Up');assert.equal(nodes[2].nodeValue,'Combat Review');assert.equal(browser.document.documentElement.lang,code);assert.equal(storage['fc-language'],code);}
 api.setLanguage('en');flush();assert.equal(nodes[0].nodeValue,'Combat Review: Warrior / Fireball / Heating Up');
 nodes[0].nodeValue='Talent Builds';api.setLanguage('ro');flush();assert.equal(nodes[0].nodeValue,'Configurații de talente');
 console.log('PASS: browser language switching, new rendered text, saved preferences and name/input protection.');

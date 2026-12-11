@@ -66,7 +66,10 @@ function FC:BuildGearGuidePage(parent)
   if not guide.available then document:Line(guide.notice or 'Choose a build.') else
    document:Line((guide.spec or guide.title or class)..(guide.role and ' / '..guide.role or ''),true)
    if guide.band then
-    local heading=previewLevel==0 and ('Level '..guide.level..' / '..guide.band) or guide.band
+    local locale=FC.Localization
+    local heading=previewLevel==0 and (locale and locale:Message('gear.current_level_band',
+     {level=guide.level,band={message=guide.bandMessage or guide.band}}) or 'Level '..guide.level..' / '..guide.band)
+     or (locale and guide.bandMessage and locale:Text(guide.bandMessage) or guide.band)
     if previewLevel==0 and guide.level==60 then heading=guide.band end
     document:Line(heading,true):SetFont('Fonts\\FRIZQT__.TTF',22,'OUTLINE')
    end

@@ -9,24 +9,26 @@ end
 local selfActions={}
 for _,name in ipairs({'Lightning Mastery','Rage of the Farseer','Nature\'s Swiftness','Arcane Power','Combustion','Icy Veins','Starfall','Berserk','Divine Favor','Holy Shield','Divine Protection','Avenging Wrath','Inner Focus','Cold Blood','Blade Flurry','Adrenaline Rush','Shadow Dance','Sweeping Strikes','Recklessness','Death Wish','Shield Wall','Shield Block','Rapid Fire','Bestial Wrath','Metamorphosis','Sprint','Dash','Blink','Evocation','Life Tap','Bloodrage','Feign Death','Hellfire','Arcane Explosion','Consecration','Thunder Clap','Whirlwind','Divine Storm','Frenzied Regeneration','Barkskin'}) do selfActions[name]=true end
 local function basic(spell,when,why,talent)
- local action
+ local action,actionKey
  if spell=='Earthbind Totem' then action='Drop Earthbind Totem where the pursuers must cross, then run along the safe route.'
- elseif spell:match(' Totem$') then action='Place '..spell..' where it can cover the intended group.'
+ elseif spell:match(' Totem$') then action='Place '..spell..' where it can cover the intended group.';actionKey='scenario.action.cover_group'
  elseif spell=='Freezing Trap' then action='Place Freezing Trap on the assigned target\'s approach; keep pet and area damage off that target.'
  elseif spell=='Fire Nova' then action='Cast Fire Nova while your active fire totem is beside the intended enemies.'
  elseif spell=='Volley' then action='Aim Volley at the ground under the pack and channel while the enemies stay inside.'
  elseif spell=='Hellfire' then action='Channel Hellfire while you are close enough to hit the pack.'
- elseif spell=='Blizzard' or spell=='Flamestrike' or spell=='Hurricane' or spell=='Rain of Fire' then action='Place '..spell..' over the intended group of enemies.'
+ elseif spell=='Blizzard' or spell=='Flamestrike' or spell=='Hurricane' or spell=='Rain of Fire' then action='Place '..spell..' over the intended group of enemies.';actionKey='scenario.action.enemy_group'
  elseif spell=='Dispel Magic' and when:find('friendly or hostile',1,true) then action='Cast Dispel Magic on the player carrying the agreed removable Magic effect.'
- elseif selfActions[spell] or spell=='Holy Nova' or spell=='Swipe' or spell=='Demoralizing Roar' then action='Use '..spell..'.'
- elseif when:find('recipient',1,true) then action='Cast '..spell..' on the agreed recipient.'
- elseif when:find('tank',1,true) then action='Cast '..spell..' on the tank.'
- elseif when:find('ally',1,true) then action='Cast '..spell..' on that ally.'
+ elseif selfActions[spell] or spell=='Holy Nova' or spell=='Swipe' or spell=='Demoralizing Roar' then action='Use '..spell..'.';actionKey='scenario.action.use'
+ elseif when:find('recipient',1,true) then action='Cast '..spell..' on the agreed recipient.';actionKey='scenario.action.agreed_recipient'
+ elseif when:find('tank',1,true) then action='Cast '..spell..' on the tank.';actionKey='scenario.action.tank'
+ elseif when:find('ally',1,true) then action='Cast '..spell..' on that ally.';actionKey='scenario.action.ally'
  elseif spell=='Prayer of Healing' then action='Cast Prayer of Healing for the injured group.'
  elseif spell=='Chain Heal' then action='Cast Chain Heal on an injured ally beside the other injured allies.'
  elseif spell=='Earth Shock' and when:find('interruptible',1,true) then action='Cast Earth Shock on the enemy caster before the cast finishes.'
- else action='Cast '..spell..' on your assigned target.' end
- return step(spell,when,action,why,talent)
+ else action='Cast '..spell..' on your assigned target.';actionKey='scenario.action.assigned_target' end
+ local instruction=step(spell,when,action,why,talent)
+ instruction.actionKey=actionKey
+ return instruction
 end
 -- These are conditional walkthroughs, not a claim that these spells are ready
 -- right now. The current-character view filters actions by learned abilities.

@@ -33,10 +33,10 @@ end
 
 Guide.levels={
  {value=0,label='Current level',icon='Interface\\Icons\\INV_Misc_Book_09'},
- {value=1,label='Levels 1–19',icon='Interface\\Icons\\INV_Misc_Book_09'},
- {value=20,label='Levels 20–39',icon='Interface\\Icons\\INV_Misc_Book_09'},
- {value=40,label='Levels 40–59',icon='Interface\\Icons\\INV_Misc_Book_09'},
- {value=60,label='Level 60',icon='Interface\\Icons\\INV_Misc_Head_Dragon_01'},
+ {value=1,label='Levels 1–19',message='gear.levels.1_19',icon='Interface\\Icons\\INV_Misc_Book_09'},
+ {value=20,label='Levels 20–39',message='gear.levels.20_39',icon='Interface\\Icons\\INV_Misc_Book_09'},
+ {value=40,label='Levels 40–59',message='gear.levels.40_59',icon='Interface\\Icons\\INV_Misc_Book_09'},
+ {value=60,label='Level 60',message='gear.levels.60',icon='Interface\\Icons\\INV_Misc_Head_Dragon_01'},
 }
 
 -- Forever stat references give encounter and build priorities, not weights per item point.
@@ -220,6 +220,7 @@ function Guide:ForBuild(class,build,level)
  out.checked='2026-11-30'
  local band=level>=60 and 4 or level>=40 and 3 or level>=20 and 2 or 1
  out.band=Guide.levels[band+1].label
+ out.bandMessage=Guide.levels[band+1].message
  if band==4 then
   out.stats={stat(priorities,note)}
   out.plan=stage=='hybrid' and 'Compare Enhancement weapon and spell damage together.' or note

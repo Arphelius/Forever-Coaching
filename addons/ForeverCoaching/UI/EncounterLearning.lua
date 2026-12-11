@@ -542,13 +542,10 @@ function FC:GetScenarioBookPages(scenario,class)
 end
 
 local function scenarioAction(step)
- local action,spell=step.action,step.spell
- local locale=FC.Localization
- if not (locale and action and spell) then return action end
- local first,last=action:find(spell,1,true)
- if not first then return action end
- local template=action:sub(1,first-1)..'{spell}'..action:sub(last+1)
- return locale:Message(template,{spell=spell})
+ if FC.Localization and step.actionKey then
+  return FC.Localization:Message(step.actionKey,{spell=step.spell})
+ end
+ return step.action
 end
 
 local function buildLessonBook(owner,parent,mode)

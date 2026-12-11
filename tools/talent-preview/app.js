@@ -21,7 +21,6 @@ async function refresh(){
 }
 function render(){
  const isCustom=window.CustomTalentBuilds?.isActive();
- window.AddonI18n?.setProtectedNames([state.build?.title,...(state.abilityLessons||[]).map(l=>l.name),...(state.layout||[]).flatMap(t=>[t.name,...t.nodes.map(n=>n.name)]),...(state.choices||[]).flatMap(c=>[c.title,c.spec])]);
  document.documentElement.style.setProperty('--accent',colors[classes.indexOf($('class').value)]);
  $('builds').replaceChildren();
  for(const choice of state.choices||[]){const b=element('button',undefined,choice.index===selected?'active':'');b.append(element('strong',choice.spec),element('span',choice.title));if(choice.recommended)b.append(element('small','Recommended · '+choice.role));b.onclick=()=>{selected=choice.index;refresh();};$('builds').append(b);}

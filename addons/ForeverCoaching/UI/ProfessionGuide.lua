@@ -221,7 +221,14 @@ function FC:BuildProfessionGuidePage(parent)
   if isGuide then table.sort(options,function(a,b)return a.label<b.label end) end
   professionPicker:SetOptions(options,selected.value)
   document:Line(guide.spec..' / '..guide.role,true)
-  if not isGuide then document:Line('Top pick for '..goalPicker:GetText()..': '..guide.rankings[1].label,true) end
+  if not isGuide then
+   local goalLabel=goal
+   for _,entry in ipairs(provider.goals) do if entry.value==goal then goalLabel=entry.label;break end end
+   local top=guide.rankings[1].label
+   local locale=FC.Localization
+   document:Line(locale and locale:Message('professions.top_pick',{goal={message=goalLabel},profession=top})
+    or 'Top pick for '..goalLabel..': '..top,true)
+  end
   if isGuide then
    document:Group(selected.label,selected.benefit)
    document:Group('What to craft for '..guide.spec,selected.buildCraft)
@@ -245,7 +252,8 @@ function FC:BuildProfessionGuidePage(parent)
    links[1]:SetText(guide.preparationSource);links[1]:Show();document:AddWidget(links[1],28)
   else
    document:Line('Choose up to two primary professions.')
-   theme:SetPapyrusTitle(document:Line('Recommended pairs',true),26)
+   local heading=FC.Localization and FC.Localization:Text('professions.recommended_pairs') or 'Recommended pairs'
+   theme:SetPapyrusTitle(document:Line(heading,true),26)
    for i,pair in ipairs(guide.pairs) do document:Group(i..'. '..pair.name,pair.why) end
    theme:SetPapyrusTitle(document:Line('Primary professions, ranked for this goal',true),26)
    document:Line(guide.approach,false,'muted')

@@ -1,0 +1,16 @@
+ID	English	ro
+my_logs.auto_review	Dungeon reviews can open automatically after a completed dungeon.	Analiza unei temnițe se poate deschide automat după ce o termini.
+professions.top_pick	Top pick for {goal}: {profession}	Prima recomandare pentru {goal}: {profession}
+professions.recommended_pairs	Recommended pairs	Perechi recomandate
+gear.current_level_band	Level {level} / {band}	Nivelul {level} / {band}
+gear.levels.1_19	Levels 1–19	Nivelurile 1–19
+gear.levels.20_39	Levels 20–39	Nivelurile 20–39
+gear.levels.40_59	Levels 40–59	Nivelurile 40–59
+gear.levels.60	Level 60	Nivelul 60
+scenario.action.use	Use {spell}.	Folosește {spell}.
+scenario.action.assigned_target	Cast {spell} on your assigned target.	Lansează {spell} asupra țintei care ți-a fost atribuită.
+scenario.action.tank	Cast {spell} on the tank.	Lansează {spell} asupra tancului.
+scenario.action.ally	Cast {spell} on that ally.	Lansează {spell} asupra acelui aliat.
+scenario.action.agreed_recipient	Cast {spell} on the agreed recipient.	Lansează {spell} asupra personajului stabilit.
+scenario.action.enemy_group	Place {spell} over the intended group of enemies.	Plasează {spell} peste grupul de inamici vizat.
+scenario.action.cover_group	Place {spell} where it can cover the intended group.	Plasează {spell} astfel încât să acopere grupul vizat.

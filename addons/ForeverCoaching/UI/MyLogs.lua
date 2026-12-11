@@ -80,7 +80,7 @@ function FC:BuildMyLogsPage(parent)
   if not reviewing then
    view.model=nil;document:Reset()
    if view.notice then document:Line(view.notice,false,'caution')end
-   document:Group('Dungeon & Raid Reviews','Dungeon reviews can open automatically after a completed dungeon.')
+   document:Group('Dungeon & Raid Reviews',FC.Localization and 'my_logs.auto_review' or 'Dungeon reviews can open automatically after a completed dungeon.')
    document:Line('For a full combat log, use Watch My Logs and click Import logs when the helper has prepared the review. WoW reloads the interface to read the file.',false,'muted')
    document:AddWidget(importRow,importRow:GetHeight())
    document:Finish()
