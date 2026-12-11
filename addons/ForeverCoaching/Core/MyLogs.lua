@@ -5,7 +5,7 @@ local function plain(value)return tostring(value or ''):gsub('|','||')end
 local function finite(value)return type(value)=='number' and value==value and value>-math.huge and value<math.huge end
 local function state()
  ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.myLogs=ForeverCoachingDB.myLogs or {};local guid=UnitGUID('player')
- if not guid then return {},nil end
+ if (issecretvalue and issecretvalue(guid)) or not guid then return {},nil end
  ForeverCoachingDB.myLogs[guid]=ForeverCoachingDB.myLogs[guid] or {};return ForeverCoachingDB.myLogs[guid],guid
 end
 local function role(class,spec)
@@ -167,7 +167,7 @@ function M:RememberCompletedDungeon(visit,ready)
  visit.quickReady=ready
  completeQuickReview(visit)
 end
-function M:CaptureQuickPull(visit,session,timeline,boss,healing,spellName)
+local function quickPull(session,timeline,boss,healing,spellName)
  local part={kind=boss and 'boss' or 'combat',name=boss or 'Combat',
   started=session.started,duration=session.ended-session.started}
  if session.damageMeterAvailable then
@@ -199,12 +199,35 @@ function M:CaptureQuickPull(visit,session,timeline,boss,healing,spellName)
    end
   end
  end
+ return part
+end
+function M:CaptureQuickPull(visit,session,timeline,boss,healing,spellName)
+ local part=quickPull(session,timeline,boss,healing,spellName)
  if part.duration>0 then
   visit.pulls=visit.pulls or {}
   visit.pulls[#visit.pulls+1]=part
  end
  visit.pendingPulls=math.max(0,(visit.pendingPulls or 1)-1)
  completeQuickReview(visit)
+end
+function M:CaptureQuickRaid(encounter,session,timeline,healing,spellName)
+ local saved,guid=state()
+ if not guid or not encounter.completed or session.characterGUID~=guid then return end
+ local duration=encounter.ended-encounter.started
+ if duration<=0 then return end
+ local part=quickPull(session,timeline,encounter.name,healing,spellName)
+ local started=math.floor(((time and time() or 0)-(GetTime()-encounter.started))*1000)
+ part.started=started+(session.started-encounter.started)*1000
+ local id='quick-raid-'..encounter.id..'-'..started
+ saved.quickRuns=saved.quickRuns or {}
+ for _,run in ipairs(saved.quickRuns) do if run.id==id then return end end
+ table.insert(saved.quickRuns,1,{id=id,guid=guid,dungeonKey='raid-local',kind='run',
+  name=encounter.name,started=started,duration=duration,difficulty=encounter.difficulty,
+  kill=true,casts={},segments={part},quickReview=true,
+  raid={name=encounter.name,encounterID=encounter.id,difficulty=encounter.difficulty,size=encounter.size},
+  reportSpec=encounter.spec,reportRole=encounter.role})
+ while #saved.quickRuns>10 do table.remove(saved.quickRuns) end
+ saved.fight=id;saved.dungeonReview=nil
 end
 function M:OpenLatestSavedReview(dungeon)
  local saved,guid=state()
@@ -584,10 +607,11 @@ function M:GetModel(onIndexReady)
   local raid=selected.raid
   model.selectedSpec=class..':'..normal(selected.reportSpec)
   model.specName=selected.reportSpec;model.selectedRole=selected.reportRole
-  model.specs={{value=model.selectedSpec,label=plain(model.specName)}}
-  model.message='Imported raid encounter. Comparisons require matching difficulty, raid size, game version, role and similar fight length.'
+  model.specs=model.specName and {{value=model.selectedSpec,label=plain(model.specName)}} or {}
+  model.message=selected.quickReview and 'In-game raid review. Detailed report data is available in Archon.'
+   or 'Imported raid encounter. Comparisons require matching difficulty, raid size, game version, role and similar fight length.'
   for _,entry in ipairs(FC.PublicRaidReports and FC.PublicRaidReports.examples or {}) do
-   if entry.kill and entry.complete and entry.zoneID==raid.zoneID and entry.encounterID==raid.encounterID
+   if raid.zoneID and entry.kill and entry.complete and entry.zoneID==raid.zoneID and entry.encounterID==raid.encounterID
     and entry.difficulty==raid.difficulty and entry.hardMode==raid.hardMode and entry.size==raid.size and entry.gameVersion==raid.gameVersion
     and entry.specKey==model.selectedSpec and entry.role==model.selectedRole
     and math.abs(entry.duration-selected.duration)<=selected.duration*.2
@@ -595,7 +619,10 @@ function M:GetModel(onIndexReady)
     model.reference=entry;break
    end
   end
-  if not model.reference then model.missing='No comparable raid example has been collected for this encounter.' end
+  if not model.reference then
+   model.missing=selected.quickReview and 'This in-game review does not verify the Warcraft Logs raid, difficulty, and game version match.'
+    or 'No comparable raid example has been collected for this encounter.'
+  end
   return model
  end
  if onIndexReady and source.QueuePublicRunIndex and source:QueuePublicRunIndex(onIndexReady) then

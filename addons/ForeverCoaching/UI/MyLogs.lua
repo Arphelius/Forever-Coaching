@@ -142,7 +142,8 @@ function FC:BuildMyLogsPage(parent)
    report:Draw(view.analysis,selected.label)
    if run.raid then
     if model.missing then document:Line(model.missing,false,'muted') end
-    document:Line('Imported raid summary. Phase, target and assignment differences can affect throughput.',false,'muted')
+    document:Line(run.quickReview and 'In-game raid review. Detailed report data is available in Archon.'
+     or 'Imported raid summary. Phase, target and assignment differences can affect throughput.',false,'muted')
    elseif not showExample then
    local review=FC.MyLogs:GetSectionReview(model,view.yourAnalysis,view.referenceAnalysis,view.referenceRun,scope,selected.keys,section)
    if review.summary then document:Group(selected.label..' review',review.summary) end

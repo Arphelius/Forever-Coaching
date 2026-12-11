@@ -221,6 +221,7 @@ function Review:MarkLatestViewed()
     if FC.HideCombatAnalysisNotice then FC:HideCombatAnalysisNotice() end
 end
 
+local raidEncounter
 local function beginCombat()
     local opener = Review.latestRecommendation
     Review.latestRecommendation = nil
@@ -248,6 +249,7 @@ local function beginCombat()
         damage = {},
         totalDamage = 0,
         dungeonVisit = FC.MyLogs and FC.MyLogs.dungeonVisit,
+        raidEncounter = raidEncounter,
     }
     if UnitClass then
         local ok,_,class=pcall(UnitClass,'player')
@@ -786,7 +788,7 @@ end
 
 local events = CreateFrame("Frame")
 Review.unavailableEvents = {}
-for _, event in ipairs({'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED', 'PLAYER_ENTERING_WORLD',
+for _, event in ipairs({'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED', 'PLAYER_ENTERING_WORLD', 'ENCOUNTER_START', 'ENCOUNTER_END',
     'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_SPELLCAST_SENT', 'UNIT_SPELLCAST_FAILED',
     'UNIT_SPELLCAST_FAILED_QUIET', 'UNIT_SPELLCAST_INTERRUPTED', 'UI_ERROR_MESSAGE'}) do
     local ok, registered = pcall(events.RegisterEvent, events, event)
@@ -794,9 +796,36 @@ for _, event in ipairs({'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED', 'PLAYER
 end
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_ENTERING_WORLD" then
+        raidEncounter = nil
         characterKey()
         playerGUID()
         pendingDecisions = {}
+    elseif event == "ENCOUNTER_START" then
+        raidEncounter = nil
+        local _, instanceType
+        if GetInstanceInfo then _, instanceType = GetInstanceInfo() end
+        local id, name, difficulty, size = ...
+        if not isSecret(instanceType) and instanceType == "raid"
+            and not (isSecret(id) or isSecret(name) or isSecret(difficulty) or isSecret(size))
+            and type(id) == "number" and type(name) == "string" then
+            local coach = FC.EncounterCoach
+            local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+            local role = context and context.role
+            raidEncounter = {id=id, name=name, difficulty=difficulty, size=size, started=GetTime(),
+                spec=context and context.tree and context.spec or nil,
+                role=role == "damage" and "dps" or (role == "healer" or role == "tank") and role or nil}
+            if session then session.raidEncounter = raidEncounter end
+        end
+    elseif event == "ENCOUNTER_END" then
+        local id, _, _, _, success = ...
+        local encounter = raidEncounter
+        if encounter and not isSecret(id) and id == encounter.id then
+            raidEncounter = nil
+            if not isSecret(success) and (success == 1 or success == true) then
+                encounter.completed, encounter.ended = true, GetTime()
+                if encounter.save then encounter.save() end
+            end
+        end
     elseif event == "PLAYER_REGEN_DISABLED" then
         beginCombat()
     elseif event == "UI_ERROR_MESSAGE" and session then
@@ -870,12 +899,21 @@ events:SetScript("OnEvent", function(_, event, ...)
                 finishedSession.encounterCoaching=FC.EncounterCoach.last
             end
             finishedSession.character = finishedSession.character or characterKey()
-            local canReadMeter=not visit or (not session and FC.MyLogs.dungeonVisit==visit)
+            local canReadMeter=not session and (not visit or FC.MyLogs.dungeonVisit==visit)
             if canReadMeter then pcall(readDamageMeterSpellDamage, finishedSession) end
-            if visit and FC.MyLogs then
+            if (visit or finishedSession.raidEncounter) and FC.MyLogs then
                 local ok,healing
                 if canReadMeter then ok,healing=pcall(readDamageMeterSpells,"HealingDone") end
-                FC.MyLogs:CaptureQuickPull(visit,finishedSession,timeline,boss,ok and healing or nil,spellName)
+                if visit then
+                    FC.MyLogs:CaptureQuickPull(visit,finishedSession,timeline,boss,ok and healing or nil,spellName)
+                else
+                    local encounter=finishedSession.raidEncounter
+                    encounter.save=function()
+                        encounter.save=nil
+                        FC.MyLogs:CaptureQuickRaid(encounter,finishedSession,timeline,ok and healing or nil,spellName)
+                    end
+                    if encounter.completed then encounter.save() end
+                end
             end
             local reportOK, report = pcall(buildReport, finishedSession)
             if not reportOK then

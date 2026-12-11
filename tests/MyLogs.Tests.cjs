@@ -250,6 +250,17 @@ local captured=fc:BuildReportAnalysis(quick,'overall',false)
 assert(captured.damage==150 and captured.healing==45 and captured.events[1].kind=='cast','Keep readable output and cast events')
 assert(captured.interrupts==nil and captured.dispels==nil,'Unrecorded combat metrics are unavailable')
 assert(fc:BuildReportAnalysis(quick,'boss:fixture boss',false).damage==150,'Keep boss-scoped damage when WoW identified the encounter')
+local boss={id=42,name='Fixture raid boss',difficulty=3,size=20,started=10,ended=20,spec='Enhancement',role='dps'}
+local pull={started=10,ended=20,characterGUID=UnitGUID('player'),damageMeterAvailable=true,
+ damage={{spellID=1,name='Fixture class ability',damage=150}}}
+f:CaptureQuickRaid(boss,pull)
+assert(f:GetModel().fight==quick,'A raid attempt requires a confirmed boss kill')
+boss.completed=true
+f:CaptureQuickRaid(boss,pull,nil,{[2]=45})
+local raid=f:GetModel()
+assert(raid.fight.quickReview and raid.fight.raid.encounterID==42 and not raid.reference,'Save native raid kills without claiming an unverified reference')
+local raidOutput=fc:BuildReportAnalysis(raid.fight,'overall',false)
+assert(raidOutput.damage==150 and raidOutput.healing==45 and raidOutput.interrupts==nil,'Native raid analysis uses only recorded data')
 `);
 run(fs.readFileSync('addons/ForeverCoaching/UI/CombatNotification.lua','utf8'));
 run(`
