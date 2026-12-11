@@ -51,6 +51,14 @@ function L:GameName(kind,id,canonical)
  return canonical
 end
 
+function L:SpellDescription(id)
+ if type(id)~='number' or self:GetLanguage()~=self:GetClientLanguage() then return end
+ local api=C_Spell and C_Spell.GetSpellDescription or GetSpellDescription
+ if type(api)~='function' then return end
+ local ok,value=pcall(api,id)
+ if ok and not (issecretvalue and issecretvalue(value)) and type(value)=='string' and value~='' then return value end
+end
+
 local measureArabic
 local function displayArabic(text,font)
  local forms=FC.ArabicForms

@@ -938,6 +938,14 @@ for question=1,2 do
   for _,button in ipairs(quiz.options) do if button.text:sub(4)==expected then correct=button end end
  correct.scripts.OnClick(correct)
  assert(quiz.feedback.text:find('Correct.',1,true))
+ if question==1 then
+  local locale=journeyFC.Localization
+  assert(locale:SetLanguage('es'))
+  assert(quiz.prompt.text:find(locale:Text('quiz.what_to_do'),1,true))
+  assert(quiz.feedback.text:find(locale:Text('quiz.correct'),1,true))
+  assert(quiz.advance:IsShown(),'Switching languages preserves the answered state')
+  assert(locale:SetLanguage('en'))
+ end
  quiz.advance.scripts.OnClick(quiz.advance)
 end
 assert(ForeverCoachingDB.journeyQuizzes[UnitGUID('player')]['WARLOCK:1:damage'])

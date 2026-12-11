@@ -34,25 +34,31 @@ load('dynamic-messages.tsv',existing);
 load('italian.tsv',['it']);
 load('ru-audit.tsv',['ru']);
 load('ro-audit.tsv',['ro']);
+load('warlock-area.tsv',[...original,'it',...added]);
 const defaults=Object.create(null);
-const [keyedHeader,...keyedRows]=fs.readFileSync('localization/keyed-messages.tsv','utf8').trimEnd().split(/\r?\n/);
+function loadKeyed(file){
+const [keyedHeader,...keyedRows]=fs.readFileSync('localization/'+file,'utf8').replace(/[\r\n]+$/,'').split(/\r?\n/);
 const [idColumn,englishColumn,...keyedLanguages]=keyedHeader.split('\t');
 if(idColumn!=='ID'||englishColumn!=='English'||new Set(keyedLanguages).size!==keyedLanguages.length||
  keyedLanguages.some(code=>!codes.includes(code)))throw Error('Invalid keyed catalog header');
 for(const row of keyedRows){
  const cells=row.split('\t');
  const [id,english,...translations]=cells;
- if(cells.length!==2+keyedLanguages.length||!/^\w+(?:\.\w+)+$/.test(id)||!english.trim()||invalidCharacters.test(english)||defaults[id]||
-  codes.some(code=>dictionaries[code][id]))throw Error('Invalid or duplicate message ID: '+id);
+ if(cells.length!==2+keyedLanguages.length||!/^\w+(?:\.\w+)+$/.test(id)||!english.trim()||invalidCharacters.test(english)||(defaults[id]&&defaults[id]!==english))
+  throw Error('Invalid or conflicting message ID: '+id);
  defaults[id]=english;
  for(const [index,code] of keyedLanguages.entries()){
   const translation=translations[index];
   if(!translation.trim())continue;
+  if(dictionaries[code][id])throw Error('Duplicate '+code+' translation: '+id);
   if(invalidCharacters.test(translation))throw Error('Unsupported or invalid characters: '+id+' ('+code+')');
   if(tokens(english)!==tokens(translation))throw Error('Mismatched placeholders: '+id+' ('+code+')');
   dictionaries[code][id]=translation;
  }
 }
+}
+loadKeyed('keyed-messages.tsv');
+loadKeyed('shared-content.tsv');
 function lua(v){if(typeof v==='string')return JSON.stringify(v);return '{'+Object.entries(v).map(([k,value])=>'['+lua(k)+']='+lua(value)).join(',')+'}';}
 const arabicForms={};
 for(let cp=0xFE80;cp<=0xFEF4;cp++){
@@ -113,30 +119,46 @@ for(const code of codes){
 }
 lines.push('','Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.','');
 const sections={
- 'Talent Builds':'UI/BuildsWindow',Learn:'UI/EncounterLearning',Scenarios:'Data/ScenarioActions',
- Optimization:'UI/WarcraftLogs','My Logs':'UI/MyLogs',Gear:'UI/GearGuide',Professions:'UI/ProfessionGuide',
- Resources:'if tabName == "Resources"',Tutorial:'local function buildSetupTutorial',
- 'My Journey':'local function BuildJourneyPage','Next Steps':'Core/CharacterAdvisor',
- Quiz:'local function BuildCombatQuiz',Notifications:'Core/CombatReview',
+ 'Talent Builds':['UI/BuildsWindow','Core/BuildPlanner','Data/TalentLessonEffects','Data/LevelingBuilds','Data/Level60Builds'],
+ Learn:['UI/EncounterLearning','Data/AbilityLessons','Data/ForeverSpellGuidance'],
+ Scenarios:['Data/ScenarioActions','Data/CombatSituations','Data/SpecScenarios','Data/WowheadGuideNotes'],
+ Optimization:['UI/WarcraftLogs','Core/WarcraftLogs'],'My Logs':['UI/MyLogs','Core/MyLogs'],
+ Gear:['UI/GearGuide','Core/GearGuide'],Professions:['UI/ProfessionGuide','Core/ProfessionGuide','Core/ProfessionProgress'],
+ Resources:['if tabName == "Resources"'],Tutorial:['local function buildSetupTutorial'],
+ 'My Journey':['local function BuildJourneyPage'],'Next Steps':['Core/CharacterAdvisor'],
+ Quiz:['local function BuildCombatQuiz','local function OpenJourneyQuiz'],Notifications:['Core/CombatReview','UI/CombatNotification'],
 };
-lines.push('','## Section samples','','Exact translations / sampled strings. The remainder includes English fallback and identical values. Computed and indirect content still requires a runtime audit.','','| Section | '+['en',...codes].join(' | ')+' |','| --- | '+['en',...codes].map(()=> '---:').join(' | ')+' |');
-for(const [section,location] of Object.entries(sections)){
+lines.push('','## Section inventory','','Percentage of the extracted messages with a distinct translation. The denominator for each section is shown in its own column. Counts include detected educational sentences as well as interface labels. Computed and indirect content still requires a runtime audit.','','| Section | Extracted | '+['en',...codes].join(' | ')+' |','| --- | ---: | '+['en',...codes].map(()=> '---:').join(' | ')+' |');
+for(const [section,locations] of Object.entries(sections)){
+ const messages=new Set();
+ for(const location of locations){
  const offset=main.indexOf(location);
  const source=offset>=0?main.slice(offset,offset+8000):fs.readFileSync('addons/ForeverCoaching/'+location+'.lua','utf8');
- const messages=new Set();
+ for(const [,,literal] of source.matchAll(/([\x27"])((?:quiz|scenario|gear|professions|my_logs)\.[\w.]+)\1/g)){
+  if(defaults[literal])messages.add(literal);
+ }
+ if(section==='Quiz'||section==='Scenarios'||location.startsWith('Data/')||location==='Core/GearGuide'||location==='Core/ProfessionGuide'){
+  for(const [,message] of source.matchAll(/['"]([^'"\r\n]{30,}[.!?])['"]/g)){
+   if(message.includes(' '))messages.add(message);
+  }
+ }
+ for(const [,doubleQuoted,singleQuoted] of source.matchAll(proseFields)){
+  const message=doubleQuoted??singleQuoted;
+  if(/[A-Za-z]{2}/.test(message)&&message.includes(' '))messages.add(message);
+ }
  for(const line of source.split(/\r?\n/)){
-  const literals=section==='Scenarios'?/[\x27"]([^\x27"]{30,}[.!?])[\x27"]/g:
-   /(?:(?:SetText|SetMessage|ReportHeading|Line|Group)\(\s*|(?:NewButton|AddText)\([^,]+,\s*|\b(?:title|label|detail|message|body|question|explanation|when|why)\s*=\s*)(?:"([^"]+)"|'([^']+)')/g;
+  const literals=/(?:(?:SetText|SetMessage|ReportHeading|Line|Group)\(\s*|(?:NewButton|AddText)\([^,]+,\s*|\b(?:title|label|detail|message|body|question|explanation|when|why)\s*=\s*)(?:"([^"]+)"|'([^']+)')/g;
   for(const [,first,second] of line.matchAll(literals)){
    const message=first??second;
    if(/[A-Za-z]{2}/.test(message)&&!message.includes('\\')&&!message.startsWith('http'))messages.add(message);
   }
  }
+ }
  const counts=['en',...codes].map(code=>{
   const translated=code==='en'?messages.size:[...messages].filter(key=>dictionaries[code][key]&&dictionaries[code][key]!==(defaults[key]??key)).length;
-  return messages.size?translated+'/'+messages.size:'—';
+  return messages.size?(100*translated/messages.size).toFixed(1)+'%':'—';
  });
- lines.push('| '+section+' | '+counts.join(' | ')+' |');
+ lines.push('| '+section+' | '+messages.size+' | '+counts.join(' | ')+' |');
 }
 lines.push('');
 fs.writeFileSync('docs/localization-coverage.md',lines.join('\n'));

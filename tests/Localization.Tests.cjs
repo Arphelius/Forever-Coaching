@@ -37,6 +37,15 @@ assert(l:Text('my_logs.auto_review'):find('Analiza unei temnițe',1,true))
 assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.20_39'}})=='Nivelul 35 / Nivelurile 20–39')
 assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.20_39'}},'ru')=='Level 35 / Levels 20–39')
 assert(l:Text('Dungeon reviews can open automatically...')=='Dungeon reviews can open automatically...')
+for _,language in ipairs(l.languages) do
+ if language.code~='en' then
+  for _,id in ipairs({'my_logs.auto_review','my_logs.full_import','scenario.why_here','scenario.action.hellfire','quiz.what_to_do','quiz.correct','quiz.answer'}) do
+   assert(l:Text(id,language.code)~=fc.LocaleDefaults[id],language.code..' falls back for '..id)
+  end
+  local condition='Three or more enemies are stacked near you, the tank has control, and you can handle the self-damage.'
+  assert(l:Text(condition,language.code)~=condition,language.code..' falls back for the Hellfire condition')
+ end
+end
 assert(l:SetLanguage('it') and label.text=='Analisi del combattimento')
 label:SetMessage('Page {current} / {total}',{current=2,total=5})
 assert(label.text=='Pagina 2 di 5')
@@ -52,10 +61,13 @@ local link='|Hspell:133|h[Fireball]|h'
 local texture='|TInterface/Icons/Spell_Fire_FlameBolt:14|t'
 assert(l:Text(link..texture)==link..texture)
 GetLocale=function()return 'itIT' end
-C_Spell={GetSpellName=function(id)assert(id==133);return 'Palla di Fuoco' end}
+C_Spell={GetSpellName=function(id)assert(id==133);return 'Palla di Fuoco' end,
+ GetSpellDescription=function(id)assert(id==133);return 'Infligge 123 danni da fuoco in 2 sec.' end}
 ForeverCoachingDB.settings.language=nil
 assert(l:GetLanguage()=='it' and l:GameName('spell',133,'Fireball')=='Palla di Fuoco')
+assert(l:SpellDescription(133)=='Infligge 123 danni da fuoco in 2 sec.')
 assert(l:SetLanguage('de') and l:GameName('spell',133,'Fireball')=='Fireball','Different client locale keeps the canonical name')
+assert(not l:SpellDescription(133),'Native descriptions enter localized guidance when client and addon languages match')
 GetLocale=function()return 'koKR' end
 ForeverCoachingDB.settings.language=nil
 assert(l:GetLanguage()=='en')

@@ -724,14 +724,19 @@ local function buildLessonBook(owner,parent,mode)
   if spellID and FC.Localization and FC.Localization.GameName then
    name:SetText(prefix..FC.Localization:GameName('spell',spellID,item.name))
   end
-  if isScenario and spellID then
+  if spellID then
    spellTooltip.spellID=spellID
    spellTooltip:Show()
   end
   local liveSpells=not isScenario and not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
   local live=liveSpells and liveSpells[item.name]
   local reason=live and live.why or step and step.why
-  local explanation=isScenario and reason and reason~='' and 'Why here\n'..reason or reason
+  local function line(message)return FC.Localization and FC.Localization:Text(message) or message end
+  local explanation=reason
+  if isScenario and reason and reason~='' then
+   local heading=FC.Localization and line('scenario.why_here') or 'Why here'
+   explanation=heading..'\n'..line(reason)
+  end
   if isScenario and step and step.talent then
    explanation=(explanation and explanation..'\n\n' or '')..'Talent required: '..step.talent
   end
@@ -743,14 +748,15 @@ local function buildLessonBook(owner,parent,mode)
    action:SetText(scenarioAction(step) or '')
    local details={explanation or ''}
    for _,alternative in ipairs(page.alternatives or {}) do
-    local parts={alternative.when or '',scenarioAction(alternative) or '',alternative.why or ''}
+    local parts={line(alternative.when or ''),scenarioAction(alternative) or '',line(alternative.why or '')}
     if alternative.talent then parts[#parts+1]='Talent required: '..alternative.talent end
     details[#details+1]=table.concat(parts,'\n')
    end
    effect:SetText(table.concat(details,'\n\n'))
    return
   end
-  local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or spell and spell.description)
+  local native=not isScenario and FC.Localization and FC.Localization:SpellDescription(spellID)
+  local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or native or spell and spell.description)
   actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
   local condition=live and live.when or step and step.when
   whenTitle:SetShown(condition~=nil and condition~='')

@@ -903,8 +903,9 @@ local function BuildCombatQuiz(context, identity, version)
             if step.spell and not seen[key] and not step.when:lower():find(step.spell:lower(), 1, true) then
                 seen[key] = true
                 pool[#pool+1] = {
-                    scenario.title .. "\n" .. step.when .. "\nWhat should you do?",
+                    step.when,
                     step.action, alternatives[1], alternatives[2], alternatives[3], step.why,
+                    scenarioTitle=scenario.title, actionKey=step.actionKey,
                     topic=scenario.id, ability=step.spell, signature=key,
                 }
             end
@@ -1034,12 +1035,45 @@ local function OpenJourneyQuiz(context)
         end
         FC.languageListeners = FC.languageListeners or {}
         table.insert(FC.languageListeners, function()
-            if quiz:IsShown() then quiz:LayoutText() end
+            if quiz:IsShown() and quiz.RefreshQuestionLanguage then quiz:RefreshQuestionLanguage() end
         end)
     end
     local index, score, answered = 1, 0, false
+    local answeredOption
+    local function localized(message)
+        return FC.Localization and FC.Localization:Text(message) or message
+    end
+    local function answerText(question, option)
+        if option == 2 and question.actionKey and FC.Localization then
+            return FC.Localization:Message(question.actionKey, {spell=question.ability})
+        end
+        return localized(question[option])
+    end
+    local function showFeedback(question, option)
+        local locale=FC.Localization
+        local feedback
+        if option == 2 then
+            feedback=locale and locale:Text("quiz.correct") or "Correct."
+        else
+            local answer=answerText(question,2)
+            feedback=locale and locale:Message("quiz.answer",{answer=answer}) or "Answer: "..answer
+        end
+        quiz.feedback:SetText(feedback.." "..localized(question[6]))
+    end
+    function quiz:RefreshQuestionLanguage()
+        local question=questions[index]
+        if question then
+            local ask=FC.Localization and FC.Localization:Text("quiz.what_to_do") or "What should you do?"
+            self.prompt:SetText(table.concat({localized(question.scenarioTitle),localized(question[1]),ask},"\n"))
+            for i, button in ipairs(self.options) do
+                button:SetText(("%s. %s"):format(string.char(64+i),answerText(question,question.options[i])))
+            end
+            if answeredOption then showFeedback(question,answeredOption) end
+        end
+        self:LayoutText()
+    end
     local function Draw()
-        answered = false
+        answered,answeredOption = false,nil
         local question = questions[index]
         quiz.bar:SetMinMaxValues(0, math.max(1, #questions))
         quiz.bar:SetValue(math.min(index - 1, #questions))
@@ -1047,7 +1081,7 @@ local function OpenJourneyQuiz(context)
         if not question and #questions>0 and FC.Localization and quiz.prompt.SetMessage then
             quiz.prompt:SetMessage("You got {score} out of {total} correct.",{score=score,total=#questions})
         else
-            quiz.prompt:SetText(question and question[1] or (#questions == 0 and "No combat questions are available for your current specialization and learned abilities." or ("You got %d out of %d correct."):format(score,#questions)))
+            quiz.prompt:SetText(question and "" or (#questions == 0 and "No combat questions are available for your current specialization and learned abilities." or ("You got %d out of %d correct."):format(score,#questions)))
         end
         quiz.feedback:SetText((question or #questions == 0) and "" or (score == #questions and "Milestone complete." or "Try again to complete the milestone."))
         quiz.advance:SetText(question and "Next question" or score == #questions and "Done" or "Retry")
@@ -1057,10 +1091,10 @@ local function OpenJourneyQuiz(context)
             button:SetAlpha(1)
             if question then
                 local option = question.options[i]
-                button:SetText(("%s. %s"):format(string.char(64 + i), question[option]))
                 button:SetScript("OnClick", function()
                     if answered then return end
                     answered = true
+                    answeredOption = option
                     if option == 2 then score = score + 1 end
                     if option ~= 2 and question.topic then
                         local records = QuizRecords(true)
@@ -1073,7 +1107,7 @@ local function OpenJourneyQuiz(context)
                     end
                     quiz.progress:SetText(("%s  /  %s  /  %d of %d  /  Score %d"):format(context.spec or class, role, index, #questions, score))
                     quiz.bar:SetValue(index)
-                    quiz.feedback:SetText((option == 2 and "Correct. " or "Answer: " .. question[2] .. ". ") .. question[6])
+                    showFeedback(question,option)
                     quiz:LayoutText()
                     for position, choice in ipairs(quiz.options) do
                         choice:SetAlpha(question.options[position] == 2 and 1 or .6)
@@ -1082,7 +1116,7 @@ local function OpenJourneyQuiz(context)
                 end)
             end
         end
-        quiz:LayoutText()
+        quiz:RefreshQuestionLanguage()
     end
     quiz.advance:SetScript("OnClick", function()
         if index <= #questions then
