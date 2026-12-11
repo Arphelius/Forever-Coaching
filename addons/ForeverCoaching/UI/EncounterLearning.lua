@@ -512,18 +512,43 @@ local scenarioStyle={
  utility={'Spell_Holy_DispelMagic',r=.79,g=.83,b=1},
  resources={'INV_Potion_76',r=.75,g=.88,b=1},
 }
-local function scenarioBookPages(scenario)
+function FC:GetScenarioBookPages(scenario,class)
  if not scenario then return {} end
  local pages={}
  if #(scenario.steps or {})>0 then
-  for index,step in ipairs(scenario.steps) do
-   pages[index]={item={name=step.spell or 'Action'},number=index,step=step,
-    situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
+  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+  local byID={}
+  for _,step in ipairs(scenario.steps) do
+   local spell=catalog and step.spell and catalog.spells[step.spell]
+   local info=not spell and step.spell and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(step.spell)
+   local ids=spell and spell.ids or info and info.spellID and {info.spellID} or {}
+   local page
+   for _,id in ipairs(ids) do if byID[id] then page=byID[id];break end end
+   if not page then
+    page={item={name=step.spell or 'Action'},number=#pages+1,step=step,
+     situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
+    pages[#pages+1]=page
+   elseif step.when~=page.step.when or step.action~=page.step.action or step.why~=page.step.why
+    or step.talent~=page.step.talent or step.kind~=page.step.kind then
+    page.alternatives=page.alternatives or {}
+    page.alternatives[#page.alternatives+1]=step
+   end
+   for _,id in ipairs(ids) do byID[id]=page end
   end
   return pages
  end
  return {{item={name=scenario.title},heading='Available guidance',
   step={when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid}}}
+end
+
+local function scenarioAction(step)
+ local action,spell=step.action,step.spell
+ local locale=FC.Localization
+ if not (locale and action and spell) then return action end
+ local first,last=action:find(spell,1,true)
+ if not first then return action end
+ local template=action:sub(1,first-1)..'{spell}'..action:sub(last+1)
+ return locale:Message(template,{spell=spell})
 end
 
 local function buildLessonBook(owner,parent,mode)
@@ -718,8 +743,14 @@ local function buildLessonBook(owner,parent,mode)
    when:SetText(live and live.when or step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
    actionTitle:SetShown(step.action~=nil);action:SetShown(step.action~=nil)
-   action:SetText(step.action or '')
-   effect:SetText(explanation or '')
+   action:SetText(scenarioAction(step) or '')
+   local details={explanation or ''}
+   for _,alternative in ipairs(page.alternatives or {}) do
+    local parts={alternative.when or '',scenarioAction(alternative) or '',alternative.why or ''}
+    if alternative.talent then parts[#parts+1]='Talent required: '..alternative.talent end
+    details[#details+1]=table.concat(parts,'\n')
+   end
+   effect:SetText(table.concat(details,'\n\n'))
    return
   end
   local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or spell and spell.description)
@@ -823,9 +854,9 @@ local function buildLessonBook(owner,parent,mode)
    scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')
    sourceNote=model and model.spec
    if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
-   pages=scenarioBookPages(selected)
+   pages=owner:GetScenarioBookPages(selected,class)
    if not selected and model and model.notice then
-    pages=scenarioBookPages({title='Rotation unavailable',react=model.notice})
+    pages=owner:GetScenarioBookPages({title='Rotation unavailable',react=model.notice})
    end
   else
    pages,sourceNote=FC:GetLearnReferencePages(class,build,category)

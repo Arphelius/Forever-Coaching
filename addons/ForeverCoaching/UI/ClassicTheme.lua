@@ -708,6 +708,7 @@ function Theme:Document(parent,top,kind)
  function doc:ReportHeading(value)
   local heading=self:Line(value,true)
   heading:SetFont('Fonts\\FRIZQT__.TTF',18,'THICKOUTLINE')
+  if FC.Localization then FC.Localization:RefreshWidget(heading) end
   return heading
  end
  function doc:AddWidget(widget,height)self.rows[#self.rows+1]={widget=widget,height=height,measureWidget=height==nil} end

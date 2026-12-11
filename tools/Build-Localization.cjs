@@ -31,6 +31,8 @@ load('additional-languages.tsv',added);
 load('recent-messages.tsv',original);
 load('dynamic-messages.tsv',existing);
 load('italian.tsv',['it']);
+load('ru-audit.tsv',['ru']);
+load('ro-audit.tsv',['ro']);
 function lua(v){if(typeof v==='string')return JSON.stringify(v);return '{'+Object.entries(v).map(([k,value])=>'['+lua(k)+']='+lua(value)).join(',')+'}';}
 const arabicForms={};
 for(let cp=0xFE80;cp<=0xFEF4;cp++){

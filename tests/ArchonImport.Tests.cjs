@@ -36,7 +36,7 @@ async function main(){
  const run=lua=>{if(f.lauxlib.luaL_dostring(L,f.to_luastring(lua)))throw Error(f.to_jsstring(f.lua.lua_tostring(L,-1)));};
  run(fs.readFileSync('tests/CombatReviewHarness.lua','utf8'));
  run('ForeverCoaching={};unpack=unpack or table.unpack');
- for(const file of ['Data/SupportedDungeons.lua','Core/MyLogs.lua','UI/GuideSelectors.lua','UI/ClassicTheme.lua','UI/WarcraftLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+ for(const file of ['Data/SupportedDungeons.lua','Core/MyLogs.lua','UI/GuideSelectors.lua','UI/ClassicTheme.lua','UI/WarcraftLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
  run(`
  UnitClass=function()return 'Mage','MAGE'end
  local fc=ForeverCoaching
@@ -49,7 +49,13 @@ async function main(){
  assert(model.reference==ref and model.referenceOutput:find('250 DPS',1,true))
  local raid=code:gsub('^FCRUN1','FCRUN2'):gsub('blackfathom%-deeps','raid-3001'):gsub('|1:Fireball$','')
  raid=raid..'|3001|23|3|0|40|7|Onyxia|1:Fireball'
- assert(fc.MyLogs:ImportReport(raid))
+ fc.MyLogs:CloseReview()
+ local parent=CreateFrame('Frame');parent:SetSize(800,440);parent.IsVisible=parent.IsShown
+ local view=fc:BuildMyLogsPage(parent)
+ assert(view.reportCodeBox:IsShown() and view.importReportButton:IsShown())
+ view.reportCodeBox:SetText(raid)
+ view.importReportButton:GetScript('OnClick')()
+ assert(view.model and view.model.fight.raid.name=='Onyxia' and not view.reportCodeBox:IsShown())
  model=fc.MyLogs:GetModel()
  assert(model.fight.raid.name=='Onyxia' and not model.reference and model.missing)
  local raidRef={code='PublicReport0002',fightID=4,actorID=2,specKey='MAGE:fire',role='dps',zoneID=3001,encounterID=23,

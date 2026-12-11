@@ -774,6 +774,7 @@ function FC:BuildOptimizationPage(parent)
   if model.dungeonName then
    local title=document:Line(model.dungeonName,true)
    title:SetFont('Fonts\\FRIZQT__.TTF',23,'OUTLINE')
+   if FC.Localization then FC.Localization:RefreshWidget(title) end
   end
   document:Line(model.notice,false,'caution')
   document:Line(model.metrics,true)

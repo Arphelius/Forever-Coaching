@@ -298,6 +298,20 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
   for _,scenario in ipairs(scenarios.scenarios) do
+   local ids,names={},{}
+   for index,page in ipairs(fc:GetScenarioBookPages(scenario,class)) do
+    assert(not page.number or page.number==index,'Scenario page numbering must be consecutive')
+    local name=page.step.spell
+    local spell=name and fc.ForeverSpellCatalog.classes[class].spells[name]
+    if name then
+     assert(not names[name],class..' / '..build.title..' / '..scenario.id..' repeats '..name)
+     names[name]=true
+    end
+    for _,id in ipairs(spell and spell.ids or {}) do
+     assert(not ids[id],'A spell rank family must only get one page')
+     ids[id]=true
+    end
+   end
    if class=='WARLOCK' and (scenario.id=='single' or scenario.id=='cleave' or scenario.id=='aoe' or scenario.id=='burst') then
     for _,step in ipairs(scenario.steps) do assert(step.spell~='Drain Soul','Drain Soul must stay out of combat priorities') end
    end
@@ -487,6 +501,22 @@ for index=1,9 do
 end
 assert(previousRight<=820-130,'All nine tabs fit on one header row with room for Language')
 assert(navigation[6].text=='Gear' and navigation[7].text=='Professions')
+for _,locale in ipairs(ForeverCoaching.Localization.languages) do
+ assert(ForeverCoaching.Localization:SetLanguage(locale.code))
+ local right,firstRow=0,true
+ for _,button in ipairs(navigation) do
+  local anchor=button.anchor
+  if anchor[1]=='TOPLEFT' then
+   firstRow=anchor[5]==-48;right=anchor[4]
+  else
+   assert(anchor[4]==2);right=right+2
+  end
+  right=right+button.width
+  assert(right<=(firstRow and 688 or 798),locale.code..' navigation exceeds its row')
+  assert(button:GetFontString().fontSize>=11,locale.code..' navigation text is too small')
+ end
+end
+assert(ForeverCoaching.Localization:SetLanguage('en'))
 local milestoneEvents=ForeverCoachingJourneyMilestoneEvents
 local oldMilestoneNotices=ForeverCoachingDB.journeyMilestoneNotices
 ForeverCoachingDB.journeyMilestoneNotices=nil

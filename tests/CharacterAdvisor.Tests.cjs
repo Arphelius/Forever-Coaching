@@ -45,12 +45,16 @@ ForeverDungeonJournal_NS={DB={["Hall of Thanes"]={icon="Journal icon",quests={
  OpenQuestPage=function(name,id)selected=name;open=name..":"..id end}
 C_QuestLog={GetLogIndexForQuestID=function(id)return id==96395 and 1 or nil end,
  IsQuestFlaggedCompleted=function()return completed==true end,IsComplete=function()return false end}
-local hall=find(advisor:GetActions(60),"Hall of Thanes")
+assert(not find(advisor:GetActions(60),"Hall of Thanes"),"An active quest cannot bypass the recommended maximum")
+ForeverDungeonJournal_NS.DB["Krol'dok Stronghold"]={quests=ForeverDungeonJournal_NS.DB["Hall of Thanes"].quests}
+assert(find(advisor:GetActions(45),"Krol'dok Stronghold"))
+assert(not find(advisor:GetActions(60),"Krol'dok Stronghold"))
+local hall=find(advisor:GetActions(20),"Hall of Thanes")
 assert(hall and hall.hasActiveQuests==true and hall.questCount==2 and hall[2]:find("Catacomb Cloak",1,true))
 assert(hall[2]:find("Quest prerequisites met",1,true))
 assert(hall.destination.dungeon=="hall-of-thanes" and hall.art=="Hall art")
 local mid=advisor:GetActions(37)
-assert(mid[1][1]=="Hall of Thanes" and find(mid,"Gnomeregan") and find(mid,"Scarlet Monastery: Armory"))
+assert(not find(mid,"Hall of Thanes") and find(mid,"Gnomeregan") and find(mid,"Scarlet Monastery: Armory"))
 assert(find(mid,"Scarlet Monastery: Armory")[2]:find("No active quests",1,true))
 assert(not find(mid,"Scarlet Monastery: Cathedral"))
 C_AddOns={IsAddOnLoaded=function(name)return name=="SimGearForever" end}

@@ -1156,7 +1156,7 @@ local journeyCategories = {
     {"Spell practice", "Spell_Nature_Lightning"},
     {"Professions", "Trade_Engineering"},
     {"Gear", "INV_Chest_Chain_05"},
-    {"Dungeon reviews", "INV_Misc_Spyglass_03"},
+    {"Dungeon reviews", "INV_Misc_Spyglass_03", "Dungeon & Raid Reviews"},
 }
 if FC.CharacterAdvisor then
     table.insert(journeyCategories, 1, {"Next steps", "INV_Misc_Map_01"})
@@ -1568,7 +1568,7 @@ local function BuildJourneyPage(parent)
         if isAdvisor then
             local journal = _G.ForeverDungeonJournal_NS
             local message = journal and journal.OpenBossPage
-                and "Dungeons for your level appear here, along with older dungeons that have unfinished quests."
+                and "Dungeons within your recommended level range appear here."
                 or "Dungeons are listed by level. Enable ForeverDungeonJournal for artwork and quest details."
             if advisorGroup == "Gear" then message = "Check your missing enchants here, then open SimGearForever for recommendations." end
             advisorNotice:SetText(message)
@@ -1719,7 +1719,7 @@ local function BuildJourneyPage(parent)
     for i, entry in ipairs(journeyCategories) do
         local name, icon = entry[1], entry[2]
         categoryIcons[name] = "Interface\\Icons\\" .. icon
-        local filter = Theme:Tab(sidebar, name)
+        local filter = Theme:Tab(sidebar, entry[3] or name)
         filter:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 36)
         filter:SetSize(172, 33)
         local picture = filter:CreateTexture(nil, "ARTWORK")
@@ -2050,28 +2050,39 @@ local tabs = {
 }
 
 local function LayoutTabs()
+    -- Both dashboard layouts use at least this logical width before UI scaling.
     local available=M.width-2*M.gutter-12
-    if languageButton then available=available-languageButton:GetWidth()-10 end
-    for size=13,10,-1 do
-        local width=2*(#tabs-1)
+    local reserved=languageButton and languageButton:GetWidth()+10 or 0
+    local width
+    for size=13,11,-1 do
+        width=2*(#tabs-1)
         for _,tab in ipairs(tabs) do
             local button=navButtons[tab.name]
-            local label=button:GetFontString()
-            label:SetFont("Fonts\\FRIZQT__.TTF",size,"")
+            button:GetFontString():SetFont("Fonts\\FRIZQT__.TTF",size,"")
             if localization then localization:RefreshWidget(button) end
             Theme:FitButton(button,32,12)
             width=width+button:GetWidth()
         end
-        if width<=available then break end
+        if width<=available-reserved then break end
     end
-    local previous
-    for _, tab in ipairs(tabs) do
-        local button = navButtons[tab.name]
+    local previous, used, row = nil, 0, 0
+    for _,tab in ipairs(tabs) do
+        local button=navButtons[tab.name]
+        local limit=available-(row==0 and reserved or 0)
+        if previous and used+2+button:GetWidth()>limit then
+            previous, used, row = nil, 0, row+1
+        end
         button:ClearAllPoints()
-        if previous then button:SetPoint("LEFT", previous, "RIGHT", 2, 0)
-        else button:SetPoint("TOPLEFT", header, "TOPLEFT", 6, TAB_TOP) end
-        previous = button
+        if previous then
+            button:SetPoint("LEFT",previous,"RIGHT",2,0)
+            used=used+2
+        else
+            button:SetPoint("TOPLEFT",header,"TOPLEFT",6,TAB_TOP-row*(M.tabHeight+2))
+        end
+        used=used+button:GetWidth()
+        previous=button
     end
+    header:SetHeight(M.headerHeight+row*(M.tabHeight+2))
 end
 
 for i, tab in ipairs(tabs) do

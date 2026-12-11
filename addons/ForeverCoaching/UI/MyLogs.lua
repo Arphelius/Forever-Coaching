@@ -55,6 +55,19 @@ function FC:BuildMyLogsPage(parent)
  end
  local reference=copyBox('')
  local rotationGuide=copyBox('')
+ local reportCode=copyBox('')
+ if reportCode.SetMaxLetters then reportCode:SetMaxLetters(16000) end
+ local importReport=Theme:NewButton(document.content,'Import report code',144)
+ view.reportCodeBox=reportCode
+ view.importReportButton=importReport
+ local function submitReport()
+  local ok,message=FC.MyLogs:ImportReport(reportCode:GetText())
+  if ok then reportCode:SetText('');reportCode:ClearFocus() end
+  view.notice=message
+  view.refresh()
+ end
+ importReport:SetScript('OnClick',submitReport)
+ reportCode:SetScript('OnEnterPressed',submitReport)
  local importRow=CreateFrame('Frame',nil,document.content)
  local import=Theme:NewButton(importRow,'Import logs',200)
  import:SetHeight(36);import:SetNormalFontObject('GameFontHighlightLarge');import:SetHighlightFontObject('GameFontHighlightLarge')
@@ -74,16 +87,20 @@ function FC:BuildMyLogsPage(parent)
   categories:Select(reviewing and 2 or 1)
   fight:SetShown(reviewing);spec:SetShown(reviewing);encounter:SetShown(reviewing)
   importRow:SetShown(not reviewing)
+  reportCode:SetShown(not reviewing);importReport:SetShown(not reviewing)
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging')
   reference:Hide();rotationGuide:Hide()
   sources:Hide()
   if not reviewing then
    view.model=nil;document:Reset()
    if view.notice then document:Line(view.notice,false,'caution')end
-   document:Group('Dungeon reviews','An in-game review opens automatically after you leave a completed dungeon. It uses the data WoW makes available after combat.')
+   document:Group('Dungeon & Raid Reviews','Dungeon reviews can open automatically after a completed dungeon. Import a supported Warcraft Logs raid review to study an individual raid boss.')
    document:Line('For a full combat log, use Watch My Logs and click Import logs when the helper has prepared the review. WoW reloads the interface to read the file.',false,'muted')
    document:AddWidget(importRow,importRow:GetHeight())
-   document:Line('Already imported a run? Open Check latest review to see Overall, Trash, bosses, and the cast sequence.',false,'muted')
+   document:Line('Paste a review code from the Warcraft Logs report importer for a completed dungeon or raid boss.',false,'muted')
+   document:AddWidget(reportCode,24)
+   document:AddWidget(importReport,importReport:GetHeight())
+   document:Line('Open Check latest review to revisit imported dungeon runs and raid boss fights.',false,'muted')
    document:Finish()
    return
   end
@@ -91,7 +108,7 @@ function FC:BuildMyLogsPage(parent)
   if FC.RecordJourneyDungeonReview and reviewing and model.ready and not model.loading and model.fight and parent:IsVisible() then
    FC:RecordJourneyDungeonReview(model)
   end
-  fight:SetOptions(model.fights,model.selectedFight,'Choose a dungeon run');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
+  fight:SetOptions(model.fights,model.selectedFight,'Choose an instance review');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   if view.notice then document:Line(view.notice,false,'caution')end
   document:Line(model.message,false,'muted')
   if model.ready then

@@ -78,8 +78,7 @@ local function dungeonActions(level, rows)
     for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
         local entry, art, coords, name = FC:GetJournalDungeonEntry(dungeon)
         local range = FC.DungeonLevels[dungeon.key]
-        if range and level >= range[1] and not (entry and (entry.previewOnly or read(journal.IsDungeonLocked, name) == true)) then
-            local appropriate = level <= range[2]
+        if range and level >= range[1] and level <= range[2] and not (entry and (entry.previewOnly or read(journal.IsDungeonLocked, name) == true)) then
             local active, unlocked, seen, firstActive, firstUnlocked = {}, {}, {}, nil, nil
             for _, quest in ipairs(quests and entry and entry.quests or {}) do
                 local id = quest.id
@@ -106,7 +105,7 @@ local function dungeonActions(level, rows)
                 end
             end
             local questCount = #active + #unlocked
-            if appropriate or questCount > 0 then
+            do
                 local L = FC.Localization
                 local function localized(text) return L and L:Text(text) or text end
                 local lines = {}
@@ -124,7 +123,7 @@ local function dungeonActions(level, rows)
                 local row = action(name or dungeon.name, table.concat(lines, "\n"), "Dungeon",
                     {tab="DungeonJournal", journalName=name, dungeon=dungeon.key})
                 row.quest = journal and journal.OpenQuestPage and (firstActive or firstUnlocked)
-                row.questCount, row.appropriate = questCount, appropriate
+                row.questCount = questCount
                 if #active > 0 then
                     row.hasActiveQuests = true
                 elseif entry and quests and type(quests.GetLogIndexForQuestID) == "function"
@@ -140,7 +139,6 @@ local function dungeonActions(level, rows)
     end
     table.sort(candidates, function(a, b)
         if a.questCount ~= b.questCount then return a.questCount > b.questCount end
-        if a.appropriate ~= b.appropriate then return a.appropriate end
         return a[1] < b[1]
     end)
     for _, row in ipairs(candidates) do rows[#rows+1] = row end
