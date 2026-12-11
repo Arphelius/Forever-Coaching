@@ -143,7 +143,7 @@ for _,case in ipairs(cases)do
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
  assert(view.loadLatestButton:GetParent():GetHeight()>=view.loadLatestButton:GetHeight(),'The scroll frame can display the full button inside its row')
  assert(view.document.groups[1].body:GetText():find('open automatically',1,true),'Explain the automatic in-game review beside the optional import')
- assert(view.document.groups[1].body:GetText():find('raid boss',1,true),'Explain the supported raid review path')
+ assert(not view.reportCodeBox and not view.importReportButton,'The My Logs landing page does not offer report-code import')
  assert(view.model==nil and not view.fightPicker:IsShown(),'A saved run stays behind Check latest review')
  assert(view.categories.buttons[2]:GetText()=='Check latest review')
  view.categories.buttons[2]:GetScript('OnClick')()

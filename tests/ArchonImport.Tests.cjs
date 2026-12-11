@@ -49,13 +49,7 @@ async function main(){
  assert(model.reference==ref and model.referenceOutput:find('250 DPS',1,true))
  local raid=code:gsub('^FCRUN1','FCRUN2'):gsub('blackfathom%-deeps','raid-3001'):gsub('|1:Fireball$','')
  raid=raid..'|3001|23|3|0|40|7|Onyxia|1:Fireball'
- fc.MyLogs:CloseReview()
- local parent=CreateFrame('Frame');parent:SetSize(800,440);parent.IsVisible=parent.IsShown
- local view=fc:BuildMyLogsPage(parent)
- assert(view.reportCodeBox:IsShown() and view.importReportButton:IsShown())
- view.reportCodeBox:SetText(raid)
- view.importReportButton:GetScript('OnClick')()
- assert(view.model and view.model.fight.raid.name=='Onyxia' and not view.reportCodeBox:IsShown())
+ assert(fc.MyLogs:ImportReport(raid))
  model=fc.MyLogs:GetModel()
  assert(model.fight.raid.name=='Onyxia' and not model.reference and model.missing)
  local raidRef={code='PublicReport0002',fightID=4,actorID=2,specKey='MAGE:fire',role='dps',zoneID=3001,encounterID=23,
