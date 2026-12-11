@@ -173,3 +173,5 @@ Page {current} / {total}	Pagina {current} di {total}
 You got {score} out of {total} correct.	Hai risposto correttamente a {score} domande su {total}.
 {earned} / {total} points	{earned} punti su {total}
 Practice {scenario}	Esercitati con questo scenario: {scenario}
+Successful encounter / {duration}s	Scontro superato / {duration} s
+Public report collection is incomplete.	La raccolta dei resoconti pubblici è incompleta.

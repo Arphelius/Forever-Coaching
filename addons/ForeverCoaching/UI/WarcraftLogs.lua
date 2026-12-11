@@ -703,7 +703,7 @@ function FC:BuildOptimizationPage(parent)
    end
    local analysis=run and FC:BuildReportAnalysis(run,'overall',true)
    if analysis then
-    document:Line(('Successful encounter / %.1fs'):format(run.duration),true)
+    document:Line(FC.Localization:Message('Successful encounter / {duration}s',{duration=string.format('%.1f',run.duration)}),true)
     if run.context and run.context.enemyCount then document:Line(('Recorded enemy NPCs: %d'):format(run.context.enemyCount),false,'muted') end
     local phases={}
     for _,phase in ipairs(run.context and run.context.phases or {}) do

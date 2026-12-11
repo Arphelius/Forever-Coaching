@@ -6,7 +6,10 @@ const codes=[...existing,'it'];
 const dictionaries=Object.fromEntries(codes.map(code=>[code,Object.create(null)]));
 function tokens(text){
  const patterns=/{[a-zA-Z_]\w*}|%(?:[-+0#]*\d*(?:\.\d+)?)?[cdiouxXeEfgGqs%]|\|(?:c[0-9a-fA-F]{8}|r|T[^|]*\|t|A[^|]*\|a|H[^|]*\|h[^|]*\|h)/g;
- return (text.match(patterns)||[]).sort().join('\u0000');
+ const matches=text.match(patterns)||[];
+ const named=matches.filter(token=>token.startsWith('{')).sort();
+ const ordered=matches.filter(token=>!token.startsWith('{'));
+ return JSON.stringify([named,ordered]);
 }
 function load(file,languages){
  const rows=fs.readFileSync('localization/'+file,'utf8').trimEnd().split(/\r?\n/).slice(1);
