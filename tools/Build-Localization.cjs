@@ -71,5 +71,32 @@ for(const code of codes){
  lines.push(`| ${code} | ${translated} | ${same} | ${keys.size-translated-same} | ${(100*translated/keys.size).toFixed(1)}% |`);
 }
 lines.push('','Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.','');
+const sections={
+ 'Talent Builds':'UI/BuildsWindow',Learn:'UI/EncounterLearning',Scenarios:'Data/ScenarioActions',
+ Optimization:'UI/WarcraftLogs','My Logs':'UI/MyLogs',Gear:'UI/GearGuide',Professions:'UI/ProfessionGuide',
+ Resources:'if tabName == "Resources"',Tutorial:'local function buildSetupTutorial',
+ 'My Journey':'local function BuildJourneyPage','Next Steps':'Core/CharacterAdvisor',
+ Quiz:'local function BuildCombatQuiz',Notifications:'Core/CombatReview',
+};
+lines.push('','## Section samples','','Exact translations / sampled strings. The remainder includes English fallback and identical values. Computed and indirect content still requires a runtime audit.','','| Section | '+['en',...codes].join(' | ')+' |','| --- | '+['en',...codes].map(()=> '---:').join(' | ')+' |');
+for(const [section,location] of Object.entries(sections)){
+ const offset=main.indexOf(location);
+ const source=offset>=0?main.slice(offset,offset+8000):fs.readFileSync('addons/ForeverCoaching/'+location+'.lua','utf8');
+ const messages=new Set();
+ for(const line of source.split(/\r?\n/)){
+  const literals=section==='Scenarios'?/[\x27"]([^\x27"]{30,}[.!?])[\x27"]/g:
+   /(?:(?:SetText|SetMessage|ReportHeading|Line|Group)\(\s*|(?:NewButton|AddText)\([^,]+,\s*|\b(?:title|label|detail|message|body|question|explanation|when|why)\s*=\s*)(?:"([^"]+)"|'([^']+)')/g;
+  for(const [,first,second] of line.matchAll(literals)){
+   const message=first??second;
+   if(/[A-Za-z]{2}/.test(message)&&!message.includes('\\')&&!message.startsWith('http'))messages.add(message);
+  }
+ }
+ const counts=['en',...codes].map(code=>{
+  const translated=code==='en'?messages.size:[...messages].filter(key=>dictionaries[code][key]&&dictionaries[code][key]!==key).length;
+  return messages.size?translated+'/'+messages.size:'—';
+ });
+ lines.push('| '+section+' | '+counts.join(' | ')+' |');
+}
+lines.push('');
 fs.writeFileSync('docs/localization-coverage.md',lines.join('\n'));
-console.log(lines.slice(6,-3).join('\n'));
+console.log(lines.filter(line=>line.startsWith('| ')).join('\n'));

@@ -1,5 +1,6 @@
 ForeverCoaching=ForeverCoaching or {}
 local FC=ForeverCoaching
+local unpack=unpack or table.unpack
 local L={languages={{code='en',name='English'},{code='ro',name='Română'},{code='es',name='Español'},{code='fr',name='Français'},{code='de',name='Deutsch'},{code='pt',name='Português'},{code='it',name='Italiano'}},bindings=setmetatable({},{__mode='k'})}
 FC.Localization=L
 for _, language in ipairs({
@@ -182,19 +183,28 @@ local function displayArabic(text,font)
  return table.concat(out)
 end
 
-local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ru='Latin.ttf',ro='Latin.ttf',ar='Arabic.ttf'}
+local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ar='Arabic.ttf'}
 local function setWidgetText(widget,record,value,code)
  local font=widget.GetFontString and widget:GetFontString() or widget
  if font and font.GetFont and font.SetFont then
   local path,size,flags=font:GetFont()
   if path and size then
    if path~=record.activeFont then record.originalFont=path end
-   local file=fontFiles[languageCodes[value] or code]
+   local locale=languageCodes[value] or code
+   local file=locale~='en' and (fontFiles[locale] or 'Latin.ttf')
    local chosen=file and 'Interface\\AddOns\\ForeverCoaching\\Media\\Fonts\\'..file or record.originalFont
    if chosen and chosen~=path and font:SetFont(chosen,size,flags) then record.activeFont=chosen end
   end
  end
- local translated=record.values and L:Message(value,record.values,code) or L:Text(value,code)
+ local translated
+ if record.formatArgs then
+  local dictionary=FC.LocaleMessages and FC.LocaleMessages[code]
+  local template=dictionary and dictionary[value]
+  translated=template and string.format(template,unpack(record.formatArgs,1,record.formatArgs.n))
+   or L:Text(string.format(value,unpack(record.formatArgs,1,record.formatArgs.n)),code)
+ else
+  translated=record.values and L:Message(value,record.values,code) or L:Text(value,code)
+ end
  return record.set(widget,(code=='ar' or languageCodes[value]=='ar') and type(translated)=='string' and displayArabic(translated,font) or translated)
 end
 function L:Bind(widget)
@@ -202,12 +212,17 @@ function L:Bind(widget)
  -- Edit boxes hold user input, links, talent codes and exported JSON.
  if widget.IsObjectType and widget:IsObjectType('EditBox') then return widget end
  local original=widget.SetText;local record={set=original};self.bindings[widget]=record
- widget.SetText=function(target,value)record.source=value;record.values=nil;return setWidgetText(target,record,value,L:GetLanguage())end
+ widget.SetText=function(target,value)record.source=value;record.values=nil;record.formatArgs=nil;return setWidgetText(target,record,value,L:GetLanguage())end
  widget.SetMessage=function(target,template,values)
-  record.source=template;record.values=values
+  record.source=template;record.values=values;record.formatArgs=nil
   return setWidgetText(target,record,template,L:GetLanguage())
  end
- if widget.SetFormattedText then widget.SetFormattedText=function(target,format,...)target:SetText(string.format(format,...))end end
+ if widget.SetFormattedText then
+  widget.SetFormattedText=function(target,format,...)
+   record.source=format;record.values=nil;record.formatArgs={n=select('#',...),...}
+   return setWidgetText(target,record,format,L:GetLanguage())
+  end
+ end
  return widget
 end
 function L:RefreshWidget(widget)
@@ -226,7 +241,7 @@ function L:SetLanguage(code)
  local valid=false;for _,language in ipairs(self.languages)do if language.code==code then valid=true end end
  if not valid then return false end
  ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.settings=ForeverCoachingDB.settings or {};ForeverCoachingDB.settings.language=code
- self.protected=nil;self.keys=nil;self.cache=nil
+ self.protected=nil;self.keys=nil;self.cache=nil;self.cacheCount=0
  for widget,record in pairs(self.bindings)do if record.source~=nil then setWidgetText(widget,record,record.source,code)end end
  -- Re-translated labels change width; let open windows re-fit and re-lay out.
  for _,listener in ipairs(FC.languageListeners or {})do pcall(listener,code)end

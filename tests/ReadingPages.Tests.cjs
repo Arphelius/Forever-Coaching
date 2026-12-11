@@ -924,6 +924,7 @@ local languageRow
 for _,frame in ipairs(TestFrames)do if frame.text=='Română' then languageRow=frame end end
 local inside=false;local up=languageRow and languageRow.parent;while up do if up==ForeverCoachingFrame then inside=true end;up=up.parent end
 assert(inside,'Language menu must be part of the dashboard')
+assert(languageRow.parent.languageCaption==languageRow,'Română must use a dedicated caption independent of the button font state')
 print('PASS: all nine dashboard tabs share compact navigation and non-overlapping toolbars; talent class icons retain their original colors.')`);
 
 run(`local fc=ForeverCoaching

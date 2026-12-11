@@ -36,6 +36,12 @@ assert(l:SetLanguage('it') and label.text=='Analisi del combattimento')
 label:SetMessage('Page {current} / {total}',{current=2,total=5})
 assert(label.text=='Pagina 2 di 5')
 assert(l:SetLanguage('fr') and label.text=='Page 2 sur 5','Parameterized widgets redraw in place')
+local formatted=CreateFrame('FontString')
+formatted.SetFormattedText=function(self,template,...) self:SetText(string.format(template,...)) end
+fc.LocaleMessages.fr['Recorded %d actions']='%d actions enregistrées'
+l:Bind(formatted):SetFormattedText('Recorded %d actions',3)
+assert(formatted.text=='3 actions enregistrées')
+assert(l:SetLanguage('en') and formatted.text=='Recorded 3 actions','Printf arguments survive language switching')
 label:SetText('Combat Review')
 local link='|Hspell:133|h[Fireball]|h'
 local texture='|TInterface/Icons/Spell_Fire_FlameBolt:14|t'

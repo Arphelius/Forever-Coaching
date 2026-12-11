@@ -204,7 +204,16 @@ if localization and localization.languages then
         if label then localization:Bind(label):SetText(languageName(localization:GetLanguage())) end
     end
     for index, language in ipairs(localization.languages) do
-        local row = Theme:NewButton(languageMenu, language.name, false)
+        local row = Theme:NewButton(languageMenu, "", false)
+        -- Button font states can replace the font on its managed FontString.
+        -- The language names need their own font regardless of the hover state.
+        local caption = localization:Bind(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+        caption:SetPoint("LEFT", row, "LEFT", 6, 0)
+        caption:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        caption:SetJustifyH("LEFT")
+        caption:SetWordWrap(false)
+        caption:SetText(language.name)
+        row.languageCaption = caption
         row:SetPoint("TOPLEFT", languageMenu, "TOPLEFT", 4, -4 - (index - 1) * 21)
         row:SetPoint("RIGHT", languageMenu, "RIGHT", -4, 0)
         local code = language.code
@@ -220,7 +229,10 @@ if localization and localization.languages then
         if FC.openGuidePicker then FC.openGuidePicker:Hide() end
         FC.openGuidePicker = languageMenu
         for index, row in ipairs(rows) do
-            Theme:SetSelected(row, localization.languages[index].code == localization:GetLanguage())
+            local selected = localization.languages[index].code == localization:GetLanguage()
+            Theme:SetSelected(row, selected)
+            local colors = Theme:Colors()
+            row.languageCaption:SetTextColor(unpack(selected and colors.gold or colors.text))
         end
         languageMenu:Show(); Theme:SetOpen(languageButton, true)
     end)
