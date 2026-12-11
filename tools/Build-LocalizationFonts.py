@@ -42,7 +42,7 @@ def main(source_directory, fonts_only=False):
     with Path("localization/dynamic-messages.tsv").open(encoding="utf-8", newline="") as stream:
         translations.extend(row[:1] + row[6:] for row in list(csv.reader(stream, delimiter="\t"))[1:])
     keyed = {}
-    for batch in ("shared-content.tsv", "warlock-area.tsv"):
+    for batch in ("shared-content.tsv", "warlock-area.tsv", "resource-tour.tsv"):
         with Path("localization", batch).open(encoding="utf-8", newline="") as stream:
             for row in csv.DictReader(stream, delimiter="\t"):
                 for locale, message in row.items():

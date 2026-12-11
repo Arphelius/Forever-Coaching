@@ -35,6 +35,7 @@ load('italian.tsv',['it']);
 load('ru-audit.tsv',['ru']);
 load('ro-audit.tsv',['ro']);
 load('warlock-area.tsv',[...original,'it',...added]);
+load('resource-tour.tsv',[...original,'it',...added]);
 const defaults=Object.create(null);
 function loadKeyed(file){
 const [keyedHeader,...keyedRows]=fs.readFileSync('localization/'+file,'utf8').replace(/[\r\n]+$/,'').split(/\r?\n/);

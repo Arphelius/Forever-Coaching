@@ -990,6 +990,20 @@ for _,widget in ipairs(TestFrames) do
  if widget.parent==mapCard and widget.text=='https://forever.warcraftlogs.com/' and widget:IsShown() then linkVisible=true end
 end
 assert(linkVisible,'Selecting a resource updates the copyable link on the card')
+local companionEntry
+for _,widget in ipairs(TestFrames) do
+ if widget.label and widget.label.text=='Companion Addons' and widget:IsShown() then companionEntry=widget end
+end
+assert(companionEntry,'Companion Addons is in the Resource Journal')
+companionEntry.scripts.OnClick(companionEntry)
+local download,copy
+for _,widget in ipairs(TestFrames) do
+ if widget:IsShown() and widget.text=='https://www.curseforge.com/wow/addons/simgearforever' and widget.parent==mapCard then download=widget end
+ if widget:IsShown() and widget.text=='Copy Download Link' then copy=widget end
+end
+assert(download and copy,'Companion Addons exposes its verified download link')
+copy.scripts.OnClick(copy)
+assert(download.highlighted,'Copy Download Link selects the URL')
 -- The Language list belongs to the dashboard (it opened behind it as a separate window).
 local languageRow
 for _,frame in ipairs(TestFrames)do if frame.text=='Română' then languageRow=frame end end
@@ -1056,7 +1070,7 @@ local function nextTutorialStep()
  end
  error('Missing tutorial navigation')
 end
-for _,label in ipairs({'Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Resources','My Journey','Tutorial'}) do
+for _,label in ipairs({'My Journey','My Journey','My Journey','My Journey','Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Professions','Professions','My Journey','Resources','Resources','Tutorial','Tutorial'}) do
  nextTutorialStep()
  local selected
  for _,widget in ipairs(TestFrames) do

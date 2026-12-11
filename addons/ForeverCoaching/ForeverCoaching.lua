@@ -1349,7 +1349,8 @@ local function BuildJourneyPage(parent)
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
-    local category, level = FC.CharacterAdvisor and "Next steps" or "Leveling", 1
+    local destination=parent.journeyDestination
+    local category, level = destination and destination.journeyCategory or (FC.CharacterAdvisor and "Next steps" or "Leveling"), 1
     local sidebar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     sidebar:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -10)
     sidebar:SetSize(188, 346)
@@ -2006,6 +2007,27 @@ ShowTab = function(tabName, destination)
             {"Survey Forever Logs","Explore recorded aggregate statistics for your class and specialization.","https://foreverlogs.gg/"},
             {"Study MythicSim","Review talent builds and simulations. Check the assumptions for the build you choose.","https://mythicsim.com/"},
             {"Compare gear with SimGear","Use the SimGearForever companion addon to compare items and stat priorities.","https://www.curseforge.com/wow/addons/simgearforever"},
+            {"Companion Addons"},
+        }
+        local companions={
+            {id="SimGearForever",name="SimGearForever",icon="INV_Chest_Plate04",slug="simgearforever",
+             description="Compare equipment, stat priorities, enchants, and dungeon upgrades. Next Steps can show upgrades when SimGear shares results.",
+             command="SIMGEARFOREVER",ready=function()
+                 local api=_G.SimGearForeverAPI
+                 return api and api.dungeonEvaluationVersion==1 and type(api.GetDungeonEvaluation)=="function"
+             end,open=function()return OpenSimGear("gear")end},
+            {id="ForeverDungeonJournal",name="DungeonJournal",icon="INV_Misc_Book_09",slug="dungeonjournal",
+             description="Browse dungeons, raids, bosses, loot, and quests. Next Steps opens matching dungeon and quest pages when supported.",
+             command="FOREVERDUNGEONJOURNAL",ready=function()
+                 local journal=_G.ForeverDungeonJournal_NS
+                 return journal and journal.DB and type(journal.OpenBossPage)=="function"
+             end,window="ForeverDungeonJournalFrame"},
+            {id="WhatsTraining",name="What's Training?",icon="INV_Misc_Book_09",slug="whats-training",
+             description="Check available abilities, spell ranks, and recipe sources. My Progress can open the profession view when supported.",
+             command="WHATSTRAINING",ready=function()
+                 local training=_G.WhatsTrainingFloatingFrame
+                 return training and type(training.SetProfessionView)=="function"
+             end,window="WhatsTrainingFloatingFrame"},
         }
         local journal=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
         journal:SetPoint("TOPLEFT",24,M.toolbarTop-8)
@@ -2032,18 +2054,47 @@ ShowTab = function(tabName, destination)
         url:SetHeight(22);url:SetAutoFocus(false);url:SetFontObject("GameFontHighlightSmall")
         url:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
         url:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-        AddText(page,"Ctrl+C to copy the link",10,paper.ink):SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
-        local entries,selected={},1
+        local copyHint=AddText(page,"Ctrl+C to copy the link",10,paper.ink)
+        copyHint:SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
+        local companionPicker,copyLink,openAddon
+        local entries,selected={},destination and destination.companions and #resources or 1
+        local companionIndex=1
+        local status=AddText(page,"",11,paper.ink)
+        status:SetPoint("TOPLEFT",body,"BOTTOMLEFT",0,-6);status:SetWidth(mapWidth-48);status:SetWordWrap(true)
         local function drawResource()
             local resource=resources[selected]
             local heading,description,link=resource[1],resource[2],resource[3]
+            local isCompanion=selected==#resources
+            companionPicker:SetShown(isCompanion);copyLink:SetShown(isCompanion)
+            copyHint:ClearAllPoints()
+            copyHint:SetPoint("TOPLEFT",isCompanion and copyLink or url,"BOTTOMLEFT",0,-8)
+            status:SetShown(isCompanion);openAddon:Hide()
+            url:ClearAllPoints()
+            url:SetPoint("TOPLEFT",isCompanion and status or body,"BOTTOMLEFT",3,-15)
+            if isCompanion then
+                local companion=companions[companionIndex]
+                heading,description,link=companion.name,companion.description,"https://www.curseforge.com/wow/addons/"..companion.slug
+                local command=SlashCmdList and SlashCmdList[companion.command]
+                local api=C_AddOns
+                local loaded=type(command)=="function" or api and api.IsAddOnLoaded and api.IsAddOnLoaded(companion.id)
+                local installed=loaded or api and api.GetAddOnInfo and api.GetAddOnInfo(companion.id)~=nil
+                local install=loaded and "Installed and loaded" or installed and "Installed, not loaded" or "Not installed"
+                local integration=loaded and companion.ready() and "Integration available" or "Integration unavailable"
+                local translate=FC.Text
+                status:SetText((translate and translate(FC,install) or install).."\n"..(translate and translate(FC,integration) or integration))
+                openAddon:SetShown(type(command)=="function")
+            end
             if selected==1 then
                 local class,build=FC.GuideBrowser:GetContext()
                 heading=build and build.title or class
                 description="Read the Wowhead Forever guide for this build."
                 link=FC.BuildPlanner:GetBuildEvidenceUrl(build,class)
             end
-            title:SetText(heading);body:SetText(description);url:SetText(link)
+            objective:SetText(isCompanion and "Companion integration" or "Objective")
+            objective:ClearAllPoints()
+            objective:SetPoint("TOPLEFT",isCompanion and companionPicker or title,"BOTTOMLEFT",0,-9)
+            page:SetHeight(isCompanion and 326 or mapHeight)
+            title:SetText(heading);body:SetText(description);url:SetText(link or "")
             for index,entry in ipairs(entries) do
                 local active=index==selected
                 entry.selection:SetShown(active)
@@ -2051,6 +2102,31 @@ ShowTab = function(tabName, destination)
                 entry.label:SetTextColor(unpack(active and GOLD or TEXT))
             end
         end
+        local options={}
+        for i,companion in ipairs(companions) do
+            options[i]={value=i,label=companion.name,icon="Interface\\Icons\\"..companion.icon}
+        end
+        companionPicker=FC:GuidePicker(page,24,-58,205,function(value)
+            companionIndex=value;companionPicker:SetOptions(options,value);drawResource()
+        end)
+        companionPicker:SetOptions(options,companionIndex)
+        copyLink=NewButton(page,"Copy Download Link",152)
+        copyLink:SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
+        copyLink:SetScript("OnClick",function()if url.SetFocus then url:SetFocus() end;url:HighlightText()end)
+        openAddon=NewButton(page,"Open Addon",102)
+        openAddon:SetPoint("LEFT",copyLink,"RIGHT",8,0)
+        openAddon:SetScript("OnClick",function()
+            local companion=companions[companionIndex]
+            OpenJourneyCompanion(function()
+                if companion.open then return companion.open() end
+                local command=SlashCmdList and SlashCmdList[companion.command]
+                if type(command)~="function" then return end
+                local window=_G[companion.window]
+                if not window or not window:IsShown() then command("") end
+                window=_G[companion.window]
+                if window and window:IsShown() then return window end
+            end,"Could not open the companion addon.")
+        end)
         for index,resource in ipairs(resources) do
             local entry=CreateFrame("Button",nil,journal)
             entry:SetSize(198,32);entry:SetPoint("TOPLEFT",8,-46-(index-1)*36)
@@ -2349,22 +2425,39 @@ local function buildSetupTutorial()
     skip:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,16)
 
     local steps={
-        {"Guided tour","Select Next to visit each tab. You can skip the tour and restart it from the Tutorial tab at any time."},
+        {"Guided tour","Start with Next Steps in My Journey. Select Next to tour the addon, or skip and return to Tutorial later."},
+        {"My Journey and Journey Points","Complete milestones to earn Journey Points. Browse the categories to see your progress and the rewards.",tab="Journey"},
+        {"Next Steps","Start here for suggested actions based on your level, specialization, equipment, and learned professions. Use each action button to open its guide.",tab="Journey"},
+        {"Character progression","Check Next Steps after leveling or changing gear. Recommendations change as new spells, professions, and dungeons become available.",tab="Journey"},
+        {"Dungeon progression","Next Steps shows dungeons within your recommended level range. Quest and gear details depend on the data and companion addons available.",tab="Journey"},
         {"Talent Builds","Pick a class, specialization, and activity. Select Use this build for talent-point guidance, or scroll down to browse its level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
-        {"Scenarios","Choose a situation, such as a single target, an AoE pull, or an interrupt. Turn the pages to follow the recommended cast order.",tab="Scenarios"},
-        {"Optimization","Choose a spec and dungeon from the catalog. Pick Overall, Trash, or a boss, then review the damage, healing, and spell use in a public example.",tab="Rotation"},
+        {"Scenarios","Choose a combat situation. Read the spell conditions and priorities. Follow a fixed order only when the guide specifies one.",tab="Scenarios"},
+        {"Optimization","Choose a specialization and a dungeon or raid. Study a recorded boss example where available. Dungeons also offer Overall and Trash views.",tab="Rotation"},
         {"My Logs: automatic dungeon reviews","After you finish a dungeon and leave, My Logs opens a review using the data WoW provides. Compare it with Optimization or reopen it with Check latest review. Archon, the helper, and a UI reload are optional for these reviews.",tab="MyLogs",setup=true},
         {"Optional: turn on combat logging","Click Start logging manually before your dungeon. If you already use Archon, select WoW: Forever, enable Auto Log, and make sure ArchonLogger is enabled in the WoW AddOns list.","https://www.archon.gg/download",tab="MyLogs",setup=true,logging=true},
         {"Optional: start Watch My Logs","1. Open your WoW Forever game folder and follow the path below. Double-click Watch-MyLogs.cmd.\n2. Keep the helper window open while you play.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd",tab="MyLogs",setup=true},
         {"Optional: import the full review","Finish the dungeon and leave the instance. Wait for Dungeon review prepared in the helper window. In My Logs, click Import logs. WoW reloads the UI and opens the full review, including recorded damage taken, dispels, and interrupts by encounter.",tab="MyLogs",setup=true},
-        {"Gear","Choose your class and spec, then read the stat priorities for your level and compare possible upgrades.",tab="Gear"},
+        {"Raid reviews","My Logs can display saved raid boss reviews. Watch My Logs imports dungeons only. Use Optimization to browse public raid examples.",tab="MyLogs"},
+        {"Performance comparisons","Choose your run and encounter in My Logs. Compare with Optimization when a compatible example exists. Fight length, assignments, and group composition affect the numbers.",tab="MyLogs"},
+        {"Equipment and enchantments","Gear explains stat priorities for your level and spec. Next Steps flags missing enchants on eligible items. SimGearForever can help evaluate upgrades.",tab="Gear"},
         {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
-        {"Resources","Pick a resource in the journal to find the relevant guide, report site, or companion tool. Select its link and press Ctrl+C to copy it.",tab="Resources"},
-        {"My Journey","The top track shows your Journey Points. Open a category to see each milestone's rarity and point reward. Complete every points milestone to reach the finish line.",tab="Journey"},
+        {"My Progress","Select a learned profession in My Progress to see its skill, suggested recipes, and material requirements.",tab="Professions",destination={professionView="progress"}},
+        {"Rare and epic recipes","Learn a verified recipe that suits your specialization to earn the milestone once. Check Rare & Epic Recipes in My Progress for eligibility and sources.",tab="Professions",destination={professionView="progress"}},
+        {"Combat Knowledge Quiz","Open Spell practice in My Journey and choose Test Your Combat Knowledge. Questions use your specialization and learned abilities.",tab="Journey",destination={journeyCategory="Spell practice"}},
+        {"Companion integrations","SimGearForever helps evaluate gear. DungeonJournal provides encounter and quest details. What's Training? shows learnable spells and supported recipes.",tab="Resources",destination={companions=true}},
+        {"Resources and Companion Addons","Open Companion Addons to check which integrations are available, copy an official download link, or open a supported addon.",tab="Resources",destination={companions=true}},
+        {"Language","Open the language selector to change ForeverCoaching's language. Untranslated guidance uses English, and game tooltips use your client language.",tab="Tutorial",language=true},
         {"Tutorial","Open this tab any time to replay the setup and guided tour.\n\nYou're all set! Enjoy the journey, and we'll see you at the finish line!",tab="Tutorial"},
     }
     local step=1
+    local visit=NewButton(window,"Open feature",118)
+    visit:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,46)
+    visit:SetScript("OnClick",function()
+        local page=steps[step]
+        if page.language then FC:OpenLanguageMenu()
+        elseif page.tab then ShowTab(page.tab,page.destination) end
+    end)
     local function render(message)
         local page=steps[step]
         guidedTab=page.tab
@@ -2372,12 +2465,12 @@ local function buildSetupTutorial()
         local compact=target and not page.setup
         frame:SetMovable(not target)
         window:ClearAllPoints()
-        local height=compact and tourHeight or setupHeight
+        local height=(compact and tourHeight or setupHeight)+(page.tab and not page.setup and 28 or 0)
         if step==#steps then height=height+30 end
         window:SetSize(compact and tourWidth or setupWidth,height)
         body:SetWidth((compact and tourWidth or setupWidth)-36)
         if target then
-            if currentTab~=guidedTab then ShowTab(guidedTab) end
+            if currentTab~=guidedTab or page.destination then ShowTab(guidedTab,page.destination) end
             frame:Show()
             -- Keep the standalone window anchored to its own UIParent family.
             local x=target.GetCenter and target:GetCenter()
@@ -2409,6 +2502,7 @@ local function buildSetupTutorial()
         copyValue=page[3] or "";copyField:SetText(copyValue);copyField:SetShown(page[3]~=nil)
         status:SetText(message or (logging and "Combat logging is active." or page[3] and "Select the field and press Ctrl+C to copy." or ""))
         action:SetShown(page.logging==true and FC.WarcraftLogs~=nil and not logging)
+        visit:SetShown(page.tab~=nil and not page.setup)
         back:SetShown(step>1)
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
