@@ -456,8 +456,28 @@ function FC:SetJournalArtwork(texture, art, coords, maxWidth, maxHeight)
  texture:SetTexture(art or 'Interface\\Icons\\INV_Misc_Map_01')
  texture:SetTexCoord(unpack(crop))
 end
+local function raidBossOption(raidName,bossName,id,value)
+ local option={value=value,label=bossName,id=id,icon='Interface\\Icons\\INV_Misc_QuestionMark'}
+ local journal,lookup=journalIndex()
+ local record,_,_,page=journalEntry(journal,lookup,{name=raidName})
+ if record and journal.SetBossPortrait then
+  local wanted=id==3337 and 'bandalar' or key(bossName)
+  for _,boss in ipairs(record.bosses or {}) do
+   if key(boss.name)==wanted and not boss.trash then
+    option.portrait=function(texture)return journal.SetBossPortrait(texture,page,boss) end
+    break
+   end
+  end
+ end
+ return option
+end
 function FC:GetReviewEncounterOptions(run,reference)
- if run.raid then return {{value='overall',label=run.raid.name}} end
+ if run.raid then
+  for _,zone in ipairs(self.PublicRaidReports and self.PublicRaidReports.zones or {}) do
+   if zone.id==run.raid.zoneID then return {raidBossOption(zone.name,run.raid.name,run.raid.encounterID,'overall')} end
+  end
+  return {raidBossOption(nil,run.raid.name,run.raid.encounterID,'overall')}
+ end
  local journal,lookup=journalIndex()
  local dungeon
  for _,entry in ipairs(self.SupportedDungeons or {}) do
@@ -528,8 +548,6 @@ function FC:BuildOptimizationPage(parent)
   if view.raidMode or not W:SetPublicSection(value) then view.unrecorded=value;view.refresh() end
  end)
  toolbar:Add(spec,0);toolbar:Add(encounter,8)
- local raidRole=self:GuidePicker(parent,0,0,130,function(value)view.raidRole=value;view.refresh()end)
- toolbar:Add(raidRole,8)
  view.specPicker=spec;view.sectionPicker=encounter
  local catalog=CreateFrame('Frame',nil,parent,'BackdropTemplate')
  catalog:SetPoint('TOPLEFT',parent,'TOPLEFT',14,M.documentTop);catalog:SetWidth(245)
@@ -617,7 +635,6 @@ function FC:BuildOptimizationPage(parent)
  function view.refresh()
   report:Hide()
   source:Hide()
-  raidRole:SetShown(view.raidMode==true)
   if W.QueuePublicRunIndex and W:QueuePublicRunIndex(indexReady) then
    view.model=nil;document:Reset()
    spec:SetOptions({},nil,'Choose spec');encounter:SetOptions({},nil,'Choose encounter')
@@ -660,10 +677,10 @@ function FC:BuildOptimizationPage(parent)
    spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
    local sections={}
    for _,boss in ipairs(chosen.zone and chosen.zone.encounters or {}) do
-    sections[#sections+1]={value='boss:'..boss.id,label=boss.name,id=boss.id}
+    sections[#sections+1]=raidBossOption(chosen.name,boss.name,boss.id,'boss:'..boss.id)
    end
    if #sections==0 then
-    for _,boss in ipairs(chosen.bosses) do sections[#sections+1]={value='boss:'..key(boss),label=boss} end
+    for _,boss in ipairs(chosen.bosses) do sections[#sections+1]=raidBossOption(chosen.name,boss,nil,'boss:'..key(boss)) end
    end
    local selected=sections[1]
    for _,section in ipairs(sections) do if section.value==view.unrecorded then selected=section;break end end
@@ -672,14 +689,13 @@ function FC:BuildOptimizationPage(parent)
    if chosen.players then document:Line(('Level 60 / %d players / %d bosses'):format(chosen.players,#sections),true) end
    if chosen.zone and saved.scan and saved.scan.incomplete then document:Line('Public report collection is incomplete.',false,'muted') end
    if selected then document:ReportHeading(selected.label) end
-   local roles={{value='all',label='Any role'},{value='dps',label='DPS'},{value='healer',label='Healer'},{value='tank',label='Tank'}}
-   raidRole:SetOptions(roles,view.raidRole or 'all','Role')
+   local role=W:GetOptimizationRole(model.selectedSpec)
    local run,runBracket
    local difficultyNames={}
    for _,difficulty in ipairs(chosen.zone and chosen.zone.difficulties or {}) do difficultyNames[difficulty.id]=difficulty.name end
    for _,entry in ipairs(saved.examples or {}) do
     if selected and entry.zoneID==chosen.zoneID and entry.encounterID==selected.id and entry.specKey==model.selectedSpec
-     and (not view.raidRole or view.raidRole=='all' or view.raidRole==entry.role) and entry.kill and entry.complete then
+     and role==entry.role and entry.kill and entry.complete then
      local bracket=(difficultyNames[entry.difficulty] or ('Difficulty '..entry.difficulty))..' / '..entry.size..' / '..entry.role..
       (entry.hardMode>0 and (' / Mode '..entry.hardMode) or '')..' / v'..entry.gameVersion
      if not runBracket or bracket<runBracket then run,runBracket=entry,bracket end

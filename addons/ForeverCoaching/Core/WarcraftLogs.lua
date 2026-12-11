@@ -244,6 +244,19 @@ local function liveSpec()
  return profile and comparisonKey(class,profile.name) or nil,class
 end
 function W:GetLiveSpecKey()return liveSpec()end
+function W:GetOptimizationRole(specKey)
+ if not specKey then return end
+ if specKey==self:GetLiveSpecKey() and FC.EncounterCoach then
+  local ok,context=pcall(FC.EncounterCoach.GetCombatContext,FC.EncounterCoach)
+  local role=ok and context and context.role
+  if role=='tank' or role=='healer' then return role end
+  if role=='damage' then return 'dps' end
+ end
+ local spec=specKey:match('^%u+:(.+)$')
+ if spec=='restoration' or spec=='holy' or spec=='discipline' then return 'healer' end
+ if spec=='protection' or spec=='guardian' or spec=='furyprot' then return 'tank' end
+ return 'dps'
+end
 local function comparisonSelection()
  local guid=safe(UnitGUID,'player');local db=saved();db.comparisonSelections=db.comparisonSelections or {}
  if not guid then W.sessionSelection=W.sessionSelection or {};return W.sessionSelection end
