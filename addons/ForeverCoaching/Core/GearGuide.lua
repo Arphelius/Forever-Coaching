@@ -89,6 +89,17 @@ local endgame={
 }
 local bear={'feral','tank','bear','Stamina, Defense and Armor for survival; Expertise, Hit and weapon DPS for threat',
  'Use Bear-specific scoring. Equipped weapon DPS contributes in Forever, while Bear attack speed follows the form. Compare a survival set separately from a threat set.'}
+function Guide:RecipeProfile(context)
+ local rows=endgame[context.class]
+ local profile=rows and rows[context.tree]
+ if not profile then return end
+ if context.role=='healer' then return 'healer' end
+ if context.role=='tank' then return 'tank' end
+ if context.role~='damage' and context.role~='dps' then return end
+ local stage=profile[3]
+ if stage=='caster' or context.class=='PRIEST' then return 'caster' end
+ if stage~='healer' and stage~='shield' then return 'physical' end
+end
 local levelingNotes={
  SHAMAN={
   elemental={[1]='Compare weapon DPS if melee still finishes your pulls. Shift toward Spell Power and Intellect as your offensive casts take over.'},

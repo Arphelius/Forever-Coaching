@@ -714,61 +714,26 @@ local function GearMilestones(create)
     return records and records[guid]
 end
 
-local learnedCraftOutputs = {}
-local function RememberLearnedRecipeOutputs()
-    local api = C_TradeSkillUI
-    local linked = api and api.IsTradeSkillLinked or IsTradeSkillLinked
-    if linked and linked() then return end
-    if api and api.GetAllRecipeIDs and api.GetRecipeInfo and api.GetRecipeSchematic then
-        local ok, recipes = pcall(api.GetAllRecipeIDs)
-        if ok and type(recipes) == "table" and #recipes > 0 then
-            for _, recipeID in ipairs(recipes) do
-                local found, info = pcall(api.GetRecipeInfo, recipeID)
-                if found and info and info.learned == true then
-                    local read, schematic = pcall(api.GetRecipeSchematic, recipeID, false)
-                    local output = read and schematic and schematic.outputItemID
-                    if type(output) == "number" and output > 0 then learnedCraftOutputs[output] = true end
-                end
-            end
-            return
-        end
-    end
-    if GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillItemLink then
-        for i = 1, GetNumTradeSkills() or 0 do
-            local _, kind = GetTradeSkillInfo(i)
-            if kind and kind ~= "header" and kind ~= "subheader" and kind ~= "unavailable" then
-                local link = GetTradeSkillItemLink(i)
-                local output = link and tonumber(link:match("item:(%d+)"))
-                if output then learnedCraftOutputs[output] = true end
+function FC:CheckJourneyRecipeMilestone()
+    if (JourneyAwards() or {}).professionRecipe or not self.ProfessionProgress then return end
+    local coach = self.EncounterCoach
+    local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+    for _, profession in ipairs(ReadProfessions(true)) do
+        for _, entry in ipairs(self.ProfessionProgress:RareRecipes(profession.name, context)) do
+            if entry.known and entry.qualifies then
+                JourneyAward("professionRecipe", journeyCoreAwards.professionRecipe)
+                AnnounceJourneyMilestone("professionRecipe", "Learned a rare recipe for your spec", profession.icon or "INV_Scroll_06")
+                return
             end
         end
     end
 end
 
 local recipeEvents = CreateFrame("Frame", "ForeverCoachingJourneyRecipeEvents")
-for _, event in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_SPECIALIZATION_CHANGED"}) do
     pcall(recipeEvents.RegisterEvent, recipeEvents, event)
 end
-recipeEvents:SetScript("OnEvent", RememberLearnedRecipeOutputs)
-
-local function CheckSimGearRecipe(panel, recommendation)
-    if (JourneyAwards() or {}).professionRecipe then return end
-    local spec = panel.specButton
-    local label = spec and spec.label and spec.label:GetText()
-    if not label or not label:find(" (auto)", 1, true) or spec.scoringSpec then return end
-    for _, slot in ipairs(recommendation.slots) do
-        local pick = slot.pick
-        if pick and learnedCraftOutputs[pick.id] then
-            for _, source in ipairs(pick.sources or {}) do
-                if source.type == "crafted" and source.learn == "recipe" then
-                    JourneyAward("professionRecipe", journeyCoreAwards.professionRecipe)
-                    AnnounceJourneyMilestone("professionRecipe", "Learned a BiS recipe for your spec", "Trade_Engineering")
-                    return
-                end
-            end
-        end
-    end
-end
+recipeEvents:SetScript("OnEvent", function() FC:CheckJourneyRecipeMilestone() end)
 
 local function ObserveSimGear()
     local panel = _G.SimGearForeverPanel
@@ -797,7 +762,6 @@ local function ObserveSimGear()
     -- Best at 60 builds its results in a visible child once the outfit calculation finishes.
     for _, child in ipairs({panel:GetChildren()}) do
         if child.strip and child.rows and child.slots and child.header and child:IsVisible() then
-            CheckSimGearRecipe(panel, child)
             if level ~= 60 then return end
             -- SimGearForever 0.19 has English and Romanian outfit verdicts.
             local verdict = (child.header:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -1499,8 +1463,8 @@ local function BuildJourneyPage(parent)
                 goals[#goals+1] = {"Reach skill " .. target, detail, nil, reached and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
             end
             if not gatheringProfessions[profession.name] then
-                local recipeStatus = awards.professionRecipe and "Reached" or SimGearStatus() == "Ready" and "Upcoming" or SimGearStatus()
-                goals[#goals+1] = {"Learn a rare recipe for your spec", "Open your profession and SimGearForever's Best at 60 to verify a learned recipe for a recommended item.", nil, recipeStatus, icon, rarity=journeyCoreAwards.professionRecipe, destination={tab="Gear", simGear="best"}}
+                local recipeStatus = awards.professionRecipe and "Reached" or "Upcoming"
+                goals[#goals+1] = {"Learn a rare recipe for your spec", "Learn a qualifying recipe listed in My Progress.", nil, recipeStatus, icon, rarity=journeyCoreAwards.professionRecipe, destination={tab="Professions", profession=profession.name, professionView="progress"}}
             end
             return goals
         end

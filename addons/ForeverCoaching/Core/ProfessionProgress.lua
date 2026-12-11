@@ -16,6 +16,36 @@ local function itemID(link)
     if type(link) == "string" then return tonumber(link:match("item:(%d+)")) end
 end
 
+-- Verified Forever spell, pattern and output IDs.  Quality here is the
+-- crafted item's quality; pattern quality is read separately from the client.
+local rareRecipes = {
+    -- https://www.wow-professions.com/forever/npc/meilosh
+    Leatherworking = {
+        {spell=19068, pattern=20253, output=15064, name="Warbear Harness", quality=3, patternQuality=1, skill=250,
+            source="Meilosh, Timbermaw Hold", reputation="Friendly", requirement="Tribal Leatherworking", profile="physical", bear=true},
+        -- https://www.wowhead.com/forever/item=252893/pattern-timbermaw-tunic
+        {spell=1255014, pattern=252893, output=252484, name="Timbermaw Tunic", quality=4, patternQuality=4, skill=300,
+            source="Blackmaw Druid, Blackmaw Hold", profile="physical"},
+        -- https://www.wowhead.com/forever/item=18518/pattern-hide-of-the-wild
+        {spell=22927, pattern=18518, output=18510, name="Hide of the Wild", quality=4, skill=300,
+            source="Knot Thimblejack's Cache, Dire Maul", requirement="Tribal Leatherworking", profile="healer"},
+    },
+    -- https://www.wowhead.com/forever/item=14513/pattern-robe-of-the-archmage
+    Tailoring = {
+        {spell=18457, pattern=14513, output=14152, name="Robe of the Archmage", quality=4, skill=295,
+            source="Firebrand Pyromancer, Blackrock Spire", class="MAGE", profile="caster"},
+    },
+    Blacksmithing = {
+        -- https://www.wowhead.com/forever/spell=2675/shining-silver-breastplate
+        {spell=2675, output=2870, name="Shining Silver Breastplate", quality=3, skill=120,
+            source="Blacksmithing trainer", profile="tank", classes={WARRIOR=true,PALADIN=true}},
+        -- https://www.wowhead.com/forever/item=12727/plans-enchanted-thorium-breastplate
+        {spell=16745, pattern=12727, output=12618, name="Enchanted Thorium Breastplate", prefix="Plans: ",
+            quality=3, patternQuality=3, skill=300, requirement="Armorsmith", profile="tank",
+            source="Enchanted Thorium Platemail: Volume I", classes={WARRIOR=true,PALADIN=true}},
+    },
+}
+
 local difficulty = {optimal=1, medium=2, easy=3}
 -- Selected Forever guide brackets, with original acquisition notes.
 -- https://www.wow-professions.com/forever
@@ -122,31 +152,33 @@ function Progress:ReadRecipeBook(adapter, craft)
     local line, rank = read(adapter.line)
     local count = read(adapter.count)
     if type(line) ~= "string" or type(count) ~= "number" then return end
-    local book = {line=line, rank=rank, recipes={}, producers={}}
+    local book = {line=line, rank=rank, recipes={}, producers={}, learnedOutputs={}}
     for index=1,count do
         local name, second, third = read(adapter.info,index)
         local color = craft and third or second
         local size = read(adapter.countReagents,index)
-        if type(name) == "string" and color ~= "header" and color ~= "subheader"
-            and color ~= "unavailable" and type(size) == "number" and size > 0 then
-            local output = itemID(read(adapter.output,index))
-            local recipe = {name=name, output=output, index=index, color=color, reagents={}, requiresCheck=craft,
-                cooldown=(tonumber(read(adapter.cooldown,index)) or 0) > 0}
-            local complete = true
-            for reagentIndex=1,size do
-                local label, _, amount = read(adapter.reagent,index,reagentIndex)
-                local id = itemID(read(adapter.link,index,reagentIndex))
-                if not id or type(amount) ~= "number" or amount < 1 then complete=false; break end
-                local material = recipe.reagents[id] or {name=label or tostring(id), amount=0}
-                material.amount = material.amount + amount
-                recipe.reagents[id] = material
-            end
-            if complete then
-                book.recipes[#book.recipes+1] = recipe
-                local minimum = read(adapter.yield,index)
-                if output and type(minimum) == "number" and minimum >= 1 and not book.producers[output] then
-                    recipe.yield = minimum
-                    book.producers[output] = recipe
+        if type(name)=="string" and color and color~="header" and color~="subheader" and color~="unavailable" then
+            local output=itemID(read(adapter.output,index))
+            if output then book.learnedOutputs[output]=true end
+            if type(size)=="number" and size>0 then
+                local recipe = {name=name, output=output, index=index, color=color, reagents={}, requiresCheck=craft,
+                    cooldown=(tonumber(read(adapter.cooldown,index)) or 0) > 0}
+                local complete = true
+                for reagentIndex=1,size do
+                    local label, _, amount = read(adapter.reagent,index,reagentIndex)
+                    local id = itemID(read(adapter.link,index,reagentIndex))
+                    if not id or type(amount) ~= "number" or amount < 1 then complete=false; break end
+                    local material = recipe.reagents[id] or {name=label or tostring(id), amount=0}
+                    material.amount = material.amount + amount
+                    recipe.reagents[id] = material
+                end
+                if complete then
+                    book.recipes[#book.recipes+1] = recipe
+                    local minimum = read(adapter.yield,index)
+                    if output and type(minimum) == "number" and minimum >= 1 and not book.producers[output] then
+                        recipe.yield = minimum
+                        book.producers[output] = recipe
+                    end
                 end
             end
         end
@@ -185,6 +217,44 @@ local function cache(create)
         entries[id]=entries[id] or {}
     end
     return ForeverCoachingDB.professionRecipeScans and ForeverCoachingDB.professionRecipeScans[id]
+end
+
+function Progress:RareRecipes(profession, context)
+    local results={}
+    if not context then return results end
+    local guide=FC.GearGuide
+    local profile=guide and guide.RecipeProfile and guide:RecipeProfile(context)
+    local line=localizedName(profession)
+    local entries=cache()
+    local book=line and (self.books[line] or entries and entries[line])
+    local api=C_TradeSkillUI
+    local externalBook=read(api and api.IsTradeSkillLinked or IsTradeSkillLinked) or read(api and api.IsTradeSkillGuild)
+    for _,recipe in ipairs(rareRecipes[profession] or {}) do
+        local bear=recipe.bear and profile=="tank" and context.class=="DRUID" and context.tree==2
+        if (recipe.profile==profile or bear) and (not recipe.class or recipe.class==context.class)
+            and (not recipe.classes or recipe.classes[context.class]) then
+            local known=read(IsSpellKnown,recipe.spell)
+            if known~=true then known=read(IsPlayerSpell,recipe.spell) or known end
+            if book then
+                if book.learnedOutputs and book.learnedOutputs[recipe.output] then known=true end
+                for _,entry in ipairs(book.recipes or {}) do
+                    if entry.output==recipe.output then known=true;break end
+                end
+            end
+            local info=not externalBook and read(api and api.GetRecipeInfo,recipe.spell)
+            if info and type(info.learned)=="boolean" and known~=true then known=info.learned end
+            local _,_,quality=read(C_Item and C_Item.GetItemInfo or GetItemInfo,recipe.output)
+            local patternQuality=recipe.patternQuality
+            if recipe.pattern then
+                local _,_,liveQuality=read(C_Item and C_Item.GetItemInfo or GetItemInfo,recipe.pattern)
+                patternQuality=liveQuality or patternQuality
+            end
+            quality=quality or recipe.quality
+            results[#results+1]={recipe=recipe,known=known,quality=quality,patternQuality=patternQuality,
+                qualifies=quality==3 or quality==4 or patternQuality==3 or patternQuality==4}
+        end
+    end
+    return results
 end
 
 local function inventory()
@@ -301,17 +371,24 @@ for kind in pairs(adapters) do
     for _,suffix in ipairs({"SHOW","UPDATE","CLOSE"}) do pcall(frame.RegisterEvent,frame,kind.."_"..suffix) end
 end
 pcall(frame.RegisterEvent,frame,"NEW_RECIPE_LEARNED")
+pcall(frame.RegisterEvent,frame,"TRADE_SKILL_LIST_UPDATE")
 local activeKind
 frame:SetScript("OnEvent",function(_,event)
     local kind,suffix=event:match("^(.+)_([^_]+)$")
     if event=="NEW_RECIPE_LEARNED" then kind=activeKind end
-    if not adapters[kind] then return end
+    if event=="TRADE_SKILL_LIST_UPDATE" then kind="TRADE_SKILL" end
+    if not adapters[kind] then
+        if event=="NEW_RECIPE_LEARNED" and FC.CheckJourneyRecipeMilestone then FC:CheckJourneyRecipeMilestone() end
+        return
+    end
     if suffix=="CLOSE" then
         if activeKind==kind then Progress.book,activeKind=nil,nil end
         return
     end
     local api={}
     for field,name in pairs(adapters[kind]) do api[field]=_G[name] end
+    local trade=C_TradeSkillUI
+    if read(trade and trade.IsTradeSkillLinked or IsTradeSkillLinked) or read(trade and trade.IsTradeSkillGuild) then return end
     local book=Progress:ReadRecipeBook(api,kind=="CRAFT")
     if book then
         Progress.book,activeKind=book,kind
@@ -319,4 +396,5 @@ frame:SetScript("OnEvent",function(_,event)
         local entries=cache(true)
         if entries then entries[book.line]=book end
     end
+    if FC.CheckJourneyRecipeMilestone then FC:CheckJourneyRecipeMilestone() end
 end)

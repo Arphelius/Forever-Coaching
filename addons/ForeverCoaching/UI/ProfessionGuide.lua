@@ -107,6 +107,34 @@ function FC:BuildProfessionGuidePage(parent)
   selectRecipe:SetShown(plan and plan.live and plan.observed and plan.observed.index~=nil or false)
   selectRecipe:SetScript('OnClick',function()FC.ProfessionProgress:SelectObserved(plan and plan.observed)end)
   if spell or canTrain then progressControls:Show();document:AddWidget(progressControls,32) end
+  local coach=FC.EncounterCoach
+  local context=coach and coach.GetCombatContext and coach:GetCombatContext()
+  local recipes=FC.ProfessionProgress and FC.ProfessionProgress:RareRecipes(chosen.name,context) or {}
+  if #recipes>0 or spell and chosen.name~='Mining' then
+   document:Line('Rare & Epic Recipes',true)
+   if #recipes==0 then document:Line('No verified recipes are listed for this profession and specialization.',false,'muted') end
+   local qualityNames={[0]='Poor',[1]='Common',[2]='Uncommon',[3]='Rare',[4]='Epic',[5]='Legendary'}
+   local function itemName(id,fallback)
+    return FC.Localization and FC.Localization:GameName('item',id,fallback) or fallback
+   end
+   for _,entry in ipairs(recipes) do
+    local recipe=entry.recipe
+    local icon=C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(recipe.pattern or recipe.output)
+    icon=icon or 'Interface\\Icons\\INV_Scroll_06'
+    local item=itemName(recipe.output,recipe.name)
+    local pattern=recipe.pattern and itemName(recipe.pattern,(recipe.prefix or 'Pattern: ')..recipe.name) or item
+    local learned=entry.known==true and 'Learned' or entry.known==false and 'Unlearned' or 'Recipe learning unverified'
+    local craftedQuality=qualityNames[entry.quality] or 'Other quality'
+    local patternQuality=qualityNames[entry.patternQuality] or (entry.patternQuality and 'Other quality' or 'Unavailable')
+    local T=function(value)return FC.Localization and FC.Localization:Text(value) or value end
+    document:Group('|T'..icon..':19|t '..pattern,
+     item..' / '..T(craftedQuality)..(recipe.pattern and ('\n'..T('Recipe quality')..' / '..T(patternQuality)) or '')
+     ..'\n'..T('Skill')..' '..recipe.skill..' / '..T(learned)
+     ..'\n'..T(recipe.source)..(recipe.reputation and (' / '..T(recipe.reputation)) or '')
+     ..(recipe.requirement and (' / '..T(recipe.requirement)) or '')
+     ..'\n'..T(entry.qualifies and 'Qualifies for My Journey' or 'Does not qualify for My Journey'))
+   end
+  end
   if plan then
    document:Group(plan.status, plan.hint or (plan.recipe and plan.recipe.name) or
     (plan.status=='Trainer required' and 'Check the next rank trainer, book, or quest before using more materials.' or 'Your profession skill has reached 300.'))
@@ -258,7 +286,7 @@ function FC:BuildProfessionGuidePage(parent)
   destination and destination.professionView=='preparation' and 3 or profession and 2 or 1)
  local watcher=CreateFrame('Frame',nil,parent)
  local events={'BAG_UPDATE_DELAYED','SKILL_LINES_CHANGED','PLAYER_LEVEL_UP','TRADE_SKILL_SHOW','TRADE_SKILL_UPDATE',
-  'TRADE_SKILL_CLOSE','CRAFT_SHOW','CRAFT_UPDATE','CRAFT_CLOSE','NEW_RECIPE_LEARNED'}
+  'TRADE_SKILL_CLOSE','TRADE_SKILL_LIST_UPDATE','CRAFT_SHOW','CRAFT_UPDATE','CRAFT_CLOSE','NEW_RECIPE_LEARNED','GET_ITEM_INFO_RECEIVED'}
  local function register() for _,event in ipairs(events) do pcall(watcher.RegisterEvent,watcher,event) end end
  local pending
  watcher:SetScript('OnEvent',function()

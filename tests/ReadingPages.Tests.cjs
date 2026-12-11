@@ -247,7 +247,7 @@ assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsin
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
 run('function ForeverCoaching:GetDungeonsForLevel() return {} end');
-for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/CharacterAdvisor.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/CharacterAdvisor.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0
@@ -754,21 +754,54 @@ assert(not gearRecord.bisGearAt60,'A level 60 review with available upgrades doe
 verdict='What you wear is the best outfit SimGear knows.'
 gearObserver.scripts.OnUpdate(gearObserver,1)
 assert(gearRecord.bisGearAt60,'SimGear confirming the equipped outfit completes the level 60 milestone')
-local oldTradeAPI=C_TradeSkillUI
-local knownRecipe=false
-C_TradeSkillUI={GetAllRecipeIDs=function()return {17}end,GetRecipeInfo=function()return {learned=knownRecipe}end,
- GetRecipeSchematic=function()return {outputItemID=42}end}
-SimGearForeverPanel.specButton={label={GetText=function()return 'Fire (auto)' end}}
-bestView.slots={{pick={id=42,sources={{type='crafted',learn='recipe'}}}}}
+local oldTradeAPI,oldKnown=C_TradeSkillUI,IsSpellKnown
+local oldCoach=ForeverCoaching.EncounterCoach
+local previousRank=ForeverCoaching.CraftedItems.GetProfessionRank
+local testContext={class='DRUID',tree=2,role='damage'}
+ForeverCoaching.EncounterCoach={GetCombatContext=function()return testContext end}
+ForeverCoaching.CraftedItems.GetProfessionRank=function(_,skill)
+ if skill==165 or skill==197 then return 300,300 end
+end
+local knownRecipes={}
+IsSpellKnown=function(id)return knownRecipes[id]==true end
+C_TradeSkillUI=nil
+SimGearForeverPanel=nil
+C_AddOns={IsAddOnLoaded=function()return false end}
+local awards=ForeverCoachingDB.journeyAwards[journeyGuid]
+local progress=ForeverCoaching.ProfessionProgress
 local recipeEvents=ForeverCoachingJourneyRecipeEvents
-recipeEvents.scripts.OnEvent(recipeEvents,'TRADE_SKILL_SHOW')
-gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(not ForeverCoachingDB.journeyAwards[journeyGuid].professionRecipe,'A recommended craft without a learned recipe earns nothing')
-knownRecipe=true
-recipeEvents.scripts.OnEvent(recipeEvents,'TRADE_SKILL_SHOW')
-gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(ForeverCoachingDB.journeyAwards[journeyGuid].professionRecipe=='Legendary','A learned recipe whose output is a SimGear recommendation earns Legendary')
-C_TradeSkillUI=oldTradeAPI
+local function check(event)recipeEvents.scripts.OnEvent(recipeEvents,event)end
+check('PLAYER_ENTERING_WORLD')
+assert(not awards.professionRecipe,'Unlearned recipes earn nothing')
+knownRecipes[19068]=true
+testContext={class='DRUID',tree=1,role='damage'}
+check('SPELLS_CHANGED')
+assert(not awards.professionRecipe,'An unrelated armor pattern does not count')
+testContext={class='DRUID',tree=2,role='damage'}
+local recipes=progress:RareRecipes('Leatherworking',testContext)
+assert(recipes[1].known and recipes[1].quality==3 and recipes[1].patternQuality==1 and recipes[1].recipe.reputation=='Friendly')
+local legacy=progress:ReadRecipeBook({
+ line=function()return 'Leatherworking',300 end,count=function()return 3 end,
+ info=function(i)return 'Recipe',({'header','unavailable','trivial'})[i] end,
+ output=function(i)return 'item:'..({15064,18510,252484})[i] end,
+},false)
+assert(legacy.learnedOutputs[252484] and not legacy.learnedOutputs[15064] and not legacy.learnedOutputs[18510],
+ 'Native learned status does not depend on reagent availability and excludes unavailable rows')
+check('PLAYER_ENTERING_WORLD')
+assert(awards.professionRecipe=='Legendary','A previously learned reputation recipe counts without SimGear')
+knownRecipes[19068]=false
+check('PLAYER_ENTERING_WORLD')
+assert(awards.professionRecipe=='Legendary','Reload preserves the existing award')
+awards.professionRecipe=nil
+knownRecipes[1255014]=true
+check('SPELLS_CHANGED')
+assert(awards.professionRecipe=='Legendary','Learning a verified epic recipe earns Legendary')
+check('SPELLS_CHANGED')
+assert(awards.professionRecipe=='Legendary','Repeated scans share the same saved award')
+IsSpellKnown,C_TradeSkillUI=oldKnown,oldTradeAPI
+ForeverCoaching.EncounterCoach=oldCoach
+ForeverCoaching.CraftedItems.GetProfessionRank=previousRank
+SimGearForeverPanel=oldSimGear
 local oldForCurrent=ForeverCoaching.SpecScenarios.ForCurrent
 ForeverCoaching.SpecScenarios.ForCurrent=function()
  local scenarios={}
@@ -1376,3 +1409,36 @@ assert(scenario);scenario.scripts.OnClick(scenario)
 local guideMenu;for _,f in ipairs(TestFrames)do if f:IsShown() and f.guidePicker then guideMenu=true end end
 assert(not ForeverCoaching.parserScenarioView,'Scenarios is restored to class/spec guides, independent of Optimization')
 print('PASS: dungeon rotation controls, missing-data status, restored guide Scenarios, one dashboard and retained dragging.')`);
+run(`local fc=ForeverCoaching
+fc.CraftedItems.GetProfessionRank=function(_,skill)if skill==165 then return 300,300 end end
+fc.EncounterCoach.GetCombatContext=function()return {class='DRUID',tree=2,role='damage'} end
+local function click(label,condition)
+ for i=#TestFrames,1,-1 do
+  local widget=TestFrames[i]
+  if widget.text==label and widget:IsShown() and widget.scripts.OnClick and (not condition or condition(widget)) then
+   widget.scripts.OnClick(widget)
+   return
+  end
+ end
+ error('Could not click '..label)
+end
+click('My Journey')
+click('Professions',function(widget)return not widget.navigationIndex end)
+local milestone
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Learn a rare recipe for your spec' and widget:IsShown() then milestone=widget end
+end
+assert(milestone and milestone.parent.scripts.OnClick,'Recipe milestone is clickable')
+milestone.parent.scripts.OnClick(milestone.parent)
+for _,widget in ipairs(TestFrames) do
+ if widget.parent and widget.parent:IsShown() and (widget.texture or ''):find('ProfessionsPapyrus.tga',1,true) then
+  local panel=widget.parent
+  if panel.scripts.OnUpdate then panel.scripts.OnUpdate(panel,.39) end
+ end
+end
+local found
+for _,widget in ipairs(TestFrames) do
+ if widget.text=='Rare & Epic Recipes' and widget:IsShown() then found=true end
+end
+assert(found,'Recipe milestone opens Leatherworking My Progress')
+print('PASS: rare recipe milestone opens the relevant My Progress section.')`);
