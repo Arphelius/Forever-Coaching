@@ -545,8 +545,7 @@ local function ReadProfessions(includeSecondary)
 end
 FC.ReadProfessions=ReadProfessions
 
-local coreScenarios = {"single", "aoe", "burst"}
-local coreScenarioTitles = {single="Single target (ST)", aoe="Area damage (AoE)", burst="Burst and Cooldowns"}
+local coreScenarios = {single=true, aoe=true, burst=true}
 local gatheringProfessions = {Herbalism=true, Mining=true, Skinning=true}
 
 local function PracticeSpellName(name)
@@ -591,10 +590,10 @@ local function MatchesPracticeRotation(steps, spells, casts, targetCount)
 end
 
 local function CoreScenarioProgress(context, casts, countCoreRotation)
-    if not context or not context.tree or not JourneyAwards(true) then return {} end
+    if not context or not context.tree or not JourneyAwards(true) then return end
     local catalog = FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[context.class]
     local model = catalog and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context)
-    if not model or not model.available or model.treeIndex ~= context.tree or model.role ~= context.role then return {} end
+    if not model or not model.available or model.treeIndex ~= context.tree or model.role ~= context.role then return end
     local key = context.class .. ":" .. context.tree .. ":" .. context.role .. ":" .. model.spec
     ForeverCoachingDB.journeyRotationPractice = ForeverCoachingDB.journeyRotationPractice or {}
     local records = ForeverCoachingDB.journeyRotationPractice
@@ -624,10 +623,8 @@ local function CoreScenarioProgress(context, casts, countCoreRotation)
     progress.abilities = progress.abilities or {}
     local checklist = {}
     for _, scenario in ipairs(model.scenarios) do
-        local title = coreScenarioTitles[scenario.id]
-        if title then
-            local entry = {used=0, required=0, missing={}, legacy=progress[scenario.id] == true}
-            checklist[scenario.id] = entry
+        if coreScenarios[scenario.id] then
+            local used, required = 0, 0
             local visited = {}
             for _, step in ipairs(scenario.steps or {}) do
                 local name = PracticeSpellName(step.spell)
@@ -638,31 +635,23 @@ local function CoreScenarioProgress(context, casts, countCoreRotation)
                     local id = lesson and lesson.spellID or spell and spell.ids[1]
                     local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id or name)
                     local ids = spell and #spell.ids > 0 and spell.ids or id and {id} or info and info.spellID and {info.spellID} or {}
-                    local icon = lesson and lesson.icon or info and info.iconID
                     if castNames[lesson and lesson.name or info and info.name or name] then progress.abilities[name] = true end
                     for _, id in ipairs(ids) do
                         if castIDs[id] then progress.abilities[name] = true end
-                        icon = icon or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id))
-                            or (GetSpellTexture and GetSpellTexture(id))
                     end
-                    entry.required = entry.required + 1
-                    if progress.abilities[name] then
-                        entry.used = entry.used + 1
-                    elseif not entry.legacy then
-                        entry.missing[#entry.missing+1] = {name=name, icon=icon or (info and info.iconID) or 134400}
-                    end
+                    required = required + 1
+                    if progress.abilities[name] then used = used + 1 end
                 end
             end
-            entry.complete = entry.legacy or (entry.required > 0 and entry.used == entry.required)
+            checklist[scenario.id] = progress[scenario.id] == true or (required > 0 and used == required)
         end
     end
     local complete = true
-    for _, id in ipairs(coreScenarios) do complete = complete and checklist[id] and checklist[id].complete end
+    for id in pairs(coreScenarios) do complete = complete and checklist[id] end
     if complete and not awards.scenarioRotationPractice then
         JourneyAward("scenarioRotationPractice", journeyCoreAwards.scenarioRotationPractice)
         AnnounceJourneyMilestone("scenarioRotationPractice", "Complete core combat scenarios", "Spell_Nature_Lightning")
     end
-    return checklist
 end
 
 function FC:RecordJourneyRotationPractice(result)
@@ -1263,7 +1252,7 @@ local journeyGoals = {
     },
     ["Spell practice"] = {
         {"Complete your core rotation", "Use most of your learned single-target abilities in one fight, in any order."},
-        {"Complete core combat scenarios", "Use the listed abilities in combat. Progress carries across fights."},
+        {"Complete core combat scenarios", "Practice Single Target, AoE, and Burst and Cooldowns. Progress carries across fights."},
         {"Test Your Combat Knowledge", "Make combat decisions with your current class and learned abilities.", destination={quiz=true}},
     },
 }
@@ -1581,7 +1570,7 @@ local function BuildJourneyPage(parent)
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
             local _, _, _, key = QuizIdentity(context)
-            local checklist = CoreScenarioProgress(context)
+            CoreScenarioProgress(context)
             local records = QuizRecords()
             local quiz = goals[3]
             local awards = JourneyAwards() or {}
@@ -1591,21 +1580,6 @@ local function BuildJourneyPage(parent)
                 practice[i] = {goal[1], goal[2], nil, awards[award] and "Reached" or "Upcoming", rarity=journeyCoreAwards[award], destination=goal.destination}
             end
             practice[3] = {quiz[1], quiz[2], nil, records and records[key] and "Reached" or "Goal", rarity=journeyCoreAwards.spellQuiz, destination=quiz.destination}
-            for i, id in ipairs(coreScenarios) do
-                local entry = checklist[id]
-                local missing = {}
-                for _, ability in ipairs(entry and entry.missing or {}) do
-                    missing[#missing+1] = ("|T%s:14:14|t %s"):format(ability.icon, ability.name)
-                end
-                local detail = entry and (entry.required > 0 or entry.complete)
-                    and ("%d / %d"):format(entry.used, entry.required) or "No eligible abilities detected."
-                if entry and entry.legacy and entry.used < entry.required then
-                    detail = ("%s / %d"):format(FC:Text("Unavailable"), entry.required)
-                end
-                if #missing > 0 then detail = detail .. "\n" .. FC:Text("Missing abilities") .. "  " .. table.concat(missing, "   ") end
-                table.insert(practice, i+2, {coreScenarioTitles[id], detail, nil, entry and entry.complete and "Reached" or "Upcoming",
-                    scenarioProgress=true, destination=not (entry and entry.complete) and {tab="Scenarios", scenario=id, currentCharacter=true} or nil})
-            end
             return practice
         end
         if category == "Dungeon reviews" then
@@ -1733,7 +1707,6 @@ local function BuildJourneyPage(parent)
             else
                 row[3]:SetText(goal[2])
                 row[3]:SetTextColor(unpack(TEXT))
-                if goal.scenarioProgress then row[1]:SetHeight(math.max(53, 34 + row[3]:GetStringHeight())) end
             end
             local completed = status == "Reached"
             row[4]:SetText(completed and "Complete" or status)
