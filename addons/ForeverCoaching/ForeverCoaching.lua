@@ -545,14 +545,20 @@ local function ReadProfessions(includeSecondary)
 end
 FC.ReadProfessions=ReadProfessions
 
-local practiceTargets = {single=1, cleave=2, aoe=3, burst=0}
+local coreScenarios = {"single", "aoe", "burst"}
+local coreScenarioTitles = {single="Single target (ST)", aoe="Area damage (AoE)", burst="Burst and Cooldowns"}
 local gatheringProfessions = {Herbalism=true, Mining=true, Skinning=true}
+
+local function PracticeSpellName(name)
+    if name == "Judgment" then return "Judgement" end
+    if name == "Swipe (Bear)" then return "Swipe" end
+    return name
+end
 
 local function MatchesPracticeRotation(steps, spells, casts, targetCount)
     local names, spellNames, available = {}, {}, 0
     for _, step in ipairs(steps or {}) do
-        local name = step.spell
-        if name == "Judgment" then name = "Judgement" elseif name == "Swipe (Bear)" then name = "Swipe" end
+        local name = PracticeSpellName(step.spell)
         if name then
             local spell = spells[name]
             if spell and spell.ids and #spell.ids > 0 and not names[name] then
@@ -584,14 +590,11 @@ local function MatchesPracticeRotation(steps, spells, casts, targetCount)
         and (targetCount == 0 or matchingCasts >= 2)
 end
 
-function FC:RecordJourneyRotationPractice(result)
-    local context, casts = result.build, result.casts
-    if result.truncated or not context or not context.tree or not casts or #casts == 0 then return end
-    local awards = JourneyAwards(true)
-    if not awards or awards.scenarioRotationPractice then return end
+local function CoreScenarioProgress(context, casts, countCoreRotation)
+    if not context or not context.tree or not JourneyAwards(true) then return {} end
     local catalog = FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[context.class]
     local model = catalog and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context)
-    if not model or not model.available or model.treeIndex ~= context.tree or model.role ~= context.role then return end
+    if not model or not model.available or model.treeIndex ~= context.tree or model.role ~= context.role then return {} end
     local key = context.class .. ":" .. context.tree .. ":" .. context.role .. ":" .. model.spec
     ForeverCoachingDB.journeyRotationPractice = ForeverCoachingDB.journeyRotationPractice or {}
     local records = ForeverCoachingDB.journeyRotationPractice
@@ -599,19 +602,73 @@ function FC:RecordJourneyRotationPractice(result)
     records[guid] = records[guid] or {}
     local progress = records[guid][key] or {}
     records[guid][key] = progress
-    for _, scenario in ipairs(model.scenarios) do
-        local targets = practiceTargets[scenario.id]
-        if targets and not progress[scenario.id] and MatchesPracticeRotation(scenario.steps, catalog.spells, casts, targets) then
-            progress[scenario.id] = true
+    local awards = JourneyAwards()
+    if countCoreRotation and not awards.learnRotationPractice then
+        for _, scenario in ipairs(model.scenarios) do
+            if scenario.id == "single" and (progress.single == true or MatchesPracticeRotation(scenario.steps, catalog.spells, casts, 1)) then
+                JourneyAward("learnRotationPractice", journeyCoreAwards.learnRotationPractice)
+                AnnounceJourneyMilestone("learnRotationPractice", "Completed your core rotation", "Spell_Nature_Lightning")
+                break
+            end
         end
     end
-    if progress.single and not awards.learnRotationPractice then
-        JourneyAward("learnRotationPractice", journeyCoreAwards.learnRotationPractice)
-        AnnounceJourneyMilestone("learnRotationPractice", "Completed your core rotation", "Spell_Nature_Lightning")
+    local castIDs, castNames = {}, {}
+    for _, cast in ipairs(casts or {}) do
+        if cast.spellID then castIDs[cast.spellID] = true end
+        if cast.spellName then castNames[cast.spellName] = true end
     end
-    if progress.single and progress.cleave and progress.aoe and progress.burst then
+    local lessons = {}
+    for _, lesson in ipairs(FC.EncounterCoach and FC.EncounterCoach.lessons or {}) do
+        lessons[PracticeSpellName(lesson.canonicalName or lesson.name)] = lesson
+    end
+    progress.abilities = progress.abilities or {}
+    local checklist = {}
+    for _, scenario in ipairs(model.scenarios) do
+        local title = coreScenarioTitles[scenario.id]
+        if title then
+            local entry = {used=0, required=0, missing={}, legacy=progress[scenario.id] == true}
+            checklist[scenario.id] = entry
+            local visited = {}
+            for _, step in ipairs(scenario.steps or {}) do
+                local name = PracticeSpellName(step.spell)
+                if name and name ~= "Auto Attack" and name ~= "Attack" and not visited[name] then
+                    visited[name] = true
+                    local spell = catalog.spells[name]
+                    local lesson = lessons[name]
+                    local id = lesson and lesson.spellID or spell and spell.ids[1]
+                    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id or name)
+                    local ids = spell and #spell.ids > 0 and spell.ids or id and {id} or info and info.spellID and {info.spellID} or {}
+                    local icon = lesson and lesson.icon or info and info.iconID
+                    if castNames[lesson and lesson.name or info and info.name or name] then progress.abilities[name] = true end
+                    for _, id in ipairs(ids) do
+                        if castIDs[id] then progress.abilities[name] = true end
+                        icon = icon or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id))
+                            or (GetSpellTexture and GetSpellTexture(id))
+                    end
+                    entry.required = entry.required + 1
+                    if progress.abilities[name] then
+                        entry.used = entry.used + 1
+                    elseif not entry.legacy then
+                        entry.missing[#entry.missing+1] = {name=name, icon=icon or (info and info.iconID) or 134400}
+                    end
+                end
+            end
+            entry.complete = entry.legacy or (entry.required > 0 and entry.used == entry.required)
+        end
+    end
+    local complete = true
+    for _, id in ipairs(coreScenarios) do complete = complete and checklist[id] and checklist[id].complete end
+    if complete and not awards.scenarioRotationPractice then
         JourneyAward("scenarioRotationPractice", journeyCoreAwards.scenarioRotationPractice)
-        AnnounceJourneyMilestone("scenarioRotationPractice", "Completed your scenario rotations", "Spell_Nature_Lightning")
+        AnnounceJourneyMilestone("scenarioRotationPractice", "Complete core combat scenarios", "Spell_Nature_Lightning")
+    end
+    return checklist
+end
+
+function FC:RecordJourneyRotationPractice(result)
+    if result.casts and #result.casts > 0 then
+        CoreScenarioProgress(result.build, result.casts, not result.truncated and not result.playerDied)
+        if self.RefreshJourneyScenarioProgress then self:RefreshJourneyScenarioProgress() end
     end
 end
 
@@ -668,7 +725,7 @@ local function ScanJourneyMilestones(initial, scanTalents)
 end
 
 local journeyEvents = CreateFrame("Frame", "ForeverCoachingJourneyMilestoneEvents")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "SPELLS_CHANGED"}) do
     pcall(journeyEvents.RegisterEvent, journeyEvents, event)
 end
 journeyEvents:SetScript("OnEvent", function(_, event, newLevel)
@@ -688,8 +745,12 @@ journeyEvents:SetScript("OnEvent", function(_, event, newLevel)
     local function scan()
         local baseline = not milestonesInitialized
         if initial or event == "SKILL_LINES_CHANGED" then ScanJourneyMilestones(baseline, false) end
-        if event ~= "SKILL_LINES_CHANGED" then ScanJourneyMilestones(baseline, true) end
+        if event ~= "SKILL_LINES_CHANGED" and event ~= "SPELLS_CHANGED" then ScanJourneyMilestones(baseline, true) end
         if initial then milestonesInitialized = true end
+        if event ~= "SKILL_LINES_CHANGED" then
+            local coach = FC.EncounterCoach
+            if coach and coach.GetCombatContext then CoreScenarioProgress(coach:GetCombatContext()) end
+        end
     end
     if C_Timer and C_Timer.After then C_Timer.After(0, scan) else scan() end
 end)
@@ -1202,7 +1263,7 @@ local journeyGoals = {
     },
     ["Spell practice"] = {
         {"Complete your core rotation", "Use most of your learned single-target abilities in one fight, in any order."},
-        {"Complete every scenario rotation", "Use most of the abilities for single-target, cleave, AoE and burst in combat for the same spec. Cast order is flexible."},
+        {"Complete core combat scenarios", "Use the listed abilities in combat. Progress carries across fights."},
         {"Test Your Combat Knowledge", "Make combat decisions with your current class and learned abilities.", destination={quiz=true}},
     },
 }
@@ -1518,7 +1579,9 @@ local function BuildJourneyPage(parent)
         if category == "Spell practice" then
             local goals = journeyGoals[category]
             local coach = FC.EncounterCoach
-            local _, _, _, key = QuizIdentity(coach and coach.GetCombatContext and coach:GetCombatContext())
+            local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+            local _, _, _, key = QuizIdentity(context)
+            local checklist = CoreScenarioProgress(context)
             local records = QuizRecords()
             local quiz = goals[3]
             local awards = JourneyAwards() or {}
@@ -1528,6 +1591,21 @@ local function BuildJourneyPage(parent)
                 practice[i] = {goal[1], goal[2], nil, awards[award] and "Reached" or "Upcoming", rarity=journeyCoreAwards[award], destination=goal.destination}
             end
             practice[3] = {quiz[1], quiz[2], nil, records and records[key] and "Reached" or "Goal", rarity=journeyCoreAwards.spellQuiz, destination=quiz.destination}
+            for i, id in ipairs(coreScenarios) do
+                local entry = checklist[id]
+                local missing = {}
+                for _, ability in ipairs(entry and entry.missing or {}) do
+                    missing[#missing+1] = ("|T%s:14:14|t %s"):format(ability.icon, ability.name)
+                end
+                local detail = entry and (entry.required > 0 or entry.complete)
+                    and ("%d / %d"):format(entry.used, entry.required) or "No eligible abilities detected."
+                if entry and entry.legacy and entry.used < entry.required then
+                    detail = ("%s / %d"):format(FC:Text("Unavailable"), entry.required)
+                end
+                if #missing > 0 then detail = detail .. "\n" .. FC:Text("Missing abilities") .. "  " .. table.concat(missing, "   ") end
+                table.insert(practice, i+2, {coreScenarioTitles[id], detail, nil, entry and entry.complete and "Reached" or "Upcoming",
+                    scenarioProgress=true, destination=not (entry and entry.complete) and {tab="Scenarios", scenario=id, currentCharacter=true} or nil})
+            end
             return practice
         end
         if category == "Dungeon reviews" then
@@ -1655,6 +1733,7 @@ local function BuildJourneyPage(parent)
             else
                 row[3]:SetText(goal[2])
                 row[3]:SetTextColor(unpack(TEXT))
+                if goal.scenarioProgress then row[1]:SetHeight(math.max(53, 34 + row[3]:GetStringHeight())) end
             end
             local completed = status == "Reached"
             row[4]:SetText(completed and "Complete" or status)
@@ -1773,6 +1852,9 @@ local function BuildJourneyPage(parent)
     local function Refresh(newLevel)
         level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
         DrawGoals()
+    end
+    function FC:RefreshJourneyScenarioProgress()
+        if panel:IsVisible() and category == "Spell practice" then Refresh() end
     end
     local pending = false
     local function RefreshAdvisor()

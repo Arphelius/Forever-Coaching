@@ -24,6 +24,7 @@ function methods:UnregisterEvent(event) self.events[event]=nil end
 function methods:IsShown()
     return not self.hidden and (not self.parent or self.parent:IsShown())
 end
+methods.IsVisible = methods.IsShown
 function methods:Show()
     local wasShown=self:IsShown(); self.hidden=false
     if not wasShown and self.scripts.OnShow then self.scripts.OnShow(self) end

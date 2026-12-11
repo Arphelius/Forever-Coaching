@@ -233,7 +233,7 @@ function Coach:RecordCast(spellID,targetGUID)
   local targets=sample and at-sample.at<=1 and sample.targets or nil
   if (not targets or targets==0) and self.build.role~='healer' and
    read(UnitCanAttack,'player','target')==true and not read(UnitIsDeadOrGhost,'target') then targets=1 end
-  self.casts[#self.casts+1]={at=at,spellID=spellID,targetGUID=targetGUID,mana=read(UnitPower,"player",0),speed=read(GetUnitSpeed,"player"),
+  self.casts[#self.casts+1]={at=at,spellID=spellID,spellName=info(spellID),targetGUID=targetGUID,mana=read(UnitPower,"player",0),speed=read(GetUnitSpeed,"player"),
    practiceTargets=targets}
  else self.truncated=true end
  for _,o in pairs(self.opportunities) do
@@ -258,7 +258,8 @@ function Coach:Finish()
   progress[key].observed=progress[key].observed+1
   if o.status=="responded" then progress[key].responded=progress[key].responded+1 end
  end
- if FC.RecordJourneyRotationPractice and not read(UnitIsDeadOrGhost,'player') then FC:RecordJourneyRotationPractice(result) end
+ result.playerDied=read(UnitIsDeadOrGhost,'player')
+ if FC.RecordJourneyRotationPractice then FC:RecordJourneyRotationPractice(result) end
  return result
 end
 function Coach:Summarize(result)

@@ -836,7 +836,10 @@ local oldForCurrent=ForeverCoaching.SpecScenarios.ForCurrent
 ForeverCoaching.SpecScenarios.ForCurrent=function()
  local scenarios={}
  for _,id in ipairs({'single','cleave','aoe','burst'}) do
-  local steps=id=='burst' and {{spell='Immolate'},{spell='Shadow Bolt'}} or {{spell='Corruption'},{spell='Shadow Bolt'}}
+  local steps=id=='burst' and {{spell='Immolate'},{spell='Shadow Bolt'}}
+   or id=='aoe' and {{spell='Rain of Fire'},{spell='Shadow Bolt'}}
+   or id=='cleave' and {{spell='Drain Soul'}}
+   or {{spell='Corruption'},{spell='Shadow Bolt'},{spell='Corruption'},{spell='Auto Attack'}}
   scenarios[#scenarios+1]={id=id,steps=steps}
  end
  return {available=true,class='WARLOCK',treeIndex=1,role='damage',spec='Affliction',scenarios=scenarios}
@@ -847,11 +850,28 @@ local function practice(targets,first,second)
 end
 practice(1,686,172)
 assert(ForeverCoachingDB.journeyAwards[journeyGuid].learnRotationPractice=='Common','Core abilities can earn Common in a different order')
-practice(2,172,686)
-practice(3,172,686)
+practice(1,172,686)
 assert(not ForeverCoachingDB.journeyAwards[journeyGuid].scenarioRotationPractice,'Burst still needs to be matched')
-practice(1,348,686)
-assert(ForeverCoachingDB.journeyAwards[journeyGuid].scenarioRotationPractice=='Uncommon','All four matched scenarios earn Uncommon')
+practice(1,348,348)
+assert(not ForeverCoachingDB.journeyAwards[journeyGuid].scenarioRotationPractice,'AoE still needs its unique spell')
+practice(1,5740,5740)
+assert(ForeverCoachingDB.journeyAwards[journeyGuid].scenarioRotationPractice=='Uncommon','Single Target, AoE and Burst across fights earn Uncommon without Cleave')
+local practiceKey='WARLOCK:1:damage:Affliction'
+local savedPractice=ForeverCoachingDB.journeyRotationPractice[journeyGuid]
+local originalContext=ForeverCoaching.EncounterCoach.GetCombatContext
+ForeverCoaching.EncounterCoach.GetCombatContext=function() return {class='WARLOCK',tree=1,role='damage'} end
+local journeyEvents=ForeverCoachingJourneyMilestoneEvents
+local function reloadPractice()
+ journeyEvents.scripts.OnEvent(journeyEvents,'PLAYER_ENTERING_WORLD')
+ table.remove(TestTimers)()
+end
+awards.scenarioRotationPractice=nil
+savedPractice[practiceKey]={single=true,aoe=true,burst=true}
+reloadPractice()
+assert(awards.scenarioRotationPractice=='Uncommon','Previously saved scenario flags award points at login without Cleave')
+reloadPractice()
+assert(awards.scenarioRotationPractice=='Uncommon','Reload preserves the same saved award')
+ForeverCoaching.EncounterCoach.GetCombatContext=originalContext
 ForeverCoaching.SpecScenarios.ForCurrent=oldForCurrent
 C_AddOns,UnitLevel,SimGearForeverPanel=oldAddOns,oldLevel,oldSimGear
 ForeverCoachingDB.journeyGearReviews=oldGearReviews

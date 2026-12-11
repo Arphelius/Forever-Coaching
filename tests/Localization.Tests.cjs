@@ -21,7 +21,7 @@ end
 for _,code in ipairs({'zhcn','ru','da','nb','sv','ja','ar'})do
  assert(l:SetLanguage(code) and l:GetLanguage()==code)
  assert(label.text~='Combat Review')
- for _,heading in ipairs({'My Journey','My Logs','Optimization','Spell knowledge','Start guided tutorial','Complete every scenario rotation'})do
+ for _,heading in ipairs({'My Journey','My Logs','Optimization','Spell knowledge','Start guided tutorial','Complete core combat scenarios','Missing abilities'})do
   assert(l:Text(heading)~=heading,code..' is missing '..heading)
  end
  assert(l:Text(names..' / Affliction')==names..' / Affliction')

@@ -814,7 +814,7 @@ local function buildLessonBook(owner,parent,mode)
  nextPage:SetScript('OnClick',function()turn(index+1)end)
  local sourceButton=theme:NewButton(parent,'Sources',76)
  local currentButton
- local useCurrent=false
+ local useCurrent=isScenario and destination and destination.currentCharacter or false
  local function refresh(reset)
   cancelTurn()
   local class,build,live=FC.GuideBrowser:GetContext()
@@ -913,6 +913,7 @@ local function buildLessonBook(owner,parent,mode)
   scenarioPicker=owner:GuidePicker(parent,0,0,250,function(value)sourcesOpen=false;selectedScenario=value;refresh(true)end)
   toolbar:Add(scenarioPicker,10);toolbar:SetFlexible(scenarioPicker,145)
   currentButton=theme:NewButton(parent,'Current character',136)
+  theme:SetSelected(currentButton,useCurrent)
   currentButton:SetScript('OnClick',function()
    useCurrent=not useCurrent
    theme:SetSelected(currentButton,useCurrent)
