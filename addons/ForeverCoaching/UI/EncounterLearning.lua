@@ -773,11 +773,17 @@ local function buildLessonBook(owner,parent,mode)
   end
   local native=not isScenario and FC.Localization and FC.Localization:SpellDescription(spellID)
   local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or native or spell and spell.description)
+  local effectKey
+  if audit and item.name=='Earth Shock' and FC.LocaleDefaults then
+   local key='learn.shaman.earth_shock.effect'
+   -- Match the source text so a different rank or a changed tooltip keeps its own values.
+   if spellEffect==FC.LocaleDefaults[key] then effectKey=key end
+  end
   actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
   local condition=live and (live.whenKey or live.when) or step and (step.whenKey or step.when)
   whenTitle:SetShown(condition~=nil and condition~='')
   when:SetText(condition or '')
-  local instruction=spellEffect or step and (step.action or step.how)
+  local instruction=effectKey or spellEffect or step and (step.action or step.how)
   if not instruction and action.SetMessage then
    action:SetMessage(healing and 'learn.action.heal' or 'learn.action.attack',{spell=item.name})
   else
@@ -799,7 +805,7 @@ local function buildLessonBook(owner,parent,mode)
     local source=live and live.effect and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.effect'
      or step and step.learnEffect and 'resolved ability lesson: step.learnEffect'
      or native and 'Blizzard API: spell description' or 'Data/ForeverSpellCatalog.lua: spell.description'
-    audit:TraceBody('Learn',source,spellEffect,nil,action)
+    audit:TraceBody('Learn',source,spellEffect,effectKey,action)
    elseif instruction then
     audit:TraceBody('Learn','resolved ability lesson: step.action or step.how',instruction,nil,action)
    else

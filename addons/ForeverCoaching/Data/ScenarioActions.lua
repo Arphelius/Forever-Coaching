@@ -8,7 +8,7 @@ local function recipe(prepare,steps,avoid)
 end
 local selfActions={}
 for _,name in ipairs({'Lightning Mastery','Rage of the Farseer','Nature\'s Swiftness','Arcane Power','Combustion','Icy Veins','Starfall','Berserk','Divine Favor','Holy Shield','Divine Protection','Avenging Wrath','Inner Focus','Cold Blood','Blade Flurry','Adrenaline Rush','Shadow Dance','Sweeping Strikes','Recklessness','Death Wish','Shield Wall','Shield Block','Rapid Fire','Bestial Wrath','Metamorphosis','Sprint','Dash','Blink','Evocation','Life Tap','Bloodrage','Feign Death','Hellfire','Arcane Explosion','Consecration','Thunder Clap','Whirlwind','Divine Storm','Frenzied Regeneration','Barkskin'}) do selfActions[name]=true end
-local function basic(spell,when,why,talent)
+local function basic(spell,when,why,talent,lessonKey)
  local action,actionKey
  if spell=='Earthbind Totem' then action='Drop Earthbind Totem where the pursuers must cross, then run along the safe route.'
  elseif spell:match(' Totem$') then action='Place '..spell..' where it can cover the intended group.';actionKey='scenario.action.cover_group'
@@ -28,6 +28,7 @@ local function basic(spell,when,why,talent)
  else action='Cast '..spell..' on your assigned target.';actionKey='scenario.action.assigned_target' end
  local instruction=step(spell,when,action,why,talent)
  instruction.actionKey=actionKey
+ if lessonKey then instruction.whenKey=lessonKey..'.when';instruction.whyKey=lessonKey..'.why' end
  return instruction
 end
 -- These are conditional walkthroughs, not a claim that these spells are ready
@@ -144,7 +145,7 @@ spec('SHAMAN',1,'Stand where Lightning Bolt can reach the kill target. Reserve E
 spec('SHAMAN',2,'Reach safe melee range. Check Stormstrike and Maelstrom Weapon; keep Earth Shock ready if you have the next interrupt.',{
  basic('Stormstrike','Stormstrike is ready, you are in melee, and the target can be attacked safely.','Sets up its empowered Lightning Bolt or Earth Shock follow-up.','Stormstrike'),
  basic('Lightning Bolt','Maelstrom Weapon currently makes Lightning Bolt instant and the priority target is in range.','Spends the observed proc without stopping for a hard cast.','Maelstrom Weapon'),
- basic('Earth Shock','No assigned interrupt is approaching, Earth Shock is ready, and you can afford its Mana cost.','Consumes damage opportunities without sacrificing a required interrupt.')},
+ basic('Earth Shock','No assigned interrupt is approaching, Earth Shock is ready, and you can afford its Mana cost.','Consumes damage opportunities without sacrificing a required interrupt.',nil,'learn.enhancement.earth_shock')},
  {basic('Stormstrike','You can reach the pack\'s priority target safely and Stormstrike is ready.','Apply the setup to the enemy that needs to die first.','Stormstrike'),basic('Fire Nova','Your active fire totem reaches the intended pack and will not hit controlled enemies.','Contributes area damage from the totem position.'),basic('Lightning Bolt','Maelstrom Weapon makes it instant and the priority enemy is in range.','Spend the instant cast on priority damage without pausing for a hard cast.','Maelstrom Weapon')},
  {basic('Rage of the Farseer','The burst window has begun and you can remain in melee for its useful duration.','Attack speed needs weapon swings on an attackable target.','Rage of the Farseer'),basic('Stormstrike','Stormstrike is ready during the melee burst window.','Keep its named spell follow-up available instead of wasting the setup.','Stormstrike')})
 spec('SHAMAN',3,'Stay in healing range of the tank. Check which allies can share Chain Heal jumps and keep Mana for a cleanse or emergency heal.',{

@@ -71,6 +71,7 @@ loadKeyed('tab-body.tsv');
 loadKeyed('learn-professions.tsv');
 loadKeyed('body-trace.tsv');
 loadKeyed('body-trace-recipes-ro.tsv');
+loadKeyed('learn-earth-shock-ro.tsv');
 function lua(v){if(typeof v==='string')return JSON.stringify(v);return '{'+Object.entries(v).map(([k,value])=>'['+lua(k)+']='+lua(value)).join(',')+'}';}
 const arabicForms={};
 for(let cp=0xFE80;cp<=0xFEF4;cp++){
