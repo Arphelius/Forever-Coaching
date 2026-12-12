@@ -513,9 +513,9 @@ local function AnnounceJourneyMilestone(key, title, icon)
 end
 
 local journeyDungeonGoals = {
-    {key="firstDungeon", title="Review your first dungeon", detail="Finish a run and open My Logs.", toast="Reviewed your first dungeon"},
-    {key="improvedDungeonAllMetrics", title="Improve on a previous run", detail="Improve every applicable recorded metric in your next matching imported run.", field="journeyImproved", toast="Improved on a previous run"},
-    {key="beatDungeonReference", title="Beat your matching reference", detail="Beat the audited Optimization reference in DPS, or HPS if you healed.", field="journeyBeatReference", toast="Beat your matching dungeon reference"},
+    {key="firstDungeon", title="Review your first dungeon", detail="journey.review.first.body", toast="Reviewed your first dungeon"},
+    {key="improvedDungeonAllMetrics", title="Improve on a previous run", detail="journey.review.improve.body", field="journeyImproved", toast="Improved on a previous run"},
+    {key="beatDungeonReference", title="Beat your matching reference", detail="journey.review.reference.body", field="journeyBeatReference", toast="Beat your matching dungeon reference"},
 }
 
 function FC:RecordJourneyDungeonReview(model)
@@ -1569,7 +1569,9 @@ local function BuildJourneyPage(parent)
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
             local signature, status = JourneyCapstone(context)
             if signature then
-                goals[2] = {"Unlock " .. signature.name, context.spec .. " capstone. Spend 30 points in its tree to open the final row.", nil, status, rarity=journeyCoreAwards.capstone, destination={tab="Talents", talent=signature.name, tree=context.tree}}
+                goals[2] = {"journey.talent.unlock", "journey.talent.capstone", nil, status,
+                    titleValues={talent=signature.name}, detailValues={spec=context.spec},
+                    rarity=journeyCoreAwards.capstone, destination={tab="Talents", talent=signature.name, tree=context.tree}}
             else
                 goals[2] = {"Choose your specialization", "Spend talent points so My Journey can identify your active tree."}
             end
@@ -1632,7 +1634,7 @@ local function BuildJourneyPage(parent)
         professionHeader:SetShown(active ~= nil)
         if active then
             selectedProfession = active.name
-            professionRank:SetText(("Skill %d / 300"):format(active.rank))
+            professionRank:SetMessage("professions.progress.skill",{skill=active.rank,cap=300})
         end
         for i, profession in ipairs(learned) do
             local button = professionTabs[i]
@@ -1682,7 +1684,8 @@ local function BuildJourneyPage(parent)
             end
             goals = filtered
         end
-        listTitle:SetText(category == "Next steps" and "Smart Character Advisor" or category .. " milestones")
+        if category=="Next steps" then listTitle:SetText("Smart Character Advisor")
+        else listTitle:SetMessage("journey.category.milestones",{category={message=category}}) end
         if isAdvisor then listTitle:SetText(("Smart Character Advisor  (%d)"):format(#goals)) end
         local offset = 0
         for i, goal in ipairs(goals) do

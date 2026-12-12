@@ -1342,6 +1342,16 @@ assert(find('Intelect și rezistență'),'Romanian Gear paints caster priorities
 chooseBracket(5)
 assert(find('Nivelul 60') and find('Prioritatea atributelor la nivelul 60'),
  'Romanian Gear paints the maximum-level option and stat heading')
+assert(fc.Localization:SetLanguage('fr'))
+assert(find('Équipement et optimisation') and find('Niveau 60') and find('Priorités de caractéristiques au niveau 60'),
+ 'French Gear paints the localized header and level-60 guidance')
+assert(find(fc.LocaleMessages.fr['gear.limits.general']),'French Gear displays the translated explanatory footer')
+chooseBracket(2)
+assert(find('Intelligence et Endurance') and find(fc.LocaleMessages.fr['gear.leveling.caster.band1.primary.detail']),
+ 'French Gear displays both the leveling priority and full equipment explanation')
+simGearButton.scripts.OnClick(simGearButton)
+assert(find(fc.LocaleMessages.fr['gear.simgear.link']),'French Gear displays the localized companion instructions')
+simGearButton.scripts.OnClick(simGearButton)
 assert(fc.Localization:SetLanguage('en'))
 fc.ClassicTheme=OriginalTheme;fc.GuidePicker=OriginalGuidePicker;fc.BuildGuideSelectors=OriginalGuideSelectors
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
@@ -1651,6 +1661,28 @@ for _,language in ipairs(locale.languages) do
  end
 end
 print('PASS: Enhancement Fire Nova reaches the Learn FontStrings in all 14 languages and each rank preserves its own numbers.')
+assert(locale:SetLanguage('fr'))
+local scenarioPanel=CreateFrame('Frame')
+fc:BuildEncounterLearningPage(scenarioPanel,'Scenarios')
+local scenarioNext
+for _,widget in ipairs(TestFrames) do
+ if widget.pageTurnDirection==1 and widget.parent.parent==scenarioPanel then scenarioNext=widget;break end
+end
+assert(scenarioNext,'Scenarios needs a page-turn control')
+local function displayedTalent()
+ for _,widget in ipairs(TestFrames) do
+  if widget.parent==scenarioNext.parent and widget:IsShown() and
+    type(widget.text)=='string' and widget.text:find('Talent requis : Stormstrike',1,true) then return true end
+ end
+end
+for _=1,20 do
+ if displayedTalent() then break end
+ scenarioNext.scripts.OnClick(scenarioNext)
+ if not scenarioNext.parent.scripts.OnUpdate then break end
+ scenarioNext.parent.scripts.OnUpdate(scenarioNext.parent,.53)
+end
+assert(displayedTalent(),'The actual Scenario spell page displays the localized requirement and canonical talent name')
+print('PASS: Scenarios displays the full French talent requirement.')
 local earth=fc.ForeverSpellCatalog.classes.SHAMAN.spells['Earth Shock']
 local nativeRank
 C_Spell={GetSpellDescription=function(id)nativeRank=id;return 'English client tooltip' end}

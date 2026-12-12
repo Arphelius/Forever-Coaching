@@ -758,7 +758,13 @@ local function buildLessonBook(owner,parent,mode)
     local timing=timings[choice.phase]
     if not isScenario and FC.Text then timing=FC:Text(learnLabels[timing] or timing) end
     row.title:SetText(timing..' / '..choice.item.name)
-    if isScenario or not FC.Localization then
+    if isScenario and FC.Localization then
+     local locale=FC.Localization
+     local whenKey=choice.step.whenKey or learnMessageKey(choice.step.when)
+     local whyKey=choice.step.whyKey or learnMessageKey(choice.step.why)
+     row.body:SetText((locale:Text(whenKey or choice.step.when) or '')..'\n'..
+      (locale:Text(whyKey or choice.step.why) or ''))
+    elseif not FC.Localization then
      row.body:SetText(choice.step.when..'\n'..(isScenario and choice.step.why or choice.step.action))
     else
      local locale=FC.Localization
@@ -789,30 +795,33 @@ local function buildLessonBook(owner,parent,mode)
   end
   local liveSpells=not isScenario and not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
   local live=liveSpells and liveSpells[item.name]
-  local sources=not isScenario and FC.LearnSourceMessages or {}
-  sources=sources or {}
+  local sources=FC.LearnSourceMessages or {}
   local reasonData=live and (live.whyKey or live.why) and live or step
   local reasonKey=reasonData and (reasonData.whyKey or sources[reasonData.why])
   local reason=reasonData and (reasonKey or reasonData.why)
   local function line(message)return FC.Localization and FC.Localization:Text(message) or message end
+  local function talentRequirement(talent)
+   local locale=FC.Localization
+   return locale and locale:Message('scenario.talent_required',{talent=talent}) or 'Talent required: '..talent
+  end
   local explanation=reason
   if isScenario and reason and reason~='' then
    local heading=FC.Localization and line('scenario.why_here') or 'Why here'
    explanation=heading..'\n'..line(reason)
   end
   if isScenario and step and step.talent then
-   explanation=(explanation and explanation..'\n\n' or '')..'Talent required: '..step.talent
+   explanation=(explanation and explanation..'\n\n' or '')..talentRequirement(step.talent)
   end
   if page.url or isScenario and not rotationPage then
    whenTitle:SetShown(not page.url)
-   when:SetText(live and live.when or step.whenKey or step.when or '')
+   when:SetText(live and live.when or step.whenKey or sources[step.when] or step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
    actionTitle:SetShown(step.action~=nil);action:SetShown(step.action~=nil)
    action:SetText(scenarioAction(step) or '')
    local details={explanation or ''}
    for _,alternative in ipairs(page.alternatives or {}) do
-    local parts={line(alternative.whenKey or alternative.when or ''),scenarioAction(alternative) or '',line(alternative.whyKey or alternative.why or '')}
-    if alternative.talent then parts[#parts+1]='Talent required: '..alternative.talent end
+    local parts={line(alternative.whenKey or sources[alternative.when] or alternative.when or ''),scenarioAction(alternative) or '',line(alternative.whyKey or sources[alternative.why] or alternative.why or '')}
+    if alternative.talent then parts[#parts+1]=talentRequirement(alternative.talent) end
     details[#details+1]=table.concat(parts,'\n')
    end
    effect:SetText(table.concat(details,'\n\n'))

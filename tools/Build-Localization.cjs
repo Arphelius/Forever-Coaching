@@ -76,6 +76,8 @@ loadKeyed('learn-ro.tsv');
 loadKeyed('learn-translations.tsv');
 loadKeyed('learn-effects.tsv');
 loadKeyed('learn-interface.tsv');
+loadKeyed('gear-translations.tsv');
+loadKeyed('progression-templates.tsv');
 const learnSources=Object.create(null);
 for(const [id,english] of Object.entries(defaults)){
  if(!/^learn\..+\.(?:when|why|effect|answer)$/.test(id))continue;
@@ -179,9 +181,10 @@ const sections={
 };
 lines.push('','## Section inventory','','Percentage of the extracted messages with a distinct translation. The denominator for each section is shown in its own column. Counts include detected educational sentences as well as interface labels. Computed and indirect content still requires a runtime audit.','','| Section | Extracted | '+['en',...codes].join(' | ')+' |','| --- | ---: | '+['en',...codes].map(()=> '---:').join(' | ')+' |');
 const learnRomanianMissing={};
+const progressionCoverage={};
 for(const [section,locations] of Object.entries(sections)){
  const messages=new Set();
- const prefix={Learn:'learn.',Professions:'professions.',Resources:'resources.',Optimization:'optimization.','My Journey':'journey.'}[section];
+ const prefix={Learn:'learn.',Gear:'gear.',Scenarios:'scenario.',Professions:'professions.',Resources:'resources.',Optimization:'optimization.','My Journey':'journey.'}[section];
  if(prefix) for(const key of Object.keys(defaults)) if(key.startsWith(prefix)&&!key.startsWith('learn.quiz.'))messages.add(key);
  for(const location of locations){
  const offset=main.indexOf(location);
@@ -220,6 +223,11 @@ for(const [section,locations] of Object.entries(sections)){
    return value&&value!==english;
   };
   const translated=code==='en'?messages.size:[...messages].filter(distinct).length;
+  if(['Gear','Scenarios','My Journey','Next Steps'].includes(section)){
+   const audit=progressionCoverage[section]??={};
+   audit[code]={translated,total:messages.size,missing:code==='en'?[]:[...messages].filter(key=>!distinct(key)).sort()
+    .map(key=>({key,english:defaults[key]??key,sources:origins.get(key)??[]}))};
+  }
   if(code==='ro'&&(section==='Learn'||section==='Quiz')){
    learnRomanianMissing[section]=[...messages].filter(key=>!distinct(key)).sort()
     .map(key=>({key,english:defaults[key]??key,sources:origins.get(key)??[]}));
@@ -233,6 +241,17 @@ lines.push('For Learn and Professions, the dedicated catalog adds a talent rank 
 lines.push('## Romanian Learn gap inventory','','Run `node tools/Build-Localization.cjs --learn-ro-audit` for the individual missing Learn and quiz entries in `.local/learn-ro-missing.json`. This is the static set. Dynamic lessons, generated questions and tooltips require runtime checking. Learn matches registered catalog effects against the complete original description, so localized damage, range and duration belong to the same rank.','');
 fs.writeFileSync('docs/localization-coverage.md',lines.join('\n'));
 console.log(lines.filter(line=>line.startsWith('| ')).join('\n'));
+if(process.argv.includes('--audit-progression')){
+ fs.mkdirSync('.local',{recursive:true});
+ fs.writeFileSync('.local/progression-localization-gaps.json',JSON.stringify(progressionCoverage,null,2)+'\n');
+ const report=['# Gear, Scenarios and My Journey localization','','Static coverage by tab and locale. Canonical English is the source. Non-English counts exclude English fallbacks and identical source text. Runtime-generated text and indirect data can escape static extraction. Each gap identified by the extraction is listed in `.local/progression-localization-gaps.json`.',''];
+ for(const [section,results] of Object.entries(progressionCoverage)){
+  report.push('## '+(section==='Next Steps'?'My Journey · Next Steps':section),'','| Locale | Translated | Extracted | Missing or identical |','| --- | ---: | ---: | ---: |');
+  for(const [code,{translated,total,missing}] of Object.entries(results))report.push(`| ${code} | ${translated} | ${total} | ${missing.length} |`);
+  report.push('');
+ }
+ fs.writeFileSync('docs/progression-localization-coverage.md',report.join('\n'));
+}
 if(process.argv.includes('--learn-ro-audit')){
  fs.mkdirSync('.local',{recursive:true});
  fs.writeFileSync('.local/learn-ro-missing.json',JSON.stringify(learnRomanianMissing,null,2)+'\n');

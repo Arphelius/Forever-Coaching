@@ -40,16 +40,19 @@ function FC:BuildGearGuidePage(parent)
  local referenceLink=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');referenceLink:SetSize(680,24);referenceLink:SetAutoFocus(false);referenceLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);referenceLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  link:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);link:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  local locale=FC.Localization
- local function romanian() return locale and locale:GetLanguage()=='ro' end
+ local function hasTranslation(id)
+  local dictionary=locale and FC.LocaleMessages and FC.LocaleMessages[locale:GetLanguage()]
+  return id and dictionary and dictionary[id] and dictionary[id]~=''
+ end
  local function gearText(id,original)
-  return id and romanian() and locale:Text(id,'ro') or original
+  return locale and locale:Text(hasTranslation(id) and id or original) or original
  end
  local function gearKey(id,original)
-  return id and romanian() and id or original
+  return hasTranslation(id) and id or original
  end
  local function messageLine(id,values,original)
-  local row=document:Line(romanian() and '' or original,false,'muted')
-  if romanian() then row:SetMessage(id,values) end
+  local row=document:Line(hasTranslation(id) and '' or original,false,'muted')
+  if hasTranslation(id) then row:SetMessage(id,values) end
  end
  local function refreshLevels()
   local options={}
@@ -79,7 +82,7 @@ function FC:BuildGearGuidePage(parent)
     local key='gear.simgear.'..simGearKeys[i]
     local title=document:Line(gearKey(key..'.title',chapter.label),true)
     title:SetFont('Fonts\\FRIZQT__.TTF',19,'OUTLINE')
-    if romanian() then locale:RefreshWidget(title) end
+    if locale and locale:GetLanguage()~='en' then locale:RefreshWidget(title) end
     for j,section in ipairs(chapter.sections) do
      local sectionKey=key..'.step'..j
      document:Group(gearKey(sectionKey..'.title',section[1]),gearKey(sectionKey..'.detail',section[2]))
@@ -102,7 +105,7 @@ function FC:BuildGearGuidePage(parent)
     if previewLevel==0 and guide.level==60 then heading=gearKey(guide.bandMessage,guide.band) end
     local title=document:Line(heading,true)
     title:SetFont('Fonts\\FRIZQT__.TTF',22,'OUTLINE')
-    if romanian() then locale:RefreshWidget(title) end
+    if locale and locale:GetLanguage()~='en' then locale:RefreshWidget(title) end
    end
    if guide.level==60 then
     for index,row in ipairs(guide.stats) do
@@ -112,7 +115,7 @@ function FC:BuildGearGuidePage(parent)
      else document:Group(gearKey(row.nameMessage,row.name),gearKey(row.whyMessage,row.why)) end
     end
     local limits=gearText('gear.limits.general',guide.limits)
-    if romanian() and guide.role=='healer' then limits=limits..' '..locale:Text('gear.limits.healer') end
+    if hasTranslation('gear.limits.general') and guide.role=='healer' then limits=limits..' '..locale:Text('gear.limits.healer') end
     document:Line(limits,false,'muted')
    else
     local tiles={}

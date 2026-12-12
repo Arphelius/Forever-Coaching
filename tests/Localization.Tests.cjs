@@ -46,14 +46,15 @@ assert(labels[2].fontPath:sub(-9)=='Latin.ttf' and labels[2].fontSize==15 and la
 assert(l:SetLanguage('en'))
 hooksecurefunc=nil
 `);
-const bodyKeys=['tab-body.tsv','learn-professions.tsv','body-trace.tsv'].flatMap(file=>
+const bodyKeys=['tab-body.tsv','learn-professions.tsv','body-trace.tsv','gear-translations.tsv','progression-templates.tsv'].flatMap(file=>
  fs.readFileSync('localization/'+file,'utf8').trimEnd().split(/\r?\n/).slice(1).map(row=>row.split('\t',1)[0]));
 run(`local fc=ForeverCoaching;local l=fc.Localization
 local label=fc.CreateLocalizedFrame('Frame'):CreateFontString()
 local keys={${bodyKeys.map(JSON.stringify).join(',')}}
 for _,key in ipairs(keys) do
  local values={rank=150,level=31,profession='Enchanting',spell='Flame Shock',minimum=29,maximum=38,
-  talent='Wrack',spec='Affliction',skill=150,cap=225,first=125,last=150,recipe='Heavy Leather',count=10,item='Light Leather',amount=4,owned=20}
+  talent='Wrack',spec='Affliction',skill=150,cap=225,first=125,last=150,recipe='Heavy Leather',count=10,item='Light Leather',amount=4,owned=20,
+  band='20–39',category='Talents',date='2026-11-30',version='0.19.0-test1'}
  assert(l:SetLanguage('en'))
  label:SetMessage(key,values)
  local english=label.text
@@ -136,7 +137,7 @@ assert(l:SetLanguage('ro'))
 assert(l:Text('Use this spec')=='Folosește această specializare','Romanian keeps its diacritics')
 assert(l:Text('my_logs.auto_review'):find('Analiza unei temnițe',1,true))
 assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.20_39'}})=='Nivelul 35 / Nivelurile 20–39')
-assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.20_39'}},'ru')=='Level 35 / Levels 20–39')
+assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.20_39'}},'ru')=='Уровень 35 / Уровни 20–39')
 assert(l:Text('Dungeon reviews can open automatically...')=='Dungeon reviews can open automatically...')
 for _,language in ipairs(l.languages) do
  if language.code~='en' then
