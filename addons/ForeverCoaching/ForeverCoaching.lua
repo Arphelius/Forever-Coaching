@@ -960,7 +960,7 @@ local function BuildCombatQuiz(context, identity, version)
                 pool[#pool+1] = {
                     step.when,
                     step.action, alternatives[1], alternatives[2], alternatives[3], step.why,
-                    scenarioTitle=scenario.title, actionKey=step.actionKey,
+                    scenarioTitle=scenario.title, actionKey=step.actionKey, whenKey=step.whenKey, whyKey=step.whyKey,
                     topic=scenario.id, ability=step.spell, signature=key,
                 }
             end
@@ -1113,13 +1113,13 @@ local function OpenJourneyQuiz(context)
             local answer=answerText(question,2)
             feedback=locale and locale:Message("quiz.answer",{answer=answer}) or "Answer: "..answer
         end
-        quiz.feedback:SetText(feedback.." "..localized(question[6]))
+        quiz.feedback:SetText(feedback.." "..localized(question.whyKey or question[6]))
     end
     function quiz:RefreshQuestionLanguage()
         local question=questions[index]
         if question then
             local ask=FC.Localization and FC.Localization:Text("quiz.what_to_do") or "What should you do?"
-            self.prompt:SetText(table.concat({localized(question.scenarioTitle),localized(question[1]),ask},"\n"))
+            self.prompt:SetText(table.concat({localized(question.scenarioTitle),localized(question.whenKey or question[1]),ask},"\n"))
             for i, button in ipairs(self.options) do
                 button:SetText(("%s. %s"):format(string.char(64+i),answerText(question,question.options[i])))
             end

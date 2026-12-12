@@ -967,7 +967,18 @@ function FC:BuildEncounterLearningPage(parent,mode)
   if not item then document:Line('No lessons available for this selection.')
   else
    local lesson=FC.TalentLessons and FC.TalentLessons:GetLesson(class,build,item)
-   if lesson then document:Group(item.name..' / rank '..item.rank,'|cffffcc66What it does:|r '..lesson.effect..'\n\n|cffffcc66Why it is used:|r '..lesson.why..'\n\n|cffffcc66Good for this build:|r '..(lesson.buildBenefit or lesson.why)) end
+   if lesson then
+    local locale=FC.Localization
+    local function section(label,body)
+     return '|cffffcc66'..(locale and locale:Text(label) or label)..'|r\n'..(locale and locale:Text(body) or body)
+    end
+    local title=locale and locale:Message('learn.talent.rank',{talent=item.name,rank=item.rank}) or item.name..' / rank '..item.rank
+    document:Group(title,table.concat({
+     section('What it does',lesson.effect),
+     section('Why it is used',lesson.why),
+     section('Good for this build',lesson.buildBenefit or lesson.why),
+    },'\n\n'))
+   end
   end
   local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
   if reference then

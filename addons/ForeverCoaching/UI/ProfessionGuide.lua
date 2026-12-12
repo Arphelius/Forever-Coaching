@@ -43,6 +43,14 @@ end
 
 function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme:ForFrame(parent),self.ProfessionGuide
+ local locale=FC.Localization
+ local function message(key,values)
+  return locale:Message(key,values)
+ end
+ local function rankingBody(entry)
+  local body=locale:Text(entry.benefitKey)
+  return entry.benefitDetail and (body..' '..locale:Text(entry.benefitDetail)) or body
+ end
  local document=theme:Document(parent,theme.METRICS.documentTop-34,'papyrus')
  local destination=parent.journeyDestination
  local goal,profession=destination and destination.goal or 'leveling',destination and destination.profession
@@ -92,7 +100,7 @@ function FC:BuildProfessionGuidePage(parent)
   profession=chosen.name
   local plan=FC.ProfessionProgress and FC.ProfessionProgress:ForProfession(chosen)
   local icon='|TInterface\\Icons\\'..chosen.icon..':19|t '
-  document:Group(icon..chosen.name,('Skill %d / %s'):format(chosen.rank,tostring(chosen.cap or '?')))
+  document:Group(icon..chosen.name,message('professions.progress.skill',{skill=chosen.rank,cap=chosen.cap or '?'}))
   bar:SetMinMaxValues(0,math.max(chosen.rank,chosen.cap or 300));bar:SetValue(chosen.rank)
   bar:Show();document:AddWidget(bar,11)
   local spell=FC.ProfessionProgress and FC.ProfessionProgress:ProfessionSpell(chosen.name)
@@ -139,30 +147,30 @@ function FC:BuildProfessionGuidePage(parent)
    document:Group(plan.status, plan.hint or (plan.recipe and plan.recipe.name) or
     (plan.status=='Trainer required' and 'Check the next rank trainer, book, or quest before using more materials.' or 'Your profession skill has reached 300.'))
    if plan.recipe then
-    document:Group(('Skill %d–%d · %s'):format(plan.bracket[1],plan.bracket[2],plan.recipe.name),plan.recipe.source)
+    document:Group(message('professions.progress.bracket',{first=plan.bracket[1],last=plan.bracket[2],recipe=plan.recipe.name}),plan.recipe.source)
     document:Line(plan.observed and (plan.live and 'Learned recipe confirmed in the open profession window.' or 'Learned recipe from a previous scan. Open the profession to refresh its difficulty.')
      or 'This recipe was not verified in the learned list. Open the profession and clear recipe filters to check.')
     if plan.substituted then
      document:Line('This guide alternative has a current skill-up color and its materials are in your bags.')
     end
-    document:Line(('Reference estimate: %d crafts for the full bracket.'):format(plan.recipe.estimate),false,'muted')
-    if plan.capacity then document:Line(('Bag materials cover %d direct crafts. Check tools, stations and cooldowns before crafting.'):format(plan.capacity)) end
+    document:Line(message('professions.progress.estimate',{count=plan.recipe.estimate}),false,'muted')
+    if plan.capacity then document:Line(message('professions.progress.capacity',{count=plan.capacity})) end
     for _,material in ipairs(plan.materials) do
-     document:Line(('%s · %d per craft · %s in bags'):format(material.name,material.amount,tostring(material.have or '?')))
+     document:Line(message('professions.progress.material',{item=material.name,amount=material.amount,owned=material.have or '?'}))
     end
     if plan.shopping then
-     document:Line(('Shopping list for %d crafts'):format(plan.batch),true)
+     document:Line(message('professions.progress.shopping',{count=plan.batch}),true)
      if #plan.shopping==0 then document:Line('No additional materials found for this batch.') end
      for _,material in ipairs(plan.shopping) do document:Line(('%s × %d'):format(material.name,material.amount)) end
      document:Line('The list uses known intermediate recipes. Craft intermediates first if needed.',false,'muted')
     end
     for i=2,#(plan.alternatives or {}) do
      local alternative=plan.alternatives[i]
-     document:Group('Guide alternative · '..alternative.recipe.name,alternative.recipe.source)
+     document:Group(message('professions.progress.alternative',{recipe=alternative.recipe.name}),alternative.recipe.source)
     end
     if not plan.alternatives then document:Line('No verified guide alternative for this bracket.',false,'muted') end
     if plan.upcoming then
-     document:Group(('Next at skill %d · %s'):format(plan.upcoming[1],plan.upcoming[3].name),plan.upcoming[3].source)
+     document:Group(message('professions.progress.next',{skill=plan.upcoming[1],recipe=plan.upcoming[3].name}),plan.upcoming[3].source)
     end
     document:Line('Craft count is a material estimate. Yellow and green recipes can take several attempts per skill point.',false,'muted')
     document:Line('With the Working Overtime Legacy perk, check skill more often and buy materials in smaller batches.',false,'muted')
@@ -230,8 +238,8 @@ function FC:BuildProfessionGuidePage(parent)
     or 'Top pick for '..goalLabel..': '..top,true)
   end
   if isGuide then
-   document:Group(selected.label,selected.benefit)
-   document:Group('What to craft for '..guide.spec,selected.buildCraft)
+   document:Group(selected.label,rankingBody(selected))
+   document:Group(message('professions.guide.craft',{spec=guide.spec}),selected.buildCraft)
    document:Group('Profession specialization',selected.specialization)
    theme:SetPapyrusTitle(document:Line('Leveling route',true),25)
    document:Line('The ranges are skill brackets. Check recipe color before buying materials. Yellow and green recipes may take extra crafts.',false,'muted')
@@ -254,11 +262,14 @@ function FC:BuildProfessionGuidePage(parent)
    document:Line('Choose up to two primary professions.')
    local heading=FC.Localization and FC.Localization:Text('professions.recommended_pairs') or 'Recommended pairs'
    theme:SetPapyrusTitle(document:Line(heading,true),26)
-   for i,pair in ipairs(guide.pairs) do document:Group(i..'. '..pair.name,pair.why) end
+   for i,pair in ipairs(guide.pairs) do
+    local body=pair.ranking and (rankingBody(pair.ranking)..' '..locale:Text(pair.noteKey)) or locale:Text(pair.why)
+    document:Group(i..'. '..pair.name,body)
+   end
    theme:SetPapyrusTitle(document:Line('Primary professions, ranked for this goal',true),26)
    document:Line(guide.approach,false,'muted')
    for rank,entry in ipairs(guide.rankings) do
-    document:Group(rank..'. '..entry.label,entry.benefit)
+    document:Group(rank..'. '..entry.label,rankingBody(entry))
    end
   end
   document:Finish()

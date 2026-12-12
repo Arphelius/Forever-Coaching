@@ -46,12 +46,14 @@ assert(labels[2].fontPath:sub(-9)=='Latin.ttf' and labels[2].fontSize==15 and la
 assert(l:SetLanguage('en'))
 hooksecurefunc=nil
 `);
-const bodyKeys=fs.readFileSync('localization/tab-body.tsv','utf8').trimEnd().split(/\r?\n/).slice(1).map(row=>row.split('\t',1)[0]);
+const bodyKeys=['tab-body.tsv','learn-professions.tsv'].flatMap(file=>
+ fs.readFileSync('localization/'+file,'utf8').trimEnd().split(/\r?\n/).slice(1).map(row=>row.split('\t',1)[0]));
 run(`local fc=ForeverCoaching;local l=fc.Localization
 local label=fc.CreateLocalizedFrame('Frame'):CreateFontString()
 local keys={${bodyKeys.map(JSON.stringify).join(',')}}
 for _,key in ipairs(keys) do
- local values={rank=150,level=31,profession='Enchanting',spell='Flame Shock',minimum=29,maximum=38}
+ local values={rank=150,level=31,profession='Enchanting',spell='Flame Shock',minimum=29,maximum=38,
+  talent='Wrack',spec='Affliction',skill=150,cap=225,first=125,last=150,recipe='Heavy Leather',count=10,item='Light Leather',amount=4,owned=20}
  assert(l:SetLanguage('en'))
  label:SetMessage(key,values)
  local english=label.text

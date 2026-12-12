@@ -68,6 +68,7 @@ loadKeyed('shared-content.tsv');
 loadKeyed('scenario-actions.tsv');
 loadKeyed('gear-ro.tsv');
 loadKeyed('tab-body.tsv');
+loadKeyed('learn-professions.tsv');
 function lua(v){if(typeof v==='string')return JSON.stringify(v);return '{'+Object.entries(v).map(([k,value])=>'['+lua(k)+']='+lua(value)).join(',')+'}';}
 const arabicForms={};
 for(let cp=0xFE80;cp<=0xFEF4;cp++){
@@ -166,7 +167,7 @@ const sections={
 lines.push('','## Section inventory','','Percentage of the extracted messages with a distinct translation. The denominator for each section is shown in its own column. Counts include detected educational sentences as well as interface labels. Computed and indirect content still requires a runtime audit.','','| Section | Extracted | '+['en',...codes].join(' | ')+' |','| --- | ---: | '+['en',...codes].map(()=> '---:').join(' | ')+' |');
 for(const [section,locations] of Object.entries(sections)){
  const messages=new Set();
- const prefix={Learn:'learn.',Resources:'resources.',Optimization:'optimization.','My Journey':'journey.'}[section];
+ const prefix={Learn:'learn.',Professions:'professions.',Resources:'resources.',Optimization:'optimization.','My Journey':'journey.'}[section];
  if(prefix) for(const key of Object.keys(defaults)) if(key.startsWith(prefix))messages.add(key);
  for(const location of locations){
  const offset=main.indexOf(location);
@@ -204,6 +205,7 @@ for(const [section,locations] of Object.entries(sections)){
  lines.push('| '+section+' | '+messages.size+' | '+counts.join(' | ')+' |');
 }
 lines.push('','The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.','');
+lines.push('For Learn and Professions, the dedicated catalog adds a talent rank template, nine My Progress and crafting templates, nine primary profession summaries, and six profession-pair explanations. Quiz prompts and feedback reuse their scenario keys where these exist. The remaining gaps include individual spell and talent lessons, quiz distractors, class-specific profession recommendations, preparation, leveling steps, and recipe acquisition prose.','');
 fs.writeFileSync('docs/localization-coverage.md',lines.join('\n'));
 console.log(lines.filter(line=>line.startsWith('| ')).join('\n'));
 if(process.argv.includes('--strict')){

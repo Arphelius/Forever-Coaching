@@ -234,17 +234,19 @@ local function rankProfessions(out,tree)
   if seen[name] then return end
   seen[name]=true
   local benefit=primary[name][1]
-  if name==craft then benefit=benefit..' For '..out.spec..', look for '..need..'.'
+  local detail
+  if name==craft then detail='For '..out.spec..', look for '..need..'.'
   elseif name=='Alchemy' then
-   benefit=benefit..' '..(out.role=='healer' and 'Prioritize healing throughput and Mana for long pulls.' or
+   detail=out.role=='healer' and 'Prioritize healing throughput and Mana for long pulls.' or
     out.role=='tank' and 'Prioritize survival and threat consumables for the encounter.' or
-    'Choose consumables that support the damage sources in your build.')
+    'Choose consumables that support the damage sources in your build.'
   elseif name=='Engineering' and out.role=='healer' then
-   benefit=benefit..' Use gadgets in safe gaps between healing and dispel assignments.'
+   detail='Use gadgets in safe gaps between healing and dispel assignments.'
   end
   local slug=name:lower()
   local gather=name=='Herbalism' or name=='Mining' or name=='Skinning'
-  local entry={value=name,label=name,benefit=benefit,
+  local entry={value=name,label=name,benefit=detail and benefit..' '..detail or benefit,
+   benefitKey='professions.ranking.'..slug,benefitDetail=detail,
    wowhead=gather and root..'professions/'..slug..'/overview-leveling' or 'https://www.wowhead.com/forever/profession-leveling-guides/'..slug,
    leveling='https://www.wow-professions.com/forever/'..slug..'-leveling-guide'}
   buildTraining(entry,out,tree)
@@ -253,10 +255,11 @@ local function rankProfessions(out,tree)
  for _,name in ipairs(order) do add(name) end
  for _,name in ipairs(allPrimary) do add(name) end
  local pairSeen={}
- local function pair(first,second,why)
+ local function pair(first,second,why,ranking)
   local key=first<second and first..second or second..first
   if pairSeen[key] then return end
-  pairSeen[key]=true;out.pairs[#out.pairs+1]={name=first..' + '..second,why=why}
+  pairSeen[key]=true;out.pairs[#out.pairs+1]={name=first..' + '..second,why=why,
+   ranking=ranking,noteKey=ranking and 'professions.pair.'..first:lower()}
  end
  if out.goal=='gold' then
   pair('Herbalism','Mining','Collect two kinds of crafting materials and compare their prices on your realm.')
@@ -264,7 +267,7 @@ local function rankProfessions(out,tree)
  end
  for _,entry in ipairs(out.rankings) do
   local partner=partners[entry.value]
-  if partner then pair(entry.value,partner,entry.benefit..' '..pairingNotes[entry.value]) end
+  if partner then pair(entry.value,partner,entry.benefit..' '..pairingNotes[entry.value],entry) end
   if #out.pairs==3 then break end
  end
  out.pair,out.why=out.pairs[1].name,out.pairs[1].why

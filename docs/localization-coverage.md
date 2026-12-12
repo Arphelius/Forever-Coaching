@@ -6,20 +6,20 @@ The build checks UTF-8, invalid characters, empty entries in complete catalogs, 
 
 | Locale | Translated | Identical to English | Missing | Coverage |
 | --- | ---: | ---: | ---: | ---: |
-| en | 2265 | 0 | 0 | 100.0% |
-| ro | 812 | 2 | 1451 | 35.8% |
-| es | 556 | 2 | 1707 | 24.5% |
-| fr | 553 | 5 | 1707 | 24.4% |
-| de | 551 | 7 | 1707 | 24.3% |
-| pt | 553 | 5 | 1707 | 24.4% |
-| zhcn | 223 | 0 | 2042 | 9.8% |
-| ru | 230 | 0 | 2035 | 10.2% |
-| da | 221 | 2 | 2042 | 9.8% |
-| nb | 222 | 1 | 2042 | 9.8% |
-| sv | 222 | 1 | 2042 | 9.8% |
-| ja | 223 | 0 | 2042 | 9.8% |
-| ar | 223 | 0 | 2042 | 9.8% |
-| it | 238 | 3 | 2024 | 10.5% |
+| en | 2290 | 0 | 0 | 100.0% |
+| ro | 837 | 2 | 1451 | 36.6% |
+| es | 581 | 2 | 1707 | 25.4% |
+| fr | 578 | 5 | 1707 | 25.2% |
+| de | 576 | 7 | 1707 | 25.2% |
+| pt | 578 | 5 | 1707 | 25.2% |
+| zhcn | 248 | 0 | 2042 | 10.8% |
+| ru | 255 | 0 | 2035 | 11.1% |
+| da | 246 | 2 | 2042 | 10.7% |
+| nb | 247 | 1 | 2042 | 10.8% |
+| sv | 247 | 1 | 2042 | 10.8% |
+| ja | 248 | 0 | 2042 | 10.8% |
+| ar | 248 | 0 | 2042 | 10.8% |
+| it | 263 | 3 | 2024 | 11.5% |
 
 Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.
 
@@ -51,12 +51,12 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Section | Extracted | en | ro | es | fr | de | pt | zhcn | ru | da | nb | sv | ja | ar | it |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Talent Builds | 565 | 100.0% | 1.6% | 1.6% | 1.4% | 1.4% | 1.6% | 0.9% | 0.9% | 0.7% | 0.9% | 0.9% | 0.9% | 0.9% | 0.9% |
-| Learn | 505 | 100.0% | 14.7% | 14.7% | 14.7% | 14.7% | 14.7% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% |
+| Learn | 506 | 100.0% | 14.8% | 14.8% | 14.8% | 14.8% | 14.8% | 1.8% | 1.8% | 1.8% | 1.8% | 1.8% | 1.8% | 1.8% | 1.8% |
 | Scenarios | 1276 | 100.0% | 0.8% | 0.8% | 0.8% | 0.8% | 0.7% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% |
 | Optimization | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 58.3% |
 | My Logs | 17 | 100.0% | 29.4% | 23.5% | 23.5% | 23.5% | 23.5% | 35.3% | 41.2% | 35.3% | 29.4% | 35.3% | 35.3% | 35.3% | 35.3% |
 | Gear | 152 | 100.0% | 11.2% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| Professions | 235 | 100.0% | 3.0% | 2.1% | 1.7% | 1.3% | 2.1% | 1.7% | 1.7% | 1.3% | 1.7% | 1.7% | 1.7% | 1.7% | 1.7% |
+| Professions | 258 | 100.0% | 12.0% | 11.2% | 10.9% | 10.5% | 11.2% | 10.9% | 10.9% | 10.5% | 10.9% | 10.9% | 10.9% | 10.9% | 10.9% |
 | Resources | 13 | 100.0% | 84.6% | 84.6% | 84.6% | 84.6% | 84.6% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% |
 | Tutorial | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 41.7% |
 | My Journey | 31 | 100.0% | 35.5% | 32.3% | 32.3% | 32.3% | 32.3% | 38.7% | 41.9% | 38.7% | 38.7% | 38.7% | 38.7% | 38.7% | 32.3% |
@@ -65,3 +65,5 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Notifications | 4 | 100.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 
 The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.
+
+For Learn and Professions, the dedicated catalog adds a talent rank template, nine My Progress and crafting templates, nine primary profession summaries, and six profession-pair explanations. Quiz prompts and feedback reuse their scenario keys where these exist. The remaining gaps include individual spell and talent lessons, quiz distractors, class-specific profession recommendations, preparation, leveling steps, and recipe acquisition prose.
