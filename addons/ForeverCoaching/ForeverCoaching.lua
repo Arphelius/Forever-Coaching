@@ -287,8 +287,9 @@ local function UpdateCharacterInfo()
         end
     end
 
+    local levelLabel = FC.Localization and FC.Localization:Text("Level") or "Level"
     characterText:SetText(
-        tostring(name) .. "  ·  Level " .. tostring(level) .. "  ·  " .. tostring(className) ..
+        tostring(name) .. "  ·  " .. levelLabel .. " " .. tostring(level) .. "  ·  " .. tostring(className) ..
         (specName and ("  ·  " .. specName) or "")
     )
 end
@@ -361,7 +362,7 @@ local pages = {
     },
     Learn = {
         heading = "Learn Your Class",
-        description = "Turn the pages to practice your spec’s normal-pull rotation and utility.",
+        description = "learn.intro.body",
         cards = {},
     },
     Gear = {
@@ -2332,6 +2333,7 @@ StyleMyJourneyButton(false)
 FC.languageListeners = FC.languageListeners or {}
 table.insert(FC.languageListeners, function()
     LayoutTabs()
+    UpdateCharacterInfo()
     if frame:IsShown() then
         if currentPage and currentPage.refreshLanguage then currentPage.refreshLanguage()
         else ShowTab(currentTab) end

@@ -1651,5 +1651,67 @@ for _,language in ipairs(locale.languages) do
  end
 end
 print('PASS: Enhancement Fire Nova reaches the Learn FontStrings in all 14 languages and each rank preserves its own numbers.')
+local earth=fc.ForeverSpellCatalog.classes.SHAMAN.spells['Earth Shock']
+local nativeRank
+C_Spell={GetSpellDescription=function(id)nativeRank=id;return 'English client tooltip' end}
+assert(locale:SetLanguage('en'))
+local native,key,isNative=fc:ResolveLearnEffect(earth.description,earth,true)
+assert(native=='English client tooltip' and not key and isNative and nativeRank==10414,
+ 'Native lookup must use the rank shown in Learn, not the icon rank')
+assert(locale:SetLanguage('fr'))
+nativeRank=nil
+local bundled=fc:ResolveLearnEffect(earth.description,earth,true)
+assert(not nativeRank and locale:Text(bundled):find('517 et 545',1,true),
+ 'An English client must use the French rank-matched bundled effect')
+parent=CreateFrame('Frame')
+fc:BuildEncounterLearningPage(parent,'Learn')
+for _,widget in ipairs(TestFrames) do
+ if widget.pageTurnDirection==1 and widget.parent.parent==parent then advance=widget;break end
+end
+local earthEffect='learn.shaman.earth_shock.effect'
+for _=1,#fc:GetLearnReferencePages('SHAMAN',build,'rotation') do
+ if lookup(earthEffect) then break end
+ advance.scripts.OnClick(advance)
+ if not advance.parent.scripts.OnUpdate then break end
+ advance.parent.scripts.OnUpdate(advance.parent,.53)
+end
+local earthRow=assert(lookup(earthEffect),'Earth Shock tooltip did not appear in the Learn book')
+assert(earthRow.final==locale:Text(earthEffect,'fr') and earthRow.final:find('517 et 545',1,true))
+assert(not nativeRank,'Rendering French Learn text must never use the English API')
+GetLocale=function()return 'frFR'end
+assert(fc:ResolveLearnEffect(earth.rankEffects[1].text,earth,true)=='English client tooltip' and nativeRank==8042,
+ 'A matching client should use the first rank only for a first-rank lesson')
+C_Spell=nil
+GetLocale=function()return 'enUS'end
+local label=fc.CreateLocalizedFrame('Frame'):CreateFontString()
+for _,language in ipairs(locale.languages) do
+ local code=language.code
+ assert(locale:SetLanguage(code))
+ local totals={spell={0,0},talent={0,0}}
+ local function renderEffect(kind,english,spell)
+  if type(english)~='string' or english=='' then return end
+  local message=fc:ResolveLearnEffect(english,spell,true)
+  label:SetText(message)
+  assert(label:GetText() and label:GetText()~='',code..' produced an empty '..kind..' rank effect')
+  assert(numbers(label:GetText())==numbers(english),code..' changed numbers in '..english)
+  local count=totals[kind]
+  count[1]=count[1]+1
+  if code=='en' or locale:Text(message,code)~=english then count[2]=count[2]+1 end
+ end
+ for _,catalog in pairs(fc.ForeverSpellCatalog.classes) do
+  for _,spell in pairs(catalog.spells) do
+   local hasRanks=false
+   for _,rank in ipairs(spell.rankEffects or {}) do
+    if rank.text and rank.text~='' then hasRanks=true;renderEffect('spell',rank.text,spell) end
+   end
+   if not hasRanks then renderEffect('spell',spell.description,spell) end
+  end
+  for _,talent in pairs(catalog.talents) do
+   for _,effect in pairs(talent.effects or {}) do renderEffect('talent',effect) end
+  end
+ end
+ print(('Effect coverage %s | spell ranks %d/%d | talent ranks %d/%d'):format(code,
+  totals.spell[2],totals.spell[1],totals.talent[2],totals.talent[1]))
+end
 locale.bodyAudit=nil
 `);

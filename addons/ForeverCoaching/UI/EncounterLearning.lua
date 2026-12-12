@@ -5,6 +5,25 @@ local positions={Talents=1}
 local function learnMessageKey(text)
  return text and FC.LearnSourceMessages and FC.LearnSourceMessages[text]
 end
+-- The tooltip art can resolve to the first rank. Only ask the client for the
+-- rank whose catalog text was selected for this lesson.
+local function descriptionSpellID(spell,description)
+ for _,rank in ipairs(spell and spell.rankEffects or {}) do
+  if rank.text==description and rank.id then return rank.id end
+ end
+end
+function FC:ResolveLearnEffect(original,spell,allowClient,observedID)
+ local locale=self.Localization
+ if locale and allowClient then
+  local id
+  if original and original~='' then id=descriptionSpellID(spell,original) else id=observedID end
+  local native=locale:SpellDescription(id)
+  if native then return native,nil,true end
+ end
+ if not original or original=='' then return end
+ local key=learnMessageKey(original)
+ return key or original,key,false
+end
 local enhancementPages={
  rotation={
   {'Windfury Weapon','Before the pull, when your weapon imbue is missing.','Apply Windfury Weapon to your weapon.','Keeps your melee swings contributing to burst damage and Maelstrom Weapon opportunities.'},
@@ -745,7 +764,7 @@ local function buildLessonBook(owner,parent,mode)
    name:SetText(prefix..FC.Localization:GameName('spell',spellID,item.name))
   end
   if spellID then
-   spellTooltip.spellID=spellID
+   spellTooltip.spellID=descriptionSpellID(spell,spell and spell.description) or spellID
    spellTooltip:Show()
   end
   local liveSpells=not isScenario and not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
@@ -779,19 +798,17 @@ local function buildLessonBook(owner,parent,mode)
    effect:SetText(table.concat(details,'\n\n'))
    return
   end
-  local native=not isScenario and FC.Localization and FC.Localization:SpellDescription(spellID)
-  local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or native or spell and spell.description)
-  -- Live tooltips are already in the client language. Match bundled copy in full,
-  -- including rank-dependent numbers, before applying a catalog translation.
-  local usedNative=native and not (live and live.effect) and not (step and step.learnEffect)
-  local effectKey=not usedNative and sources[spellEffect]
-  actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
+  local override=not isScenario and (live and live.effect or step and step.learnEffect)
+  local spellEffect=not isScenario and (override or spell and spell.description)
+  local renderedEffect,effectKey,usedNative
+  if not isScenario then renderedEffect,effectKey,usedNative=FC:ResolveLearnEffect(spellEffect,spell,not override,spellID) end
+  actionTitle:SetText(renderedEffect and 'What it does' or 'What to press')
   local conditionData=live and (live.whenKey or live.when) and live or step
   local conditionKey=conditionData and (conditionData.whenKey or sources[conditionData.when])
   local condition=conditionData and (conditionKey or conditionData.when)
   whenTitle:SetShown(condition~=nil and condition~='')
   when:SetText(condition or '')
-  local instruction=effectKey or spellEffect or step and (step.action or step.how)
+  local instruction=renderedEffect or step and (step.action or step.how)
   if not instruction and action.SetMessage then
    action:SetMessage(healing and 'learn.action.heal' or 'learn.action.attack',{spell=item.name})
   else
@@ -807,11 +824,11 @@ local function buildLessonBook(owner,parent,mode)
     audit:TraceBody('Learn',reasonData==live and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.why' or 'resolved ability lesson: step.why',
      reasonData.why,reasonKey,effect)
    end
-   if spellEffect then
+   if renderedEffect then
     local source=live and live.effect and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.effect'
      or step and step.learnEffect and 'resolved ability lesson: step.learnEffect'
-     or native and 'Blizzard API: spell description' or 'Data/ForeverSpellCatalog.lua: spell.description'
-    audit:TraceBody('Learn',source,spellEffect,effectKey,action)
+     or usedNative and 'Blizzard API: spell description' or 'Data/ForeverSpellCatalog.lua: spell.description'
+    audit:TraceBody('Learn',source,spellEffect,effectKey,action,usedNative and renderedEffect or nil)
    elseif instruction then
     audit:TraceBody('Learn','resolved ability lesson: step.action or step.how',instruction,nil,action)
    else
@@ -1020,8 +1037,12 @@ function FC:BuildEncounterLearningPage(parent,mode)
       (locale and locale:Text(learnMessageKey(body) or body) or body)
     end
     local title=locale and locale:Message('learn.talent.rank',{talent=item.name,rank=item.rank}) or item.name..' / rank '..item.rank
+    local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+    local rankedTalent=catalog and catalog.talents[item.name]
+    local verifiedRank=rankedTalent and rankedTalent.effects and rankedTalent.effects[tostring(lesson.rank)]==lesson.effect
+    local effect=FC:ResolveLearnEffect(lesson.effect,catalog and catalog.spells[item.name],verifiedRank)
     document:Group(title,table.concat({
-     section('What it does',lesson.effect),
+     section('What it does',effect or lesson.effect),
      section('Why it is used',lesson.why),
      section('Good for this build',lesson.buildBenefit or lesson.why),
     },'\n\n'))

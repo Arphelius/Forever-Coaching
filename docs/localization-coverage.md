@@ -6,20 +6,20 @@ The build checks UTF-8, invalid characters, empty entries in complete catalogs, 
 
 | Locale | Translated | Identical to English | Missing | Coverage |
 | --- | ---: | ---: | ---: | ---: |
-| en | 2394 | 0 | 0 | 100.0% |
-| ro | 941 | 2 | 1451 | 39.3% |
-| es | 603 | 2 | 1789 | 25.2% |
-| fr | 600 | 5 | 1789 | 25.1% |
-| de | 598 | 7 | 1789 | 25.0% |
-| pt | 600 | 5 | 1789 | 25.1% |
-| zhcn | 270 | 0 | 2124 | 11.3% |
-| ru | 277 | 0 | 2117 | 11.6% |
-| da | 268 | 2 | 2124 | 11.2% |
-| nb | 269 | 1 | 2124 | 11.2% |
-| sv | 269 | 1 | 2124 | 11.2% |
-| ja | 270 | 0 | 2124 | 11.3% |
-| ar | 270 | 0 | 2124 | 11.3% |
-| it | 285 | 3 | 2106 | 11.9% |
+| en | 2406 | 0 | 0 | 100.0% |
+| ro | 953 | 2 | 1451 | 39.6% |
+| es | 616 | 2 | 1788 | 25.6% |
+| fr | 613 | 5 | 1788 | 25.5% |
+| de | 611 | 7 | 1788 | 25.4% |
+| pt | 613 | 5 | 1788 | 25.5% |
+| zhcn | 283 | 0 | 2123 | 11.8% |
+| ru | 290 | 0 | 2116 | 12.1% |
+| da | 281 | 2 | 2123 | 11.7% |
+| nb | 282 | 1 | 2123 | 11.7% |
+| sv | 282 | 1 | 2123 | 11.7% |
+| ja | 283 | 0 | 2123 | 11.8% |
+| ar | 283 | 0 | 2123 | 11.8% |
+| it | 298 | 3 | 2105 | 12.4% |
 
 Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.
 
@@ -30,7 +30,7 @@ This table reports blank slots in the partial source catalogs, not additional mi
 | Locale | Blank partial source slots | Invalid entries accepted | Assigned font |
 | --- | ---: | ---: | --- |
 | en | 0 | 0 | Client font |
-| ro | 1 | 0 | Latin.ttf |
+| ro | 2 | 0 | Latin.ttf |
 | es | 0 | 0 | Latin.ttf |
 | fr | 0 | 0 | Latin.ttf |
 | de | 0 | 0 | Latin.ttf |
@@ -51,7 +51,7 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Section | Extracted | en | ro | es | fr | de | pt | zhcn | ru | da | nb | sv | ja | ar | it |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Talent Builds | 565 | 100.0% | 1.6% | 1.6% | 1.4% | 1.4% | 1.6% | 0.9% | 0.9% | 0.7% | 0.9% | 0.9% | 0.9% | 0.9% | 0.9% |
-| Learn | 565 | 100.0% | 29.2% | 15.9% | 15.9% | 15.9% | 15.9% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% |
+| Learn | 577 | 100.0% | 30.7% | 17.9% | 17.9% | 17.9% | 17.9% | 6.6% | 6.6% | 6.6% | 6.6% | 6.6% | 6.6% | 6.6% | 6.6% |
 | Scenarios | 1276 | 100.0% | 0.8% | 0.8% | 0.8% | 0.8% | 0.7% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% |
 | Optimization | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 58.3% |
 | My Logs | 17 | 100.0% | 29.4% | 23.5% | 23.5% | 23.5% | 23.5% | 35.3% | 41.2% | 35.3% | 29.4% | 35.3% | 35.3% | 35.3% | 35.3% |
