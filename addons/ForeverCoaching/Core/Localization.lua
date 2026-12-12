@@ -96,6 +96,23 @@ function L:SpellDescription(id)
  if ok and not (issecretvalue and issecretvalue(value)) and type(value)=='string' and value~='' then return value end
 end
 
+function L:BeginBodyAudit(section)
+ if self.bodyAudit then self.bodyAudit[section]={} end
+end
+
+function L:TraceBody(section,source,original,key,widget,translated)
+ local rows=self.bodyAudit and self.bodyAudit[section]
+ if not rows or not widget or not widget.GetText then return end
+ local language=self:GetLanguage()
+ local english=original or FC.LocaleDefaults and FC.LocaleDefaults[key] or ''
+ local lookup=key or original
+ local dictionary=FC.LocaleMessages and FC.LocaleMessages[language]
+ local value=dictionary and lookup and dictionary[lookup]
+ rows[#rows+1]={section=section,language=language,source=source,original=english,key=key,
+  translated=translated or (lookup and self:Text(lookup)) or '',final=widget:GetText(),
+  hasTranslation=type(value)=='string' and value~='' and value~=english}
+end
+
 local measureArabic
 local function displayArabic(text,font)
  local forms=FC.ArabicForms
@@ -335,6 +352,20 @@ function FC:OpenLanguageSettings()
 end
 if not SlashCmdList then SlashCmdList = {} end;SLASH_FOREVERCOACHINGLANGUAGE1='/fclanguage'
 SLASH_FOREVERCOACHINGLOCALEAUDIT1='/fclocaleaudit'
+SLASH_FOREVERCOACHINGBODYAUDIT1='/fcbodyaudit'
+SlashCmdList.FOREVERCOACHINGBODYAUDIT=function(command)
+ if command=='off' then L.bodyAudit=nil;return end
+ if command=='on' then L.bodyAudit={};L:SetLanguage(L:GetLanguage());return end
+ local sections=L.bodyAudit
+ if not sections then print('/fcbodyaudit on | /fcbodyaudit | /fcbodyaudit off');return end
+ for _,section in ipairs({'Learn','Professions'}) do
+  for _,row in ipairs(sections[section] or {}) do
+   print(('%s [%s] %s | key: %s | catalog: %s\nOriginal: %s\nLookup: %s\nFontString: %s'):format(
+    row.section,row.language,row.source,row.key or '(English lookup)',row.hasTranslation and 'translated' or 'fallback',
+    row.original,row.translated,row.final or ''))
+  end
+ end
+end
 local latinTestLabel
 SlashCmdList.FOREVERCOACHINGLOCALEAUDIT=function(command)
  if command=='latin-game' or command=='latin-original' or command=='latin-reset' then

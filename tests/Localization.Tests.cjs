@@ -46,7 +46,7 @@ assert(labels[2].fontPath:sub(-9)=='Latin.ttf' and labels[2].fontSize==15 and la
 assert(l:SetLanguage('en'))
 hooksecurefunc=nil
 `);
-const bodyKeys=['tab-body.tsv','learn-professions.tsv'].flatMap(file=>
+const bodyKeys=['tab-body.tsv','learn-professions.tsv','body-trace.tsv'].flatMap(file=>
  fs.readFileSync('localization/'+file,'utf8').trimEnd().split(/\r?\n/).slice(1).map(row=>row.split('\t',1)[0]));
 run(`local fc=ForeverCoaching;local l=fc.Localization
 local label=fc.CreateLocalizedFrame('Frame'):CreateFontString()
@@ -65,6 +65,23 @@ for _,key in ipairs(keys) do
   end
  end
 end
+assert(l:SetLanguage('en'))
+`);
+run(`local fc=ForeverCoaching;local l=fc.Localization
+assert(l:SetLanguage('ro'))
+l.bodyAudit={}
+l:BeginBodyAudit('Professions')
+local font=fc.CreateLocalizedFrame('Frame'):CreateFontString()
+font.GetText=function(self)return self.text end
+local key='professions.secondary.cooking'
+font:SetText(key)
+l:TraceBody('Professions','secondaryGuide.Cooking.body',nil,key,font)
+local row=l.bodyAudit.Professions[1]
+assert(row.original==fc.LocaleDefaults[key] and row.key==key and row.hasTranslation)
+assert(row.translated==fc.LocaleMessages.ro[key] and row.final==row.translated)
+l:BeginBodyAudit('Professions')
+assert(#l.bodyAudit.Professions==0)
+l.bodyAudit=nil
 assert(l:SetLanguage('en'))
 `);
 run(`local l=ForeverCoaching.Localization

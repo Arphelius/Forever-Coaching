@@ -50,16 +50,29 @@ local difficulty = {optimal=1, medium=2, easy=3}
 -- Selected Forever guide brackets, with original acquisition notes.
 -- https://www.wow-professions.com/forever
 local trainer = "Check your profession trainer for this recipe."
+local customSources = {
+    ["Bolt of Mageweave"]="mageweave", ["Azure Silk Cloak"]="azure_cloak",
+    ["Black Mageweave Shoulders"]="mageweave_shoulders", ["Runecloth Gloves"]="runecloth_gloves",
+    ["Brightcloth Cloak"]="brightcloth", ["Runecloth Cuffs"]="runecloth_cuffs",
+    ["Runecloth Shoulders"]="runecloth_shoulders", ["Wizardweave Turban"]="wizardweave",
+    ["Rage Potion"]="rage_potion", ["Runed Copper Rod"]="copper_rod",
+    ["Smelt Copper"]="smelt_copper", ["Smelt Tin"]="smelt_tin", ["Smelt Bronze"]="smelt_bronze",
+    ["Brilliant Smallfish"]="smallfish", ["Slitherskin Mackerel"]="mackerel",
+}
 local function guideRecipe(name, output, estimate, reagents, source, spell)
     local materials = {}
     for _, reagent in ipairs(reagents) do materials[reagent[1]] = {name=reagent[2],amount=reagent[3]} end
-    return {name=name, output=output, estimate=estimate, reagents=materials, source=source or trainer, spell=spell}
+    local sourceID=source and customSources[name]
+    return {name=name, output=output, estimate=estimate, reagents=materials, source=source or trainer,
+        sourceKey=sourceID and ("professions.recipe."..sourceID) or not source and "professions.recipe.trainer", spell=spell}
 end
 local function mat(id,name,amount) return {id,name,amount or 1} end
 local linen, rough, copper = "Linen Cloth", "Rough Stone", "Copper Bar"
 local vendor = "Buy thread and dye from a trade supplier."
 local function tailor(name,output,estimate,reagents,source)
-    return guideRecipe(name,output,estimate,reagents,source or trainer.." "..vendor)
+    local recipe=guideRecipe(name,output,estimate,reagents,source or trainer.." "..vendor)
+    if not source then recipe.sourceKey="professions.recipe.tailoring_supplier" end
+    return recipe
 end
 Progress.routes = {
     Tailoring={
@@ -312,14 +325,16 @@ function Progress:ForProfession(profession)
     if rank >= 300 then return {status="Maximum skill reached"} end
     if type(cap) == "number" and cap >= rank and rank == cap then return {status="Trainer required"} end
     if profession.name == "Fishing" or profession.name == "Herbalism" or profession.name == "Skinning" then
-        return {status="Gathering practice", hint="Use the gathering route for your current skill."}
+        return {status="Gathering practice", hint="Use the gathering route for your current skill.",
+            hintKey="professions.progress.gathering_hint"}
     end
     local routes, bracket, upcoming = self.routes[profession.name] or {}
     for i, step in ipairs(routes) do
         if rank>=step[1] and rank<step[2] then bracket,upcoming=step,routes[i+1];break end
     end
     if not bracket then return {status="Guide bracket details unavailable",
-        hint="Check the suggested skill bracket and the Forever profession reference for your next recipe."} end
+        hint="Check the suggested skill bracket and the Forever profession reference for your next recipe.",
+        hintKey="professions.progress.missing_bracket_hint"} end
     local name = profession.name=="Mining" and (read(C_Spell and C_Spell.GetSpellName or GetSpellInfo,2656) or "Smelting")
         or localizedName(profession.name)
     local saved = cache()

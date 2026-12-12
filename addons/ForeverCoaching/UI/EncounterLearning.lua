@@ -684,6 +684,8 @@ local function buildLessonBook(owner,parent,mode)
   return spell,textureID
  end
  local function draw()
+  local audit=not isScenario and FC.Localization
+  if audit then audit:BeginBodyAudit('Learn') end
   spellTooltip:Hide()
   local entry=pages[index]
   local rotationPage=entry and entry.rotationPage
@@ -714,7 +716,16 @@ local function buildLessonBook(owner,parent,mode)
     local choice=page.choices[i]
     setSpellIcon(row.icon,choice.item,catalog)
     row.title:SetText(timings[choice.phase]..' / '..choice.item.name)
-    row.body:SetText(choice.step.when..'\n'..(isScenario and choice.step.why or choice.step.action))
+    if isScenario or not FC.Localization then
+     row.body:SetText(choice.step.when..'\n'..(isScenario and choice.step.why or choice.step.action))
+    else
+     local locale=FC.Localization
+     local condition=locale:Text(choice.step.whenKey or choice.step.when)
+     local instruction=scenarioAction(choice.step) or ''
+     row.body:SetText(condition..'\n'..instruction)
+     audit:TraceBody('Learn','choice.step.when',choice.step.when,choice.step.whenKey,row.body,condition)
+     audit:TraceBody('Learn','choice.step.action',choice.step.action,choice.step.actionKey,row.body,instruction)
+    end
    end
    return
   end
@@ -773,6 +784,29 @@ local function buildLessonBook(owner,parent,mode)
    action:SetText(instruction or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
   end
   effect:SetText(explanation or isScenario and spell and spell.description or '')
+  if audit then
+   local conditionData=live and (live.whenKey or live.when) and live or step
+   local reasonData=live and (live.whyKey or live.why) and live or step
+   if conditionData then
+    audit:TraceBody('Learn',conditionData==live and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.when' or 'resolved ability lesson: step.when',
+     conditionData.when,conditionData.whenKey,when)
+   end
+   if reasonData then
+    audit:TraceBody('Learn',reasonData==live and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.why' or 'resolved ability lesson: step.why',
+     reasonData.why,reasonData.whyKey,effect)
+   end
+   if spellEffect then
+    local source=live and live.effect and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.effect'
+     or step and step.learnEffect and 'resolved ability lesson: step.learnEffect'
+     or native and 'Blizzard API: spell description' or 'Data/ForeverSpellCatalog.lua: spell.description'
+    audit:TraceBody('Learn',source,spellEffect,nil,action)
+   elseif instruction then
+    audit:TraceBody('Learn','resolved ability lesson: step.action or step.how',instruction,nil,action)
+   else
+    local key=healing and 'learn.action.heal' or 'learn.action.attack'
+    audit:TraceBody('Learn','UI/EncounterLearning.lua: generated action',nil,key,action,audit:Message(key,{spell=item.name}))
+   end
+  end
  end
  local function cancelTurn()
   turning=false

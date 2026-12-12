@@ -24,9 +24,9 @@ FC.ProfessionSkills=professionSkills
 FC.ProfessionIcons=professionIcons
 
 local secondaryGuide={
- Cooking={source='cooking', body='Keep fish from Fishing or choose meat recipes that fit your bags. Cook at a fire. For Artisan Cooking, check Dirge Quikcleave in Gadgetzan for Clamlette Surprise at level 35 and skill 225.'},
- Fishing={source='fishing', body='Start in low-skill water and use lures if fish escape. Get the Expert book from Old Man Heming in Booty Bay. Nat Pagle in Dustwallow Marsh offers Artisan Fishing at level 35 and skill 225.'},
- ['First Aid']={source='first-aid', body='Keep cloth for bandages and check the Forever First Aid recipes for healing potions. Use the current recipe list to see what your cloth and other reagents can support.'},
+ Cooking={source='cooking', body='professions.secondary.cooking'},
+ Fishing={source='fishing', body='professions.secondary.fishing'},
+ ['First Aid']={source='first-aid', body='professions.secondary.first_aid'},
 }
 
 local function learnedProfession(rankings)
@@ -43,15 +43,19 @@ end
 
 function FC:BuildProfessionGuidePage(parent)
  local theme,provider=self.ClassicTheme:ForFrame(parent),self.ProfessionGuide
+ local document=theme:Document(parent,theme.METRICS.documentTop-34,'papyrus')
  local locale=FC.Localization
  local function message(key,values)
   return locale:Message(key,values)
+ end
+ local function auditedGroup(title,original,key,source)
+  local group=document:Group(title,key or original)
+  if locale then locale:TraceBody('Professions',source,original,key,group.body) end
  end
  local function rankingBody(entry)
   local body=locale:Text(entry.benefitKey)
   return entry.benefitDetail and (body..' '..locale:Text(entry.benefitDetail)) or body
  end
- local document=theme:Document(parent,theme.METRICS.documentTop-34,'papyrus')
  local destination=parent.journeyDestination
  local goal,profession=destination and destination.goal or 'leveling',destination and destination.profession
  local goalPicker,professionPicker,views
@@ -144,10 +148,12 @@ function FC:BuildProfessionGuidePage(parent)
    end
   end
   if plan then
-   document:Group(plan.status, plan.hint or (plan.recipe and plan.recipe.name) or
-    (plan.status=='Trainer required' and 'Check the next rank trainer, book, or quest before using more materials.' or 'Your profession skill has reached 300.'))
+   auditedGroup(plan.status, plan.hint or (plan.recipe and plan.recipe.name) or
+    (plan.status=='Trainer required' and 'Check the next rank trainer, book, or quest before using more materials.' or 'Your profession skill has reached 300.'),
+    plan.hintKey,'Core/ProfessionProgress.lua: plan.hint (or status guidance)')
    if plan.recipe then
-    document:Group(message('professions.progress.bracket',{first=plan.bracket[1],last=plan.bracket[2],recipe=plan.recipe.name}),plan.recipe.source)
+    auditedGroup(message('professions.progress.bracket',{first=plan.bracket[1],last=plan.bracket[2],recipe=plan.recipe.name}),
+     plan.recipe.source,plan.recipe.sourceKey,'Core/ProfessionProgress.lua: plan.recipe.source')
     document:Line(plan.observed and (plan.live and 'Learned recipe confirmed in the open profession window.' or 'Learned recipe from a previous scan. Open the profession to refresh its difficulty.')
      or 'This recipe was not verified in the learned list. Open the profession and clear recipe filters to check.')
     if plan.substituted then
@@ -166,18 +172,21 @@ function FC:BuildProfessionGuidePage(parent)
     end
     for i=2,#(plan.alternatives or {}) do
      local alternative=plan.alternatives[i]
-     document:Group(message('professions.progress.alternative',{recipe=alternative.recipe.name}),alternative.recipe.source)
+     auditedGroup(message('professions.progress.alternative',{recipe=alternative.recipe.name}),
+      alternative.recipe.source,alternative.recipe.sourceKey,'Core/ProfessionProgress.lua: alternative.recipe.source')
     end
     if not plan.alternatives then document:Line('No verified guide alternative for this bracket.',false,'muted') end
     if plan.upcoming then
-     document:Group(message('professions.progress.next',{skill=plan.upcoming[1],recipe=plan.upcoming[3].name}),plan.upcoming[3].source)
+     local nextRecipe=plan.upcoming[3]
+     auditedGroup(message('professions.progress.next',{skill=plan.upcoming[1],recipe=nextRecipe.name}),
+      nextRecipe.source,nextRecipe.sourceKey,'Core/ProfessionProgress.lua: plan.upcoming[3].source')
     end
     document:Line('Craft count is a material estimate. Yellow and green recipes can take several attempts per skill point.',false,'muted')
     document:Line('With the Working Overtime Legacy perk, check skill more often and buy materials in smaller batches.',false,'muted')
    end
   end
   local secondary=secondaryGuide[chosen.name]
-  if secondary then document:Group('Leveling route',secondary.body)
+  if secondary then auditedGroup('Leveling route',nil,secondary.body,'UI/ProfessionGuide.lua: secondaryGuide.'..chosen.name..'.body')
   else
    local class,build=FC.GuideBrowser:GetContext()
    local guide=provider:ForBuild(class,build,'leveling')
@@ -206,6 +215,7 @@ function FC:BuildProfessionGuidePage(parent)
  end
 
  local function draw()
+  if locale then locale:BeginBodyAudit('Professions') end
   document:Reset()
   progressControls:Hide();bar:Hide()
   for _,box in ipairs(links) do box:ClearFocus();box:Hide() end

@@ -26,7 +26,7 @@ FC.LiveSpellGuidance={
   ['Mana Burn']={why='Use it when draining enemy Mana matters and you can finish the cast. Shadow Focus now improves its chance to land.'},
  },
  SHAMAN={
-  ['Windfury Totem']={why='Use it when your group benefits from Windfury. The December 1 hotfix restored the attack power bonus on the triggered attack.'},
+  ['Windfury Totem']={why='Use it when your group benefits from Windfury. The December 1 hotfix restored the attack power bonus on the triggered attack.',whyKey='learn.shaman.windfury_totem.why'},
  },
  ROGUE={
   ['Relentless Strikes']={effect='Your actual talent rank determines the effect. The December 3 hotfix corrected an issue that always treated it as rank 5.'},
