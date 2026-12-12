@@ -6,20 +6,20 @@ The build checks UTF-8, invalid characters, empty entries in complete catalogs, 
 
 | Locale | Translated | Identical to English | Missing | Coverage |
 | --- | ---: | ---: | ---: | ---: |
-| en | 2317 | 0 | 0 | 100.0% |
-| ro | 864 | 2 | 1451 | 37.3% |
-| es | 590 | 2 | 1725 | 25.5% |
-| fr | 587 | 5 | 1725 | 25.3% |
-| de | 585 | 7 | 1725 | 25.2% |
-| pt | 587 | 5 | 1725 | 25.3% |
-| zhcn | 257 | 0 | 2060 | 11.1% |
-| ru | 264 | 0 | 2053 | 11.4% |
-| da | 255 | 2 | 2060 | 11.0% |
-| nb | 256 | 1 | 2060 | 11.0% |
-| sv | 256 | 1 | 2060 | 11.0% |
-| ja | 257 | 0 | 2060 | 11.1% |
-| ar | 257 | 0 | 2060 | 11.1% |
-| it | 272 | 3 | 2042 | 11.7% |
+| en | 2393 | 0 | 0 | 100.0% |
+| ro | 940 | 2 | 1451 | 39.3% |
+| es | 590 | 2 | 1801 | 24.7% |
+| fr | 587 | 5 | 1801 | 24.5% |
+| de | 585 | 7 | 1801 | 24.4% |
+| pt | 587 | 5 | 1801 | 24.5% |
+| zhcn | 257 | 0 | 2136 | 10.7% |
+| ru | 264 | 0 | 2129 | 11.0% |
+| da | 255 | 2 | 2136 | 10.7% |
+| nb | 256 | 1 | 2136 | 10.7% |
+| sv | 256 | 1 | 2136 | 10.7% |
+| ja | 257 | 0 | 2136 | 10.7% |
+| ar | 257 | 0 | 2136 | 10.7% |
+| it | 272 | 3 | 2118 | 11.4% |
 
 Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.
 
@@ -51,7 +51,7 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Section | Extracted | en | ro | es | fr | de | pt | zhcn | ru | da | nb | sv | ja | ar | it |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Talent Builds | 565 | 100.0% | 1.6% | 1.6% | 1.4% | 1.4% | 1.6% | 0.9% | 0.9% | 0.7% | 0.9% | 0.9% | 0.9% | 0.9% | 0.9% |
-| Learn | 511 | 100.0% | 15.7% | 15.1% | 15.1% | 15.1% | 15.1% | 2.2% | 2.2% | 2.2% | 2.2% | 2.2% | 2.2% | 2.2% | 2.2% |
+| Learn | 564 | 100.0% | 29.1% | 13.8% | 13.8% | 13.8% | 13.8% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% |
 | Scenarios | 1276 | 100.0% | 0.8% | 0.8% | 0.8% | 0.8% | 0.7% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% |
 | Optimization | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 58.3% |
 | My Logs | 17 | 100.0% | 29.4% | 23.5% | 23.5% | 23.5% | 23.5% | 35.3% | 41.2% | 35.3% | 29.4% | 35.3% | 35.3% | 35.3% | 35.3% |
@@ -61,9 +61,13 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Tutorial | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 41.7% |
 | My Journey | 31 | 100.0% | 35.5% | 32.3% | 32.3% | 32.3% | 32.3% | 38.7% | 41.9% | 38.7% | 38.7% | 38.7% | 38.7% | 38.7% | 32.3% |
 | Next Steps | 3 | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 66.7% |
-| Quiz | 29 | 100.0% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 27.6% |
+| Quiz | 29 | 100.0% | 100.0% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% |
 | Notifications | 4 | 100.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 
 The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.
 
 For Learn and Professions, the dedicated catalog adds a talent rank template, nine My Progress and crafting templates, nine primary profession summaries, and six profession-pair explanations. Quiz prompts and feedback reuse their scenario keys where these exist. The remaining gaps include individual spell and talent lessons, quiz distractors, class-specific profession recommendations, preparation, leveling steps, and recipe acquisition prose.
+
+## Romanian Learn gap inventory
+
+Run `node tools/Build-Localization.cjs --learn-ro-audit` for the individual missing Learn and quiz entries in `.local/learn-ro-missing.json`. This is the static set. Dynamic lessons, generated questions and tooltips require runtime checking. Learn matches registered catalog effects against the complete original description, so localized damage, range and duration belong to the same rank.

@@ -2,10 +2,9 @@ local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or Cr
 local FC=ForeverCoaching
 local unpack=unpack or table.unpack
 local positions={Talents=1}
-local translatedSpellEffects={
- ['Earth Shock']='learn.shaman.earth_shock.effect',
- ['Flame Shock']='learn.shaman.flame_shock.effect',
-}
+local function learnMessageKey(text)
+ return text and FC.LearnSourceMessages and FC.LearnSourceMessages[text]
+end
 local enhancementPages={
  rotation={
   {'Windfury Weapon','Before the pull, when your weapon imbue is missing.','Apply Windfury Weapon to your weapon.','Keeps your melee swings contributing to burst damage and Maelstrom Weapon opportunities.'},
@@ -724,10 +723,11 @@ local function buildLessonBook(owner,parent,mode)
      row.body:SetText(choice.step.when..'\n'..(isScenario and choice.step.why or choice.step.action))
     else
      local locale=FC.Localization
-     local condition=locale:Text(choice.step.whenKey or choice.step.when)
+     local conditionKey=choice.step.whenKey or learnMessageKey(choice.step.when)
+     local condition=locale:Text(conditionKey or choice.step.when)
      local instruction=scenarioAction(choice.step) or ''
      row.body:SetText(condition..'\n'..instruction)
-     audit:TraceBody('Learn','choice.step.when',choice.step.when,choice.step.whenKey,row.body,condition)
+     audit:TraceBody('Learn','choice.step.when',choice.step.when,conditionKey,row.body,condition)
      audit:TraceBody('Learn','choice.step.action',choice.step.action,choice.step.actionKey,row.body,instruction)
     end
    end
@@ -750,7 +750,11 @@ local function buildLessonBook(owner,parent,mode)
   end
   local liveSpells=not isScenario and not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
   local live=liveSpells and liveSpells[item.name]
-  local reason=live and (live.whyKey or live.why) or step and (step.whyKey or step.why)
+  local sources=not isScenario and FC.LearnSourceMessages or {}
+  sources=sources or {}
+  local reasonData=live and (live.whyKey or live.why) and live or step
+  local reasonKey=reasonData and (reasonData.whyKey or sources[reasonData.why])
+  local reason=reasonData and (reasonKey or reasonData.why)
   local function line(message)return FC.Localization and FC.Localization:Text(message) or message end
   local explanation=reason
   if isScenario and reason and reason~='' then
@@ -777,14 +781,14 @@ local function buildLessonBook(owner,parent,mode)
   end
   local native=not isScenario and FC.Localization and FC.Localization:SpellDescription(spellID)
   local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or native or spell and spell.description)
-  local effectKey
-  if audit and FC.LocaleDefaults then
-   local key=translatedSpellEffects[item.name]
-   -- Match the source text so a different rank or a changed tooltip keeps its own values.
-   if key and spellEffect==FC.LocaleDefaults[key] then effectKey=key end
-  end
+  -- Live tooltips are already in the client language. Match bundled copy in full,
+  -- including rank-dependent numbers, before applying a catalog translation.
+  local usedNative=native and not (live and live.effect) and not (step and step.learnEffect)
+  local effectKey=not usedNative and sources[spellEffect]
   actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
-  local condition=live and (live.whenKey or live.when) or step and (step.whenKey or step.when)
+  local conditionData=live and (live.whenKey or live.when) and live or step
+  local conditionKey=conditionData and (conditionData.whenKey or sources[conditionData.when])
+  local condition=conditionData and (conditionKey or conditionData.when)
   whenTitle:SetShown(condition~=nil and condition~='')
   when:SetText(condition or '')
   local instruction=effectKey or spellEffect or step and (step.action or step.how)
@@ -795,15 +799,13 @@ local function buildLessonBook(owner,parent,mode)
   end
   effect:SetText(explanation or isScenario and spell and spell.description or '')
   if audit then
-   local conditionData=live and (live.whenKey or live.when) and live or step
-   local reasonData=live and (live.whyKey or live.why) and live or step
    if conditionData then
     audit:TraceBody('Learn',conditionData==live and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.when' or 'resolved ability lesson: step.when',
-     conditionData.when,conditionData.whenKey,when)
+     conditionData.when,conditionKey,when)
    end
    if reasonData then
     audit:TraceBody('Learn',reasonData==live and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.why' or 'resolved ability lesson: step.why',
-     reasonData.why,reasonData.whyKey,effect)
+     reasonData.why,reasonKey,effect)
    end
    if spellEffect then
     local source=live and live.effect and 'Data/ForeverSpellGuidance.lua: LiveSpellGuidance.effect'
@@ -1014,7 +1016,8 @@ function FC:BuildEncounterLearningPage(parent,mode)
    if lesson then
     local locale=FC.Localization
     local function section(label,body)
-     return '|cffffcc66'..(locale and locale:Text(label) or label)..'|r\n'..(locale and locale:Text(body) or body)
+     return '|cffffcc66'..(locale and locale:Text(label) or label)..'|r\n'..
+      (locale and locale:Text(learnMessageKey(body) or body) or body)
     end
     local title=locale and locale:Message('learn.talent.rank',{talent=item.name,rank=item.rank}) or item.name..' / rank '..item.rank
     document:Group(title,table.concat({

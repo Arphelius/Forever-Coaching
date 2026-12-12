@@ -1,0 +1,77 @@
+ID	English	ro
+quiz.knowledge.title	Test Your Combat Knowledge	Testează-ți cunoștințele de luptă
+quiz.questions.empty	No combat questions are available for your current specialization and learned abilities.	Nu există întrebări de luptă pentru specializarea și abilitățile învățate în acest moment.
+learn.warlock.soul_shard.when	A Soul Shard is available and the instant hit fits before your next Fire cast.	Ai un Soul Shard disponibil și poți folosi lovitura instantanee înainte de următoarea vrajă de Foc.
+learn.warrior.revenge.when	A block, dodge or parry has enabled Revenge and Defensive Stance is active.	Ai blocat, evitat sau parat o lovitură, Revenge este disponibilă și Defensive Stance este activă.
+learn.rogue.builder.why	A builder spends energy to prepare a finisher.	O abilitate de acumulare consumă energie și pregătește o lovitură de finalizare.
+learn.rogue.damage_finisher.when	A damage finisher is appropriate for the remaining target lifetime.	Folosește o lovitură de finalizare pentru daune, dacă durata de viață rămasă a țintei o justifică.
+learn.defensive.equipment.when	A dangerous damage window warrants it and equipment requirements are met.	Se apropie daune periculoase care justifică abilitatea și îndeplinești cerințele de echipament.
+learn.defensive.predictable.why	A defensive is most useful before predictable damage reaches you.	O abilitate defensivă este cel mai utilă dacă o folosești înainte de a primi daunele previzibile.
+learn.healing.direct.why	A direct heal whose cast time and mana cost must fit the situation.	Este o vindecare directă. Alege-o când timpul de lansare și costul de mană se potrivesc situației.
+learn.pet.sustained.when	A fight lasts long enough for useful attacks without unwanted pulls.	Lupta durează suficient pentru ca atacurile să fie utile și nu riști să atragi inamici nedoriți.
+learn.rogue.combo_points.why	A finisher converts accumulated combo points into damage.	Lovitura de finalizare transformă punctele combo acumulate în daune.
+learn.healing.safe_cast.when	A friendly player needs recovery and you can finish the cast safely.	Un jucător aliat are nevoie de vindecare și poți termina lansarea în siguranță.
+learn.dispel.friendly.when	A friendly removable magic effect should be removed.	Un aliat este afectat de un efect Magic care poate și trebuie să fie îndepărtat.
+learn.healing.friendly.when	A friendly target needs healing.	O țintă aliată are nevoie de vindecare.
+learn.healing.emergency.when	A friendly target needs urgent recovery that ordinary actions cannot safely provide.	O țintă aliată are nevoie urgentă de vindecare, iar abilitățile obișnuite nu pot răspunde în siguranță la timp.
+learn.control.frost.why	A frost weapon effect can support control when the target can be slowed.	Un efect de Îngheț aplicat pe armă poate ajuta la control dacă ținta poate fi încetinită.
+learn.casting.damage_build.why	A hard cast benefits from a safe cast window and the appropriate damage build.	O vrajă cu timp de lansare beneficiază de o fereastră sigură și de talentele potrivite pentru daune.
+learn.casting.fire.why	A hard cast commits time; fire-focused talents can change its value.	O vrajă cu timp de lansare te ține ocupat cât timp o lansezi. Talentele axate pe Foc îi pot schimba valoarea.
+learn.healing.no_offense.why	A healing ability for friendly targets only; it no longer has an offensive use.	Vindecă doar ținte aliate. Abilitatea nu mai are întrebuințare ofensivă.
+learn.survival.emergency.why	A long-cooldown emergency resource should solve a real survival problem.	Folosește resursa de urgență cu timp lung de reutilizare când rezolvă o problemă reală de supraviețuire.
+learn.cooldown.offensive.why	A major offensive cooldown needs useful target uptime and awareness of its risk.	Folosește o abilitate ofensivă majoră când poți ataca ținta suficient timp și înțelegi riscurile.
+learn.hunter.strider_kick.effect	A melee strike that briefly increases movement speed and shares a cooldown with Aimed Shot and Multi-Shot.	O lovitură corp la corp care mărește temporar viteza de deplasare și împarte timpul de reutilizare cu Aimed Shot și Multi-Shot.
+learn.hunter.movement_aspect.why	A movement aspect has tradeoffs described by the current client.	Aspectul pentru deplasare are avantaje și dezavantaje descrise în fișa abilității din joc.
+learn.movement.deadline.why	A movement cooldown helps meet a safe-position deadline.	O abilitate de deplasare cu timp de reutilizare te ajută să ajungi la timp într-o poziție sigură.
+learn.movement.clear_path.when	A movement mechanic requires rapid repositioning and the path is clear.	O mecanică îți cere să îți schimbi rapid poziția, iar traseul este liber.
+learn.movement.safe_destination.why	A movement tool can shorten exposure but its destination must be safe.	O abilitate de deplasare poate reduce timpul petrecut în pericol. Alege însă o destinație sigură.
+learn.cooldown.safe_effect.when	A planned burst window where the client effect is safe.	Ai o fereastră de daune explozive planificată, iar efectul descris în joc poate fi folosit în siguranță.
+learn.movement.planned.when	A planned movement requirement justifies the cooldown.	Se apropie o deplasare planificată care justifică folosirea abilității cu timp de reutilizare.
+learn.healing.client_effect.when	A player needs recovery and can benefit from the current client effect.	Un jucător are nevoie de refacere și poate beneficia de efectul afișat în joc.
+learn.casting.slow.why	A ranged cast can provide damage and a slowing effect where the target permits it.	Vraja lansată de la distanță poate provoca daune și poate încetini ținta dacă aceasta este vulnerabilă la încetinire.
+learn.quiz.aoe1.answer	Keep your single-target priority on the marked enemy.	Continuă să folosești prioritățile pentru o singură țintă asupra inamicului marcat.
+learn.quiz.aoe2.answer	Spread your sustained effects before committing to area damage.	Aplică efectele de durată pe mai mulți inamici înainte de a trece la daunele de zonă.
+learn.quiz.aoe3.answer	Wait for another enemy to join the group.	Așteaptă ca încă un inamic să se alăture grupului.
+learn.quiz.movement1.answer	Finish the current cast before repositioning.	Termină lansarea vrăjii curente înainte de a-ți schimba poziția.
+learn.quiz.movement2.answer	Reposition and wait until the entire mechanic ends to act.	Schimbă-ți poziția și așteaptă să se termine mecanica înainte de a acționa.
+learn.quiz.movement3.answer	Save movement tools and take the shortest path back into range.	Păstrează abilitățile de deplasare și revino în raza de acțiune pe drumul cel mai scurt.
+learn.quiz.interrupt1.answer	Finish your next rotation action before trying to interrupt.	Execută următoarea acțiune din rotație înainte de a încerca întreruperea.
+learn.quiz.interrupt2.answer	Reserve your interrupt for the next cast in the sequence.	Păstrează întreruperea pentru următoarea vrajă din serie.
+learn.quiz.interrupt3.answer	Use a defensive and plan to take the cast instead.	Folosește o abilitate defensivă și pregătește-te să primești efectul vrăjii.
+learn.quiz.resources1.answer	Continue your normal priority until your resource is empty.	Urmează prioritățile obișnuite până îți epuizezi resursa.
+learn.quiz.resources2.answer	Spend the resource on burst while the target remains available.	Cheltuiește resursa pe abilitățile de explozie cât timp ținta poate fi atacată.
+learn.quiz.resources3.answer	Pause your assigned action until your resource recovers naturally.	Amână acțiunea care ți-a fost atribuită până când resursa se reface de la sine.
+learn.quiz.heal1.answer	Use a slower efficient heal and trust it to land in time.	Folosește o vindecare mai lentă, dar eficientă, și bazează-te pe faptul că va ajunge la timp.
+learn.quiz.heal2.answer	Use group healing to cover possible follow-up damage.	Folosește vindecarea de grup pentru a acoperi eventualele daune ulterioare.
+learn.quiz.heal3.answer	Hold the emergency response for the next damage window.	Păstrează abilitatea de urgență pentru următoarea perioadă cu daune.
+learn.quiz.burst1.answer	Use filler until the next window so more cooldowns can line up.	Folosește abilitatea de umplere până la următoarea ocazie, ca să poți sincroniza mai multe abilități cu timp de reutilizare.
+learn.quiz.burst2.answer	Use the cooldown now but hold the rest of the sequence for a later window.	Folosește acum abilitatea cu timp de reutilizare și păstrează restul secvenței pentru mai târziu.
+learn.quiz.burst3.answer	Save the cooldown for the last part of the encounter.	Păstrează abilitatea cu timp de reutilizare pentru ultima parte a luptei.
+learn.quiz.general1.answer	Continue your usual filler priority.	Continuă să folosești abilitățile obișnuite de umplere în ordinea priorității.
+learn.quiz.general2.answer	Save the action for the next similar opportunity.	Păstrează această acțiune pentru următoarea ocazie asemănătoare.
+learn.quiz.general3.answer	Spend the next action preparing for the follow-up mechanic.	Folosește următoarea acțiune pentru a te pregăti de mecanica următoare.
+learn.shaman.fire_nova.cleave.when	Both enemies can be hit safely and are within range of your active fire totem.	Poți lovi ambii inamici în siguranță, iar amândoi se află în raza totemului de foc activ.
+learn.shaman.fire_nova.cleave.why	Add cleave damage while keeping melee uptime.	Lovești ambii inamici și poți continua să ataci în lupta corp la corp.
+learn.shaman.fire_nova.rank1.effect	Instantly inflicts 32 to 38 fire damage to enemies within 10 yd of your active Fire totem.	Provoacă instantaneu între 32 și 38 de daune de Foc inamicilor aflați la cel mult 10 yarzi de totemul tău de Foc activ.
+learn.shaman.fire_nova.rank2.effect	Instantly inflicts 54 to 62 fire damage to enemies within 10 yd of your active Fire totem.	Provoacă instantaneu între 54 și 62 de daune de Foc inamicilor aflați la cel mult 10 yarzi de totemul tău de Foc activ.
+learn.shaman.fire_nova.rank3.effect	Instantly inflicts 127 to 142 fire damage to enemies within 10 yd of your active Fire totem.	Provoacă instantaneu între 127 și 142 de daune de Foc inamicilor aflați la cel mult 10 yarzi de totemul tău de Foc activ.
+learn.shaman.fire_nova.rank4.effect	Instantly inflicts 174 to 195 fire damage to enemies within 10 yd of your active Fire totem.	Provoacă instantaneu între 174 și 195 de daune de Foc inamicilor aflați la cel mult 10 yarzi de totemul tău de Foc activ.
+learn.shaman.fire_nova.rank5.effect	Instantly inflicts 232 to 259 fire damage to enemies within 10 yd of your active Fire totem.	Provoacă instantaneu între 232 și 259 de daune de Foc inamicilor aflați la cel mult 10 yarzi de totemul tău de Foc activ.
+learn.shaman.fire_nova.totem.when	An active fire totem is positioned to hit the pack and the affected enemies may be damaged.	Totemul de foc activ este așezat astfel încât să lovească grupul și poți provoca daune tuturor inamicilor din raza sa.
+learn.shaman.fire_nova.totem.why	Fire Nova erupts at the fire totem, not at your ranged target.	Fire Nova izbucnește în jurul totemului de foc, nu în jurul țintei tale aflate la distanță.
+learn.shaman.fire_nova.control.when	Your active fire totem reaches the intended pack and will not hit controlled enemies.	Grupul vizat se află în raza totemului de foc activ, iar vraja nu va lovi inamicii aflați sub efecte de control.
+learn.shaman.fire_nova.control.why	Contributes area damage from the totem position.	Provoacă daune de zonă în jurul totemului.
+learn.shaman.flame_shock.elemental.when	Flame Shock is missing and the target will survive useful ticks.	Flame Shock nu este activă, iar ținta va trăi suficient pentru a primi mai multe lovituri de daune periodice.
+learn.shaman.flame_shock.elemental.why	Adds Fire damage over time; it is no longer a Lava Burst setup.	Provoacă daune periodice de Foc. Nu mai pregătește lansarea Lava Burst.
+learn.shaman.flame_shock.moving.when	You are moving, the target is in range, and Flame Shock will last long enough to deal useful damage.	Ești în mișcare, ținta este în rază, iar Flame Shock va dura suficient pentru a provoca daune utile.
+learn.shaman.flame_shock.moving.why	Its instant application can contribute while you reposition; do not refresh it just to press a button.	Lansarea instantanee îți permite să provoci daune în timp ce îți schimbi poziția. Reînnoiește efectul doar când există un motiv să o faci.
+learn.shaman.flame_shock.fallback.when	Apply when the priority target will survive enough of the burn.	Aplică efectul când ținta prioritară va trăi suficient pentru ca arsura să provoace daune utile.
+learn.shaman.earth_shock.interrupt.when	Your assigned enemy starts a dangerous interruptible cast; Earth Shock is ready and in range.	Inamicul pe care trebuie să-l întrerupi începe să lanseze o vrajă periculoasă care poate fi oprită. Earth Shock este disponibilă și ținta este în rază.
+learn.shaman.earth_shock.interrupt.why	Interrupting prevents the cast effect. Spending Earth Shock for damage can lose this stop.	Întreruperea împiedică efectul vrăjii. Dacă folosești Earth Shock pentru daune, s-ar putea să nu o ai disponibilă pentru întrerupere.
+learn.shaman.cure_poison.when	Your assigned ally has a removable Poison and this mechanic permits cleansing.	Aliatul de care răspunzi are o Otravă care poate fi îndepărtată, iar mecanica întâlnirii permite curățarea.
+learn.shaman.cure_poison.why	Removes the Poison instead of healing through its remaining effect.	Îndepărtezi Otrava și eviți nevoia de a vindeca daunele pe care le-ar mai provoca.
+learn.shaman.cure_disease.when	Your assigned ally has a removable Disease.	Aliatul de care răspunzi are o Boală care poate fi îndepărtată.
+learn.shaman.cure_disease.why	Removes the Disease; it is not a Poison or Curse cleanse.	Îndepărtează Boala. Otrăvurile și Blestemele necesită alte abilități.
+learn.shaman.lesser_healing_wave.when	The injured ally cannot safely wait for Healing Wave to finish.	Aliatul rănit nu poate aștepta în siguranță până termini de lansat Healing Wave.
+learn.shaman.lesser_healing_wave.why	The shorter cast addresses the immediate danger.	Timpul de lansare mai scurt îți permite să răspunzi pericolului imediat.
+learn.utility.outside_rotation.why	This spell is outside the standard rotation for this build.	Această vrajă se folosește în situații speciale, în afara rotației obișnuite a acestei configurații.

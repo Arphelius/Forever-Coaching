@@ -1607,5 +1607,34 @@ for _,language in ipairs(locale.languages) do
  end
 end
 print('PASS: Enhancement Flame Shock condition, explanation and catalog tooltip update the Learn FontStrings in all 14 languages.')
+assert(locale:SetLanguage('ro'))
+parent=CreateFrame('Frame')
+fc:BuildEncounterLearningPage(parent,'Learn')
+for _,widget in ipairs(TestFrames) do
+ if widget.pageTurnDirection==1 and widget.parent.parent==parent then advance=widget;break end
+end
+local fireNova='learn.shaman.fire_nova.rank5.effect'
+for _=1,#fc:GetLearnReferencePages('SHAMAN',build,'rotation') do
+ if lookup(fireNova) then break end
+ advance.scripts.OnClick(advance)
+ if not advance.parent.scripts.OnUpdate then break end
+ advance.parent.scripts.OnUpdate(advance.parent,.53)
+end
+local tooltip=assert(lookup(fireNova),'Fire Nova catalog tooltip did not appear')
+local condition=assert(lookup('learn.shaman.fire_nova.cleave.when'),'Fire Nova cleave condition did not appear')
+for _,row in ipairs({tooltip,condition}) do
+ assert(row.hasTranslation and row.final==row.translated and row.final~=row.original)
+end
+local spell=fc.ForeverSpellCatalog.classes.SHAMAN.spells['Fire Nova']
+local function numbers(text)
+ local values={};for value in text:gmatch('%d+') do values[#values+1]=value end
+ return table.concat(values,',')
+end
+for rank,entry in ipairs(spell.rankEffects) do
+ local key=assert(fc.LearnSourceMessages[entry.text])
+ assert(key=='learn.shaman.fire_nova.rank'..rank..'.effect')
+ assert(numbers(entry.text)==numbers(locale:Text(key)),'Fire Nova rank data changed')
+end
+print('PASS: Romanian Enhancement Fire Nova reaches the Learn FontStrings and all five rank translations preserve their own numbers.')
 locale.bodyAudit=nil
 `);

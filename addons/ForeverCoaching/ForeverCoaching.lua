@@ -1041,7 +1041,7 @@ local function OpenJourneyQuiz(context)
         close:SetPoint("TOPRIGHT", -4, -4)
         close:SetScript("OnClick", function() quiz:Hide() end)
         table.insert(UISpecialFrames, "ForeverCoachingJourneyQuiz")
-        quiz.heading = AddText(quiz, "Test Your Combat Knowledge", 19, GOLD)
+        quiz.heading = AddText(quiz, "quiz.knowledge.title", 19, GOLD)
         quiz.heading:SetPoint("TOPLEFT", 18, -16)
         quiz.progress = AddText(quiz, "", 12, TEXT)
         quiz.progress:SetPoint("TOPLEFT", 18, -43)
@@ -1096,7 +1096,8 @@ local function OpenJourneyQuiz(context)
     local index, score, answered = 1, 0, false
     local answeredOption
     local function localized(message)
-        return FC.Localization and FC.Localization:Text(message) or message
+        local sources=FC.LearnSourceMessages
+        return FC.Localization and FC.Localization:Text(sources and sources[message] or message) or message
     end
     local function answerText(question, option)
         if option == 2 and question.actionKey and FC.Localization then
@@ -1136,7 +1137,7 @@ local function OpenJourneyQuiz(context)
         if not question and #questions>0 and FC.Localization and quiz.prompt.SetMessage then
             quiz.prompt:SetMessage("You got {score} out of {total} correct.",{score=score,total=#questions})
         else
-            quiz.prompt:SetText(question and "" or (#questions == 0 and "No combat questions are available for your current specialization and learned abilities." or ("You got %d out of %d correct."):format(score,#questions)))
+            quiz.prompt:SetText(question and "" or (#questions == 0 and "quiz.questions.empty" or ("You got %d out of %d correct."):format(score,#questions)))
         end
         quiz.feedback:SetText((question or #questions == 0) and "" or (score == #questions and "Milestone complete." or "Try again to complete the milestone."))
         quiz.advance:SetText(question and "Next question" or score == #questions and "Done" or "Retry")
