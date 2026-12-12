@@ -46,6 +46,27 @@ assert(labels[2].fontPath:sub(-9)=='Latin.ttf' and labels[2].fontSize==15 and la
 assert(l:SetLanguage('en'))
 hooksecurefunc=nil
 `);
+run(`local l=ForeverCoaching.Localization
+l:SetAuditEnabled(true)
+assert(l:SetLanguage('ro'))
+local label=ForeverCoaching.CreateLocalizedFrame('Frame'):CreateFontString()
+l:SetAuditContext(label,'Audit fixture')
+label:SetText('Unregistered development message')
+assert(label.text=='Unregistered development message')
+local seen
+for _,entry in pairs(l.audit.entries) do
+ if entry.key=='Unregistered development message' and entry.context=='Audit fixture' and entry.kind=='missing translation' then
+  seen=entry.locale=='ro'
+ end
+end
+assert(seen,'Fallback must be recorded with locale and widget context ('..l.audit.unique..' entries)')
+local dictionary=ForeverCoaching.LocaleMessages.ro
+dictionary['Empty fixture']=''
+assert(l:Text('Empty fixture')=='Empty fixture','Empty translations retain safe fallback')
+dictionary['Empty fixture']=nil
+l:SetAuditEnabled(false)
+assert(l:SetLanguage('en'))
+`);
 run(`local fc=ForeverCoaching;local l=fc.Localization;assert(l:GetLanguage()=='en')
 local label=fc.CreateLocalizedFrame('Frame'):CreateFontString();label:SetText('Combat Review')
 local names='Warrior / Fireball / Bloodthirst / Heating Up / Holy Fire / Shield Wall'
@@ -81,7 +102,7 @@ assert(l:Message('gear.current_level_band',{level=35,band={message='gear.levels.
 assert(l:Text('Dungeon reviews can open automatically...')=='Dungeon reviews can open automatically...')
 for _,language in ipairs(l.languages) do
  if language.code~='en' then
-  for _,id in ipairs({'my_logs.auto_review','my_logs.full_import','scenario.why_here','scenario.action.hellfire','quiz.what_to_do','quiz.correct','quiz.answer'}) do
+  for _,id in ipairs({'my_logs.auto_review','my_logs.full_import','scenario.why_here','scenario.action.hellfire','scenario.action.assigned_target','scenario.enhancement.flame_shock.when','scenario.enhancement.flame_shock.why','advisor.potion_stock','quiz.what_to_do','quiz.correct','quiz.answer'}) do
    assert(l:Text(id,language.code)~=fc.LocaleDefaults[id],language.code..' falls back for '..id)
   end
   local condition='Three or more enemies are stacked near you, the tank has control, and you can handle the self-damage.'

@@ -54,7 +54,7 @@ def main(source_directory, fonts_only=False):
     for source, name, native_names, extra in [
         ("notosanssc", "Chinese", "简体中文", set()),
         ("notosansjp", "Japanese", "日本語", set()),
-        ("notosans", "Latin", "EnglishRomânăEspañolFrançaisDeutschPortuguêsItalianoРусскийDanskNorsk bokmålSvenskaĂÂÎȘȚăâîșț", set()),
+        ("notosans", "Latin", "EnglishRomânăEspañolFrançaisDeutschPortuguêsItalianoРусскийDanskNorsk bokmålSvenskaĂÂÎȘȚăâîșțéèêñüöäßçãõåøæ", set()),
         ("notosansarabic", "Arabic", "العربية", set(range(0x0600, 0x0700)) | set(range(0xFB50, 0xFEFF))),
     ]:
         required = characters[name] | set(map(ord, native_names))

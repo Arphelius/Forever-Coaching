@@ -32,11 +32,13 @@ FC.WowheadGuideReview={reviewed='2026-11-04',primary='Wowhead Forever',
 
 -- Cross-checked with the corresponding Forever Mobalytics guides and the
 -- applicable MythicSim presets. Keep the conditions in our own words.
-local function promote(class,profile,kind,name,when,why,talent)
+local function promote(class,profile,kind,name,when,why,talent,lessonKey)
  if not FC.ForeverSpellCatalog.classes[class].spells[name] then return end
  local list=profile[kind].steps
  for i=#list,1,-1 do if list[i].spell==name then table.remove(list,i) end end
- table.insert(list,1,A.basic(name,when,why,talent))
+ local action=A.basic(name,when,why,talent)
+ if lessonKey then action.whenKey=lessonKey..'.when';action.whyKey=lessonKey..'.why' end
+ table.insert(list,1,action)
 end
 local revisions={
  WARRIOR={
@@ -83,7 +85,7 @@ local revisions={
   {1,'group','Magma Totem','Several permitted enemies are grouped within reach of your fire totem.','Place it near the pack so its pulses and Fire Nova can reach the intended enemies.'},
   {2,'group','Magma Totem','Several permitted enemies will stay within range of your fire totem.','Use this fire slot for pack damage and position it so Fire Nova can hit safely.'},
   {1,'single','Chain Lightning','Clearcasting is active, Lightning Mastery is inactive, and a cast will hit only permitted enemies.','Use the discounted cast when safe. Lightning Bolt remains your regular filler.'},
-  {2,'single','Flame Shock','The target will survive enough ticks and an assigned Earth Shock interrupt is not due.','Maintain the damage effect on durable enemies without losing a needed stop.'},
+  {2,'single','Flame Shock','The target will survive enough ticks and an assigned Earth Shock interrupt is not due.','Maintain the damage effect on durable enemies without losing a needed stop.',nil,'scenario.enhancement.flame_shock'},
   {3,'group','Chain Heal','Multiple injured allies are close enough for useful jumps.','Start on an injured ally with Riptide when the jumps can still reach the group. Switch to a direct heal when damage is isolated.'},
  },
  PRIEST={
@@ -118,7 +120,7 @@ local revisions={
 for class,entries in pairs(revisions) do
  for _,entry in ipairs(entries) do
   local index,kind,name,when,why,talent=(unpack or table.unpack)(entry)
-  promote(class,A.profiles[class][index],kind,name,when,why,talent)
+  promote(class,A.profiles[class][index],kind,name,when,why,talent,entry[7])
  end
 end
 local warlockSpecs={'affliction','demonology','destruction'}

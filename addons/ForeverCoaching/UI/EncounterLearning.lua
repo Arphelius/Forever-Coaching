@@ -587,6 +587,11 @@ local function buildLessonBook(owner,parent,mode)
  actionRule:SetPoint('BOTTOMLEFT',actionTitle,'TOPLEFT',0,7)
  actionRule:SetSize(520,1);actionRule:SetColorTexture(.47,.28,.13,.34)
  local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
+ if FC.Localization then
+  for _,widget in ipairs({whenTitle,when,actionTitle,action,effect}) do
+   FC.Localization:SetAuditContext(widget,mode..' / spell page')
+  end
+ end
  local alternatives={}
  for i=1,2 do
   local spellIcon=book:CreateTexture(nil,'ARTWORK')
@@ -730,7 +735,7 @@ local function buildLessonBook(owner,parent,mode)
   end
   local liveSpells=not isScenario and not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
   local live=liveSpells and liveSpells[item.name]
-  local reason=live and live.why or step and step.why
+  local reason=live and live.why or step and (step.whyKey or step.why)
   local function line(message)return FC.Localization and FC.Localization:Text(message) or message end
   local explanation=reason
   if isScenario and reason and reason~='' then
@@ -742,13 +747,13 @@ local function buildLessonBook(owner,parent,mode)
   end
   if page.url or isScenario and not rotationPage then
    whenTitle:SetShown(not page.url)
-   when:SetText(live and live.when or step.when or '')
+   when:SetText(live and live.when or step.whenKey or step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
    actionTitle:SetShown(step.action~=nil);action:SetShown(step.action~=nil)
    action:SetText(scenarioAction(step) or '')
    local details={explanation or ''}
    for _,alternative in ipairs(page.alternatives or {}) do
-    local parts={line(alternative.when or ''),scenarioAction(alternative) or '',line(alternative.why or '')}
+    local parts={line(alternative.whenKey or alternative.when or ''),scenarioAction(alternative) or '',line(alternative.whyKey or alternative.why or '')}
     if alternative.talent then parts[#parts+1]='Talent required: '..alternative.talent end
     details[#details+1]=table.concat(parts,'\n')
    end

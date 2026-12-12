@@ -558,6 +558,11 @@ function FC:BuildOptimizationPage(parent)
   view.raidMode=index==2;view.unrecorded=nil;view.resetCatalog=true;view.refresh()
  end)
  journalType:SetPoint('TOPLEFT',10,-29);journalType:Select(1)
+ if FC.Localization then
+  for _,button in ipairs(journalType.buttons) do
+   FC.Localization:SetAuditContext(button,'Optimization / instance catalog filter')
+  end
+ end
  local search=CreateFrame('EditBox',nil,catalog,'InputBoxTemplate')
  search:SetPoint('TOPLEFT',12,-56);search:SetSize(222,24);search:SetAutoFocus(false)
  search:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)

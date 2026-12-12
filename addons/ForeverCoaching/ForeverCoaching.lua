@@ -1710,7 +1710,8 @@ local function BuildJourneyPage(parent)
                     row[1]:SetHeight(74 + math.max(12, row.gear:GetStringHeight()))
                 end
             else
-                row[3]:SetText(goal[2])
+                if goal.detailValues and FC.Localization and row[3].SetMessage then row[3]:SetMessage(goal[2],goal.detailValues)
+                else row[3]:SetText(goal[2]) end
                 row[3]:SetTextColor(unpack(TEXT))
             end
             local completed = status == "Reached"

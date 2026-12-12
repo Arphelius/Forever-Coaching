@@ -240,8 +240,9 @@ function Advisor:GetActions(level, context, learned)
         local count = countPotions(level, check[2])
         if count and count < 3 then
             local row = action(check[1] == "mana" and "Stock up on mana potions" or "Stock up on healing potions",
-                ("%d / 3 usable standard potions of this type in your bags."):format(count),
+                "advisor.potion_stock",
                 "Preparation", {tab="Professions", professionView="preparation", goal=level < 60 and "leveling" or "dungeons"})
+            row.detailValues={count=count}
             row[5], row.group, row.button, row.priority = "Interface\\Icons\\"..check[3], "Character", "View preparation", 2
             rows[#rows+1] = row
         end
