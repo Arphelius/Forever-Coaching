@@ -180,17 +180,27 @@ local function displayArabic(text,font)
 end
 
 local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ar='Arabic.ttf'}
+local latinFont='LatinStatic.ttf'
+local latinTestPath
+local function fontPath(file)
+ return 'Interface\\AddOns\\ForeverCoaching\\Media\\Fonts\\'..file
+end
+local function localeFont(locale)
+ if locale=='en' then return end
+ if fontFiles[locale] then return fontPath(fontFiles[locale]) end
+ return latinTestPath or fontPath(latinFont)
+end
 local function applyFont(font,record,locale)
  if not font or not font.GetFont or not font.SetFont or record.settingFont then return end
  local path,size,flags=font:GetFont()
  if path and path~=record.activeFont then record.originalFont=path end
- local file=locale~='en' and (fontFiles[locale] or 'Latin.ttf')
- local chosen=file and 'Interface\\AddOns\\ForeverCoaching\\Media\\Fonts\\'..file
-  or record.originalFont or 'Fonts\\FRIZQT__.TTF'
+ local chosen=localeFont(locale) or record.originalFont or 'Fonts\\FRIZQT__.TTF'
  if chosen==path then return end
  record.settingFont=true
- if font:SetFont(chosen,size and size>0 and size or 12,flags or '') then
-  record.activeFont=chosen
+ local ok,accepted=pcall(font.SetFont,font,chosen,size and size>0 and size or 12,flags or '')
+ local applied=font:GetFont()
+ if ok and accepted~=false and applied and applied:lower():gsub('/','\\')==chosen:lower():gsub('/','\\') then
+  record.activeFont=applied
  elseif L.audit then L:AuditIssue('font rejected',chosen,locale) end
  record.settingFont=nil
 end
@@ -209,15 +219,20 @@ local function setWidgetText(widget,record,value,code)
   translated=record.values and L:Message(value,record.values,code) or L:Text(value,code)
  end
  record.set(widget,locale=='ar' and type(translated)=='string' and displayArabic(translated,font) or translated)
- if font~=widget then applyFont(font,record,locale) end
+ if widget.GetFontString then
+  font=widget:GetFontString() or widget
+  applyFont(font,record,locale)
+ end
  if L.audit and font and font.GetFont and type(value)=='string' and value~='' then
   local path,size,flags=font:GetFont()
   if record.context then
    local probe=table.concat({locale,record.context,value},' | ')
    L.audit.fonts[probe]=table.concat({path or '(unassigned)',size or '?',flags or ''},' | ')
   end
-  local expected=locale~='en' and (fontFiles[locale] or 'Latin.ttf')
-  if expected and (not path or path:sub(-#expected)~=expected) then L:AuditIssue('font mismatch',value,locale) end
+  local expected=localeFont(locale)
+  if expected and (not path or path:lower():gsub('/','\\')~=expected:lower():gsub('/','\\')) then
+   L:AuditIssue('font mismatch',value,locale)
+  end
  end
  L.auditContext=previous
 end
@@ -320,8 +335,29 @@ function FC:OpenLanguageSettings()
 end
 if not SlashCmdList then SlashCmdList = {} end;SLASH_FOREVERCOACHINGLANGUAGE1='/fclanguage'
 SLASH_FOREVERCOACHINGLOCALEAUDIT1='/fclocaleaudit'
+local latinTestLabel
 SlashCmdList.FOREVERCOACHINGLOCALEAUDIT=function(command)
- if command=='on' then L:SetAuditEnabled(true);L:SetLanguage(L:GetLanguage())
+ if command=='latin-game' or command=='latin-original' or command=='latin-reset' then
+  local paths={['latin-game']='Fonts\\FRIZQT__.TTF',['latin-original']=fontPath('Latin.ttf')}
+  latinTestPath=paths[command]
+  L:SetLanguage(L:GetLanguage())
+  if not latinTestLabel then
+   local parent=rawCreateFrame('Frame',nil,UIParent)
+   parent:Hide()
+   latinTestLabel=parent:CreateFontString()
+  end
+  local label=latinTestLabel
+  local requested=localeFont('ro')
+  local ok,result=pcall(label.SetFont,label,requested,12,'')
+  local actual=label:GetFont()
+  local width
+  if actual then
+   label:SetText('Română / Русский')
+   width=label:GetStringWidth()
+  end
+  print('ForeverCoaching Latin font test', requested, 'SetFont', tostring(ok and result),
+   'active', tostring(actual), 'width', tostring(width))
+ elseif command=='on' then L:SetAuditEnabled(true);L:SetLanguage(L:GetLanguage())
  elseif command=='off' then L:SetAuditEnabled(false);if L.auditFrame then L.auditFrame:Hide() end
  elseif L.audit then
   L:AuditUnboundText()

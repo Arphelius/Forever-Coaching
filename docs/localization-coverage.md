@@ -30,19 +30,19 @@ This table reports blank slots in the partial source catalogs, not additional mi
 | Locale | Blank partial source slots | Invalid entries accepted | Assigned font |
 | --- | ---: | ---: | --- |
 | en | 0 | 0 | Client font |
-| ro | 1 | 0 | Latin.ttf |
-| es | 0 | 0 | Latin.ttf |
-| fr | 0 | 0 | Latin.ttf |
-| de | 0 | 0 | Latin.ttf |
-| pt | 0 | 0 | Latin.ttf |
+| ro | 1 | 0 | LatinStatic.ttf |
+| es | 0 | 0 | LatinStatic.ttf |
+| fr | 0 | 0 | LatinStatic.ttf |
+| de | 0 | 0 | LatinStatic.ttf |
+| pt | 0 | 0 | LatinStatic.ttf |
 | zhcn | 0 | 0 | Chinese.ttf |
-| ru | 0 | 0 | Latin.ttf |
-| da | 0 | 0 | Latin.ttf |
-| nb | 0 | 0 | Latin.ttf |
-| sv | 0 | 0 | Latin.ttf |
+| ru | 0 | 0 | LatinStatic.ttf |
+| da | 0 | 0 | LatinStatic.ttf |
+| nb | 0 | 0 | LatinStatic.ttf |
+| sv | 0 | 0 | LatinStatic.ttf |
 | ja | 0 | 0 | Japanese.ttf |
 | ar | 0 | 0 | Arabic.ttf |
-| it | 0 | 0 | Latin.ttf |
+| it | 0 | 0 | LatinStatic.ttf |
 
 ## Section inventory
 

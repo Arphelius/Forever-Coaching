@@ -149,7 +149,7 @@ lines.push('','Identical values include common abbreviations and proper names. T
  '| --- | ---: | ---: | --- |',
  '| en | 0 | 0 | Client font |');
 for(const code of codes){
- const font={zhcn:'Chinese.ttf',ja:'Japanese.ttf',ar:'Arabic.ttf'}[code]??'Latin.ttf';
+ const font={zhcn:'Chinese.ttf',ja:'Japanese.ttf',ar:'Arabic.ttf'}[code]??'LatinStatic.ttf';
  lines.push(`| ${code} | ${blankSlots[code]} | 0 | ${font} |`);
 }
 const sections={

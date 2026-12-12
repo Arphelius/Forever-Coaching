@@ -17,6 +17,9 @@ def build_font(source, output, name, characters):
         instantiateVariableFont(font, weights, inplace=True)
         options = subset.Options()
         options.name_IDs = ["*"]
+        if name == "Latin":
+            # Keep the outline-only build free of TrueType rasterizer instructions.
+            options.hinting = False
         subsetter = subset.Subsetter(options=options)
         subsetter.populate(unicodes=characters)
         subsetter.subset(font)
@@ -58,7 +61,8 @@ def main(source_directory, fonts_only=False):
         ("notosansarabic", "Arabic", "العربية", set(range(0x0600, 0x0700)) | set(range(0xFB50, 0xFEFF))),
     ]:
         required = characters[name] | set(map(ord, native_names))
-        cmap = build_font(source_directory / (source + ".ttf"), output / (name + ".ttf"), name, shared | required | extra)
+        filename = "LatinStatic.ttf" if name == "Latin" else name + ".ttf"
+        cmap = build_font(source_directory / (source + ".ttf"), output / filename, name, shared | required | extra)
         missing = required - set(cmap)
         if missing:
             raise ValueError(f"{name} font is missing {''.join(map(chr, sorted(missing)))}")

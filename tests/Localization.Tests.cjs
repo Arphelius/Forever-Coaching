@@ -34,14 +34,14 @@ for _,selected in ipairs(l.languages) do
  assert(l:SetLanguage(selected.code))
  for i,language in ipairs(l.languages) do
   local label=labels[i]
-  local file=scripts[language.code] or (language.code=='en' and 'FRIZQT__.TTF' or 'Latin.ttf')
+  local file=scripts[language.code] or (language.code=='en' and 'FRIZQT__.TTF' or 'LatinStatic.ttf')
   assert(label.fontPath:sub(-#file)==file and label.fontSize==12,language.code..' has the wrong font')
   assert(label.text~='' and (language.code=='ar' or label.text==expected[i]))
   if language.code=='ar' then assert(label.text~=expected[i],'Arabic label should be shaped') end
  end
 end
 labels[2]:SetFont('Fonts/FRIZQT__.TTF',15,'OUTLINE')
-assert(labels[2].fontPath:sub(-9)=='Latin.ttf' and labels[2].fontSize==15 and labels[2].fontFlags=='OUTLINE',
+assert(labels[2].fontPath:sub(-15)=='LatinStatic.ttf' and labels[2].fontSize==15 and labels[2].fontFlags=='OUTLINE',
  'A later style update must preserve the locale font while applying size and flags')
 assert(l:SetLanguage('en'))
 hooksecurefunc=nil
