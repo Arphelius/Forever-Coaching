@@ -352,7 +352,7 @@ function W:GetReviews()
  for _,review in ipairs(saved().reviews) do if guid and review.character==guid then result[#result+1]=review end end
  return result
 end
-W.publicNotice='Fights are still being logged and combat is still being tested. These public-report examples are not guaranteed to be the best possible outcome. Use them at your discretion.'
+W.publicNotice='optimization.reference.notice'
 function W:ResolvePublicDungeon(instance,encounter)
  local function key(value)return tostring(value or ''):lower():gsub('[^%w]','')end
  local names={[key(instance)]=true,[key(encounter)]=true,[key(tostring(instance or '')..': '..tostring(encounter or ''))]=true}
@@ -690,6 +690,10 @@ function W:OptimizationLevelLabel(entry,dungeon)
  local range=dungeonLevels[dungeon]
  local level,estimated=exampleLevel(entry)
  if not range or not level then return end
+ if FC.Localization then
+  return FC.Localization:Message(estimated and 'optimization.level.estimated' or 'optimization.level.recorded',
+   {level=level,minimum=range[1],maximum=range[2]})
+ end
  local label=estimated and 'Estimated level %d from gear worn in this run.' or 'Recorded at level %d.'
  return string.format(label..' Dungeon Journal range: %d–%d.',level,range[1],range[2])
 end

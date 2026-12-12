@@ -735,7 +735,7 @@ local function buildLessonBook(owner,parent,mode)
   end
   local liveSpells=not isScenario and not page.url and FC.LiveSpellGuidance and FC.LiveSpellGuidance[activeClass]
   local live=liveSpells and liveSpells[item.name]
-  local reason=live and live.why or step and (step.whyKey or step.why)
+  local reason=live and (live.whyKey or live.why) or step and (step.whyKey or step.why)
   local function line(message)return FC.Localization and FC.Localization:Text(message) or message end
   local explanation=reason
   if isScenario and reason and reason~='' then
@@ -763,10 +763,15 @@ local function buildLessonBook(owner,parent,mode)
   local native=not isScenario and FC.Localization and FC.Localization:SpellDescription(spellID)
   local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or native or spell and spell.description)
   actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
-  local condition=live and live.when or step and step.when
+  local condition=live and (live.whenKey or live.when) or step and (step.whenKey or step.when)
   whenTitle:SetShown(condition~=nil and condition~='')
   when:SetText(condition or '')
-  action:SetText(spellEffect or step and (step.action or step.how) or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
+  local instruction=spellEffect or step and (step.action or step.how)
+  if not instruction and action.SetMessage then
+   action:SetMessage(healing and 'learn.action.heal' or 'learn.action.attack',{spell=item.name})
+  else
+   action:SetText(instruction or 'Press '..item.name..(healing and ' when it can help the injured target or group.' or ' on your attackable target.'))
+  end
   effect:SetText(explanation or isScenario and spell and spell.description or '')
  end
  local function cancelTurn()

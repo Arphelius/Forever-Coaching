@@ -1257,7 +1257,7 @@ local journeyGoals = {
     },
     ["Spell practice"] = {
         {"Complete your core rotation", "Use most of your learned single-target abilities in one fight, in any order."},
-        {"Complete core combat scenarios", "Practice Single Target, AoE, and Burst and Cooldowns. Progress carries across fights."},
+        {"Complete core combat scenarios", "journey.scenarios.practice"},
         {"Test Your Combat Knowledge", "Make combat decisions with your current class and learned abilities.", destination={quiz=true}},
     },
 }
@@ -1524,7 +1524,7 @@ local function BuildJourneyPage(parent)
             local goals = {}
             for i, milestone in ipairs(journeyMilestones) do
                 local guidance = milestone[1] % 2 == 0 and "Check your trainer for new spells or ranks, then review your build and gear." or "Review your talent route and compare gear upgrades."
-                goals[i] = {"Reach level " .. milestone[1], milestone[2] or guidance, milestone[1], rarity=LevelRarity(milestone[1])}
+                goals[i] = {"journey.level.title", milestone[2] or guidance, milestone[1], titleValues={level=milestone[1]}, rarity=LevelRarity(milestone[1])}
             end
             return goals
         end
@@ -1549,8 +1549,11 @@ local function BuildJourneyPage(parent)
             for _, target in ipairs(professionCheckpoints) do
                 local reached = profession.rank >= target
                 local pointsEarned = awards["profession:" .. target]
-                local detail = not reached and pointsEarned and "Points already earned with another profession." or "Reach this skill in " .. profession.name .. ". Journey Points are awarded once per skill target."
-                goals[#goals+1] = {"Reach skill " .. target, detail, nil, reached and "Reached" or "Upcoming", icon, rarity=professionRarities[target], destination=destination}
+                local alreadyAwarded = not reached and pointsEarned
+                local detail = alreadyAwarded and "Points already earned with another profession." or "journey.skill.body"
+                goals[#goals+1] = {"journey.skill.title", detail, nil, reached and "Reached" or "Upcoming", icon,
+                    titleValues={rank=target}, detailValues=not alreadyAwarded and {profession=profession.name},
+                    rarity=professionRarities[target], destination=destination}
             end
             if not gatheringProfessions[profession.name] then
                 local recipeStatus = awards.professionRecipe and "Reached" or "Upcoming"
@@ -1608,7 +1611,7 @@ local function BuildJourneyPage(parent)
         highlight:SetShown(earned > 0)
         if FC.Localization and pointsText.SetMessage then pointsText:SetMessage("{earned} / {total} points",{earned=earned,total=total})
         else pointsText:SetText(("%d / %d points"):format(earned,total)) end
-        nextText:SetText(earned == total and "Finish line reached" or "Complete points milestones in each category to reach the finish line.")
+        nextText:SetText(earned == total and "Finish line reached" or "journey.points.body")
         local closeToCheckpoint = false
         for _, marker in ipairs(markers) do
             local target = marker.target
@@ -1692,6 +1695,7 @@ local function BuildJourneyPage(parent)
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
             if goal.practiceScenario and FC.Localization and row[2].SetMessage then
                 row[2]:SetMessage("Practice {scenario}",{scenario=FC:Text(goal.practiceScenario)})
+            elseif goal.titleValues and row[2].SetMessage then row[2]:SetMessage(goal[1],goal.titleValues)
             else row[2]:SetText(goal[1]) end
             if dungeon then
                 row[3]:SetText(goal.hasActiveQuests and "Active quests" or goal.hasActiveQuests == false and "No active quests" or "Dungeon quest information unavailable")
@@ -2064,27 +2068,27 @@ ShowTab = function(tabName, destination)
         local GOLD={1,.72,.20}
         local resources={
             {"Consult your build guide"},
-            {"Scout Warcraft Logs","Find damage, healing and tank references for your specialization and encounter.","https://forever.warcraftlogs.com/"},
-            {"Survey Forever Logs","Explore recorded aggregate statistics for your class and specialization.","https://foreverlogs.gg/"},
-            {"Study MythicSim","Review talent builds and simulations. Check the assumptions for the build you choose.","https://mythicsim.com/"},
-            {"Compare gear with SimGear","Use the SimGearForever companion addon to compare items and stat priorities.","https://www.curseforge.com/wow/addons/simgearforever"},
+            {"Scout Warcraft Logs","resources.wcl.body","https://forever.warcraftlogs.com/"},
+            {"Survey Forever Logs","resources.foreverlogs.body","https://foreverlogs.gg/"},
+            {"Study MythicSim","resources.mythicsim.body","https://mythicsim.com/"},
+            {"Compare gear with SimGear","resources.simgear.body","https://www.curseforge.com/wow/addons/simgearforever"},
             {"Companion Addons"},
         }
         local companions={
             {id="SimGearForever",name="SimGearForever",icon="INV_Chest_Plate04",slug="simgearforever",
-             description="Compare equipment, stat priorities, enchants, and dungeon upgrades. Next Steps can show upgrades when SimGear shares results.",
+             description="resources.companion.simgear",
              command="SIMGEARFOREVER",ready=function()
                  local api=_G.SimGearForeverAPI
                  return api and api.dungeonEvaluationVersion==1 and type(api.GetDungeonEvaluation)=="function"
              end,open=function()return OpenSimGear("gear")end},
             {id="ForeverDungeonJournal",name="DungeonJournal",icon="INV_Misc_Book_09",slug="dungeonjournal",
-             description="Browse dungeons, raids, bosses, loot, and quests. Next Steps opens matching dungeon and quest pages when supported.",
+             description="resources.companion.journal",
              command="FOREVERDUNGEONJOURNAL",ready=function()
                  local journal=_G.ForeverDungeonJournal_NS
                  return journal and journal.DB and type(journal.OpenBossPage)=="function"
              end,window="ForeverDungeonJournalFrame"},
             {id="WhatsTraining",name="What's Training?",icon="INV_Misc_Book_09",slug="whats-training",
-             description="Check available abilities, spell ranks, and recipe sources. My Progress can open the profession view when supported.",
+             description="resources.companion.training",
              command="WHATSTRAINING",ready=function()
                  local training=_G.WhatsTrainingFloatingFrame
                  return training and type(training.SetProfessionView)=="function"
@@ -2148,7 +2152,7 @@ ShowTab = function(tabName, destination)
             if selected==1 then
                 local class,build=FC.GuideBrowser:GetContext()
                 heading=build and build.title or class
-                description="Read the Wowhead Forever guide for this build."
+                description="resources.build.body"
                 link=FC.BuildPlanner:GetBuildEvidenceUrl(build,class)
             end
             objective:SetText(isCompanion and "Companion integration" or "Objective")
@@ -2200,6 +2204,7 @@ ShowTab = function(tabName, destination)
             entry:SetScript("OnClick",function() selected=index;url:ClearFocus();drawResource() end)
             entries[index]=entry
         end
+        currentPage.refreshLanguage=drawResource
         drawResource()
     end
 

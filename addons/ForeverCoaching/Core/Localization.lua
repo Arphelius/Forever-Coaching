@@ -180,7 +180,7 @@ local function displayArabic(text,font)
 end
 
 local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ar='Arabic.ttf'}
-local latinFont='LatinStatic.ttf'
+local latinFont='Latin.ttf'
 local latinTestPath
 local function fontPath(file)
  return 'Interface\\AddOns\\ForeverCoaching\\Media\\Fonts\\'..file
@@ -338,7 +338,7 @@ SLASH_FOREVERCOACHINGLOCALEAUDIT1='/fclocaleaudit'
 local latinTestLabel
 SlashCmdList.FOREVERCOACHINGLOCALEAUDIT=function(command)
  if command=='latin-game' or command=='latin-original' or command=='latin-reset' then
-  local paths={['latin-game']='Fonts\\FRIZQT__.TTF',['latin-original']=fontPath('Latin.ttf')}
+  local paths={['latin-game']='Fonts\\FRIZQT__.TTF',['latin-original']=fontPath(latinFont)}
   latinTestPath=paths[command]
   L:SetLanguage(L:GetLanguage())
   if not latinTestLabel then

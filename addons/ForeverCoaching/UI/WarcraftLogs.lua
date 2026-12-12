@@ -376,7 +376,7 @@ function FC:NewReportControls(document,refresh,individualSections)
    if self.metric=='healing' then drawBreakdown(report,'healing','Healing done','HPS')
    else drawBreakdown(report,'damage','Damage done','DPS') end
   end
-  if report.partial then document:Line('This report contains summary data or grouped casts. Some details are unavailable.',false,'muted') end
+  if report.partial then document:Line('optimization.reference.partial',false,'muted') end
   if section and section~='cast' then return end
   local events={cast={},death={},dispel={},interrupt={}}
   local castByName={}

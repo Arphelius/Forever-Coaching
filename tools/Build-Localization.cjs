@@ -67,6 +67,7 @@ loadKeyed('keyed-messages.tsv');
 loadKeyed('shared-content.tsv');
 loadKeyed('scenario-actions.tsv');
 loadKeyed('gear-ro.tsv');
+loadKeyed('tab-body.tsv');
 function lua(v){if(typeof v==='string')return JSON.stringify(v);return '{'+Object.entries(v).map(([k,value])=>'['+lua(k)+']='+lua(value)).join(',')+'}';}
 const arabicForms={};
 for(let cp=0xFE80;cp<=0xFEF4;cp++){
@@ -149,7 +150,7 @@ lines.push('','Identical values include common abbreviations and proper names. T
  '| --- | ---: | ---: | --- |',
  '| en | 0 | 0 | Client font |');
 for(const code of codes){
- const font={zhcn:'Chinese.ttf',ja:'Japanese.ttf',ar:'Arabic.ttf'}[code]??'LatinStatic.ttf';
+ const font={zhcn:'Chinese.ttf',ja:'Japanese.ttf',ar:'Arabic.ttf'}[code]??'Latin.ttf';
  lines.push(`| ${code} | ${blankSlots[code]} | 0 | ${font} |`);
 }
 const sections={
@@ -159,16 +160,24 @@ const sections={
  Optimization:['UI/WarcraftLogs','Core/WarcraftLogs'],'My Logs':['UI/MyLogs','Core/MyLogs'],
  Gear:['UI/GearGuide','Core/GearGuide'],Professions:['UI/ProfessionGuide','Core/ProfessionGuide','Core/ProfessionProgress'],
  Resources:['if tabName == "Resources"'],Tutorial:['local function buildSetupTutorial'],
- 'My Journey':['local function BuildJourneyPage'],'Next Steps':['Core/CharacterAdvisor'],
+ 'My Journey':['local journeyGoals =','local journeyDungeonGoals ='],'Next Steps':['Core/CharacterAdvisor'],
  Quiz:['local function BuildCombatQuiz','local function OpenJourneyQuiz'],Notifications:['Core/CombatReview','UI/CombatNotification'],
 };
 lines.push('','## Section inventory','','Percentage of the extracted messages with a distinct translation. The denominator for each section is shown in its own column. Counts include detected educational sentences as well as interface labels. Computed and indirect content still requires a runtime audit.','','| Section | Extracted | '+['en',...codes].join(' | ')+' |','| --- | ---: | '+['en',...codes].map(()=> '---:').join(' | ')+' |');
 for(const [section,locations] of Object.entries(sections)){
  const messages=new Set();
+ const prefix={Learn:'learn.',Resources:'resources.',Optimization:'optimization.','My Journey':'journey.'}[section];
+ if(prefix) for(const key of Object.keys(defaults)) if(key.startsWith(prefix))messages.add(key);
  for(const location of locations){
  const offset=main.indexOf(location);
- const source=offset>=0?main.slice(offset,offset+8000):fs.readFileSync('addons/ForeverCoaching/'+location+'.lua','utf8');
- for(const [,,literal] of source.matchAll(/([\x27"])((?:quiz|scenario|gear|professions|my_logs)\.[\w.]+)\1/g)){
+ const boundary={
+  'if tabName == "Resources"':'\n    UpdateCharacterInfo()',
+  'local journeyGoals =':'\nlocal function reviewDisplay',
+  'local journeyDungeonGoals =':'\n}',
+ }[location];
+ const end=boundary&&offset>=0?main.indexOf(boundary,offset):-1;
+ const source=offset>=0?main.slice(offset,end>=0?end:offset+8000):fs.readFileSync('addons/ForeverCoaching/'+location+'.lua','utf8');
+ for(const [,,literal] of source.matchAll(/([\x27"])((?:quiz|scenario|gear|professions|my_logs|learn|resources|optimization|journey)\.[\w.]+)\1/g)){
   if(defaults[literal])messages.add(literal);
  }
  if(['Quiz','Scenarios','Next Steps','My Journey','Tutorial'].includes(section)||location.startsWith('Data/')||location==='Core/GearGuide'||location==='Core/ProfessionGuide'){
@@ -194,7 +203,7 @@ for(const [section,locations] of Object.entries(sections)){
  });
  lines.push('| '+section+' | '+messages.size+' | '+counts.join(' | ')+' |');
 }
-lines.push('');
+lines.push('','The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.','');
 fs.writeFileSync('docs/localization-coverage.md',lines.join('\n'));
 console.log(lines.filter(line=>line.startsWith('| ')).join('\n'));
 if(process.argv.includes('--strict')){

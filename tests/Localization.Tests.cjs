@@ -34,17 +34,36 @@ for _,selected in ipairs(l.languages) do
  assert(l:SetLanguage(selected.code))
  for i,language in ipairs(l.languages) do
   local label=labels[i]
-  local file=scripts[language.code] or (language.code=='en' and 'FRIZQT__.TTF' or 'LatinStatic.ttf')
+  local file=scripts[language.code] or (language.code=='en' and 'FRIZQT__.TTF' or 'Latin.ttf')
   assert(label.fontPath:sub(-#file)==file and label.fontSize==12,language.code..' has the wrong font')
   assert(label.text~='' and (language.code=='ar' or label.text==expected[i]))
   if language.code=='ar' then assert(label.text~=expected[i],'Arabic label should be shaped') end
  end
 end
 labels[2]:SetFont('Fonts/FRIZQT__.TTF',15,'OUTLINE')
-assert(labels[2].fontPath:sub(-15)=='LatinStatic.ttf' and labels[2].fontSize==15 and labels[2].fontFlags=='OUTLINE',
+assert(labels[2].fontPath:sub(-9)=='Latin.ttf' and labels[2].fontSize==15 and labels[2].fontFlags=='OUTLINE',
  'A later style update must preserve the locale font while applying size and flags')
 assert(l:SetLanguage('en'))
 hooksecurefunc=nil
+`);
+const bodyKeys=fs.readFileSync('localization/tab-body.tsv','utf8').trimEnd().split(/\r?\n/).slice(1).map(row=>row.split('\t',1)[0]);
+run(`local fc=ForeverCoaching;local l=fc.Localization
+local label=fc.CreateLocalizedFrame('Frame'):CreateFontString()
+local keys={${bodyKeys.map(JSON.stringify).join(',')}}
+for _,key in ipairs(keys) do
+ local values={rank=150,level=31,profession='Enchanting',spell='Flame Shock',minimum=29,maximum=38}
+ assert(l:SetLanguage('en'))
+ label:SetMessage(key,values)
+ local english=label.text
+ for _,language in ipairs(l.languages) do
+  if language.code~='en' then
+   assert(l:SetLanguage(language.code))
+   assert(fc.LocaleMessages[language.code][key],language.code..' missing '..key)
+   assert(label.text~=english and not label.text:find('{',1,true),language.code..' did not render '..key)
+  end
+ end
+end
+assert(l:SetLanguage('en'))
 `);
 run(`local l=ForeverCoaching.Localization
 l:SetAuditEnabled(true)

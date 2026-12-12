@@ -6,20 +6,20 @@ The build checks UTF-8, invalid characters, empty entries in complete catalogs, 
 
 | Locale | Translated | Identical to English | Missing | Coverage |
 | --- | ---: | ---: | ---: | ---: |
-| en | 2246 | 0 | 0 | 100.0% |
-| ro | 793 | 2 | 1451 | 35.3% |
-| es | 537 | 2 | 1707 | 23.9% |
-| fr | 534 | 5 | 1707 | 23.8% |
-| de | 532 | 7 | 1707 | 23.7% |
-| pt | 534 | 5 | 1707 | 23.8% |
-| zhcn | 204 | 0 | 2042 | 9.1% |
-| ru | 211 | 0 | 2035 | 9.4% |
-| da | 202 | 2 | 2042 | 9.0% |
-| nb | 203 | 1 | 2042 | 9.0% |
-| sv | 203 | 1 | 2042 | 9.0% |
-| ja | 204 | 0 | 2042 | 9.1% |
-| ar | 204 | 0 | 2042 | 9.1% |
-| it | 219 | 3 | 2024 | 9.8% |
+| en | 2265 | 0 | 0 | 100.0% |
+| ro | 812 | 2 | 1451 | 35.8% |
+| es | 556 | 2 | 1707 | 24.5% |
+| fr | 553 | 5 | 1707 | 24.4% |
+| de | 551 | 7 | 1707 | 24.3% |
+| pt | 553 | 5 | 1707 | 24.4% |
+| zhcn | 223 | 0 | 2042 | 9.8% |
+| ru | 230 | 0 | 2035 | 10.2% |
+| da | 221 | 2 | 2042 | 9.8% |
+| nb | 222 | 1 | 2042 | 9.8% |
+| sv | 222 | 1 | 2042 | 9.8% |
+| ja | 223 | 0 | 2042 | 9.8% |
+| ar | 223 | 0 | 2042 | 9.8% |
+| it | 238 | 3 | 2024 | 10.5% |
 
 Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.
 
@@ -30,19 +30,19 @@ This table reports blank slots in the partial source catalogs, not additional mi
 | Locale | Blank partial source slots | Invalid entries accepted | Assigned font |
 | --- | ---: | ---: | --- |
 | en | 0 | 0 | Client font |
-| ro | 1 | 0 | LatinStatic.ttf |
-| es | 0 | 0 | LatinStatic.ttf |
-| fr | 0 | 0 | LatinStatic.ttf |
-| de | 0 | 0 | LatinStatic.ttf |
-| pt | 0 | 0 | LatinStatic.ttf |
+| ro | 1 | 0 | Latin.ttf |
+| es | 0 | 0 | Latin.ttf |
+| fr | 0 | 0 | Latin.ttf |
+| de | 0 | 0 | Latin.ttf |
+| pt | 0 | 0 | Latin.ttf |
 | zhcn | 0 | 0 | Chinese.ttf |
-| ru | 0 | 0 | LatinStatic.ttf |
-| da | 0 | 0 | LatinStatic.ttf |
-| nb | 0 | 0 | LatinStatic.ttf |
-| sv | 0 | 0 | LatinStatic.ttf |
+| ru | 0 | 0 | Latin.ttf |
+| da | 0 | 0 | Latin.ttf |
+| nb | 0 | 0 | Latin.ttf |
+| sv | 0 | 0 | Latin.ttf |
 | ja | 0 | 0 | Japanese.ttf |
 | ar | 0 | 0 | Arabic.ttf |
-| it | 0 | 0 | LatinStatic.ttf |
+| it | 0 | 0 | Latin.ttf |
 
 ## Section inventory
 
@@ -51,15 +51,17 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Section | Extracted | en | ro | es | fr | de | pt | zhcn | ru | da | nb | sv | ja | ar | it |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Talent Builds | 565 | 100.0% | 1.6% | 1.6% | 1.4% | 1.4% | 1.6% | 0.9% | 0.9% | 0.7% | 0.9% | 0.9% | 0.9% | 0.9% | 0.9% |
-| Learn | 503 | 100.0% | 14.3% | 14.3% | 14.3% | 14.3% | 14.3% | 1.2% | 1.2% | 1.2% | 1.2% | 1.2% | 1.2% | 1.2% | 1.2% |
+| Learn | 505 | 100.0% | 14.7% | 14.7% | 14.7% | 14.7% | 14.7% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% | 1.6% |
 | Scenarios | 1276 | 100.0% | 0.8% | 0.8% | 0.8% | 0.8% | 0.7% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% |
-| Optimization | 21 | 100.0% | 28.6% | 28.6% | 28.6% | 28.6% | 28.6% | 38.1% | 38.1% | 38.1% | 38.1% | 38.1% | 38.1% | 38.1% | 47.6% |
+| Optimization | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 58.3% |
 | My Logs | 17 | 100.0% | 29.4% | 23.5% | 23.5% | 23.5% | 23.5% | 35.3% | 41.2% | 35.3% | 29.4% | 35.3% | 35.3% | 35.3% | 35.3% |
 | Gear | 152 | 100.0% | 11.2% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 | Professions | 235 | 100.0% | 3.0% | 2.1% | 1.7% | 1.3% | 2.1% | 1.7% | 1.7% | 1.3% | 1.7% | 1.7% | 1.7% | 1.7% | 1.7% |
-| Resources | 9 | 100.0% | 66.7% | 66.7% | 66.7% | 66.7% | 66.7% | 77.8% | 77.8% | 77.8% | 77.8% | 77.8% | 77.8% | 77.8% | 77.8% |
+| Resources | 13 | 100.0% | 84.6% | 84.6% | 84.6% | 84.6% | 84.6% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% |
 | Tutorial | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 41.7% |
-| My Journey | 2 | 100.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| My Journey | 31 | 100.0% | 35.5% | 32.3% | 32.3% | 32.3% | 32.3% | 38.7% | 41.9% | 38.7% | 38.7% | 38.7% | 38.7% | 38.7% | 32.3% |
 | Next Steps | 3 | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 66.7% |
 | Quiz | 29 | 100.0% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 27.6% |
 | Notifications | 4 | 100.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+
+The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.
