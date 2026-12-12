@@ -6,20 +6,20 @@ The build checks UTF-8, invalid characters, empty entries in complete catalogs, 
 
 | Locale | Translated | Identical to English | Missing | Coverage |
 | --- | ---: | ---: | ---: | ---: |
-| en | 2393 | 0 | 0 | 100.0% |
-| ro | 940 | 2 | 1451 | 39.3% |
-| es | 590 | 2 | 1801 | 24.7% |
-| fr | 587 | 5 | 1801 | 24.5% |
-| de | 585 | 7 | 1801 | 24.4% |
-| pt | 587 | 5 | 1801 | 24.5% |
-| zhcn | 257 | 0 | 2136 | 10.7% |
-| ru | 264 | 0 | 2129 | 11.0% |
-| da | 255 | 2 | 2136 | 10.7% |
-| nb | 256 | 1 | 2136 | 10.7% |
-| sv | 256 | 1 | 2136 | 10.7% |
-| ja | 257 | 0 | 2136 | 10.7% |
-| ar | 257 | 0 | 2136 | 10.7% |
-| it | 272 | 3 | 2118 | 11.4% |
+| en | 2394 | 0 | 0 | 100.0% |
+| ro | 941 | 2 | 1451 | 39.3% |
+| es | 603 | 2 | 1789 | 25.2% |
+| fr | 600 | 5 | 1789 | 25.1% |
+| de | 598 | 7 | 1789 | 25.0% |
+| pt | 600 | 5 | 1789 | 25.1% |
+| zhcn | 270 | 0 | 2124 | 11.3% |
+| ru | 277 | 0 | 2117 | 11.6% |
+| da | 268 | 2 | 2124 | 11.2% |
+| nb | 269 | 1 | 2124 | 11.2% |
+| sv | 269 | 1 | 2124 | 11.2% |
+| ja | 270 | 0 | 2124 | 11.3% |
+| ar | 270 | 0 | 2124 | 11.3% |
+| it | 285 | 3 | 2106 | 11.9% |
 
 Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.
 
@@ -51,7 +51,7 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Section | Extracted | en | ro | es | fr | de | pt | zhcn | ru | da | nb | sv | ja | ar | it |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Talent Builds | 565 | 100.0% | 1.6% | 1.6% | 1.4% | 1.4% | 1.6% | 0.9% | 0.9% | 0.7% | 0.9% | 0.9% | 0.9% | 0.9% | 0.9% |
-| Learn | 564 | 100.0% | 29.1% | 13.8% | 13.8% | 13.8% | 13.8% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% | 2.1% |
+| Learn | 565 | 100.0% | 29.2% | 15.9% | 15.9% | 15.9% | 15.9% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% |
 | Scenarios | 1276 | 100.0% | 0.8% | 0.8% | 0.8% | 0.8% | 0.7% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% | 0.8% |
 | Optimization | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 58.3% |
 | My Logs | 17 | 100.0% | 29.4% | 23.5% | 23.5% | 23.5% | 23.5% | 35.3% | 41.2% | 35.3% | 29.4% | 35.3% | 35.3% | 35.3% | 35.3% |
@@ -61,7 +61,7 @@ Percentage of the extracted messages with a distinct translation. The denominato
 | Tutorial | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 41.7% |
 | My Journey | 31 | 100.0% | 35.5% | 32.3% | 32.3% | 32.3% | 32.3% | 38.7% | 41.9% | 38.7% | 38.7% | 38.7% | 38.7% | 38.7% | 32.3% |
 | Next Steps | 3 | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 66.7% |
-| Quiz | 29 | 100.0% | 100.0% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% | 20.7% |
+| Quiz | 29 | 100.0% | 100.0% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% |
 | Notifications | 4 | 100.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 
 The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.

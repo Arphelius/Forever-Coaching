@@ -1628,13 +1628,28 @@ end
 local spell=fc.ForeverSpellCatalog.classes.SHAMAN.spells['Fire Nova']
 local function numbers(text)
  local values={};for value in text:gmatch('%d+') do values[#values+1]=value end
+ table.sort(values)
  return table.concat(values,',')
 end
-for rank,entry in ipairs(spell.rankEffects) do
- local key=assert(fc.LearnSourceMessages[entry.text])
- assert(key=='learn.shaman.fire_nova.rank'..rank..'.effect')
- assert(numbers(entry.text)==numbers(locale:Text(key)),'Fire Nova rank data changed')
+for _,language in ipairs(locale.languages) do
+ local code=language.code
+ assert(locale:SetLanguage(code))
+ parent.refreshLanguage()
+ if code~='en' then
+  for _,key in ipairs({fireNova,'learn.shaman.fire_nova.cleave.when','learn.shaman.fire_nova.active_totem.why'}) do
+   local available={}
+   for _,entry in ipairs(locale.bodyAudit.Learn or {}) do available[#available+1]=entry.key or entry.original end
+   local row=assert(lookup(key),code..' missing '..key..' on page with '..table.concat(available,' / '))
+   assert(row.hasTranslation and row.final and row.final~='' and row.final~=row.original)
+   if code~='ar' then assert(row.final==row.translated) end
+  end
+ end
+ for rank,entry in ipairs(spell.rankEffects) do
+  local key=assert(fc.LearnSourceMessages[entry.text])
+  assert(key=='learn.shaman.fire_nova.rank'..rank..'.effect')
+  assert(numbers(entry.text)==numbers(locale:Text(key)),'Fire Nova rank data changed for '..code)
+ end
 end
-print('PASS: Romanian Enhancement Fire Nova reaches the Learn FontStrings and all five rank translations preserve their own numbers.')
+print('PASS: Enhancement Fire Nova reaches the Learn FontStrings in all 14 languages and each rank preserves its own numbers.')
 locale.bodyAudit=nil
 `);
