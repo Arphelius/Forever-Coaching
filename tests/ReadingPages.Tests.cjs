@@ -1030,6 +1030,17 @@ for _,frame in ipairs(TestFrames)do if frame.text=='Română' then languageRow=f
 local inside=false;local up=languageRow and languageRow.parent;while up do if up==ForeverCoachingFrame then inside=true end;up=up.parent end
 assert(inside,'Language menu must be part of the dashboard')
 assert(languageRow.parent.languageCaption==languageRow,'Română must use a dedicated caption independent of the button font state')
+ForeverCoaching:OpenLanguageMenu()
+local nativeRows=0
+for _,row in ipairs(TestFrames) do
+ if row.parent==languageRow.parent.parent and row.languageCaption and row:IsShown() then
+  nativeRows=nativeRows+1
+  assert(row.anchor[1]=='TOPRIGHT' and row.anchor[3]=='TOPRIGHT','Rows must align to the menu top edge at both ends')
+ end
+end
+assert(nativeRows==14,'All fourteen native captions must have visible rows')
+local languageButton=languageRow.parent.parent.parent
+languageButton.scripts.OnClick(languageButton)
 print('PASS: all nine dashboard tabs share compact navigation and non-overlapping toolbars; talent class icons retain their original colors.')`);
 
 run(`local fc=ForeverCoaching
@@ -1090,7 +1101,7 @@ local function nextTutorialStep()
  end
  error('Missing tutorial navigation')
 end
-for _,label in ipairs({'My Journey','My Journey','My Journey','My Journey','Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','My Logs','My Logs','My Logs','Gear','Professions','Professions','Professions','My Journey','Resources','Resources','Tutorial','Tutorial'}) do
+for _,label in ipairs({'My Journey','Talent Builds','Learn','Scenarios','Optimization','My Logs','My Logs','My Logs','Gear','Professions','Resources','Tutorial'}) do
  nextTutorialStep()
  local selected
  for _,widget in ipairs(TestFrames) do

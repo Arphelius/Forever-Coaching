@@ -1,10 +1,14 @@
 const fs=require('fs');
+const utf8=new TextDecoder('utf-8',{fatal:true});
 const original=['ro','es','fr','de','pt'];
 const added=['zhcn','ru','da','nb','sv','ja','ar'];
 const existing=[...original,...added];
 const codes=[...existing,'it'];
 const dictionaries=Object.fromEntries(codes.map(code=>[code,Object.create(null)]));
-const invalidCharacters=/[\u0000-\u001f\u007f\ufffd\u202a-\u202e\u2066-\u2069]|\p{Surrogate}/u;
+const invalidCharacters=/[\p{Cc}\p{Cf}\ufffd]|\p{Surrogate}/u;
+function readCatalog(file){
+ return utf8.decode(fs.readFileSync('localization/'+file)).normalize('NFC');
+}
 function tokens(text){
  const patterns=/{[a-zA-Z_]\w*}|%(?:[-+0#]*\d*(?:\.\d+)?)?[cdiouxXeEfgGqs%]|\|(?:c[0-9a-fA-F]{8}|r|T[^|]*\|t|A[^|]*\|a|H[^|]*\|h[^|]*\|h)/g;
  const matches=text.match(patterns)||[];
@@ -13,10 +17,10 @@ function tokens(text){
  return JSON.stringify([named,ordered]);
 }
 function load(file,languages){
- const rows=fs.readFileSync('localization/'+file,'utf8').trimEnd().split(/\r?\n/).slice(1);
+ const rows=readCatalog(file).trimEnd().split(/\r?\n/).slice(1);
  for(const [index,row] of rows.entries()){
   const cells=row.split('\t');
-  if(cells.length!==languages.length+1||!cells[0].trim())throw Error('Invalid columns in '+file+':'+(index+2));
+  if(cells.length!==languages.length+1||!cells[0].trim()||invalidCharacters.test(cells[0]))throw Error('Invalid row in '+file+':'+(index+2));
   for(const [i,code] of languages.entries()){
    if(!cells[i+1].trim())throw Error('Empty '+code+' translation in '+file+':'+(index+2));
    if(dictionaries[code][cells[0]])throw Error('Duplicate '+code+' translation: '+cells[0]);
@@ -38,7 +42,7 @@ load('warlock-area.tsv',[...original,'it',...added]);
 load('resource-tour.tsv',[...original,'it',...added]);
 const defaults=Object.create(null);
 function loadKeyed(file){
-const [keyedHeader,...keyedRows]=fs.readFileSync('localization/'+file,'utf8').replace(/[\r\n]+$/,'').split(/\r?\n/);
+const [keyedHeader,...keyedRows]=readCatalog(file).replace(/[\r\n]+$/,'').split(/\r?\n/);
 const [idColumn,englishColumn,...keyedLanguages]=keyedHeader.split('\t');
 if(idColumn!=='ID'||englishColumn!=='English'||new Set(keyedLanguages).size!==keyedLanguages.length||
  keyedLanguages.some(code=>!codes.includes(code)))throw Error('Invalid keyed catalog header');

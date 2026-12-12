@@ -1,9 +1,51 @@
 const fs=require('fs'),path=require('path'),os=require('os'),vm=require('vm'),assert=require('assert');let f;
 for(const p of ['tools/preview-runtime/node_modules/fengari',path.join(os.tmpdir(),'fc-lua-test-runtime/node_modules/fengari')]){try{f=require(path.resolve(p));break;}catch{}}
 const {lua,lauxlib,lualib,to_luastring,to_jsstring}=f,L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
+const utf8=new TextDecoder('utf-8',{fatal:true});
+for(const file of fs.readdirSync('localization').filter(name=>name.endsWith('.tsv'))){
+ assert(!utf8.decode(fs.readFileSync(path.join('localization',file))).includes('\ufffd'),file);
+}
 function run(s){if(lauxlib.luaL_dostring(L,to_luastring(s))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));}
 run(fs.readFileSync('tests/CombatReviewHarness.lua','utf8'));run('ForeverCoaching={};ForeverCoachingDB={}');
 for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/ForeverSpellCatalog.lua','Data/SpecScenarios.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+run(`local l=ForeverCoaching.Localization
+GetLocale=function()return 'enUS'end
+hooksecurefunc=function(object,method,after)
+ local original=object[method]
+ object[method]=function(self,...)
+  local result=original(self,...)
+  after(self,...)
+  return result
+ end
+end
+local expected={'English','Română','Español','Français','Deutsch','Português','Italiano','简体中文','Русский','Dansk','Norsk bokmål','Svenska','日本語','العربية'}
+local scripts={zhcn='Chinese.ttf',ja='Japanese.ttf',ar='Arabic.ttf'}
+local labels={}
+for i,language in ipairs(l.languages) do
+ assert(language.name==expected[i])
+ local label=CreateFrame('FontString')
+ label.GetFontString=false
+ label.GetFont=function(self)return self.fontPath,self.fontSize,self.fontFlags end
+ label.SetFont=function(self,path,size,flags)self.fontPath,self.fontSize,self.fontFlags=path,size,flags;return true end
+ l:SetNativeLabel(label,language)
+ labels[i]=label
+end
+for _,selected in ipairs(l.languages) do
+ assert(l:SetLanguage(selected.code))
+ for i,language in ipairs(l.languages) do
+  local label=labels[i]
+  local file=scripts[language.code] or (language.code=='en' and 'FRIZQT__.TTF' or 'Latin.ttf')
+  assert(label.fontPath:sub(-#file)==file and label.fontSize==12,language.code..' has the wrong font')
+  assert(label.text~='' and (language.code=='ar' or label.text==expected[i]))
+  if language.code=='ar' then assert(label.text~=expected[i],'Arabic label should be shaped') end
+ end
+end
+labels[2]:SetFont('Fonts/FRIZQT__.TTF',15,'OUTLINE')
+assert(labels[2].fontPath:sub(-9)=='Latin.ttf' and labels[2].fontSize==15 and labels[2].fontFlags=='OUTLINE',
+ 'A later style update must preserve the locale font while applying size and flags')
+assert(l:SetLanguage('en'))
+hooksecurefunc=nil
+`);
 run(`local fc=ForeverCoaching;local l=fc.Localization;assert(l:GetLanguage()=='en')
 local label=fc.CreateLocalizedFrame('Frame'):CreateFontString();label:SetText('Combat Review')
 local names='Warrior / Fireball / Bloodthirst / Heating Up / Holy Fire / Shield Wall'

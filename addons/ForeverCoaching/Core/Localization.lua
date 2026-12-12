@@ -64,9 +64,11 @@ local function displayArabic(text,font)
  local forms=FC.ArabicForms
  if not forms or not text:find('[\216-\219][\128-\191]') then return text end
  local function shapeLine(line)
-  local chars={}
+  local chars,marks={},{}
   for char in line:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
-   if not char:match('^\217[\139-\159]$') then chars[#chars+1]=char end
+   if #chars>0 and (char:match('^\217[\139-\159]$') or char=='ٰ') then
+    marks[#chars]=(marks[#chars] or '')..char
+   else chars[#chars+1]=char end
   end
   local output={}
   local i=1
@@ -78,7 +80,7 @@ local function displayArabic(text,font)
     local joinsPrevious=previous and #previous>=12 and #variants>=6
     local joinsFollowing=following and #following>=6 and #variants>=12
     local form=joinsPrevious and (joinsFollowing and 4 or 2) or (joinsFollowing and 3 or 1)
-    output[#output+1]=variants:sub(form*3-2,form*3)
+    output[#output+1]=variants:sub(form*3-2,form*3)..(marks[i] or '')
    elseif char:match('[%w]') then
     local last=i
     while chars[last+1] and chars[last+1]:match('^[%w .:/%%_+%-]$') do last=last+1 end
@@ -141,31 +143,45 @@ local function displayArabic(text,font)
 end
 
 local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ar='Arabic.ttf'}
+local function applyFont(font,record,locale)
+ if not font or not font.GetFont or not font.SetFont or record.settingFont then return end
+ local path,size,flags=font:GetFont()
+ if path and path~=record.activeFont then record.originalFont=path end
+ local file=locale~='en' and (fontFiles[locale] or 'Latin.ttf')
+ local chosen=file and 'Interface\\AddOns\\ForeverCoaching\\Media\\Fonts\\'..file
+  or record.originalFont or 'Fonts\\FRIZQT__.TTF'
+ if chosen==path then return end
+ record.settingFont=true
+ if font:SetFont(chosen,size and size>0 and size or 12,flags or '') then record.activeFont=chosen end
+ record.settingFont=nil
+end
 local function setWidgetText(widget,record,value,code)
  local font=widget.GetFontString and widget:GetFontString() or widget
- if font and font.GetFont and font.SetFont then
-  local path,size,flags=font:GetFont()
-  if path and size then
-   if path~=record.activeFont then record.originalFont=path end
-   local locale=languageCodes[value] or code
-   local file=locale~='en' and (fontFiles[locale] or 'Latin.ttf')
-   local chosen=file and 'Interface\\AddOns\\ForeverCoaching\\Media\\Fonts\\'..file or record.originalFont
-   if chosen and chosen~=path and font:SetFont(chosen,size,flags) then record.activeFont=chosen end
-  end
- end
+ local locale=record.nativeLocale or languageCodes[value] or code
+ applyFont(font,record,locale)
  local translated
- if record.formatArgs then
+ if record.nativeLocale then
+  translated=value
+ elseif record.formatArgs then
   translated=string.format(L:Text(value,code),unpack(record.formatArgs,1,record.formatArgs.n))
  else
   translated=record.values and L:Message(value,record.values,code) or L:Text(value,code)
  end
- return record.set(widget,(code=='ar' or languageCodes[value]=='ar') and type(translated)=='string' and displayArabic(translated,font) or translated)
+ record.set(widget,locale=='ar' and type(translated)=='string' and displayArabic(translated,font) or translated)
+ if font~=widget then applyFont(font,record,locale) end
 end
 function L:Bind(widget)
  if not widget or self.bindings[widget] or type(widget.SetText)~='function' then return widget end
  -- Edit boxes hold user input, links, talent codes and exported JSON.
  if widget.IsObjectType and widget:IsObjectType('EditBox') then return widget end
  local original=widget.SetText;local record={set=original};self.bindings[widget]=record
+ if hooksecurefunc and widget.GetFont and widget.SetFont then
+  local function restoreFont()
+   if record.source~=nil then applyFont(widget,record,record.nativeLocale or languageCodes[record.source] or L:GetLanguage()) end
+  end
+  hooksecurefunc(widget,'SetFont',restoreFont)
+  if widget.SetFontObject then hooksecurefunc(widget,'SetFontObject',restoreFont) end
+ end
  widget.SetText=function(target,value)record.source=value;record.values=nil;record.formatArgs=nil;return setWidgetText(target,record,value,L:GetLanguage())end
  widget.SetMessage=function(target,template,values)
   record.source=template;record.values=values;record.formatArgs=nil
@@ -178,6 +194,11 @@ function L:Bind(widget)
   end
  end
  return widget
+end
+function L:SetNativeLabel(widget,language)
+ self:Bind(widget)
+ self.bindings[widget].nativeLocale=language.code
+ widget:SetText(language.name)
 end
 function L:RefreshWidget(widget)
  local record=self.bindings[widget]
@@ -210,7 +231,10 @@ function FC:OpenLanguageSettings()
  for index,language in ipairs(L.languages)do
   local button=FC.CreateLocalizedFrame('Button',nil,frame,'UIPanelButtonTemplate');button:SetSize(270,27);button:SetPoint('TOPLEFT',25,-35-(index-1)*31)
   -- Native language labels are deliberately independent of the chosen language.
-  button:SetText(language.name);button:SetScript('OnClick',function()L:SetLanguage(language.code);frame:Hide()end)
+  local label=button:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
+  label:SetPoint('CENTER')
+  L:SetNativeLabel(label,language)
+  button:SetScript('OnClick',function()L:SetLanguage(language.code);frame:Hide()end)
  end
 end
 if not SlashCmdList then SlashCmdList = {} end;SLASH_FOREVERCOACHINGLANGUAGE1='/fclanguage'

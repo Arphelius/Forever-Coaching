@@ -190,18 +190,23 @@ local localization = FC.Localization
 if localization and localization.languages then
     languageButton = Theme:Dropdown(header, 112, false)
     languageButton:SetPoint("TOPRIGHT", header, "TOPRIGHT", -10, TAB_TOP)
-    languageMenu = Theme:Menu(languageButton, 112)
+    languageMenu = Theme:Menu(languageButton, 152)
+    languageMenu:ClearAllPoints()
+    languageMenu:SetPoint("TOPRIGHT", languageButton, "BOTTOMRIGHT", 0, -2)
+    local selectedCaption = languageButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    selectedCaption:SetPoint("LEFT", languageButton, "LEFT", 8, 0)
+    selectedCaption:SetPoint("RIGHT", languageButton, "RIGHT", -22, 0)
+    selectedCaption:SetJustifyH("LEFT")
+    selectedCaption:SetWordWrap(false)
     local rows = {}
-    local function languageName(code)
-        for _, language in ipairs(localization.languages) do
-            if language.code == code then return language.name end
-        end
-        return "English"
-    end
     local function syncLanguage()
-        -- Native names use the locale font even before that locale is selected.
-        local label = languageButton:GetFontString()
-        if label then localization:Bind(label):SetText(languageName(localization:GetLanguage())) end
+        local code = localization:GetLanguage()
+        for _, language in ipairs(localization.languages) do
+            if language.code == code then
+                localization:SetNativeLabel(selectedCaption, language)
+                return
+            end
+        end
     end
     for index, language in ipairs(localization.languages) do
         local row = Theme:NewButton(languageMenu, "", false)
@@ -210,12 +215,12 @@ if localization and localization.languages then
         local caption = localization:Bind(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
         caption:SetPoint("LEFT", row, "LEFT", 6, 0)
         caption:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-        caption:SetJustifyH("LEFT")
+        caption:SetJustifyH(language.code == "ar" and "RIGHT" or "LEFT")
         caption:SetWordWrap(false)
-        caption:SetText(language.name)
+        localization:SetNativeLabel(caption, language)
         row.languageCaption = caption
         row:SetPoint("TOPLEFT", languageMenu, "TOPLEFT", 4, -4 - (index - 1) * 21)
-        row:SetPoint("RIGHT", languageMenu, "RIGHT", -4, 0)
+        row:SetPoint("TOPRIGHT", languageMenu, "TOPRIGHT", -4, -4 - (index - 1) * 21)
         local code = language.code
         row:SetScript("OnClick", function()
             languageMenu:Hide(); Theme:SetOpen(languageButton, false)
@@ -2481,29 +2486,18 @@ local function buildSetupTutorial()
 
     local steps={
         {"Guided tour","Start with Next Steps in My Journey. Select Next to tour the addon, or skip and return to Tutorial later."},
-        {"My Journey and Journey Points","Complete milestones to earn Journey Points. Browse the categories to see your progress and the rewards.",tab="Journey"},
-        {"Next Steps","Start here for suggested actions based on your level, specialization, equipment, and learned professions. Use each action button to open its guide.",tab="Journey"},
-        {"Character progression","Check Next Steps after leveling or changing gear. Recommendations change as new spells, professions, and dungeons become available.",tab="Journey"},
-        {"Dungeon progression","Next Steps shows dungeons within your recommended level range. Quest and gear details depend on the data and companion addons available.",tab="Journey"},
+        {"My Journey and Journey Points",{"Complete milestones to earn Journey Points. Browse the categories to see your progress and the rewards.","Start here for suggested actions based on your level, specialization, equipment, and learned professions. Use each action button to open its guide."},tab="Journey"},
         {"Talent Builds","Pick a class, specialization, and activity. Select Use this build for talent-point guidance, or scroll down to browse its level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a combat situation. Read the spell conditions and priorities. Follow a fixed order only when the guide specifies one.",tab="Scenarios"},
         {"Optimization","Choose a specialization and a dungeon or raid. Study a recorded boss example where available. Dungeons also offer Overall and Trash views.",tab="Rotation"},
-        {"My Logs: automatic dungeon reviews","After you finish a dungeon and leave, My Logs opens a review using the data WoW provides. Compare it with Optimization or reopen it with Check latest review. Archon, the helper, and a UI reload are optional for these reviews.",tab="MyLogs",setup=true},
+        {"My Logs",{"my_logs.auto_review","After a raid boss kill, open Check latest review for the combat data WoW made available. Archon keeps the detailed uploaded report. Use Optimization to browse public raid examples.","Choose your run and encounter in My Logs. Compare with Optimization when a compatible example exists. Fight length, assignments, and group composition affect the numbers."},tab="MyLogs",setup=true},
         {"Optional: turn on combat logging","Click Start logging manually before your dungeon. If you already use Archon, select WoW: Forever, enable Auto Log, and make sure ArchonLogger is enabled in the WoW AddOns list.","https://www.archon.gg/download",tab="MyLogs",setup=true,logging=true},
-        {"Optional: start Watch My Logs","1. Open your WoW Forever game folder and follow the path below. Double-click Watch-MyLogs.cmd.\n2. Keep the helper window open while you play.","Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd",tab="MyLogs",setup=true},
-        {"Optional: import the full review","Finish the dungeon and leave the instance. Wait for Dungeon review prepared in the helper window. In My Logs, click Import logs. WoW reloads the UI and opens the full review, including recorded damage taken, dispels, and interrupts by encounter.",tab="MyLogs",setup=true},
-        {"Raid reviews","After a raid boss kill, open Check latest review for the combat data WoW made available. Archon keeps the detailed uploaded report. Use Optimization to browse public raid examples.",tab="MyLogs"},
-        {"Performance comparisons","Choose your run and encounter in My Logs. Compare with Optimization when a compatible example exists. Fight length, assignments, and group composition affect the numbers.",tab="MyLogs"},
+        {"Optional: import the full review",{"Open your WoW Forever game folder, run Watch-MyLogs.cmd from the path below, and keep it open while you play.","my_logs.full_import"},"Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd",tab="MyLogs",setup=true},
         {"Equipment and enchantments","Gear explains stat priorities for your level and spec. Next Steps flags missing enchants on eligible items. SimGearForever can help evaluate upgrades.",tab="Gear"},
-        {"Professions","Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.",tab="Professions"},
-        {"My Progress","Select a learned profession in My Progress to see its skill, suggested recipes, and material requirements.",tab="Professions",destination={professionView="progress"}},
-        {"Rare and epic recipes","Learn a verified recipe that suits your specialization to earn the milestone once. Check Rare & Epic Recipes in My Progress for eligibility and sources.",tab="Professions",destination={professionView="progress"}},
-        {"Combat Knowledge Quiz","Open Spell practice in My Journey and choose Test Your Combat Knowledge. Questions use your specialization and learned abilities.",tab="Journey",destination={journeyCategory="Spell practice"}},
-        {"Companion integrations","SimGearForever helps evaluate gear. DungeonJournal provides encounter and quest details. What's Training? shows learnable spells and supported recipes.",tab="Resources",destination={companions=true}},
+        {"Professions",{"Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.","Select a learned profession in My Progress to see its skill, suggested recipes, and material requirements."},tab="Professions",destination={professionView="progress"}},
         {"Resources and Companion Addons","Open Companion Addons to check which integrations are available, copy an official download link, or open a supported addon.",tab="Resources",destination={companions=true}},
-        {"Language","Open the language selector to change ForeverCoaching's language. Untranslated guidance uses English, and game tooltips use your client language.",tab="Tutorial",language=true},
-        {"Tutorial","Open this tab any time to replay the setup and guided tour.\n\nYou're all set! Enjoy the journey, and we'll see you at the finish line!",tab="Tutorial"},
+        {"Tutorial",{"Open the language selector to change ForeverCoaching's language. Untranslated guidance uses English, and game tooltips use your client language.","You're all set! Enjoy the journey, and we'll see you at the finish line!"},tab="Tutorial",language=true},
     }
     local step=1
     local visit=NewButton(window,"Open feature",118)
@@ -2551,7 +2545,14 @@ local function buildSetupTutorial()
         for _,line in ipairs(pointer) do line:SetShown(target~=nil) end
         local format=FC.Text and FC:Text("Step %d of %d") or "Step %d of %d"
         progress:SetText(string.format(format,step,#steps))
-        heading:SetText(page[1]);body:SetText(page[2])
+        heading:SetText(page[1])
+        if type(page[2])=="table" then
+            local paragraphs={}
+            for i, paragraph in ipairs(page[2]) do paragraphs[i]=FC:Text(paragraph) end
+            body:SetText(table.concat(paragraphs,"\n\n"))
+        else body:SetText(page[2]) end
+        local requiredHeight=body:GetStringHeight()+(page[3] and 195 or page.setup and 105 or 142)
+        if requiredHeight>height then window:SetHeight(requiredHeight) end
         local logging=page.logging and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
         copyField:ClearFocus()
         copyValue=page[3] or "";copyField:SetText(copyValue);copyField:SetShown(page[3]~=nil)

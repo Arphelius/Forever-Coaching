@@ -3,6 +3,7 @@
 import csv
 from pathlib import Path
 import sys
+import unicodedata
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
@@ -37,29 +38,26 @@ def build_font(source, output, name, characters):
 def main(source_directory, fonts_only=False):
     output = Path("addons/ForeverCoaching/Media/Fonts")
     output.mkdir(parents=True, exist_ok=True)
-    with Path("localization/additional-languages.tsv").open(encoding="utf-8", newline="") as stream:
-        translations = list(csv.reader(stream, delimiter="\t"))[1:]
-    with Path("localization/dynamic-messages.tsv").open(encoding="utf-8", newline="") as stream:
-        translations.extend(row[:1] + row[6:] for row in list(csv.reader(stream, delimiter="\t"))[1:])
-    keyed = {}
-    for batch in ("shared-content.tsv", "warlock-area.tsv", "resource-tour.tsv"):
-        with Path("localization", batch).open(encoding="utf-8", newline="") as stream:
+    scripts = {"Simplified Chinese": "Chinese", "zhcn": "Chinese", "Japanese": "Japanese", "ja": "Japanese",
+               "Arabic": "Arabic", "ar": "Arabic"}
+    characters = {name: set() for name in ("Latin", "Chinese", "Japanese", "Arabic")}
+    for batch in Path("localization").glob("*.tsv"):
+        with batch.open(encoding="utf-8", newline="") as stream:
             for row in csv.DictReader(stream, delimiter="\t"):
                 for locale, message in row.items():
                     if locale not in {"ID", "English"}:
-                        keyed.setdefault(locale, set()).update(ord(char) for char in message if not char.isspace())
+                        characters[scripts.get(locale, "Latin")].update(
+                            ord(char) for char in unicodedata.normalize("NFC", message) if not char.isspace()
+                        )
     shared = set(range(32, 0x0250)) | set(range(0x0400, 0x0530)) | set(range(0x2000, 0x2070))
     shared.update({0x2713, 0x2717, 0x2190, 0x2192})
-    for source, name, columns, native_name, extra in [
-        ("notosanssc", "Chinese", (1,), "简体中文", set()),
-        ("notosansjp", "Japanese", (6,), "日本語", set()),
-        ("notosans", "Latin", (2,), "РусскийRomânășțȘȚItaliano", set()),
-        ("notosansarabic", "Arabic", (7,), "العربية", set(range(0x0600, 0x0700)) | set(range(0xFB50, 0xFEFF))),
+    for source, name, native_names, extra in [
+        ("notosanssc", "Chinese", "简体中文", set()),
+        ("notosansjp", "Japanese", "日本語", set()),
+        ("notosans", "Latin", "EnglishRomânăEspañolFrançaisDeutschPortuguêsItalianoРусскийDanskNorsk bokmålSvenskaĂÂÎȘȚăâîșț", set()),
+        ("notosansarabic", "Arabic", "العربية", set(range(0x0600, 0x0700)) | set(range(0xFB50, 0xFEFF))),
     ]:
-        required = {ord(char) for row in translations for column in columns for char in row[column] if not char.isspace()}
-        locale = {"Chinese": "zhcn", "Japanese": "ja", "Arabic": "ar", "Latin": "ru"}[name]
-        required.update(keyed.get(locale, ()))
-        required.update(map(ord, native_name))
+        required = characters[name] | set(map(ord, native_names))
         cmap = build_font(source_directory / (source + ".ttf"), output / (name + ".ttf"), name, shared | required | extra)
         missing = required - set(cmap)
         if missing:
