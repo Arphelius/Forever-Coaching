@@ -1556,3 +1556,56 @@ for _,widget in ipairs(TestFrames) do
 end
 assert(found,'Recipe milestone opens Leatherworking My Progress')
 print('PASS: rare recipe milestone opens the relevant My Progress section.')`);
+run(fs.readFileSync('addons/ForeverCoaching/UI/EncounterLearning.lua','utf8'));
+run(`local fc=ForeverCoaching;local locale=fc.Localization
+GetLocale=function()return 'enUS'end
+local build
+for _,candidate in ipairs(fc.BuildPlanner:GetBuilds('SHAMAN')) do
+ if candidate.title=='Enhancement' then build=candidate;break end
+end
+assert(build,'Enhancement test build missing')
+fc.GuideBrowser.GetContext=function()return 'SHAMAN',build end
+local parent=CreateFrame('Frame')
+assert(locale:SetLanguage('en'))
+locale.bodyAudit={}
+fc:BuildEncounterLearningPage(parent,'Learn')
+local advance
+for _,widget in ipairs(TestFrames) do
+ if widget.pageTurnDirection==1 and widget.parent.parent==parent then advance=widget;break end
+end
+assert(advance,'Learn page turn control missing')
+local function lookup(key)
+ for _,row in ipairs(locale.bodyAudit.Learn or {}) do if row.key==key then return row end end
+end
+local effect='learn.shaman.flame_shock.effect'
+for _=1,#fc:GetLearnReferencePages('SHAMAN',build,'rotation') do
+ if lookup(effect) then break end
+ advance.scripts.OnClick(advance)
+ if not advance.parent.scripts.OnUpdate then break end
+ advance.parent.scripts.OnUpdate(advance.parent,.53)
+end
+local keys={'scenario.enhancement.flame_shock.when','scenario.enhancement.flame_shock.why',effect}
+for _,key in ipairs(keys) do
+ local row=assert(lookup(key),key..' missing from the actual Learn page')
+ assert(row.final==row.original,'English source mismatch for '..key)
+end
+for _,language in ipairs(locale.languages) do
+ local code=language.code
+ if code~='en' then
+  assert(locale:SetLanguage(code))
+  parent.refreshLanguage()
+  for _,key in ipairs(keys) do
+   local row=assert(lookup(key),key..' missing after switching to '..code)
+   assert(row.hasTranslation and row.translated==fc.LocaleMessages[code][key],
+    code..' did not resolve the Learn translation: '..key)
+   if code=='ar' then
+    assert(row.final and row.final~='' and row.final~=row.original,'Arabic text did not reach the Learn FontString')
+   else
+    assert(row.final==row.translated,code..' body did not reach the Learn FontString: '..key)
+   end
+  end
+ end
+end
+print('PASS: Enhancement Flame Shock condition, explanation and catalog tooltip update the Learn FontStrings in all 14 languages.')
+locale.bodyAudit=nil
+`);

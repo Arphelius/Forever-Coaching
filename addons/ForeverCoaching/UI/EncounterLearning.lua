@@ -2,6 +2,10 @@ local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or Cr
 local FC=ForeverCoaching
 local unpack=unpack or table.unpack
 local positions={Talents=1}
+local translatedSpellEffects={
+ ['Earth Shock']='learn.shaman.earth_shock.effect',
+ ['Flame Shock']='learn.shaman.flame_shock.effect',
+}
 local enhancementPages={
  rotation={
   {'Windfury Weapon','Before the pull, when your weapon imbue is missing.','Apply Windfury Weapon to your weapon.','Keeps your melee swings contributing to burst damage and Maelstrom Weapon opportunities.'},
@@ -774,10 +778,10 @@ local function buildLessonBook(owner,parent,mode)
   local native=not isScenario and FC.Localization and FC.Localization:SpellDescription(spellID)
   local spellEffect=not isScenario and (live and live.effect or step and step.learnEffect or native or spell and spell.description)
   local effectKey
-  if audit and item.name=='Earth Shock' and FC.LocaleDefaults then
-   local key='learn.shaman.earth_shock.effect'
+  if audit and FC.LocaleDefaults then
+   local key=translatedSpellEffects[item.name]
    -- Match the source text so a different rank or a changed tooltip keeps its own values.
-   if spellEffect==FC.LocaleDefaults[key] then effectKey=key end
+   if key and spellEffect==FC.LocaleDefaults[key] then effectKey=key end
   end
   actionTitle:SetText(spellEffect and 'What it does' or 'What to press')
   local condition=live and (live.whenKey or live.when) or step and (step.whenKey or step.when)
