@@ -2,6 +2,11 @@ local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or Cr
 local FC=ForeverCoaching
 local unpack=unpack or table.unpack
 local positions={Talents=1}
+local learnLabels={
+ ['Choose one']='learn.ui.choose_one',['Situational']='learn.ui.situational',
+ ['Single Target']='learn.ui.single_target',['Two Targets']='learn.ui.two_targets',
+ ['Mana Recovery']='learn.ui.mana_recovery',['Group Healing']='learn.ui.group_healing',
+}
 local function learnMessageKey(text)
  return text and FC.LearnSourceMessages and FC.LearnSourceMessages[text]
 end
@@ -717,8 +722,21 @@ local function buildLessonBook(owner,parent,mode)
   local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
   local paired=page~=nil and page.choices~=nil
   local prefix=entry and entry.number and (entry.number..'. ') or ''
-  chapter:SetText(sourcesOpen and 'WoW: Forever references' or (isScenario and 'Scenarios' or labels[category])..(sourceNote and ' / '..sourceNote or ''))
-  situation:SetText(paired and 'Choose one' or page and (page.situation or timings[page.phase]) or '')
+  if isScenario then
+   chapter:SetText(sourcesOpen and 'WoW: Forever references' or 'Scenarios'..(sourceNote and ' / '..sourceNote or ''))
+  elseif sourcesOpen then chapter:SetText('learn.ui.references')
+  else
+   local subtitleKeys={
+    ['Forever guide priorities']='learn.ui.guide_priorities',
+    ['Forever hybrid priorities']='learn.ui.hybrid_priorities',
+    ['MythicSim preview / no matched DPS sequence']='learn.ui.sim_preview',
+   }
+   local heading=FC.Text and FC:Text(labels[category]) or labels[category]
+   local subtitle=sourceNote and (FC.Text and FC:Text(subtitleKeys[sourceNote] or sourceNote) or sourceNote)
+   chapter:SetText(heading..(subtitle and ' / '..subtitle or ''))
+  end
+  local situationText=paired and 'Choose one' or page and (page.situation or timings[page.phase]) or ''
+  situation:SetText(not isScenario and learnLabels[situationText] or situationText)
   if FC.Localization and counter.SetMessage then
    counter:SetMessage('Page {current} / {total}',{current=item and index or 0,total=#pages})
   else counter:SetText(item and ('Page '..index..' / '..#pages) or 'Page 0 / 0') end
@@ -737,7 +755,9 @@ local function buildLessonBook(owner,parent,mode)
    for i,row in ipairs(alternatives) do
     local choice=page.choices[i]
     setSpellIcon(row.icon,choice.item,catalog)
-    row.title:SetText(timings[choice.phase]..' / '..choice.item.name)
+    local timing=timings[choice.phase]
+    if not isScenario and FC.Text then timing=FC:Text(learnLabels[timing] or timing) end
+    row.title:SetText(timing..' / '..choice.item.name)
     if isScenario or not FC.Localization then
      row.body:SetText(choice.step.when..'\n'..(isScenario and choice.step.why or choice.step.action))
     else
@@ -753,10 +773,10 @@ local function buildLessonBook(owner,parent,mode)
    return
   end
   name:SetPoint('LEFT',icon,'RIGHT',10,0)
-  name:SetText(item and (prefix..item.name) or 'No lesson available')
+  name:SetText(item and (prefix..item.name) or (isScenario and 'No lesson available' or 'learn.ui.no_lesson'))
   if not item then
    when:SetText(isScenario and 'Choose a specialization to see its rotations.' or category=='rotation' and
-    'This build has no damage spells in its standard rotation. See Helpful & utility for its other spells.' or 'Choose a specialization to see its utility spells.')
+    'learn.ui.no_rotation' or 'learn.ui.choose_utility')
    return
   end
   local spell,spellID=setSpellIcon(icon,item,catalog)
@@ -885,7 +905,7 @@ local function buildLessonBook(owner,parent,mode)
  book:HookScript('OnHide',cancelTurn)
  previous:SetScript('OnClick',function()turn(index-1)end)
  nextPage:SetScript('OnClick',function()turn(index+1)end)
- local sourceButton=theme:NewButton(parent,'Sources',76)
+ local sourceButton=theme:NewButton(parent,isScenario and 'Sources' or 'learn.ui.sources',76)
  local currentButton
  local useCurrent=false
  local function refresh(reset)

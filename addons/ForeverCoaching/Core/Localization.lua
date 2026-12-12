@@ -90,10 +90,13 @@ end
 
 function L:SpellDescription(id)
  if type(id)~='number' or self:GetLanguage()~=self:GetClientLanguage() then return end
- local api=C_Spell and C_Spell.GetSpellDescription or GetSpellDescription
- if type(api)~='function' then return end
- local ok,value=pcall(api,id)
- if ok and not (issecretvalue and issecretvalue(value)) and type(value)=='string' and value~='' then return value end
+ local function read(api)
+  if type(api)~='function' then return end
+  local ok,value=pcall(api,id)
+  if ok and not (issecretvalue and issecretvalue(value)) and type(value)=='string' and value:find('%S') then return value end
+ end
+ local modern=C_Spell and C_Spell.GetSpellDescription
+ return read(modern) or (GetSpellDescription~=modern and read(GetSpellDescription) or nil)
 end
 
 function L:BeginBodyAudit(section)

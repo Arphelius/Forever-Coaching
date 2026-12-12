@@ -75,6 +75,7 @@ loadKeyed('learn-earth-shock-ro.tsv');
 loadKeyed('learn-ro.tsv');
 loadKeyed('learn-translations.tsv');
 loadKeyed('learn-effects.tsv');
+loadKeyed('learn-interface.tsv');
 const learnSources=Object.create(null);
 for(const [id,english] of Object.entries(defaults)){
  if(!/^learn\..+\.(?:when|why|effect|answer)$/.test(id))continue;

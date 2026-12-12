@@ -1681,6 +1681,15 @@ assert(not nativeRank,'Rendering French Learn text must never use the English AP
 GetLocale=function()return 'frFR'end
 assert(fc:ResolveLearnEffect(earth.rankEffects[1].text,earth,true)=='English client tooltip' and nativeRank==8042,
  'A matching client should use the first rank only for a first-rank lesson')
+C_Spell={GetSpellDescription=function()error('fixture API failure') end}
+local legacy=GetSpellDescription
+GetSpellDescription=function(id)assert(id==8042);return 'Description française de secours' end
+assert(fc:ResolveLearnEffect(earth.rankEffects[1].text,earth,true)=='Description française de secours',
+ 'Use the legacy API when the matching client has no usable modern description')
+GetSpellDescription=function()return ' ' end
+local fallback=fc:ResolveLearnEffect(earth.rankEffects[1].text,earth,true)
+assert(locale:Text(fallback):find('19 et 22',1,true),'Blank client descriptions must fall back to the same bundled rank')
+GetSpellDescription=legacy
 C_Spell=nil
 GetLocale=function()return 'enUS'end
 local label=fc.CreateLocalizedFrame('Frame'):CreateFontString()
@@ -1715,3 +1724,122 @@ for _,language in ipairs(locale.languages) do
 end
 locale.bodyAudit=nil
 `);
+if(process.argv.includes('--audit-learn')||process.argv.includes('--strict-learn')){
+ const inventory=[];
+ const interfaceKeys=fs.readFileSync('localization/learn-interface.tsv','utf8').trimEnd().split(/\r?\n/).slice(1)
+  .map(row=>row.split('\t',1)[0]);
+ lua.lua_pushjsfunction(L,state=>{
+  const [language,kind,field,key,original,translated,final]=Array.from({length:7},(_,i)=>to_jsstring(lua.lua_tostring(state,i+1)));
+  inventory.push({language,kind,field,key,original,translated,final});
+  return 0;
+ });
+ lua.lua_setglobal(L,to_luastring('RecordLearnAudit'));
+ run(`local fc=ForeverCoaching;local locale=fc.Localization
+ GetLocale=function()return 'enUS'end
+ C_Spell=nil
+ local sourceKeys=fc.LearnSourceMessages or {}
+ local entries={};local seen={}
+ local function add(kind,field,english,key,spell)
+  if type(english)~='string' or english=='' then return end
+  local id=kind..'\t'..field..'\t'..(key or '')..'\t'..english
+  if not seen[id] then
+   seen[id]=true
+   entries[#entries+1]={kind=kind,field=field,english=english,key=key,spell=spell}
+  end
+ end
+ for class,catalog in pairs(fc.ForeverSpellCatalog.classes) do
+  for name,spell in pairs(catalog.spells) do
+   local field=class..' / '..name
+   add('effect',field..' / bundled description',spell.description,nil,spell)
+   for index,rank in ipairs(spell.rankEffects or {}) do
+    add('effect',field..' / rank '..index,rank.text,nil,spell)
+   end
+  end
+  for name,talent in pairs(catalog.talents) do
+   for rank,effect in pairs(talent.effects or {}) do
+    add('effect',class..' / '..name..' / talent rank '..rank,effect)
+   end
+  end
+  for name,override in pairs(fc.LiveSpellGuidance and fc.LiveSpellGuidance[class] or {}) do
+   local field=class..' / '..name..' / hotfix'
+   add('effect',field,override.effect,override.effectKey)
+   for _,part in ipairs({'when','why'}) do add('guidance',field..' / '..part,override[part],override[part..'Key']) end
+  end
+ end
+ local function pageFields(class,page)
+  local field=class..' / '..page.item.name
+  local step=page.step or {}
+  add('effect',field..' / custom lesson effect',step.learnEffect,step.learnEffectKey)
+  for _,part in ipairs({'when','why','action','how'}) do
+   -- Action keys take a spell argument and are handled by their separate template tests.
+   if part~='action' or not step.actionKey then add('guidance',field..' / '..part,step[part],step[part..'Key']) end
+  end
+ end
+ for _,class in ipairs(fc.BuildPlanner.classes) do
+  for _,build in ipairs(fc.BuildPlanner:GetBuilds(class)) do
+   for _,category in ipairs({'rotation','utility'}) do
+    for _,page in ipairs(fc:GetLearnReferencePages(class,build,category)) do
+     if page.choices then for _,choice in ipairs(page.choices) do pageFields(class,choice) end
+     else pageFields(class,page) end
+    end
+   end
+   for _,talent in ipairs(build.talents or {}) do
+    local lesson=fc.TalentLessons:GetLesson(class,build,talent)
+    if lesson then
+     local field=class..' / '..talent.name..' / build lesson'
+     add('effect',field,lesson.effect)
+     add('guidance',field..' / why',lesson.why)
+     add('guidance',field..' / build benefit',lesson.buildBenefit)
+    end
+   end
+  end
+ end
+ local interfaceKeys={${interfaceKeys.map(JSON.stringify).join(',')},'learn.intro.body','Level','Harmful spells','Helpful & utility',
+  'When to use it','What it does','What to press'}
+ for _,key in ipairs(interfaceKeys) do add('interface',key,fc.LocaleDefaults[key] or key,key) end
+ local label=fc.CreateLocalizedFrame('Frame'):CreateFontString()
+ for _,language in ipairs(locale.languages) do
+  local code=language.code
+  assert(locale:SetLanguage(code))
+  for _,entry in ipairs(entries) do
+   local key=entry.key or sourceKeys[entry.english] or entry.english
+   if entry.kind=='effect' and not entry.key then key=fc:ResolveLearnEffect(entry.english,entry.spell,true) end
+   local translated=locale:Text(key)
+   label:SetText(key)
+   RecordLearnAudit(code,entry.kind,entry.field,key,entry.english,translated,label:GetText() or '')
+  end
+ end`);
+ const totals=new Map(),gaps=new Map();
+ let renderErrors=0;
+ for(const row of inventory){
+  const bucket=totals.get(row.language)??{};
+  totals.set(row.language,bucket);
+  const counter=bucket[row.kind]??{total:0,translated:0};
+  bucket[row.kind]=counter;
+  counter.total++;
+  const rendered=Boolean(row.final)&&(row.language==='ar'||row.final===row.translated);
+  if(!rendered)renderErrors++;
+  if(rendered&&(row.language==='en'||row.translated!==row.original)){counter.translated++;continue;}
+  const id=JSON.stringify([row.kind,row.field,row.key,row.original]);
+  const gap=gaps.get(id)??{kind:row.kind,field:row.field,key:row.key,english:row.original,languages:[]};
+  gap.languages.push({code:row.language,reason:rendered?'English or identical':'FontString mismatch'});
+  gaps.set(id,gap);
+ }
+ fs.mkdirSync('.local',{recursive:true});
+ fs.writeFileSync('.local/learn-universal-audit.json',JSON.stringify({coverage:Object.fromEntries(totals),gaps:[...gaps.values()]},null,2)+'\n');
+ const labels={effect:'Spell and talent effects',guidance:'Educational guidance',interface:'Interface text'};
+ const report=['# Learn localization audit','',
+  'Run `node tests/ReadingPages.Tests.cjs --strict-learn` to refresh this report and fail if coverage is incomplete. The per-entry inventory is written to `.local/learn-universal-audit.json`.','',
+  'The automated model and FontString audit uses an English-client fixture. It counts every indexed source entry separately, excludes English fallbacks and identical wording from non-English coverage, and reports the explicitly inventoried interface labels. Live client tooltip paths and full page navigation are exercised by the reading-page regression tests. This report does not verify in-game glyphs or claim an exhaustive live interface inventory.',''];
+ for(const [kind,title] of Object.entries(labels)){
+  report.push('## '+title,'','| Locale | Translated | Inventoried |','| --- | ---: | ---: |');
+  for(const [code,bucket] of totals){
+   const {total,translated}=bucket[kind];
+   report.push(`| ${code} | ${translated} | ${total} |`);
+  }
+  report.push('');
+ }
+ fs.writeFileSync('docs/learn-universal-coverage.md',report.join('\n'));
+ console.log(`Learn audit checked ${inventory.length} rendered strings. ${renderErrors} FontString mismatches. ${gaps.size} source entries have gaps. See .local/learn-universal-audit.json.`);
+ if(renderErrors||(process.argv.includes('--strict-learn')&&gaps.size))process.exitCode=1;
+}
