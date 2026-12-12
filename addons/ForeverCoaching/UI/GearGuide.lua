@@ -1,5 +1,6 @@
 local CreateFrame=ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
 local FC=ForeverCoaching
+local simGearKeys={'item_comparison','current_gear','stat_weights','best_at_60'}
 function FC:BuildGearGuidePage(parent)
  local theme=FC.ClassicTheme:ForFrame(parent)
  local document=theme:Document(parent,theme.METRICS.documentTop,'faction')
@@ -38,24 +39,51 @@ function FC:BuildGearGuidePage(parent)
  local link=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');link:SetSize(480,24);link:SetAutoFocus(false)
  local referenceLink=CreateFrame('EditBox',nil,document.content,'InputBoxTemplate');referenceLink:SetSize(680,24);referenceLink:SetAutoFocus(false);referenceLink:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);referenceLink:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
  link:SetScript('OnEditFocusGained',function(self)self:HighlightText()end);link:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
+ local locale=FC.Localization
+ local function romanian() return locale and locale:GetLanguage()=='ro' end
+ local function gearText(id,original)
+  return id and romanian() and locale:Text(id,'ro') or original
+ end
+ local function gearKey(id,original)
+  return id and romanian() and id or original
+ end
+ local function messageLine(id,values,original)
+  local row=document:Line(romanian() and '' or original,false,'muted')
+  if romanian() then row:SetMessage(id,values) end
+ end
+ local function refreshLevels()
+  local options={}
+  for i,entry in ipairs(provider.levels or {{value=0,label='Current level'}}) do
+   options[i]={value=entry.value,icon=entry.icon,
+    label=gearKey(entry.message or 'gear.current_level',entry.label)}
+  end
+  levelPicker:SetOptions(options,previewLevel)
+ end
  draw=function()
+  if levelPicker then refreshLevels() end
   document:Reset()
   document.scroll:SetVerticalScroll(0)
   insignia:Hide()
   link:Hide();referenceLink:Hide()
   if faction=='Alliance' or faction=='Horde' then
-   bannerTitle:SetText('Gear stat priorities')
+   bannerTitle:SetText(gearKey('gear.stat_priorities','Gear stat priorities'))
    insignia:Show();document:AddWidget(insignia,47)
   end
   theme:SetSelected(simGearButton,showSimGear)
   simGearRow:Show();document:AddWidget(simGearRow,54)
   if showSimGear then
-   document:Line('SimGearForever on CurseForge. Select the link and press Ctrl+C to copy it.',false,'muted')
+   document:Line(gearKey('gear.simgear.link','SimGearForever on CurseForge. Select the link and press Ctrl+C to copy it.'),false,'muted')
    link:SetText(provider.url);link:Show();document:AddWidget(link,32)
-   document:Line('Guide checked against SimGearForever '..provider.simGearVersion,false,'muted')
-   for _,chapter in ipairs(provider.simGearChapters) do
-    document:Line(chapter.label,true):SetFont('Fonts\\FRIZQT__.TTF',19,'OUTLINE')
-    for _,section in ipairs(chapter.sections) do document:Group(section[1],section[2]) end
+   messageLine('gear.simgear.version',{version=provider.simGearVersion},'Guide checked against SimGearForever '..provider.simGearVersion)
+   for i,chapter in ipairs(provider.simGearChapters) do
+    local key='gear.simgear.'..simGearKeys[i]
+    local title=document:Line(gearKey(key..'.title',chapter.label),true)
+    title:SetFont('Fonts\\FRIZQT__.TTF',19,'OUTLINE')
+    if romanian() then locale:RefreshWidget(title) end
+    for j,section in ipairs(chapter.sections) do
+     local sectionKey=key..'.step'..j
+     document:Group(gearKey(sectionKey..'.title',section[1]),gearKey(sectionKey..'.detail',section[2]))
+    end
    end
    document:Finish()
    return
@@ -63,42 +91,52 @@ function FC:BuildGearGuidePage(parent)
   local class,build=FC.GuideBrowser:GetContext()
   local level=previewLevel>0 and previewLevel or liveLevel or (UnitLevel and UnitLevel('player'))
   local guide=FC.GearGuide:ForBuild(class,build,level)
-  if not guide.available then document:Line(guide.notice or 'Choose a build.') else
-   document:Line((guide.spec or guide.title or class)..(guide.role and ' / '..guide.role or ''),true)
+  if not guide.available then document:Line(gearKey('gear.notice.choose',guide.notice or 'Choose a build.')) else
+   local role=guide.role and gearText('gear.role.'..guide.role,guide.role)
+   document:Line((guide.spec or guide.title or class)..(role and ' / '..role or ''),true)
    if guide.band then
     local locale=FC.Localization
     local heading=previewLevel==0 and (locale and locale:Message('gear.current_level_band',
      {level=guide.level,band={message=guide.bandMessage or guide.band}}) or 'Level '..guide.level..' / '..guide.band)
      or (locale and guide.bandMessage and locale:Text(guide.bandMessage) or guide.band)
-    if previewLevel==0 and guide.level==60 then heading=guide.band end
-    document:Line(heading,true):SetFont('Fonts\\FRIZQT__.TTF',22,'OUTLINE')
+    if previewLevel==0 and guide.level==60 then heading=gearKey(guide.bandMessage,guide.band) end
+    local title=document:Line(heading,true)
+    title:SetFont('Fonts\\FRIZQT__.TTF',22,'OUTLINE')
+    if romanian() then locale:RefreshWidget(title) end
    end
    if guide.level==60 then
     for index,row in ipairs(guide.stats) do
-     document:Group(index==1 and 'Level 60 stat priorities' or row.name,index==1 and (row.name..'\n\n'..row.why) or row.why)
+     if index==1 then
+      document:Group(gearKey('gear.endgame.title','Level 60 stat priorities'),
+       gearText(row.nameMessage,row.name)..'\n\n'..gearText(row.whyMessage,row.why))
+     else document:Group(gearKey(row.nameMessage,row.name),gearKey(row.whyMessage,row.why)) end
     end
-    document:Line(guide.limits,false,'muted')
+    local limits=gearText('gear.limits.general',guide.limits)
+    if romanian() and guide.role=='healer' then limits=limits..' '..locale:Text('gear.limits.healer') end
+    document:Line(limits,false,'muted')
    else
-    document:Tiles(guide.stats or {})
-    if guide.band then document:Line(guide.plan,false,'muted') end
+    local tiles={}
+    for i,row in ipairs(guide.stats or {}) do
+     tiles[i]={name=gearKey(row.nameMessage,row.name),why=gearKey(row.whyMessage,row.why)}
+    end
+    document:Tiles(tiles)
+    if guide.band then document:Line(gearKey(guide.planMessage,guide.plan),false,'muted') end
    end
   end
   local reference=guide.level==60 and guide.statReference or guide.levelingReference or guide.guideReference and guide.guideReference.url
   if reference then
-   document:Line(guide.level==60 and 'Wowhead Forever stat reference' or 'Wowhead Forever leveling reference',true)
-   if guide.checked then document:Line('Reviewed '..guide.checked,false,'muted') end
+   document:Line(guide.level==60 and gearKey('gear.reference.stats','Wowhead Forever stat reference')
+    or gearKey('gear.reference.leveling','Wowhead Forever leveling reference'),true)
+   if guide.checked then messageLine('gear.reference.reviewed',{date=guide.checked},'Reviewed '..guide.checked) end
    referenceLink:SetText(reference);referenceLink:Show();document:AddWidget(referenceLink,32)
   end
   document:Finish()
  end
  local _,toolbar=self:BuildGuideSelectors(parent,draw)
- local levels=FC.GearGuide.levels or {{value=0,label='Current level'}}
  levelPicker=self:GuidePicker(parent,0,0,155,function(value)
   previewLevel=value
-  levelPicker:SetOptions(levels,previewLevel)
   draw()
  end)
- levelPicker:SetOptions(levels,previewLevel)
  toolbar:Add(levelPicker)
  parent:RegisterEvent('PLAYER_LEVEL_UP')
  parent:SetScript('OnEvent',function(_,_,level)

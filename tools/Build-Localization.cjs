@@ -66,6 +66,7 @@ for(const row of keyedRows){
 loadKeyed('keyed-messages.tsv');
 loadKeyed('shared-content.tsv');
 loadKeyed('scenario-actions.tsv');
+loadKeyed('gear-ro.tsv');
 function lua(v){if(typeof v==='string')return JSON.stringify(v);return '{'+Object.entries(v).map(([k,value])=>'['+lua(k)+']='+lua(value)).join(',')+'}';}
 const arabicForms={};
 for(let cp=0xFE80;cp<=0xFEF4;cp++){

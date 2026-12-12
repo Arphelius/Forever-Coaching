@@ -1196,6 +1196,26 @@ for _,class in ipairs(fc.BuildPlanner.classes)do for _,option in ipairs(browser:
 end end
 print('PASS: real Arcane/Fire/Frost content differs; scenario and gear identity, allocation-specific interactions and all nine class lesson sets remain tied to selection.')`);
 run(`local fc=ForeverCoaching
+local dictionary=fc.LocaleMessages.ro
+local function hasTranslation(key,english)
+ assert(fc.LocaleDefaults[key]==english, 'Stale or missing Gear source for '..tostring(key))
+ assert(dictionary[key] and dictionary[key]~=english, 'Missing Romanian Gear message '..key)
+end
+for _,class in ipairs(fc.BuildPlanner.classes) do
+ for _,build in ipairs(fc.BuildPlanner:GetBuilds(class)) do
+  for _,level in ipairs({1,19,20,39,40,59,60}) do
+   local guide=fc.GearGuide:ForBuild(class,build,level)
+   assert(guide.available)
+   for _,row in ipairs(guide.stats) do
+    hasTranslation(row.nameMessage,row.name)
+    hasTranslation(row.whyMessage,row.why)
+   end
+   if level<60 then hasTranslation(guide.planMessage,guide.plan) end
+  end
+ end
+end
+print('PASS: every bundled Gear build and bracket boundary resolves Romanian priorities, descriptions and leveling plans.')`);
+run(`local fc=ForeverCoaching
 local browser=fc.GuideBrowser
 browser.class='WARLOCK'
 for _,option in ipairs(browser:BuildOptions('WARLOCK')) do
@@ -1275,6 +1295,8 @@ for(const file of ['Core/TalentSnapshot.lua','Core/EncounterCoach.lua'])run(fs.r
 run(`ForeverCoaching.GuideBrowser.class=nil;ForeverCoaching.GuideBrowser.buildID=nil
 for _,frame in ipairs(TestFrames)do if frame.navigationIndex and frame.navigationIndex>1 then frame.scripts.OnClick(frame) end end
 print('PASS: all reading tabs construct with the real live context provider on a level 2 Shaman.')`);
+run('OriginalTheme=ForeverCoaching.ClassicTheme;OriginalGuidePicker=ForeverCoaching.GuidePicker;OriginalGuideSelectors=ForeverCoaching.BuildGuideSelectors');
+for(const file of ['UI/ClassicTheme.lua','UI/GuideSelectors.lua','UI/GearGuide.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(`local fc=ForeverCoaching;fc.GuideBrowser.class='MAGE';fc.GuideBrowser.buildID=nil
 local gear;for _,f in ipairs(TestFrames)do if f.text=='Gear' and f.navigationIndex then gear=f end end;assert(gear);gear.scripts.OnClick(gear)
 local function find(label)for _,f in ipairs(TestFrames)do if f:IsShown() and f.text==label then return f end end end
@@ -1313,6 +1335,15 @@ for _,section in ipairs({'2. Read the item tooltip','2. Find an upgrade for each
 end
 simGearButton.scripts.OnClick(simGearButton)
 assert(find('Intellect and Stamina') and not find('Compare an item'),'The same button returns to the selected Gear stats')
+assert(fc.Localization:SetLanguage('ro'))
+assert(find('Echipament și optimizare'),'Romanian Gear paints its localized heading')
+assert(find('Nivelurile 1–19'),'Romanian Gear paints the selected bracket')
+assert(find('Intelect și rezistență'),'Romanian Gear paints caster priorities')
+chooseBracket(5)
+assert(find('Nivelul 60') and find('Prioritatea atributelor la nivelul 60'),
+ 'Romanian Gear paints the maximum-level option and stat heading')
+assert(fc.Localization:SetLanguage('en'))
+fc.ClassicTheme=OriginalTheme;fc.GuidePicker=OriginalGuidePicker;fc.BuildGuideSelectors=OriginalGuideSelectors
 local tab=assert(find('Professions'));assert(tab.navigationIndex);tab.scripts.OnClick(tab)
 local function papyrus()
  local scrollParents={}

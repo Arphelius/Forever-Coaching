@@ -365,7 +365,7 @@ local pages = {
         cards = {},
     },
     Gear = {
-        heading = "Gear & Optimization",
+        heading = "gear.heading",
         description = "Useful stats and upgrade comparisons for your chosen build.",
         cards = {},
     },

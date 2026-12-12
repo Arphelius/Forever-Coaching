@@ -24,10 +24,10 @@ Guide.simGearChapters={
   {"3. Check the version's item pool", "In 0.19.0-test1, Best at 60 and the level-60 Gear view share their rankings. Dungeon loot is included, while raid loot, world bosses, and items that require a raid are excluded. Use a raid BiS reference or a character sim if you want to compare those items too."},
  }},
 }
-local function stat(name,why) return {name=name,why=why} end
-local function tiles(...)
+local function stat(name,why,key) return {name=name,why=why,nameMessage=key..'.priority',whyMessage=key..'.detail'} end
+local function tiles(key,...)
  local rows={...};local out={}
- for i=1,#rows,2 do out[#out+1]=stat(rows[i],rows[i+1]) end
+ for i=1,#rows,2 do out[#out+1]=stat(rows[i],rows[i+1],key..(i==1 and '.primary' or '.secondary')) end
  return out
 end
 
@@ -200,17 +200,25 @@ function Guide:ForBuild(class,build,level)
   end
  end
  local slug,role,stage,priorities,note=profile[1],profile[2],profile[3],profile[4],profile[5]
+ local slugKey=slug:gsub('-','_')
+ local key='gear.endgame.'..class:lower()..'.'..(profile==bear and 'bear' or slugKey)
  if class=='PRIEST' and build.role=='damage' and tree==1 then
+  key='gear.override.smite'
   stage,priorities,note='caster','Useful spell Hit, Spell Power and Mana sustain','For Smite, compare general Spell Power and Holy damage. Keep enough Mana for offensive casts and any assigned shields or dispels.'
  elseif class=='PALADIN' and named:find('shockadin',1,true) then
+  key='gear.override.shockadin'
   stage,priorities,note='caster','Spell Power, useful spell Hit, Crit and Intellect','Prioritize Holy burst. A spell-focused weapon can beat a physical-only upgrade when Holy Shock and Judgment dominate your damage.'
  elseif class=='MAGE' and named:find('frostfire',1,true) then
+  key='gear.override.frostfire'
   priorities,note='Useful spell Hit, general Spell Power and Crit','Compare damage across the schools the build actually casts. General Spell Power supports a mixed spellbook more reliably than a single-school bonus.'
  elseif class=='SHAMAN' and named:find('elehance',1,true) then
+  key='gear.override.elehance'
   stage,priorities,note='hybrid','Weapon DPS, useful Hit, Intellect and Spell Power','Compare the melee and spell portions together. Value spell stats more when your actual build casts more often.'
  elseif build.role=='healer' and role~='healer' then
+  key='gear.override.healer'
   stage,priorities,note='healer','Healing Power, Intellect and regeneration','Use your healing allocation and assignment to judge throughput and how long your Mana lasts.'
  elseif build.role=='tank' and role~='tank' then
+  key='gear.override.tank'
   stage,priorities,note='shield','Armor, Stamina and reliable threat','Compare survival first and choose threat stats for the attacks or spells that actually hold enemies.'
  end
  if build.role=='healer' then out.limits=out.limits..' Check whether any healer item weights are curated placeholders.' end
@@ -222,13 +230,14 @@ function Guide:ForBuild(class,build,level)
  out.band=Guide.levels[band+1].label
  out.bandMessage=Guide.levels[band+1].message
  if band==4 then
-  out.stats={stat(priorities,note)}
+  out.stats={stat(priorities,note,key)}
   out.plan=stage=='hybrid' and 'Compare Enhancement weapon and spell damage together.' or note
-  if stage=='hybrid' then out.stats[2]=stat('Spell power','Check the output of your lightning, shocks and other spell follow-ups before trading a hybrid set for physical-only gear.') end
+  if stage=='hybrid' then out.stats[2]=stat('Spell power','Check the output of your lightning, shocks and other spell follow-ups before trading a hybrid set for physical-only gear.','gear.hybrid.spell_power') end
  else
-  out.stats=tiles((unpack or table.unpack)(leveling[stage][band]))
+  out.stats=tiles('gear.leveling.'..stage..'.band'..band,(unpack or table.unpack)(leveling[stage][band]))
   local notes=levelingNotes[class] and levelingNotes[class][slug]
   out.plan=notes and notes[band] or 'Compare gear for the abilities you have at this level. Recheck your priorities when you learn a major talent or change weapons.'
+  out.planMessage=notes and notes[band] and ('gear.plan.'..class:lower()..'.'..slugKey..'.band'..band) or 'gear.plan.general'
  end
  out.talentNotes={}
  if band==4 and FC.TalentLessons then
