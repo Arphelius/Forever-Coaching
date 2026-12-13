@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+- Updated localization startup so the saved language is restored when the addon loads and bundled fonts are applied after login. If the client rejects an early font assignment, the addon retries automatically.
+- Improved Learn's rank-aware spell descriptions and added translations across the interface, Gear, Scenarios, My Journey, Professions, Resources, and the tutorial. Some detailed guidance and spell descriptions still use English.
+- Expanded Companion Addons in Resources with integration status and links, and shortened the guided tutorial.
+- Fixed My Journey's rare recipe milestone and updated core scenario practice to track Single Target, AoE, and Burst across fights.
+- Improved dungeon recommendations in Next Steps, added native raid boss reviews in My Logs, and refined raid presentation in Optimization.
+
 ## 1.0.0
 
 The full release brings the work since the public beta into one update. It adds a character progression journal, replaces the old class-guide pages with spellbooks, and gives personal dungeon reviews the same encounter and report navigation as public Optimization examples.
