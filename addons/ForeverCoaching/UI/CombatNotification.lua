@@ -80,7 +80,10 @@ function FC:NotifyCombatAnalysisReady(report,visit)
         summary=string.format(format,math.floor(report.duration or 0),report.casts or 0).."\n"..summary
     end
     detail:SetText(summary)
-    local anchor = _G.ForeverCoachingMinimapButton or Minimap
+    local anchor = _G.ForeverCoachingMinimapButton
+    if not anchor or anchor:GetParent() ~= Minimap or not anchor:IsVisible() then
+        anchor = Minimap
+    end
     notice:ClearAllPoints()
     if anchor then
         notice:SetPoint("RIGHT", anchor, "LEFT", -8, 0)

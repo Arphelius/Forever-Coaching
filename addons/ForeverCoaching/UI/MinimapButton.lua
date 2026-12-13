@@ -1,11 +1,10 @@
 local CreateFrame = ForeverCoaching and ForeverCoaching.CreateLocalizedFrame or CreateFrame
-print("Forever Coaching: Minimap file started")
 ForeverCoaching = ForeverCoaching or {}
 
 local button = CreateFrame(
     "Button",
     "ForeverCoachingMinimapButton",
-    UIParent
+    Minimap
 )
 
 button:SetSize(31, 31)
@@ -18,6 +17,12 @@ button:EnableMouse(true)
 button:SetClampedToScreen(false)
 
 local angle = math.rad(135)
+-- Collectors discover named Minimap children and reparent the original frame.
+-- Leave placement and visibility to the collector while it owns the button.
+local function onMinimap()
+    return button:GetParent() == Minimap
+end
+
 local function direction(x, y)
     if math.atan2 then return math.atan2(y, x) end
     if x > 0 then return math.atan(y / x) end
@@ -27,6 +32,7 @@ local function direction(x, y)
 end
 
 local function positionOnRing()
+    if not onMinimap() then return end
     -- Offsets are in the button's scale; the radius follows the minimap size.
     local scale = Minimap:GetEffectiveScale() / button:GetEffectiveScale()
     local radiusX = (Minimap:GetWidth() / 2 + 8) * scale
@@ -36,6 +42,10 @@ local function positionOnRing()
 end
 
 local function followCursor()
+    if not onMinimap() then
+        button:SetScript("OnUpdate", nil)
+        return
+    end
     local centerX, centerY = Minimap:GetCenter()
     if not centerX or not centerY then return end
     local x, y = GetCursorPosition()
@@ -48,14 +58,16 @@ positionOnRing()
 Minimap:HookScript("OnSizeChanged", positionOnRing)
 
 button:SetScript("OnDragStart", function(self)
+    if not onMinimap() then return end
     GameTooltip:Hide()
     self:SetScript("OnUpdate", followCursor)
     followCursor()
 end)
 
 button:SetScript("OnDragStop", function(self)
-    followCursor()
     self:SetScript("OnUpdate", nil)
+    if not onMinimap() then return end
+    followCursor()
     ForeverCoachingDB = ForeverCoachingDB or {}
     ForeverCoachingDB.minimapAngle = angle
     ForeverCoachingDB.minimapPosition = nil
@@ -100,7 +112,9 @@ button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("Forever Coaching")
     GameTooltip:AddLine("Click to open or close your coaching window.", 1, 1, 1, true)
-    GameTooltip:AddLine("Left-drag around the minimap ring.", 1, 1, 1, true)
+    if onMinimap() then
+        GameTooltip:AddLine("Left-drag around the minimap ring.", 1, 1, 1, true)
+    end
     if ForeverCoachingDB and ForeverCoachingDB.combatAnalysisReady then
         GameTooltip:AddLine("Combat analysis is ready to review.", 1, 0.82, 0.25, true)
     end
@@ -118,4 +132,3 @@ button:SetScript("OnClick", function()
     end
     ForeverCoaching:ToggleWindow()
 end)
-print("Forever Coaching: Minimap file finished")
