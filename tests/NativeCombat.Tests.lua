@@ -144,3 +144,43 @@ fire("DAMAGE_METER_RESET")
 local reset = finish()
 assert(reset.meterState == "baseline-invalidated" and not reset.meterID)
 assert(engine:GetLatest().id == reset.id)
+
+-- A world pull can update the Current view without adding an archive row.
+Enum.DamageMeterSessionType = { Overall = 0, Current = 1, Expired = 2 }
+C_DamageMeter.GetCombatSessionFromType = function(sessionType)
+    if sessionType == 1 then return inCombat and hidden or player(120, 20) end
+    if sessionType == 0 then return player(99999, 500) end
+end
+local output, originalPrint = {}, print
+print = function(message) output[#output + 1] = message end
+SlashCmdList.FOREVERCOACHINGMETERDEBUG("start")
+begin()
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 0)
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 55)
+fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+local worldWithoutArchive = finish()
+runTimers()
+SlashCmdList.FOREVERCOACHINGMETERDEBUG("")
+print = originalPrint
+local report = table.concat(output, "\n")
+assert(report:find("Before pull archive [readable]: empty", 1, true))
+assert(report:find("Pull start | Current: restricted", 1, true))
+assert(report:find("during SESSION id=55", 1, true))
+assert(report:find("55 rejected: no readable post-pull archive entry", 1, true))
+assert(report:find("12s after", 1, true))
+assert(worldWithoutArchive.meterState == "session-unavailable" and not worldWithoutArchive.metrics.damage.value)
+assert(not report:find("99999", 1, true), "Do not include overall values in the shareable report")
+
+output = {}
+print = function(message) output[#output + 1] = message end
+SlashCmdList.FOREVERCOACHINGMETERDEBUG("start")
+announce(56)
+begin()
+local listedAtStart = finish()
+runTimers()
+SlashCmdList.FOREVERCOACHINGMETERDEBUG("")
+print = originalPrint
+report = table.concat(output, "\n")
+assert(report:find("Pull start archive [readable]: 56/7.0s", 1, true))
+assert(report:find("Rejected (already in pull-start list): 56", 1, true))
+assert(listedAtStart.meterState == "session-unavailable" and not queried[56])

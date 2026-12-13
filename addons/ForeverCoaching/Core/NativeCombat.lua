@@ -4,16 +4,24 @@ local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200 }
 FC.NativeCombat = Engine
 
 local function safe(value, kind)
-    if issecretvalue and issecretvalue(value) then return nil end
-    if type(value) ~= kind then return nil end
-    if kind == "number" and (value ~= value or math.abs(value) == math.huge) then return nil end
-    return value
+    if issecretvalue and issecretvalue(value) then return nil, "restricted" end
+    if value == nil then return nil, "absent" end
+    if type(value) ~= kind then return nil, "invalid" end
+    if kind == "number" and (value ~= value or math.abs(value) == math.huge) then return nil, "invalid" end
+    return value, "readable"
 end
 
 local function call(api, ...)
     if not api then return nil end
     local ok, value = pcall(api, ...)
     if ok then return value end
+end
+
+local function probe(api, kind, ...)
+    if not api then return nil, "API absent" end
+    local ok, value = pcall(api, ...)
+    if not ok then return nil, "call failed" end
+    return safe(value, kind)
 end
 
 local function storage()
@@ -29,17 +37,100 @@ local function instance()
         difficulty = safe(difficulty, "number"), id = safe(id, "number") }
 end
 
-local function sessions()
-    local rows = safe(call(C_DamageMeter and C_DamageMeter.GetAvailableCombatSessions), "table")
-    if not rows then return nil end
-    local ids = {}
-    for _, row in ipairs(rows) do
-        row = safe(row, "table")
-        local id = row and safe(row.sessionID, "number")
-        if not id then return nil end
-        if id > 0 then ids[id] = { duration = safe(row.durationSeconds, "number") } end
+local function sessions(trace)
+    local rows, state = probe(C_DamageMeter and C_DamageMeter.GetAvailableCombatSessions, "table")
+    if not rows then return nil, state end
+    local ids, complete, notes = {}, true, trace and {}
+    for _, value in ipairs(rows) do
+        local row, rowState = safe(value, "table")
+        local id, idState
+        local duration, durationState
+        if row then
+            id, idState = safe(row.sessionID, "number")
+            duration, durationState = safe(row.durationSeconds, "number")
+            if id and (id < 0 or id % 1 ~= 0) then id, idState = nil, "invalid" end
+            if duration and duration < 0 then duration, durationState = nil, "invalid" end
+        end
+        if not id then
+            complete = false
+            if not trace then return nil, "unreadable ID" end
+        elseif id > 0 then ids[id] = { duration = duration } end
+        if notes then
+            notes[#notes + 1] = {
+                id = id, idState = idState or rowState, duration = duration, durationState = durationState,
+            }
+        end
     end
-    return ids
+    return complete and ids or nil, complete and "readable" or "unreadable ID", notes
+end
+
+local function describe(value, state)
+    return value ~= nil and tostring(value) or state
+end
+
+local function inspectMeter(api, identifier)
+    local enums = Enum and Enum.DamageMeterType
+    if identifier == nil or not enums or enums.DamageDone == nil then return "unavailable" end
+    local session, state = probe(api, "table", identifier, enums.DamageDone)
+    if not session then return state end
+    local duration, durationState = safe(session.durationSeconds, "number")
+    local sources, sourceState = safe(session.combatSources, "table")
+    local player = "absent"
+    local guid = safe(call(UnitGUID, "player"), "string")
+    for _, entry in ipairs(sources or {}) do
+        local row, rowState = safe(entry, "table")
+        if row then
+            local localPlayer, localState = safe(row.isLocalPlayer, "boolean")
+            local sourceGUID, guidState = safe(row.sourceGUID, "string")
+            if localPlayer == true or (sourceGUID and sourceGUID == guid) then
+                local _, totalState = safe(row.totalAmount, "number")
+                local _, rateState = safe(row.amountPerSecond, "number")
+                player = "total " .. totalState .. ", rate " .. rateState
+                break
+            elseif localState == "restricted" or guidState == "restricted" then
+                player = "identity restricted"
+            end
+        elseif rowState == "restricted" then
+            player = "row restricted"
+        end
+    end
+    return "duration " .. describe(duration, durationState) .. ", sources " .. describe(sources and #sources, sourceState)
+        .. ", player " .. player
+end
+
+local function snapshot(label, includeTyped)
+    local ids, state, rows = sessions(true)
+    local sample = { label = label, ids = ids, state = state, rows = rows }
+    if includeTyped then
+        local types = Enum and Enum.DamageMeterSessionType or {}
+        local api = C_DamageMeter and C_DamageMeter.GetCombatSessionFromType
+        sample.current = inspectMeter(api, types.Current)
+        sample.expired = inspectMeter(api, types.Expired)
+        sample.overall = inspectMeter(api, types.Overall)
+    end
+    return sample
+end
+
+local function markMeterEvent(trace, event, metricType, sessionID)
+    if not trace or trace.superseded or trace.closed then return end
+    local elapsed = GetTime() - (trace.started or trace.armed)
+    local phase = not trace.started and "before" or (trace.finished and "after" or "during")
+    local metric, metricState = safe(metricType, "number")
+    local id, idState = safe(sessionID, "number")
+    local name = event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" and "SESSION"
+        or event == "DAMAGE_METER_CURRENT_SESSION_UPDATED" and "CURRENT" or "RESET"
+    local key = phase .. " " .. name .. " id=" .. describe(id, idState)
+    local row = trace.eventIndex[key]
+    if not row then
+        if #trace.events >= 15 then trace.omitted = trace.omitted + 1; return end
+        row = { label = key, id = id, phase = phase, first = elapsed, count = 0, metric = describe(metric, metricState) }
+        trace.events[#trace.events + 1] = row
+        trace.eventIndex[key] = row
+    elseif row.metric ~= describe(metric, metricState) then
+        row.metric = "multiple"
+    end
+    row.last = elapsed
+    row.count = row.count + 1
 end
 
 local function field(status, value, source)
@@ -147,7 +238,16 @@ end
 
 function Engine:Begin(fight)
     if not self.active then self:Reconcile() end
-    local baseline = sessions()
+    local trace = self.meterTrace
+    local baseline
+    if trace and not trace.started then
+        trace.started = GetTime()
+        trace.begin = snapshot("Pull start", true)
+        baseline = trace.begin.ids
+    else
+        if trace and not trace.closed then trace.superseded = true end
+        baseline = sessions()
+    end
     local previous = self.pending and self.pending.record
     local unresolved = previous and not previous.meterID
     local ambiguous = unresolved or (self.quarantineUntil and GetTime() < self.quarantineUntil)
@@ -168,6 +268,7 @@ function Engine:Begin(fight)
         instance = observed, guid = safe(call(UnitGUID, "player"), "string"),
         encounter = self.encounter, class = fight.class or class,
     }
+    if trace and not trace.superseded and not trace.closed then trace.baselineState = self.active.meterState end
 end
 
 local function observations(fight, limit)
@@ -229,6 +330,19 @@ function Engine:Finish(fight)
     table.insert(db.records, 1, record)
     while #db.records > self.keep do table.remove(db.records) end
     if active.meterState == "ambiguous" then self.quarantineUntil = fight.ended + 8 end
+    local trace = self.meterTrace
+    if trace and trace.started and not trace.finished and not trace.superseded then
+        trace.finished = GetTime()
+        trace.record = record
+        trace.after = snapshot("Combat end", true)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(12, function()
+                if self.meterTrace ~= trace or trace.superseded then return end
+                trace.late = snapshot("12s after", true)
+                trace.closed = true
+            end)
+        end
+    end
     if not active.baseline then return end
     local pending = { record = record, baseline = active.baseline }
     self.pending = pending
@@ -281,6 +395,7 @@ for _, event in ipairs({
     registered[event] = pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event, ...)
+    if event:sub(1, 13) == "DAMAGE_METER_" then markMeterEvent(Engine.meterTrace, event, ...) end
     if event == "ENCOUNTER_START" then
         Engine:EncounterStart(...)
     elseif event == "ENCOUNTER_END" then
@@ -306,6 +421,76 @@ events:SetScript("OnEvent", function(_, event, ...)
         end
     end
 end)
+
+local function formatArchive(sample)
+    local summary = {}
+    for index, row in ipairs(sample.rows or {}) do
+        if index > 16 then summary[#summary + 1] = "+" .. (#sample.rows - 16) .. " rows"; break end
+        summary[#summary + 1] = describe(row.id, row.idState)
+            .. "/" .. (row.duration ~= nil and string.format("%.1fs", row.duration) or (row.durationState or "unknown"))
+    end
+    return sample.label .. " archive [" .. sample.state .. "]: "
+        .. (#summary > 0 and table.concat(summary, ", ") or (sample.rows and "empty" or "no rows"))
+end
+
+SLASH_FOREVERCOACHINGMETERDEBUG1 = "/fcmeterdebug"
+SlashCmdList.FOREVERCOACHINGMETERDEBUG = function(command)
+    command = (command or ""):lower():match("^%s*(.-)%s*$")
+    if command == "start" then
+        if Engine.active or safe(call(InCombatLockdown), "boolean") == true then
+            print("FC meter: Start the trace out of combat.")
+            return
+        end
+        Engine.meterTrace = { armed = GetTime(), before = snapshot("Before pull", true), events = {}, eventIndex = {}, omitted = 0 }
+        print("FC meter: Trace armed for one pull. Fight one mob, wait 12 seconds, then run /fcmeterdebug.")
+        return
+    end
+    local trace = Engine.meterTrace
+    if not trace then print("FC meter: Run /fcmeterdebug start before the test pull."); return end
+    local record = trace.record
+    local latest = trace.late or (not trace.superseded and trace.finished and snapshot("Now", true)) or trace.after
+    print("FC meter | " .. (record and (record.scope .. " #" .. record.id .. " | " .. record.meterState)
+        or "waiting for combat end") .. (trace.superseded and " | next pull started" or ""))
+    for _, sample in ipairs({ trace.before, trace.begin, trace.after }) do print(formatArchive(sample)) end
+    if latest and latest ~= trace.after then print(formatArchive(latest)) end
+    for _, sample in ipairs({ trace.before, trace.begin, latest }) do
+        print(sample.label .. " | Current: " .. sample.current .. " | Expired: " .. sample.expired .. " | Overall: " .. sample.overall)
+    end
+    local candidates = {}
+    for _, entry in ipairs(trace.events) do
+        print(string.format("%s type=%s x%d [%.1f..%.1fs]", entry.label, entry.metric, entry.count, entry.first, entry.last))
+        if entry.id and entry.id > 0 and entry.phase ~= "before" then candidates[entry.id] = true end
+    end
+    if #trace.events == 0 then print("FC meter events: none observed.") end
+    if trace.omitted > 0 then print("FC meter events omitted: " .. trace.omitted) end
+    for _, sample in ipairs({ trace.after, latest }) do
+        for _, row in ipairs(sample.rows or {}) do if row.id and row.id > 0 then candidates[row.id] = true end end
+    end
+    local ids, existing = {}, {}
+    for id in pairs(candidates) do
+        if trace.begin and trace.begin.ids and trace.begin.ids[id] and (not record or record.meterID ~= id) then
+            existing[#existing + 1] = id
+        else
+            ids[#ids + 1] = id
+        end
+    end
+    table.sort(ids)
+    if #existing > 0 then
+        table.sort(existing)
+        print("Rejected (already in pull-start list): " .. table.concat(existing, ", "))
+    end
+    for _, id in ipairs(ids) do
+        local reason
+        if record and record.meterID == id then reason = "accepted"
+        elseif trace.baselineState ~= "pending" then reason = "rejected: " .. (trace.baselineState or "no pull-start baseline")
+        elseif record and record.meterState == "ambiguous" then reason = "rejected: ambiguous"
+        elseif latest and latest.ids and latest.ids[id] then reason = "listed after pull; unmatched"
+        else reason = "rejected: no readable post-pull archive entry" end
+        local api = C_DamageMeter and C_DamageMeter.GetCombatSessionFromID
+        print("ID " .. id .. " " .. reason .. " | archived: " .. inspectMeter(api, id))
+    end
+    if latest and #ids == 0 and #existing == 0 then print("FC meter candidates: no positive session IDs observed. ID 0 is overall.") end
+end
 
 SLASH_FOREVERCOACHINGNATIVE1 = "/fcnative"
 SlashCmdList.FOREVERCOACHINGNATIVE = function()

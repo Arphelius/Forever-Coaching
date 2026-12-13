@@ -39,9 +39,39 @@ damage meter. Run two pulls quickly and check that older totals do not appear
 on the second. Reload after a fight and confirm the last record can still be
 inspected. Native records are available through the diagnostic during Phase 1.
 
+### Meter session trace
+
+On the installed Forever 1.60.1.71346 client, the Blizzard meter is built in and
+its per-character settings were found locally. The installed Interface folder
+does not contain an extracted copy of Blizzard's UI Lua or a Details! install.
+The Forever UI source shows that the archive picker lists session IDs with an
+optional duration. It queries Current and Overall separately by type. The session
+update event reports a damage-meter type and a session ID and can fire for the
+current session as well as for the overall view. Details! likewise separates
+typed views from ID lookups and enumerates history through the native API.
+
+The first live world-pull test reached the end of retries without matching an
+archive. That observation alone cannot distinguish a missing archive entry, a
+late entry, or a positive ID already present in the pull-start snapshot.
+
+1. Reload once to load the diagnostic build, then enter `/fcmeterdebug start`
+   out of combat.
+2. Fight one ordinary mob without starting a second pull. Wait 12 seconds.
+3. Enter `/fcmeterdebug` and share the chat output. If possible, also check
+   whether that pull appears in Blizzard's meter history dropdown.
+
+The trace runs for one pull and stays in memory. It captures the archive before
+combat, at combat start, at combat end, and 12 seconds later. Durations and
+field states appear separately from match decisions. Current, Expired, Overall,
+and by-ID probes are read-only and never contribute statistics to the record.
+The overall total and player identifiers are excluded from the report.
+
 ## API references
 
 - [Forever damage-meter APIs and events](https://wowlua.dev/api/C_DamageMeter)
 - [Archived session update event](https://wowlua.dev/api/events/DAMAGE_METER_COMBAT_SESSION_UPDATED)
 - [Archived session restrictions and returned fields](https://warcraft.wiki.gg/wiki/API:C_DamageMeter.GetCombatSessionFromID)
 - [Per-source ability breakdown](https://warcraft.wiki.gg/wiki/API:C_DamageMeter.GetCombatSessionSourceFromID)
+- [Blizzard's Forever meter window source](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_DamageMeter/DamageMeterSessionWindow.lua)
+- [Blizzard's generated Forever DamageMeter definitions](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/DamageMeterDocumentation.lua)
+- [Details! native-meter access](https://github.com/Tercioo/Details-Damage-Meter/blob/master/boot.lua)
