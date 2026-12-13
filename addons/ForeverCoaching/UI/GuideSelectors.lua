@@ -98,7 +98,7 @@ end
 -- class token or an explicit icon use the taller rows.
 local ROW_H,ICON_ROW_H,VISIBLE=24,28,10
 local function rowHeight(entry) return (entry.class or entry.icon) and ICON_ROW_H or ROW_H end
-function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs)
+function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs,fitLabels)
  local Theme=FC.ClassicTheme:ForFrame(parent)
  local function setIcon(texture,entry)
   if not entry then return false end
@@ -123,6 +123,19 @@ function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs)
  local scroll=CreateFrame('ScrollFrame',nil,menu);scroll:SetPoint('TOPLEFT',4,-4);scroll:SetPoint('BOTTOMRIGHT',-4,4)
  local scrollbar=Theme:ScrollBar(menu,scroll);scrollbar:Hide()
  local list=CreateFrame('Frame',nil,scroll);list:SetSize(math.max(90,width-8),1);scroll:SetScrollChild(list)
+ local measure
+ if fitLabels then
+  measure=button:CreateFontString(nil,'OVERLAY','GameFontNormal')
+  measure:Hide();measure:SetWordWrap(true)
+  button:GetFontString():SetWordWrap(true)
+ end
+ local function labelSize(text,size,available)
+  measure:SetFont('Fonts\\FRIZQT__.TTF',size,'')
+  measure:SetWidth(available or 4096)
+  measure:SetText(text)
+  local natural=measure.GetUnboundedStringWidth and measure:GetUnboundedStringWidth() or measure:GetStringWidth()
+  return natural or 0,measure:GetStringHeight() or size
+ end
  scroll:EnableMouseWheel(true)
  scroll:SetScript('OnMouseWheel',function(self,delta)
   local maximum=math.max(0,(list:GetHeight() or 0)-(self:GetHeight() or 0))
@@ -145,6 +158,18 @@ function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs)
   self:SetText(caption)
   local withIcon=setIcon(fieldIcon,chosen)
   fieldIcon:SetShown(withIcon);placeFieldLabel(withIcon)
+  if fitLabels then
+   local available=fitLabels()
+   local desired=labelSize(caption,13)+62
+   for _,entry in ipairs(entries) do desired=math.max(desired,labelSize(entry.label,12)+66) end
+   local fitted=math.min(available,math.max(width,math.ceil(desired)))
+   self:SetWidth(fitted)
+   local _,height=labelSize(caption,13,math.max(1,fitted-54))
+   self:SetHeight(math.max(26,math.ceil(height)+8))
+   self:SetText(caption)
+   local color=chosen and chosen.color or Theme:Colors().text
+   self:GetFontString():SetTextColor(color.r or color[1],color.g or color[2],color.b or color[3])
+  end
   self:SetEnabled(#entries>0);menu:Hide();Theme:SetOpen(self,false)
  end
  button:SetScript('OnClick',function()
@@ -169,16 +194,21 @@ function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs)
     rows[i]=row
    end
    local h=rowHeight(entry)
+   if fitLabels then
+    local _,height=labelSize(entry.label,12,math.max(1,inner-35))
+    h=math.max(h,math.ceil(height)+8)
+   end
    row:ClearAllPoints();row:SetPoint('TOPLEFT',0,-top);row:SetWidth(inner);row:SetHeight(h)
    local value=entry.value;row:SetText(entry.label)
    local withIcon=setIcon(row.icon,entry)
    row.icon:SetShown(withIcon)
    local label=row:GetFontString()
-   if label and label.ClearAllPoints then label:ClearAllPoints();label:SetPoint('LEFT',withIcon and 29 or 6,0);label:SetPoint('RIGHT',-6,0);label:SetJustifyH('LEFT');label:SetWordWrap(false) end
+   if label and label.ClearAllPoints then label:ClearAllPoints();label:SetPoint('LEFT',withIcon and 29 or 6,0);label:SetPoint('RIGHT',-6,0);label:SetJustifyH('LEFT');label:SetWordWrap(fitLabels~=nil) end
+   if fitLabels then row:SetText(entry.label) end
    if label and label.SetTextColor then
     local color=entry.color or entry.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.class]
     local colors=Theme:Colors()
-    if value==current then label:SetTextColor(colors.gold[1],colors.gold[2],colors.gold[3]) elseif color then label:SetTextColor(color.r,color.g,color.b) else label:SetTextColor(colors.text[1],colors.text[2],colors.text[3]) end
+    if color and fitLabels then label:SetTextColor(color.r,color.g,color.b) elseif value==current then label:SetTextColor(colors.gold[1],colors.gold[2],colors.gold[3]) elseif color then label:SetTextColor(color.r,color.g,color.b) else label:SetTextColor(colors.text[1],colors.text[2],colors.text[3]) end
    end
    row:SetScript('OnClick',function()menu:Hide();Theme:SetOpen(button,false);choose(value)end);row:Show()
    top=top+h;if i<=VISIBLE then visibleHeight=top end

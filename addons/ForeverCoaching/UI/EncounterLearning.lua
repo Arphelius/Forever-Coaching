@@ -540,32 +540,35 @@ local scenarioStyle={
  resources={'INV_Potion_76',r=.75,g=.88,b=1},
 }
 function FC:GetScenarioBookPages(scenario,class)
- if not scenario then return {} end
  local pages={}
- if #(scenario.steps or {})>0 then
-  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
-  local byID={}
-  for _,step in ipairs(scenario.steps) do
-   local spell=catalog and step.spell and catalog.spells[step.spell]
-   local info=not spell and step.spell and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(step.spell)
-   local ids=spell and spell.ids or info and info.spellID and {info.spellID} or {}
-   local page
-   for _,id in ipairs(ids) do if byID[id] then page=byID[id];break end end
-   if not page then
-    page={item={name=step.spell or 'Action'},number=#pages+1,step=step,
-     situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
-    pages[#pages+1]=page
-   elseif step.when~=page.step.when or step.action~=page.step.action or step.why~=page.step.why
-    or step.talent~=page.step.talent or step.kind~=page.step.kind then
-    page.alternatives=page.alternatives or {}
-    page.alternatives[#page.alternatives+1]=step
+ if not scenario then return pages end
+ local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+ local byID,byName={},{}
+ for _,step in ipairs(scenario.steps or {}) do
+  local name=canonicalSpellName(step.spell)
+  if name and name~='' and name~='Action' and name~='Attack' and name~='Auto Attack' and name~='Auto-Attack' then
+   local spell=catalog and catalog.spells[name]
+   local info=not spell and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+   local ids=spell and spell.ids or info and info.spellID and {info.spellID}
+   if ids and #ids>0 then
+    local page=byName[name]
+    for _,id in ipairs(ids) do if byID[id] then page=byID[id];break end end
+    if not page then
+     page={item={name=step.spell,spellIDs={},icon=info and info.iconID
+      or spell and spell.icon and ('Interface\\Icons\\'..spell.icon)},number=#pages+1,step=step,
+      situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
+     pages[#pages+1]=page
+    elseif step.when~=page.step.when or step.action~=page.step.action or step.why~=page.step.why
+     or step.talent~=page.step.talent or step.kind~=page.step.kind then
+     page.alternatives=page.alternatives or {}
+     page.alternatives[#page.alternatives+1]=step
+    end
+    byName[name]=page
+    for _,id in ipairs(ids) do byID[id]=page;page.item.spellIDs[id]=true end
    end
-   for _,id in ipairs(ids) do byID[id]=page end
   end
-  return pages
  end
- return {{item={name=scenario.title},heading='Available guidance',
-  step={when=scenario.trigger,action=scenario.prepare or scenario.react,why=scenario.avoid}}}
+ return pages
 end
 
 local function scenarioAction(step)
@@ -613,7 +616,7 @@ local function buildLessonBook(owner,parent,mode)
  local actionRule=book:CreateTexture(nil,'ARTWORK')
  actionRule:SetPoint('BOTTOMLEFT',actionTitle,'TOPLEFT',0,7)
  actionRule:SetSize(520,1);actionRule:SetColorTexture(.47,.28,.13,.34)
- local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(4)
+ local effect=label(13,520);effect:SetPoint('TOPLEFT',action,'BOTTOMLEFT',0,-14);effect:SetMaxLines(isScenario and 8 or 4)
  if FC.Localization then
   for _,widget in ipairs({whenTitle,when,actionTitle,action,effect}) do
    FC.Localization:SetAuditContext(widget,mode..' / spell page')
@@ -636,7 +639,7 @@ local function buildLessonBook(owner,parent,mode)
  sourceLink:Hide()
  local category,pages,index='rotation',{},1
  local sourcesOpen=false
- local activeClass,healing,sourceNote,scenarioPicker
+ local activeClass,healing,sourceNote,scenarioPicker,scenarioNotice
  local destination=parent.journeyDestination
  local selectedScenario=destination and destination.scenario
  if selectedScenario=='preparation' then selectedScenario='single' end
@@ -707,7 +710,7 @@ local function buildLessonBook(owner,parent,mode)
     if image then textureID=id;break end
    end
   end
-  texture:SetTexture(image or 'Interface\\Icons\\INV_Misc_Book_09')
+  texture:SetTexture(image or item.icon or 'Interface\\Icons\\INV_Misc_Book_09')
   return spell,textureID
  end
  local function draw()
@@ -781,7 +784,7 @@ local function buildLessonBook(owner,parent,mode)
   name:SetPoint('LEFT',icon,'RIGHT',10,0)
   name:SetText(item and (prefix..item.name) or (isScenario and 'No lesson available' or 'learn.ui.no_lesson'))
   if not item then
-   when:SetText(isScenario and 'Choose a specialization to see its rotations.' or category=='rotation' and
+   when:SetText(isScenario and (scenarioNotice or 'Choose a specialization to see its rotations.') or category=='rotation' and
     'learn.ui.no_rotation' or 'learn.ui.choose_utility')
    return
   end
@@ -816,7 +819,8 @@ local function buildLessonBook(owner,parent,mode)
    whenTitle:SetShown(not page.url)
    when:SetText(live and live.when or step.whenKey or sources[step.when] or step.when or '')
    actionTitle:SetText(page.heading or 'What to press')
-   actionTitle:SetShown(step.action~=nil);action:SetShown(step.action~=nil)
+   local hasAction=step.action~=nil or step.actionKey~=nil
+   actionTitle:SetShown(hasAction);action:SetShown(hasAction)
    action:SetText(scenarioAction(step) or '')
    local details={explanation or ''}
    for _,alternative in ipairs(page.alternatives or {}) do
@@ -933,6 +937,25 @@ local function buildLessonBook(owner,parent,mode)
   end
   activeClass=class
   healing=build and build.role=='healer'
+  local selectedPages
+  if isScenario then
+   local options,selectedValue={},nil
+   local function add(scenario,value)
+    if not value then return end
+    local entries=owner:GetScenarioBookPages(scenario,class)
+    if #entries==0 then return end
+    local style=scenarioStyle[scenario.id]
+    options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
+    if value==selectedScenario or not selectedValue then selectedPages=entries;selectedValue=value end
+   end
+   for i,scenario in ipairs(model and model.scenarios or {}) do add(scenario,scenario.id or i) end
+   for _,scenario in ipairs(model and model.rotationChapters or {}) do add(scenario,scenario.id) end
+   selectedScenario=selectedValue
+   scenarioNotice=model and model.notice
+   scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')
+   sourceNote=model and model.spec
+   if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
+  end
   local sources=FC.GuideSources and FC.GuideSources.RotationForBuild and FC.GuideSources:RotationForBuild(class,build)
   if isScenario and FC.GuideSources and FC.GuideSources.ScenarioForBuild then
    sources=FC.GuideSources:ScenarioForBuild(class,build,selectedScenario)
@@ -945,24 +968,7 @@ local function buildLessonBook(owner,parent,mode)
     pages[#pages+1]={item={name=source.title},step={when=source.scope},url=source.url}
    end
   elseif isScenario then
-   local options,selected,selectedValue={}
-   local function add(scenario,value)
-     local style=scenarioStyle[scenario.id]
-     options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
-     if value==selectedScenario or not selectedValue then selected=scenario;selectedValue=value end
-   end
-   for i,scenario in ipairs(model and model.scenarios or {}) do
-    add(scenario,scenario.id or i)
-   end
-   for _,scenario in ipairs(model and model.rotationChapters or {}) do add(scenario,scenario.id) end
-   selectedScenario=selectedValue
-   scenarioPicker:SetOptions(options,selectedScenario,'Choose a scenario')
-   sourceNote=model and model.spec
-   if model and model.variant then sourceNote=(sourceNote or class)..' / Hybrid build preview' end
-   pages=owner:GetScenarioBookPages(selected,class)
-   if not selected and model and model.notice then
-    pages=owner:GetScenarioBookPages({title='Rotation unavailable',react=model.notice})
-   end
+   pages=selectedPages or {}
   else
    pages,sourceNote=FC:GetLearnReferencePages(class,build,category)
   end
@@ -1012,8 +1018,15 @@ local function buildLessonBook(owner,parent,mode)
   refresh(true)
  end)
  if isScenario then
-  scenarioPicker=owner:GuidePicker(parent,0,0,250,function(value)sourcesOpen=false;selectedScenario=value;refresh(true)end)
-  toolbar:Add(scenarioPicker,10);toolbar:SetFlexible(scenarioPicker,145)
+  local padding=theme.METRICS.pagePadding
+  scenarioPicker=owner:GuidePicker(parent,padding,theme.METRICS.toolbarTop-32,250,
+   function(value)sourcesOpen=false;selectedScenario=value;refresh(true)end,false,function()
+    local width=parent:GetWidth()
+    return (width and width>0 and width or theme.METRICS.width-2*theme.METRICS.gutter)-2*padding
+   end)
+  book:ClearAllPoints()
+  book:SetPoint('TOPLEFT',scenarioPicker,'BOTTOMLEFT',72-padding,-6)
+  book:SetPoint('BOTTOMRIGHT',parent,'BOTTOMRIGHT',-72,28)
   currentButton=theme:NewButton(parent,'Current character',136)
   currentButton:SetScript('OnClick',function()
    useCurrent=not useCurrent

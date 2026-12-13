@@ -38,6 +38,7 @@ CreateFrame=function(...)
  frame.SetBackdropColor=function(self,...)self.color={...}end
  frame.SetVertexColor=function(self,...)self.vertex={...}end
  frame.GetStringHeight=function(self)return 16*math.ceil(math.max(1,#(self.text or ''))/math.max(1,math.floor((self.width or 100)/7)))end
+ frame.GetUnboundedStringWidth=function(self)return #(self.text or '')*7 end
  return frame
 end`);
 for(const file of ['UI/ClassicTheme.lua','UI/GuideSelectors.lua','UI/EncounterLearning.lua','UI/GearGuide.lua','UI/ProfessionGuide.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
@@ -148,16 +149,38 @@ run(`local fc=ForeverCoaching
 ForeverCoachingDB={activeTalentBuilds={player='keep-active'}}
 fc.BuildPlanner.classes={'ROGUE','MAGE'}
 fc.BuildPlanner.GetBuilds=function(_,class)return {{id=class..'-guide',title=class..' specialization',talents={}}}end
+local oldSpellAPI=C_Spell
+C_Spell={GetSpellInfo=function(name)
+ local ids={['Test spell']=123,['Other spell']=456}
+ if ids[name] then return {spellID=ids[name]} end
+end}
 fc.SpecScenarios.ForPreview=function(_,class,build)return {available=true,scenarios={
- {id='single',title='First scenario',trigger='First condition',prepare='Prepare',steps={{action='First action',when='Ready',why='Useful'}},avoid='Avoid first'},
+ {id='single',title='First scenario',steps={{spell='Test spell',action='First action',when='Ready',why='Useful'}}},
+ {id='resources',title='Generic advice only',steps={{action='Drink'},{spell='Auto Attack',action='Attack'}}},
  {id='aoe',title='Second scenario',mode='Sequence',trigger='Second condition',prepare='Prepare',steps={
+  {action='Move away'},
   {spell='Test spell',action='Open with the test spell',when='First',why='Setup'},
-  {spell='Test spell',action='Second action',when='Second',why='Follow-up'}},avoid='Avoid second'}}}end
+  {spell='Test spell',action='Alternate action',when='Alternative condition',why='Alternate use'},
+  {spell='Other spell',action='Second action',when='Second',why='Follow-up'}},avoid='Avoid second'}}}end
 local page=CreateFrame('Frame');page:SetSize(730,580);fc:BuildEncounterLearningPage(page,'Scenarios')
+local longCaption=string.rep('Long localized scenario name ',10)
+local adaptive=fc:GuidePicker(page,0,0,250,function()end,false,function()return 320 end)
+adaptive:SetOptions({{label=longCaption,value='long'}},'long')
+assert(adaptive:GetWidth()==320 and adaptive.height>26 and adaptive:GetFontString().wrap,'Long captions fit available width and wrap')
+adaptive.scripts.OnClick(adaptive)
+local wrapped
+for _,frame in ipairs(TestFrames)do
+ if frame~=adaptive and frame.text==longCaption and frame.scripts.OnClick then
+  wrapped=frame:GetFontString().wrap and frame.height>28
+ end
+end
+assert(wrapped,'Long popup rows wrap and grow too')
+adaptive:Hide()
 local pickers={};for _,frame in ipairs(TestFrames)do if frame.parent==page and frame.guideMenu then pickers[#pickers+1]=frame end end
-assert(#pickers==3,'Class, specialization and scenario menus are required')
+assert(#pickers==4,'Class, specialization and scenario menus are required')
+table.remove(pickers)
 for _,picker in ipairs(pickers) do
- assert(picker.height==26 and picker:GetFontString().fontSize==13,'Guide selectors use the larger field and label')
+ assert(picker.height>=26 and picker:GetFontString().fontSize==13,'Guide selectors use the larger field and label')
 end
 pickers[1].scripts.OnClick(pickers[1]);local selected
 for _,frame in ipairs(TestFrames)do
@@ -171,6 +194,9 @@ for _,frame in ipairs(TestFrames)do if frame.text=='Mage' and frame.scripts.OnCl
 assert(selected and fc.GuideBrowser.class=='MAGE' and pickers[1].text=='Mage','Class menu must browse the requested class without a v suffix')
 assert(pickers[2].text:find('MAGE specialization') and pickers[3].text:find('First scenario'),'Class changes must refresh spec and scenario selections')
 pickers[3].scripts.OnClick(pickers[3]);selected=false
+for _,frame in ipairs(TestFrames)do
+ assert(frame.text~='Generic advice only' or not frame:IsShown(),'Action-only scenarios stay out of the menu')
+end
 for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.scripts.OnClick and frame:IsShown() then
  assert(frame.icon:IsShown() and frame.icon.texture:find('Spell_Fire_Fireball',1,true) and frame.height==28,'Scenario rows share the icon picker style')
  frame.scripts.OnClick(frame);selected=true;break
@@ -217,7 +243,7 @@ end
 clickScenario('Second scenario')
 assert(hasBookText('1. Test spell') and hasBookText('Sequence') and hasBookText('Open with the test spell'),'Scenarios start on the authored first action')
 turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
-assert(hasBookText('2. Test spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Repeated spells retain their separate action and position')
+assert(hasBookText('2. Other spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Priority pages number unique spells only')
 pickers[3].scripts.OnClick(pickers[3])
 for _,widget in ipairs(TestFrames)do
  assert(not ((widget.text=='Normal pull rotation' or widget.text=='Pre-combat preparation') and widget:IsShown()),
@@ -243,6 +269,7 @@ for _,destination in ipairs({'aoe','missing','preparation'}) do
  end
 end
 fc.GetLearnSpellbookPages=originalLearn
+C_Spell=oldSpellAPI
 assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsing must never change the active talent allocation')
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
@@ -302,6 +329,7 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
    for index,page in ipairs(fc:GetScenarioBookPages(scenario,class)) do
     assert(not page.number or page.number==index,'Scenario page numbering must be consecutive')
     local name=page.step.spell
+    assert(name and next(page.item.spellIDs),'Every scenario page must resolve to an ability')
     local spell=name and fc.ForeverSpellCatalog.classes[class].spells[name]
     if name then
      assert(not names[name],class..' / '..build.title..' / '..scenario.id..' repeats '..name)
