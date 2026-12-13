@@ -147,9 +147,17 @@ assert(engine:GetLatest().id == reset.id)
 
 -- A world pull can update the Current view without adding an archive row.
 Enum.DamageMeterSessionType = { Overall = 0, Current = 1, Expired = 2 }
+local currentDamage = 30
 C_DamageMeter.GetCombatSessionFromType = function(sessionType)
-    if sessionType == 1 then return inCombat and hidden or player(120, 20) end
+    if sessionType == 1 then return inCombat and hidden or player(currentDamage, 20) end
     if sessionType == 0 then return player(99999, 500) end
+end
+C_DamageMeter.GetSessionDurationSeconds = function(sessionType)
+    if sessionType == 1 then return inCombat and hidden or 6 end
+end
+C_DamageMeter.GetCombatSessionSourceFromType = function(sessionType, _, guid)
+    assert(sessionType == 1 and not inCombat and guid == "Player-Test")
+    return { combatSpells = { { spellID = 8042, totalAmount = currentDamage }, hidden } }
 end
 local output, originalPrint = {}, print
 print = function(message) output[#output + 1] = message end
@@ -158,6 +166,7 @@ begin()
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 0)
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 55)
 fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+currentDamage = 120
 local worldWithoutArchive = finish()
 runTimers()
 SlashCmdList.FOREVERCOACHINGMETERDEBUG("")
@@ -165,6 +174,8 @@ print = originalPrint
 local report = table.concat(output, "\n")
 assert(report:find("Before pull archive [readable]: empty", 1, true))
 assert(report:find("Pull start | Current: restricted", 1, true))
+assert(report:find("Before pull | Current: duration absent, clock 6, sources 1, player damage 30, DPS 20, spells 1/2", 1, true))
+assert(report:find("1s after | Current: duration absent, clock 6, sources 1, player damage 120, DPS 20, spells 1/2", 1, true))
 assert(report:find("during SESSION id=55", 1, true))
 assert(report:find("55 rejected: no readable post-pull archive entry", 1, true))
 assert(report:find("12s after", 1, true))

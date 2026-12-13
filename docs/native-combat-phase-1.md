@@ -61,10 +61,20 @@ late entry, or a positive ID already present in the pull-start snapshot.
    whether that pull appears in Blizzard's meter history dropdown.
 
 The trace runs for one pull and stays in memory. It captures the archive before
-combat, at combat start, at combat end, and 12 seconds later. Durations and
-field states appear separately from match decisions. Current, Expired, Overall,
-and by-ID probes are read-only and never contribute statistics to the record.
-The overall total and player identifiers are excluded from the report.
+combat, at combat start, at combat end, and 12 seconds later. Typed views are
+also sampled on the first relevant in-combat update and one second after
+combat. Current and Expired show readable personal damage and DPS, the separate
+meter clock and the readable spell-row count. This helps distinguish a view
+retaining the previous pull from a view that resets or changes after combat.
+
+Blizzard retrieves its typed views via `GetCombatSessionFromType` and drill-downs
+via `GetCombatSessionSourceFromType`. Its Current timer uses
+`GetSessionDurationSeconds`. Expired is an API enum but is absent from the
+Forever window's session picker. The API return for a typed view contains no
+session ID or start timestamp. A readable value, a similar duration, or a
+generic meter update alone cannot establish that the view belongs to our pull.
+The typed and by-ID probes are read-only and never contribute statistics to the
+record. The overall total and player identifiers are excluded from the report.
 
 ## API references
 

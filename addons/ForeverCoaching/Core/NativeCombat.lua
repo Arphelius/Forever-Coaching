@@ -68,11 +68,17 @@ local function describe(value, state)
     return value ~= nil and tostring(value) or state
 end
 
-local function inspectMeter(api, identifier)
+local function inspectMeter(api, identifier, view)
     local enums = Enum and Enum.DamageMeterType
     if identifier == nil or not enums or enums.DamageDone == nil then return "unavailable" end
+    local meter = C_DamageMeter
+    local timer, timerState
+    if view then
+        timer, timerState = probe(meter and meter.GetSessionDurationSeconds, "number", identifier)
+    end
+    local clockText = view and (", clock " .. describe(timer, timerState)) or ""
     local session, state = probe(api, "table", identifier, enums.DamageDone)
-    if not session then return state end
+    if not session then return state .. clockText end
     local duration, durationState = safe(session.durationSeconds, "number")
     local sources, sourceState = safe(session.combatSources, "table")
     local player = "absent"
@@ -83,9 +89,28 @@ local function inspectMeter(api, identifier)
             local localPlayer, localState = safe(row.isLocalPlayer, "boolean")
             local sourceGUID, guidState = safe(row.sourceGUID, "string")
             if localPlayer == true or (sourceGUID and sourceGUID == guid) then
-                local _, totalState = safe(row.totalAmount, "number")
-                local _, rateState = safe(row.amountPerSecond, "number")
-                player = "total " .. totalState .. ", rate " .. rateState
+                local total, totalState = safe(row.totalAmount, "number")
+                local rate, rateState = safe(row.amountPerSecond, "number")
+                local personalView = view == "current" or view == "expired"
+                player = personalView and ("damage " .. describe(total, totalState) .. ", DPS " .. describe(rate, rateState))
+                    or ("total " .. totalState .. ", rate " .. rateState)
+                if personalView and safe(call(InCombatLockdown), "boolean") == false then
+                    local identity = sourceGUID or guid
+                    if identity then
+                        local source, breakdownState = probe(meter and meter.GetCombatSessionSourceFromType,
+                            "table", identifier, enums.DamageDone, identity)
+                        local spells
+                        if source then spells, breakdownState = safe(source.combatSpells, "table") end
+                        local readableSpells = 0
+                        for _, entry in ipairs(spells or {}) do
+                            local spell = safe(entry, "table")
+                            if spell and safe(spell.spellID, "number") and safe(spell.totalAmount, "number") then
+                                readableSpells = readableSpells + 1
+                            end
+                        end
+                        player = player .. ", spells " .. (spells and (readableSpells .. "/" .. #spells) or breakdownState)
+                    end
+                end
                 break
             elseif localState == "restricted" or guidState == "restricted" then
                 player = "identity restricted"
@@ -94,7 +119,7 @@ local function inspectMeter(api, identifier)
             player = "row restricted"
         end
     end
-    return "duration " .. describe(duration, durationState) .. ", sources " .. describe(sources and #sources, sourceState)
+    return "duration " .. describe(duration, durationState) .. clockText .. ", sources " .. describe(sources and #sources, sourceState)
         .. ", player " .. player
 end
 
@@ -104,9 +129,9 @@ local function snapshot(label, includeTyped)
     if includeTyped then
         local types = Enum and Enum.DamageMeterSessionType or {}
         local api = C_DamageMeter and C_DamageMeter.GetCombatSessionFromType
-        sample.current = inspectMeter(api, types.Current)
-        sample.expired = inspectMeter(api, types.Expired)
-        sample.overall = inspectMeter(api, types.Overall)
+        sample.current = inspectMeter(api, types.Current, "current")
+        sample.expired = inspectMeter(api, types.Expired, "expired")
+        sample.overall = inspectMeter(api, types.Overall, "overall")
     end
     return sample
 end
@@ -131,6 +156,9 @@ local function markMeterEvent(trace, event, metricType, sessionID)
     end
     row.last = elapsed
     row.count = row.count + 1
+    if phase == "during" and not trace.during and (id and id > 0 or name == "CURRENT") then
+        trace.during = snapshot(string.format("During combat (+%.1fs)", elapsed), true)
+    end
 end
 
 local function field(status, value, source)
@@ -336,6 +364,10 @@ function Engine:Finish(fight)
         trace.record = record
         trace.after = snapshot("Combat end", true)
         if C_Timer and C_Timer.After then
+            C_Timer.After(1, function()
+                if self.meterTrace ~= trace or trace.superseded then return end
+                trace.transition = snapshot("1s after", true)
+            end)
             C_Timer.After(12, function()
                 if self.meterTrace ~= trace or trace.superseded then return end
                 trace.late = snapshot("12s after", true)
@@ -453,9 +485,19 @@ SlashCmdList.FOREVERCOACHINGMETERDEBUG = function(command)
         or "waiting for combat end") .. (trace.superseded and " | next pull started" or ""))
     for _, sample in ipairs({ trace.before, trace.begin, trace.after }) do print(formatArchive(sample)) end
     if latest and latest ~= trace.after then print(formatArchive(latest)) end
-    for _, sample in ipairs({ trace.before, trace.begin, latest }) do
-        print(sample.label .. " | Current: " .. sample.current .. " | Expired: " .. sample.expired .. " | Overall: " .. sample.overall)
+    local lastTyped
+    for _, key in ipairs({ "before", "begin", "during", "after", "transition", "late" }) do
+        local sample = trace[key]
+        if sample then
+            print(sample.label .. " | Current: " .. sample.current .. " | Expired: " .. sample.expired)
+            lastTyped = sample
+        end
     end
+    local reference = latest or lastTyped
+    if reference and reference ~= lastTyped then
+        print(reference.label .. " | Current: " .. reference.current .. " | Expired: " .. reference.expired)
+    end
+    if reference then print("Overall status only | " .. reference.overall) end
     local candidates = {}
     for _, entry in ipairs(trace.events) do
         print(string.format("%s type=%s x%d [%.1f..%.1fs]", entry.label, entry.metric, entry.count, entry.first, entry.last))
