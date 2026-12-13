@@ -8,6 +8,91 @@ for(const file of fs.readdirSync('localization').filter(name=>name.endsWith('.ts
 function run(s){if(lauxlib.luaL_dostring(L,to_luastring(s))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));}
 run(fs.readFileSync('tests/CombatReviewHarness.lua','utf8'));run('ForeverCoaching={};ForeverCoachingDB={}');
 for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/ForeverSpellCatalog.lua','Data/SpecScenarios.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+run(`for _,frame in ipairs(TestFrames) do
+ if frame.events.PLAYER_LOGIN and frame.events.ADDON_LOADED then
+  frame.scripts.OnEvent(frame,'ADDON_LOADED','ForeverCoaching')
+  frame.scripts.OnEvent(frame,'PLAYER_LOGIN')
+  break
+ end
+end`);
+const localeCodes=['en','ro','es','fr','de','pt','it','zhcn','ru','da','nb','sv','ja','ar'];
+const localizationSource=fs.readFileSync('addons/ForeverCoaching/Core/Localization.lua','utf8');
+for(const mode of ['cold login','UI reload','late load']){
+ for(const code of localeCodes){
+  run(`local old=ForeverCoaching
+ForeverCoaching={LocaleMessages=old.LocaleMessages,LocaleDefaults=old.LocaleDefaults,ArabicForms=old.ArabicForms}
+ForeverCoachingDB=nil
+GetLocale=function()return 'enUS'end
+IsLoggedIn=function()return ${mode==='late load'} end
+StartupTimers={}
+StartupBundledAttempts=0
+StartupResourcesReady=${mode!=='cold login'}
+C_Timer={After=function(delay,callback) StartupTimers[#StartupTimers+1]={delay,callback} end}
+`);
+  run(localizationSource);
+  run(`local fc=ForeverCoaching;local locale=fc.Localization
+local events=TestFrames[#TestFrames];local dispatch=events:GetScript('OnEvent')
+local function fire(event,...)
+ if events.events[event] then dispatch(events,event,...) end
+end
+local function makeLabel()
+ local frame=fc.CreateLocalizedFrame('Frame')
+ local label=frame:CreateFontString()
+ label.GetFontString=false
+ label.fontPath='Fonts/FRIZQT__.TTF'
+ label.GetFont=function(self)return self.fontPath,13,'OUTLINE'end
+ label.SetFont=function(self,path,size,flags)
+  assert(size==13 and flags=='OUTLINE')
+  if path:find('AddOns',1,true) then
+   StartupBundledAttempts=StartupBundledAttempts+1
+   if not StartupResourcesReady then self.fontPath=nil;return false end
+  end
+  self.fontPath=path
+  return true
+ end
+ return label
+end
+local body=makeLabel()
+body:SetText('Combat Review')
+local labels={}
+for i,language in ipairs(locale.languages) do
+ labels[i]=makeLabel()
+ locale:SetNativeLabel(labels[i],language)
+end
+assert(StartupBundledAttempts==0,'Font assignment must not use bundled assets during file load')
+fire('ADDON_LOADED','AnotherAddon')
+assert(ForeverCoachingDB==nil and #StartupTimers==0)
+local db={settings={language='${code}',preserve=true}}
+ForeverCoachingDB=db
+fire('ADDON_LOADED','ForeverCoaching')
+assert(body.text==locale:Text('Combat Review','${code}') and db.settings.preserve)
+assert(StartupBundledAttempts==0)
+if '${mode}'=='cold login' then
+ fire('PLAYER_LOGIN')
+ fire('PLAYER_ENTERING_WORLD',true,false)
+elseif '${mode}'=='UI reload' then
+ fire('PLAYER_ENTERING_WORLD',false,true)
+end
+assert(#StartupTimers==1,'Startup events must coalesce into one next-frame refresh')
+local nextFrame=table.remove(StartupTimers,1)
+assert(nextFrame[1]==0);nextFrame[2]()
+if not StartupResourcesReady then
+ assert(#StartupTimers==1 and StartupTimers[1][1]==.25,'One retry when font assignment is initially rejected')
+ assert(labels[2].fontPath=='Fonts/FRIZQT__.TTF','Preserve a drawable fallback when SetFont clears it')
+ StartupResourcesReady=true
+ table.remove(StartupTimers,1)[2]()
+end
+assert(body.text==locale:Text('Combat Review','${code}') or '${code}'=='ar')
+for index,language in ipairs(locale.languages) do
+ local scriptFonts={zhcn='Chinese.ttf',ja='Japanese.ttf',ar='Arabic.ttf'}
+ local file=scriptFonts[language.code] or (language.code=='en' and 'FRIZQT__.TTF' or 'Latin.ttf')
+ assert(labels[index].fontPath:sub(-#file)==file and labels[index].text~='',language.code..' has no startup font or text')
+end
+assert(ForeverCoachingDB==db and db.settings.language=='${code}' and #StartupTimers==0)
+`);
+ }
+}
+console.log('PASS: all 14 saved languages and native labels on cold login, UI reload and late addon load.');
 run(`local l=ForeverCoaching.Localization
 GetLocale=function()return 'enUS'end
 hooksecurefunc=function(object,method,after)

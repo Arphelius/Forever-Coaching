@@ -202,6 +202,8 @@ end
 local fontFiles={zhcn='Chinese.ttf',ja='Japanese.ttf',ar='Arabic.ttf'}
 local latinFont='Latin.ttf'
 local latinTestPath
+local fontsReady=false
+local startupFontRejected
 local function fontPath(file)
  return 'Interface\\AddOns\\ForeverCoaching\\Media\\Fonts\\'..file
 end
@@ -211,7 +213,7 @@ local function localeFont(locale)
  return latinTestPath or fontPath(latinFont)
 end
 local function applyFont(font,record,locale)
- if not font or not font.GetFont or not font.SetFont or record.settingFont then return end
+ if not fontsReady or not font or not font.GetFont or not font.SetFont or record.settingFont then return end
  local path,size,flags=font:GetFont()
  if path and path~=record.activeFont then record.originalFont=path end
  local chosen=localeFont(locale) or record.originalFont or 'Fonts\\FRIZQT__.TTF'
@@ -221,7 +223,12 @@ local function applyFont(font,record,locale)
  local applied=font:GetFont()
  if ok and accepted~=false and applied and applied:lower():gsub('/','\\')==chosen:lower():gsub('/','\\') then
   record.activeFont=applied
- elseif L.audit then L:AuditIssue('font rejected',chosen,locale) end
+ else
+  if startupFontRejected~=nil then startupFontRejected=true end
+  if L.audit then L:AuditIssue('font rejected',chosen,locale) end
+  local fallback=record.originalFont or 'Fonts\\FRIZQT__.TTF'
+  if applied~=fallback then pcall(font.SetFont,font,fallback,size and size>0 and size or 12,flags or '') end
+ end
  record.settingFont=nil
 end
 local function setWidgetText(widget,record,value,code)
@@ -238,7 +245,7 @@ local function setWidgetText(widget,record,value,code)
  else
   translated=record.values and L:Message(value,record.values,code) or L:Text(value,code)
  end
- record.set(widget,locale=='ar' and type(translated)=='string' and displayArabic(translated,font) or translated)
+ record.set(widget,fontsReady and locale=='ar' and type(translated)=='string' and displayArabic(translated,font) or translated)
  if widget.GetFontString then
   font=widget:GetFontString() or widget
   applyFont(font,record,locale)
@@ -328,13 +335,20 @@ function L:AuditUnboundText()
   end
  end
 end
+local function refreshLanguage(code)
+ -- A refresh can rebuild the dashboard and bind new widgets. Snapshot the
+ -- current bindings before repainting so those additions cannot change iteration.
+ local widgets={}
+ for widget in pairs(L.bindings)do widgets[#widgets+1]=widget end
+ for _,widget in ipairs(widgets)do L:RefreshWidget(widget) end
+ -- Re-translated labels change width; let open windows re-fit and re-lay out.
+ for _,listener in ipairs(FC.languageListeners or {})do pcall(listener,code)end
+end
 function L:SetLanguage(code)
  local valid=false;for _,language in ipairs(self.languages)do if language.code==code then valid=true end end
  if not valid then return false end
  ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.settings=ForeverCoachingDB.settings or {};ForeverCoachingDB.settings.language=code
- for widget,record in pairs(self.bindings)do if record.source~=nil then setWidgetText(widget,record,record.source,code)end end
- -- Re-translated labels change width; let open windows re-fit and re-lay out.
- for _,listener in ipairs(FC.languageListeners or {})do pcall(listener,code)end
+ refreshLanguage(code)
  return true
 end
 function FC:OpenLanguageSettings()
@@ -425,5 +439,41 @@ SlashCmdList.FOREVERCOACHINGLANGUAGE=function(message)
   print('/fclanguage '..table.concat(codes,' | '))
  end
 end
-local events=rawCreateFrame('Frame');events:RegisterEvent('ADDON_LOADED')
-events:SetScript('OnEvent',function(_,_,addon)if addon=='ForeverCoaching' then L:SetLanguage(L:GetLanguage())end end)
+local events=rawCreateFrame('Frame')
+events:RegisterEvent('ADDON_LOADED')
+events:RegisterEvent('PLAYER_LOGIN')
+events:RegisterEvent('PLAYER_ENTERING_WORLD')
+local loaded,scheduled
+local function refreshStartupFonts()
+ fontsReady=true
+ startupFontRejected=false
+ refreshLanguage(L:GetLanguage())
+ local rejected=startupFontRejected
+ startupFontRejected=nil
+ return rejected
+end
+local function scheduleStartupRefresh()
+ if scheduled then return end
+ local function finish()
+  scheduled=nil
+  if refreshStartupFonts() and C_Timer and C_Timer.After then
+   C_Timer.After(.25,refreshStartupFonts)
+  end
+ end
+ if C_Timer and C_Timer.After then scheduled=true;C_Timer.After(0,finish) else finish() end
+end
+events:SetScript('OnEvent',function(self,event,addon)
+ if event=='ADDON_LOADED' then
+  if addon~='ForeverCoaching' then return end
+  loaded=true
+  self:UnregisterEvent('ADDON_LOADED')
+  -- SavedVariables are available now. Restore text, but wait for login before
+  -- applying bundled fonts to widgets created during file loading.
+  refreshLanguage(L:GetLanguage())
+  if IsLoggedIn and IsLoggedIn() then scheduleStartupRefresh() end
+ elseif loaded then
+  self:UnregisterEvent(event)
+  if event=='PLAYER_ENTERING_WORLD' then self:UnregisterEvent('PLAYER_LOGIN') end
+  scheduleStartupRefresh()
+ end
+end)
