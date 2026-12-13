@@ -306,6 +306,22 @@ output = {}
 print = function(message) output[#output + 1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon example")
 assert(table.concat(output, "\n"):find("Periods 3 | matched 2 (66.7%) | unavailable 1", 1, true))
+for _, command in ipairs({ "summary dungeon", "  SUMMARY   Dungeon  ", "summary\194\160dungeon",
+    "summary dungeon " .. ForeverCoachingDB.nativeCombat.visits[1].id }) do
+    output = {}
+    SlashCmdList.FOREVERCOACHINGNATIVE(command)
+    assert(output[1]:find("FC native summary [1.2-dev-summary.2] | Example visit #", 1, true))
+    assert(output[2]:find("Periods 3", 1, true))
+end
+output = {}
+SlashCmdList.FOREVERCOACHINGNATIVEDUNGEON()
+assert(output[2]:find("Periods 3", 1, true))
+output = {}
+SlashCmdList.FOREVERCOACHINGNATIVEBUILD()
+assert(output[1] == "ForeverCoaching native recorder build 1.2-dev-summary.2")
+output = {}
+SlashCmdList.FOREVERCOACHINGNATIVE("summary dunegon")
+assert(#output == 1 and output[1]:find("Use /fcnative summary", 1, true))
 output = {}
 SlashCmdList.FOREVERCOACHINGNATIVE("summary")
 print = originalPrint

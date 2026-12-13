@@ -1,5 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
+local recorderBuild = "1.2-dev-summary.2"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     pending = {}, claims = setmetatable({}, { __mode = "v" }) }
 FC.NativeCombat = Engine
@@ -735,7 +736,10 @@ local function printSummary(filter)
                 break
             end
         end
-        if not visit then print("FC native summary: no matching dungeon visit recorded by this build."); return end
+        if not visit then
+            print("FC native summary [" .. recorderBuild .. "] | No matching dungeon visit in saved history.")
+            return
+        end
         rows, truncated = visit.periods, visit.truncated
         title = (visit.name or "Dungeon") .. " visit #" .. visit.id
     else
@@ -767,20 +771,39 @@ local function printSummary(filter)
     end
     local total = #rows
     local rate = total > 0 and string.format("%.1f%%", matched / total * 100) or "n/a"
-    print("FC native summary | " .. title .. (truncated and " (latest 500 periods)" or ""))
+    print("FC native summary [" .. recorderBuild .. "] | " .. title .. (truncated and " (latest 500 periods)" or ""))
     print(string.format("Periods %d | matched %d (%s) | unavailable %d | ambiguous %d | pending %d",
         total, matched, rate, unavailable, ambiguous, pending))
     print(string.format("Boss kills %d | wipes %d | boss windows excluded %d", kills, wipes, excluded))
     print(string.format("Records with damage %d | healing %d | ability breakdowns %d", damage, healing, abilities))
 end
 
+local function commandText(command)
+    if type(command) ~= "string" then return "" end
+    return command:gsub("\194\160", " "):gsub("\226\128\175", " "):gsub("%s+", " "):lower():match("^%s*(.-)%s*$")
+end
+
+SLASH_FOREVERCOACHINGNATIVEBUILD1 = "/fcnativebuild"
+SlashCmdList.FOREVERCOACHINGNATIVEBUILD = function()
+    print("ForeverCoaching native recorder build " .. recorderBuild)
+end
+
+SLASH_FOREVERCOACHINGNATIVEDUNGEON1 = "/fcnativedungeon"
+SlashCmdList.FOREVERCOACHINGNATIVEDUNGEON = function(command)
+    printSummary(commandText(command))
+end
+
 SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
-    command = (command or ""):lower():match("^%s*(.-)%s*$")
+    command = commandText(command)
     if command == "summary" then printSummary(); return end
     if command == "summary dungeon" then printSummary(""); return end
     local filter = command:match("^summary dungeon%s+(.+)$")
     if filter then printSummary(filter); return end
-    print("ForeverCoaching native combat | session event: " .. tostring(registered.DAMAGE_METER_COMBAT_SESSION_UPDATED)
+    if command ~= "" then
+        print("FC native [" .. recorderBuild .. "] | Use /fcnative summary or /fcnativedungeon [name or visit ID].")
+        return
+    end
+    print("ForeverCoaching native combat [" .. recorderBuild .. "] | session event: " .. tostring(registered.DAMAGE_METER_COMBAT_SESSION_UPDATED)
         .. " | archive API: " .. tostring(C_DamageMeter and C_DamageMeter.GetAvailableCombatSessions ~= nil or false))
     local record = Engine:GetLatest()
     if not record then print("No native combat record for this character."); return end
