@@ -9,16 +9,23 @@ Instance pulls without an encounter announcement are recorded as ordinary pulls
 in that dungeon or raid. Whether every boss in Forever fires those events needs
 live verification.
 
-The recorder snapshots available meter session IDs at combat start and checks for
-a unique new ID after combat. It responds to meter update events and performs
-bounded retries. The live world trace showed that Forever can insert the new ID
-before the recorder's combat start. An ID already listed at that boundary is
-eligible when Current opens with a near-zero clock and exactly one positive
-session ID receives updates during the pull. The engine still reads the matched
-ID after combat and does not record typed-view totals. A missing baseline or ambiguous match leaves meter metrics
-unavailable. Overlapping unconfirmed pulls temporarily suspend correlation.
-Multiple periods in one encounter remain separate so meter totals are never
-summed across incompatible windows.
+The recorder prefers a single positive session ID updated during the pull. It
+checks the rolling archive for that ID after combat and can use evidence that
+arrives just before the combat-start callback. An ID already in the opening list
+needs either a Current reset or an opening row without a positive duration that
+later gains one. If another pull begins before the first settles, the second
+can still match with its own event evidence. A difference between archive lists
+alone is insufficient in that case. The engine reads the matched ID after
+combat and never uses Overall or typed-view totals as fight statistics.
+
+Boss totals are available only when combat start, combat end and meter duration
+each agree with the announced encounter to within three seconds. Separate
+combat periods retain their encounter identity and outcome even when their
+totals cannot be attributed to the complete boss attempt. Prior boss records
+are checked on login using the same rules. The Dec 13 regression is Ravasaur
+Hunters, with a 52.991-second raw encounter, roughly 19 seconds of combat before
+it, roughly 36 seconds after it, and an 89-second meter result. The old result
+was incorrectly labeled as boss output.
 
 | Data | Availability |
 | --- | --- |

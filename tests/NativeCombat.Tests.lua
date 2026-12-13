@@ -112,7 +112,27 @@ local previous = finish()
 begin()
 announce(17)
 local overlap = finish()
-assert(previous.meterState == "ambiguous" and overlap.meterState == "ambiguous" and not queried[17])
+assert(previous.meterState == "ambiguous" and not overlap.meterID and not queried[17])
+runTimers()
+assert(overlap.meterState == "session-unavailable")
+
+begin()
+local stillPending = finish()
+announce(18)
+begin()
+announce(19)
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 19)
+local nextPull = finish()
+assert(nextPull.meterID == 19 and not queried[18] and stillPending.meterState == "ambiguous")
+runTimers()
+
+rows[#rows + 1] = { sessionID = 20 }
+table.remove(rows, 1)
+begin()
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 20)
+rows[#rows].durationSeconds = 8
+local rolling = finish()
+assert(rolling.meterID == 20 and rolling.meterMatch == "active-archive-row")
 runTimers()
 
 now = now + 9
@@ -224,3 +244,38 @@ fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 59)
 local multipleUpdated = finish()
 runTimers()
 assert(not multipleUpdated.meterID and not queried[56])
+
+announce(60)
+inCombat = true
+fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 60)
+begin()
+local early = finish()
+runTimers()
+assert(early.meterID == 60 and early.meterMatch == "opening-transition")
+
+-- Timing and meter values reproduced from the Dec 13 dungeon snapshot.
+local contaminated = {
+    id = 71, meterID = 128, meterState = "matched",
+    start = 177225.002, finish = 177333.396,
+    encounter = { id = 3499, start = 177244.353, finish = 177297.332, outcome = "success" },
+    metrics = { meterDuration = { value = 89, source = "meter" },
+        damage = { value = 48312, source = "meter" }, dps = { value = 542.8314606741573, source = "meter" } },
+    breakdowns = { damage = { status = "recorded", value = {{ spellID = 6603, amount = 10933 }} } },
+}
+table.insert(ForeverCoachingDB.nativeCombat.records, contaminated)
+fire("PLAYER_LOGIN")
+assert(contaminated.meterState == "encounter-window-unverified" and contaminated.meterID == 128)
+assert(contaminated.metrics.damage.value == nil and contaminated.breakdowns.damage.value == nil)
+assert(contaminated.metrics.meterDuration.value == 89 and contaminated.encounter.outcome == "success")
+
+kind = "party"
+fire("ENCOUNTER_START", 3499, "Ravasaur Hunters", 1, 5)
+begin()
+announce(61)
+rows[#rows].durationSeconds = 8
+uploaded[61] = { [0] = player(800, 100) }
+local aligned = finish()
+fire("ENCOUNTER_END", 3499, "Ravasaur Hunters", 1, 5, 1)
+runTimers()
+assert(aligned.meterState == "matched" and aligned.metrics.damage.value == 800)
