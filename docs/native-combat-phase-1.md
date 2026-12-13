@@ -13,9 +13,11 @@ The recorder prefers a single positive session ID updated during the pull. It
 checks the rolling archive for that ID after combat and can use evidence that
 arrives just before the combat-start callback. An ID already in the opening list
 needs either a Current reset or an opening row without a positive duration that
-later gains one. If another pull begins before the first settles, the second
-can still match with its own event evidence. A difference between archive lists
-alone is insufficient in that case. The engine reads the matched ID after
+later gains one. If another pull begins before the first settles, the recorder
+keeps identified sessions eligible for 20 seconds and matches each when the
+client allows readable archive queries. An archive-list change alone is
+insufficient after an unresolved pull. Already assigned IDs cannot be reused
+by another pull during the same meter lifetime. The engine reads the matched ID after
 combat and never uses Overall or typed-view totals as fight statistics.
 
 Boss totals are available only when combat start, combat end and meter duration
@@ -49,6 +51,16 @@ metric status. Compare the available numbers with the same fight in the native
 damage meter. Run two pulls quickly and check that older totals do not appear
 on the second. Reload after a fight and confirm the last record can still be
 inspected. Native records are available through the diagnostic during Phase 1.
+
+- `/fcnative summary` covers the character's retained detailed records.
+- `/fcnative summary dungeon` covers the most recent visit recorded by the
+  updated addon. Append a dungeon name or a visit ID to select a prior visit.
+  Five visits retain up to 500 compact periods each, beyond the 40 detailed
+  records. A reload or world transition starts a new visit.
+- The match rate uses all recorded periods as its denominator and excludes
+  unverified boss windows from successful matches. Ability coverage counts
+  records with a nonempty recorded or partial breakdown. Boss attempts are
+  counted once even when they span multiple combat periods.
 
 ### Meter session trace
 
