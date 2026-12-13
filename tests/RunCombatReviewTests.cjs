@@ -15,15 +15,16 @@ async function install(name,version){
  const suites=[
   ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Core/TalentSnapshot.lua','addons/ForeverCoaching/Data/LevelingBuilds.lua','addons/ForeverCoaching/Core/BuildPlanner.lua','addons/ForeverCoaching/Core/EncounterCoach.lua','addons/ForeverCoaching/Core/FightRecorder.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/Core/CombatReview.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/ForeverCoaching.lua','tests/CombatReviewFlow.Tests.lua'],
   ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/LevelingBuilds.lua','addons/ForeverCoaching/Core/BuildPlanner.lua','tests/BuildPlanner.Tests.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/BuildsWindow.lua','addons/ForeverCoaching/Core/CombatReview.lua','addons/ForeverCoaching/UI/BlizzardTalentGuide.lua','addons/ForeverCoaching/ForeverCoaching.lua','tests/BuildsWindow.Tests.lua'],
+  ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Core/NativeCombat.lua','addons/ForeverCoaching/Core/FightRecorder.lua','tests/NativeCombat.Tests.lua'],
  ];
- for(const files of (process.argv.includes('--combat-only')?suites.slice(0,1):suites)){
+ for(const files of (process.argv.includes('--native-only')?suites.slice(2):process.argv.includes('--combat-only')?suites.slice(0,1):suites)){
  const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
- lauxlib.luaL_dostring(L,to_luastring('unpack=unpack or table.unpack'));
+ lauxlib.luaL_dostring(L,to_luastring('unpack=unpack or table.unpack; SlashCmdList={}'));
  for(const file of files){
   const status=lauxlib.luaL_dostring(L,to_luastring(fs.readFileSync(file,'utf8')));
   if(status!==lua.LUA_OK)throw new Error(file+': '+to_jsstring(lua.lua_tostring(L,-1)));
  }
  lua.lua_close(L);
  }
- console.log(process.argv.includes('--combat-only')?'PASS: review flow.':'PASS: review, build budgets/prerequisites, talent milestones and build-page navigation.');
+ console.log(process.argv.includes('--native-only')?'PASS: native combat.':process.argv.includes('--combat-only')?'PASS: review flow.':'PASS: native combat, review, build budgets/prerequisites, talent milestones and build-page navigation.');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

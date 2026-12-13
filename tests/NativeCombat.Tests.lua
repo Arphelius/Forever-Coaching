@@ -1,0 +1,146 @@
+local FC = ForeverCoaching
+local engine, recorder = FC.NativeCombat, FC.FightRecorder
+local now, inCombat, kind, timers = 0, false, "party", {}
+local hidden = setmetatable({}, { __index = function() error("secret value indexed") end })
+local rows = { { sessionID = 0 }, { sessionID = 10 } }
+local uploaded = {}
+local queried = {}
+local function fire(event, ...)
+    for _, frame in ipairs(TestFrames) do
+        if frame.events[event] then frame:GetScript("OnEvent")(frame, event, ...) end
+    end
+end
+issecretvalue = function(value) return rawequal(value, hidden) end
+GetTime = function() return now end
+InCombatLockdown = function() return inCombat end
+UnitGUID = function(unit) if unit == "player" then return "Player-Test" end end
+UnitClass = function() return "Shaman", "SHAMAN" end
+GetInstanceInfo = function() return "Example", kind, 2, nil, nil, nil, nil, 100 end
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+Enum = { DamageMeterType = { DamageDone = 0, HealingDone = 2, DamageTaken = 7, Interrupts = 5, Dispels = 6 } }
+C_DamageMeter = {
+    GetAvailableCombatSessions = function() return rows end,
+    GetCombatSessionFromID = function(id, meterType)
+        assert(not inCombat and id > 10, "matched a rollup, stale ID or protected session")
+        queried[id] = true
+        return uploaded[id] and uploaded[id][meterType]
+    end,
+    GetCombatSessionSourceFromID = function(_, meterType, guid)
+        assert(guid == "Player-Test")
+        if meterType == 0 then return { combatSpells = { { spellID = 8042, totalAmount = 800 }, hidden } } end
+    end,
+}
+local oldImports = {}
+ForeverCoachingDB = { playerLogs = oldImports }
+local function begin()
+    inCombat = true
+    fire("PLAYER_REGEN_DISABLED")
+end
+local function finish()
+    now = now + 8
+    inCombat = false
+    fire("PLAYER_REGEN_ENABLED")
+    return assert(engine:GetLatest())
+end
+local function runTimers()
+    local queued = timers
+    timers = {}
+    for _, fn in ipairs(queued) do fn() end
+end
+local function announce(id)
+    rows[#rows + 1] = { sessionID = id, durationSeconds = 7 }
+end
+local function player(total, rate)
+    return { combatSources = { { isLocalPlayer = true, sourceGUID = "Player-Test",
+        totalAmount = total, amountPerSecond = rate } } }
+end
+
+begin()
+recorder:Record("cast_succeeded", { unit = "player", spellID = 8042 })
+recorder:Record("cast_succeeded", { unit = "party1", spellID = 9000 })
+recorder:Record("death", { unit = "player" })
+recorder:Record("death", { unit = "player" })
+local trash = finish()
+assert(trash.scope == "dungeon-pull" and trash.class == "SHAMAN")
+assert(trash.metrics.duration.value == 8 and trash.metrics.deaths.value == 1)
+assert(trash.metrics.deaths.status == "partial" and not trash.meterID)
+assert(#trash.observations.casts.value == 1 and trash.observations.casts.value[1].spellID == 8042)
+uploaded[11] = { [0] = player(800, 100), [2] = player(0, 0), [7] = player(hidden),
+    [6] = { combatSources = { hidden, { isLocalPlayer = false, sourceGUID = "Other", totalAmount = 8 } } } }
+announce(11)
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 0)
+assert(not trash.meterID)
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 11)
+assert(trash.meterID == 11 and queried[11] and trash.metrics.meterDuration.value == 7)
+assert(trash.metrics.damage.value == 800 and trash.metrics.dps.value == 100)
+assert(trash.metrics.healing.status == "recorded" and trash.metrics.hps.value == 0)
+assert(trash.metrics.damageTaken.status == "unavailable" and trash.metrics.dispels.value == nil)
+assert(trash.breakdowns.damage.status == "partial" and #trash.breakdowns.damage.value == 1)
+runTimers()
+assert(#ForeverCoachingDB.nativeCombat.records == 1 and ForeverCoachingDB.playerLogs == oldImports)
+
+kind = "raid"
+begin()
+fire("ENCOUNTER_START", 42, "Boss", 3, 20)
+announce(12)
+local first = finish()
+begin()
+fire("ENCOUNTER_END", 42, "Boss", 3, 20, 0)
+announce(13)
+local second = finish()
+assert(first.scope == "raid-boss" and second.scope == "raid-boss")
+assert(first.encounter.key == second.encounter.key and first.encounter.outcome == "wipe")
+assert(first.meterID == 12 and second.meterID == 13)
+runTimers()
+
+kind = "party"
+engine:EncounterStart(43, "Dungeon Boss", 2, 5)
+begin()
+engine:EncounterEnd(43, "Dungeon Boss", 2, 5, 1)
+announce(14)
+local boss = finish()
+assert(boss.scope == "dungeon-boss" and boss.encounter.outcome == "success")
+runTimers()
+
+begin()
+announce(15)
+announce(16)
+local ambiguous = finish()
+assert(ambiguous.meterState == "ambiguous" and not queried[15] and not queried[16])
+begin()
+local previous = finish()
+begin()
+announce(17)
+local overlap = finish()
+assert(previous.meterState == "ambiguous" and overlap.meterState == "ambiguous" and not queried[17])
+runTimers()
+
+now = now + 9
+kind = "none"
+rows = hidden
+begin()
+local world = finish()
+assert(world.scope == "world-pull" and world.meterState == "baseline-unavailable")
+assert(world.metrics.damage.status == "unavailable" and world.metrics.damage.value == nil)
+
+engine.keep = 2
+engine.observationLimit = 1
+local recordID = world.id
+begin()
+recorder:Record("cast_succeeded", { unit = "player", spellID = 8042 })
+recorder:Record("cast_succeeded", { unit = "player", spellID = 8050 })
+local capped = finish()
+assert(capped.id > recordID and #ForeverCoachingDB.nativeCombat.records == 2)
+assert(capped.observations.truncated and #capped.observations.casts.value == 1)
+assert(ForeverCoachingDB.playerLogs == oldImports)
+
+rows = {}
+begin()
+local waiting = finish()
+runTimers()
+assert(waiting.meterState == "session-unavailable" and not waiting.meterID)
+begin()
+fire("DAMAGE_METER_RESET")
+local reset = finish()
+assert(reset.meterState == "baseline-invalidated" and not reset.meterID)
+assert(engine:GetLatest().id == reset.id)

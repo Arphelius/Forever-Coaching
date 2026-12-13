@@ -53,6 +53,7 @@ function R:Begin()
    end
   end
  end
+ if FC.NativeCombat then FC.NativeCombat:Begin(self.active) end
  if FC.ScenarioTracker then FC.ScenarioTracker:Begin();FC.ScenarioTracker:Sample() end
  self:Record('combat_start',{message='Combat recording started.'});self:Sample()
 end
@@ -120,6 +121,7 @@ function R:Finish()
  self:Sample();self:Record('combat_end',{message='Combat recording finished.'});fight.ended=clock();fight.duration=math.max(0,fight.ended-fight.started)
  if FC.ScenarioTracker then fight.scenarios=FC.ScenarioTracker:Finish() end
  self.active=nil;self.last=fight;local history=saved();table.insert(history,1,fight);while #history>self.keep do table.remove(history) end
+ if FC.NativeCombat then FC.NativeCombat:Finish(fight) end
  return fight
 end
 function R:GetLatest()
