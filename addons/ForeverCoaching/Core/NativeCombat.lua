@@ -241,7 +241,7 @@ function Engine:Reconcile(final)
         local candidate
         local current = sessions() or {}
         for id in pairs(current) do
-            if not pending.baseline[id] then
+            if not pending.baseline[id] or id == pending.openingID then
                 if candidate then
                     record.meterState = "ambiguous"
                     self.pending = nil
@@ -252,6 +252,7 @@ function Engine:Reconcile(final)
         end
         record.meterID = candidate
         if candidate then
+            if pending.baseline[candidate] then record.meterMatch = "opening-transition" end
             merge(record.metrics, "meterDuration", metric(current[candidate].duration, "meter"))
         end
     end
@@ -376,7 +377,11 @@ function Engine:Finish(fight)
         end
     end
     if not active.baseline then return end
-    local pending = { record = record, baseline = active.baseline }
+    -- The meter can create the new ID before PLAYER_REGEN_DISABLED reaches us.
+    -- A Current transition at the opening and one ID updated during the pull
+    -- identify that session even when it already appeared in our baseline.
+    local openingID = active.currentOpened and not active.multipleMeterIDs and active.updatedMeterID
+    local pending = { record = record, baseline = active.baseline, openingID = openingID }
     self.pending = pending
     self:Reconcile()
     if C_Timer and C_Timer.After then
@@ -445,6 +450,18 @@ events:SetScript("OnEvent", function(_, event, ...)
         Engine.quarantineUntil = nil
     else
         local id = safe(select(2, ...), "number")
+        local active = Engine.active
+        if active and active.baseline then
+            if event == "DAMAGE_METER_CURRENT_SESSION_UPDATED" and GetTime() - active.fight.started <= 2 then
+                local types = Enum and Enum.DamageMeterSessionType
+                local duration = types and types.Current and safe(call(
+                    C_DamageMeter and C_DamageMeter.GetSessionDurationSeconds, types.Current), "number")
+                if duration and duration >= 0 and duration <= 2 then active.currentOpened = true end
+            elseif event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" and id and id > 0 and id % 1 == 0 then
+                if active.updatedMeterID and active.updatedMeterID ~= id then active.multipleMeterIDs = true end
+                active.updatedMeterID = id
+            end
+        end
         local pending = Engine.pending
         local matchedID = pending and pending.record.meterID
         if pending and ((event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" and id ~= 0 and (not matchedID or id == matchedID))
@@ -523,7 +540,8 @@ SlashCmdList.FOREVERCOACHINGMETERDEBUG = function(command)
     end
     for _, id in ipairs(ids) do
         local reason
-        if record and record.meterID == id then reason = "accepted"
+        if record and record.meterID == id then
+            reason = record.meterMatch == "opening-transition" and "accepted: Current opened with this ID" or "accepted"
         elseif trace.baselineState ~= "pending" then reason = "rejected: " .. (trace.baselineState or "no pull-start baseline")
         elseif record and record.meterState == "ambiguous" then reason = "rejected: ambiguous"
         elseif latest and latest.ids and latest.ids[id] then reason = "listed after pull; unmatched"

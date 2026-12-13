@@ -11,7 +11,11 @@ live verification.
 
 The recorder snapshots available meter session IDs at combat start and checks for
 a unique new ID after combat. It responds to meter update events and performs
-bounded retries. A missing baseline or ambiguous match leaves meter metrics
+bounded retries. The live world trace showed that Forever can insert the new ID
+before the recorder's combat start. An ID already listed at that boundary is
+eligible when Current opens with a near-zero clock and exactly one positive
+session ID receives updates during the pull. The engine still reads the matched
+ID after combat and does not record typed-view totals. A missing baseline or ambiguous match leaves meter metrics
 unavailable. Overlapping unconfirmed pulls temporarily suspend correlation.
 Multiple periods in one encounter remain separate so meter totals are never
 summed across incompatible windows.

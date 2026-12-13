@@ -195,3 +195,32 @@ report = table.concat(output, "\n")
 assert(report:find("Pull start archive [readable]: 56/7.0s", 1, true))
 assert(report:find("Rejected (already in pull-start list): 56", 1, true))
 assert(listedAtStart.meterState == "session-unavailable" and not queried[56])
+
+-- Live Forever can insert the active ID before PLAYER_REGEN_DISABLED.
+C_DamageMeter.GetSessionDurationSeconds = function(sessionType)
+    if sessionType == 1 then return inCombat and 0 or 11 end
+end
+output = {}
+print = function(message) output[#output + 1] = message end
+SlashCmdList.FOREVERCOACHINGMETERDEBUG("start")
+announce(59)
+uploaded[59] = { [0] = player(5031, 457.36) }
+begin()
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 0)
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 59)
+fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, 59)
+local opening = finish()
+runTimers()
+SlashCmdList.FOREVERCOACHINGMETERDEBUG("")
+print = originalPrint
+assert(opening.meterID == 59 and opening.metrics.damage.value == 5031 and opening.metrics.dps.value == 457.36)
+assert(table.concat(output, "\n"):find("59 accepted: Current opened with this ID", 1, true))
+
+begin()
+fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 56)
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 59)
+local multipleUpdated = finish()
+runTimers()
+assert(not multipleUpdated.meterID and not queried[56])
