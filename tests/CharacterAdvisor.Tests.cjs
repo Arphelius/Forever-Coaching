@@ -323,3 +323,45 @@ assert(findCape() and findCape().id==5193)
 C_Item.GetItemStats=function(link)return {ITEM_MOD_AGILITY_SHORT=link=="cape" and 6 or 9} end
 assert(not findCape(),"Skip an inferior item")
 `);
+run(fs.readFileSync('addons/ForeverCoaching/Core/ProgressionSystems.lua','utf8'));
+run(`
+local advisor=ForeverCoaching.CharacterAdvisor
+UnitGUID=function() return "PvP Player" end
+assert(advisor:GetProgressionFocus()=="balanced")
+advisor:SetProgressionFocus("pvp")
+advisor:SetProgressionFocus("unknown")
+assert(advisor:GetProgressionFocus()=="pvp")
+UnitGUID=function() return "Other Character" end
+assert(advisor:GetProgressionFocus()=="balanced")
+UnitGUID=function() return "PvP Player" end
+UnitFactionGroup=function() return "Alliance" end
+C_QuestLog.GetLogIndexForQuestID=function()end
+local function lookup(level,id)
+ local _,rows=advisor:BuildRoadmap(level,{class="MAGE"})
+ for _,row in ipairs(rows) do if row.id==id then return row end end
+end
+assert(not lookup(9,"pvp:queue"))
+assert(lookup(10,"pvp:queue").roadmapValues.maps=="Warsong Gulch")
+assert(lookup(30,"pvp:queue").roadmapValues.maps:find("Darkspear Islands",1,true))
+assert(not lookup(50,"pvp:queue").roadmapValues.maps:find("Alterac Valley",1,true))
+assert(lookup(51,"pvp:queue").roadmapValues.maps:find("Alterac Valley",1,true))
+C_QuestLog.GetLogIndexForQuestID=function(id)if id==96913 then return 3 end end
+C_QuestLog.IsComplete=function()return true end
+local quest=lookup(60,"pvp:quest:96913")
+assert(quest and quest.roadmapBody=="roadmap.pvp.quest.turnin")
+advisor:HideRecommendation(quest)
+assert(not lookup(60,"pvp:quest:96913"))
+advisor:RestoreRecommendation(quest.id)
+assert(lookup(60,"pvp:quest:96913"))
+C_QuestLog.IsQuestFlaggedCompleted=function(id)return id==96913 end
+assert(not lookup(60,"pvp:quest:96913"))
+C_CurrencyInfo={GetCurrencyInfo=function(id)assert(id==1792);return {quantity=5250,maxQuantity=25000} end}
+C_MajorFactions={GetMajorFactionData=function(id)assert(id==2800);return {renownLevel=2,renownReputationEarned=10,renownLevelThreshold=900} end}
+GetMoney=function()return 15000 end
+C_Item.GetItemCount=function()return 0 end
+GetInventoryItemID=function(_,slot)if slot==13 then return 123 end end
+assert(lookup(60,"pvp:insignia"))
+GetInventoryItemID=function()return 123 end
+assert(not lookup(60,"pvp:insignia"))
+assert(lookup(60,"pvp:queue").roadmapValues.rank==2)
+`);

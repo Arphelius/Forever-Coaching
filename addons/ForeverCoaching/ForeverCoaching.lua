@@ -1419,6 +1419,21 @@ local function BuildJourneyPage(parent)
     advisorNotice:SetPoint("RIGHT", list, "RIGHT", -20, 0)
     advisorNotice:SetJustifyH("LEFT")
     local drawAdvisorPage, RequestRoadmapRaidInfo
+    local focusPicker, focusOptions, focusLabel
+    if advisor and FC.ProgressionSystems then
+        focusOptions = {}
+        for _, name in ipairs(FC.ProgressionSystems.focusNames) do
+            focusOptions[#focusOptions+1] = {value=name,label="roadmap.focus."..name}
+        end
+        focusLabel = AddText(list,"roadmap.focus.label",11,TEXT)
+        focusPicker = FC:GuidePicker(list,0,0,148,function(value)
+            advisor:SetProgressionFocus(value)
+            drawAdvisorPage(true)
+        end)
+        focusPicker:ClearAllPoints()
+        focusPicker:SetPoint("TOPRIGHT",list,"TOPRIGHT",-12,-34)
+        focusLabel:SetPoint("RIGHT",focusPicker,"LEFT",-8,0)
+    end
     local restoreAll, hiddenEmpty
     if advisor then
         restoreAll = NewButton(list, "journey.hidden.restore_all", 126)
@@ -1697,6 +1712,11 @@ local function BuildJourneyPage(parent)
             Theme:SelectTab(button, tab == advisorTab)
         end
         local showDungeonNotice = isAdvisor and advisorTab == "journey.advisor.general"
+        if focusPicker then
+            focusLabel:SetShown(showDungeonNotice)
+            focusPicker:SetShown(showDungeonNotice)
+            if showDungeonNotice then focusPicker:SetOptions(focusOptions,advisor:GetProgressionFocus()) end
+        end
         advisorNotice:SetShown(showDungeonNotice)
         scroll:SetPoint("TOPLEFT", 10, showDungeonNotice and -91 or (active or isAdvisor) and -74 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)

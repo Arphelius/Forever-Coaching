@@ -63,3 +63,40 @@ FC.ProgressionCatalog = {
             specs={ROGUE=true,HUNTER=true}, stats={"ITEM_MOD_AGILITY_SHORT","ITEM_MOD_STAMINA_SHORT"}}},
     },
 }
+FC.ProgressionCatalog.systems = {
+    legacy = "https://worldofwarcraft.blizzard.com/en-us/news/24307383",
+    riding = {
+        url=wowhead.."guide/unlocking-riding-skill-mounts",
+        apprentice=33388, journeyman=33391,
+        trainers={Human="Randal Hunter at Eastvale Logging Camp", Dwarf="Ultham Ironhorn at Gol’Bolar Quarry",
+            NightElf="Jartsam in Darnassus", Gnome="Binjy Featherwhistle in Kharanos",
+            Skyborne="Genn Fairweather on Zephras Isle", Orc="Kildar in Orgrimmar",
+            Scourge="Velma Warnam in Brill", Tauren="Kar Stormsinger in Bloodhoof Village",
+            Troll="Xar’Ti in Sen’jin Village"},
+    },
+    pvp = {
+        url=wowhead.."guide/pvp-overview-ranking-rewards",
+        honor=1792, faction=2800,
+        vendors={Alliance="Master Sergeant Biggins at Champions’ Hall, Stormwind (75.2, 67.6)",
+            Horde="Sergeant Ba’sha at Hall of Legends, Orgrimmar (41.6, 68.6)"},
+        insignia={
+            Alliance={id=274445,where="Master Sergeant Biggins at Champions’ Hall, Stormwind"},
+            Horde={id=274444,where="Brave Stonehide in Orgrimmar"},
+        },
+        battlemasters={Alliance="the battlemasters in Stormwind Keep",Horde="the battlemasters in Orgrimmar"},
+        warsong={
+            Alliance={id=890,name="Silverwing Sentinels",reward="Silverwing Battle Tabard"},
+            Horde={id=889,name="Warsong Outriders",reward="Warsong Battle Tabard"},
+        },
+        battlegrounds={{level=10,name="Warsong Gulch"},{level=20,name="Arathi Basin"},
+            {level=30,name="Darkspear Islands"},{level=51,name="Alterac Valley"}},
+        quests={
+            {id=96912,week=1,honor=300,points=500,body="roadmap.pvp.duels"},
+            {id=96913,week=2,honor=300,points=500,body="roadmap.pvp.wsg"},
+            {id=96914,week=3,honor=300,points=500,body="roadmap.pvp.wsg_kills"},
+            {id=96915,week=4,honor=300,points=750,body="roadmap.pvp.ab"},
+            {id=96916,week=5,honor=300,points=750,body="roadmap.pvp.ab_kills"},
+            {id=96917,week=6,honor=300,points=750,body="roadmap.pvp.islands"},
+        },
+    },
+}

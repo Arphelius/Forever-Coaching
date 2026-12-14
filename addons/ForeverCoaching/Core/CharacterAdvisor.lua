@@ -479,10 +479,26 @@ function Advisor:BuildRoadmap(level, context, progression)
     local hidden = self:HiddenRecommendations() or {}
     local candidates = self:GetActions(level, context)
     local function add(row) if row then candidates[#candidates+1] = row end end
+    local systems = FC.ProgressionSystems
+    local focus = self:GetProgressionFocus()
     add(onyxiaAction(level))
     add(reputationAction(level, context, progression.professions))
     add(progression.practice)
     addCatalogActions(level, context, candidates)
+    if systems then
+        systems.Collect(level, focus, read, function(title, body, id, lane, score, values, url)
+            add(catalogAction(title, body, id, lane, score, values, url))
+        end)
+        if focus=="professions" then
+            for _, row in ipairs(self:GetProfessionActions(level, context, progression.professions)) do
+                if not hidden[row.id] then
+                    row.roadmapLane, row.roadmapScore = "profession", 64
+                    add(row)
+                    break
+                end
+            end
+        end
+    end
     if level >= 60 then
         local count = C_Item and C_Item.GetItemCount or GetItemCount
         local keyCount = read(count, 16309, false, false, false)
@@ -540,7 +556,8 @@ function Advisor:BuildRoadmap(level, context, progression)
         add(row)
     end
     table.sort(candidates, function(a, b)
-        local first, second = a.roadmapScore or 0, b.roadmapScore or 0
+        local first = (a.roadmapScore or 0) + (systems and systems.PriorityBonus(focus,a) or 0)
+        local second = (b.roadmapScore or 0) + (systems and systems.PriorityBonus(focus,b) or 0)
         if first ~= second then return first > second end
         return (a.id or a[1]) < (b.id or b[1])
     end)
@@ -616,6 +633,21 @@ function Advisor:HiddenRecommendations(create)
     return characters and characters[guid]
 end
 
+function Advisor:GetProgressionFocus()
+    local guid = read(UnitGUID,"player")
+    local saved = guid and ForeverCoachingDB and ForeverCoachingDB.progressionFocus
+    local focus = saved and saved[guid]
+    return FC.ProgressionSystems and FC.ProgressionSystems.IsFocus(focus) and focus or "balanced"
+end
+
+function Advisor:SetProgressionFocus(focus)
+    local guid = read(UnitGUID,"player")
+    if not guid or not ForeverCoachingDB or not FC.ProgressionSystems
+        or not FC.ProgressionSystems.IsFocus(focus) then return end
+    ForeverCoachingDB.progressionFocus = ForeverCoachingDB.progressionFocus or {}
+    ForeverCoachingDB.progressionFocus[guid] = focus
+end
+
 function Advisor:HideRecommendation(row)
     if not row.id then return end
     local hidden = self:HiddenRecommendations(true)
@@ -636,7 +668,9 @@ end
 Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
     "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE",
     "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "ITEM_DATA_LOAD_RESULT", "PLAYER_REGEN_ENABLED",
-    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ZONE_CHANGED_NEW_AREA", "UPDATE_FACTION", "UPDATE_INSTANCE_INFO", "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
+    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ZONE_CHANGED_NEW_AREA", "UPDATE_FACTION", "UPDATE_INSTANCE_INFO",
+    "CURRENCY_DISPLAY_UPDATE", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PVP_MATCH_COMPLETE",
+    "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
     "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", "NEW_RECIPE_LEARNED"}
 local trainer = CreateFrame("Frame")
 for _, event in ipairs({"TRAINER_SHOW", "TRAINER_CLOSED"}) do pcall(trainer.RegisterEvent, trainer, event) end

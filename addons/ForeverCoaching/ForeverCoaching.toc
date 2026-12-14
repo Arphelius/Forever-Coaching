@@ -67,6 +67,7 @@ UI\MyLogs.lua
 UI\BlizzardTalentGuide.lua
 UI\TalentArtPreview.lua
 Data\ProgressionCatalog.lua
+Core\ProgressionSystems.lua
 Core\CharacterAdvisor.lua
 Core\JourneyGear.lua
 ForeverCoaching.lua
