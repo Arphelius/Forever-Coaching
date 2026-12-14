@@ -428,8 +428,12 @@ local journeyCoreAwards = {
     firstTalent="Uncommon", capstone="Epic", spellQuiz="Rare",
     firstDungeon="Common", improvedDungeonAllMetrics="Rare", beatDungeonReference="Legendary",
     learnRotationPractice="Common", scenarioRotationPractice="Uncommon", professionRecipe="Legendary",
-    ["gear:stats"]="Epic", ["gear:equipped"]="Legendary",
+    ["gear:stats"]="Epic", ["gear:almost"]="Epic", ["gear:equipped"]="Legendary",
 }
+local function JourneyReward(key, rarity)
+    if key == "gear:almost" then return 150 end
+    return journeyRarities[rarity][1]
+end
 local function LevelRarity(level)
     if level == 60 then return "Legendary" end
     if level == 50 then return "Epic" end
@@ -514,15 +518,16 @@ end
 
 local journeyDungeonGoals = {
     {key="firstDungeon", title="Review your first dungeon", detail="journey.review.first.body", toast="Reviewed your first dungeon"},
-    {key="improvedDungeonAllMetrics", title="Improve on a previous run", detail="journey.review.improve.body", field="journeyImproved", toast="Improved on a previous run"},
+    {key="improvedDungeonAllMetrics", title="Improve on a previous run", detail="journey.review.improve.primary", field="journeyImproved", toast="Improved on a previous run"},
     {key="beatDungeonReference", title="Beat your matching reference", detail="journey.review.reference.body", field="journeyBeatReference", toast="Beat your matching dungeon reference"},
 }
 
-function FC:RecordJourneyDungeonReview(model)
+function FC:RecordJourneyDungeonReview(model, improvementOnly)
     local awards = JourneyAwards(true)
     if not awards then return end
     for _, goal in ipairs(journeyDungeonGoals) do
-        if not awards[goal.key] and (not goal.field or (model and model[goal.field])) then
+        if (not improvementOnly or goal.field == "journeyImproved")
+            and not awards[goal.key] and (not goal.field or (model and model[goal.field])) then
             JourneyAward(goal.key, journeyCoreAwards[goal.key])
             AnnounceJourneyMilestone(goal.key, goal.toast, "INV_Misc_Spyglass_03")
         end
@@ -792,57 +797,51 @@ end
 recipeEvents:SetScript("OnEvent", function() FC:CheckJourneyRecipeMilestone() end)
 
 local function ObserveSimGear()
-    local panel = _G.SimGearForeverPanel
-    if not panel or not panel:IsVisible() or SimGearStatus() ~= "Ready" then return end
-    if not panel.mine or panel.mine:IsShown() then return end
-    local level = UnitLevel("player") or 0
-    if level < 10 then return end
-    -- The companion publishes these fields on its named panel after drawing the live gear list.
-    if panel.left and panel.left:IsShown() and panel.now and not panel.now:IsShown()
-        and panel.weightSet and type(panel.list) == "table" then
-        -- SimGear rounds this score down. A live 100% requires no positive upgrade in its active pool.
-        local score = panel.subtitle and panel.subtitle:GetText()
-        local banner = panel.banner
-        if score and score:match(":%s*100%%") and banner and banner:IsShown()
-            and banner:GetAlpha() == 1 and not banner.entry then
-            local review = GearMilestones(true)
-            if review and not review.bisStatsLevel then
-                review.bisStatsLevel = level
-                JourneyAward("gear:stats", journeyCoreAwards["gear:stats"])
-                AnnounceJourneyMilestone("gear:stats", "Reached BiS stats at level " .. level, "INV_Chest_Chain_05")
-            end
-        end
-        return
-    end
-    if not panel.viewTabs or not panel.viewTabs.best then return end
-    -- Best at 60 builds its results in a visible child once the outfit calculation finishes.
-    for _, child in ipairs({panel:GetChildren()}) do
-        if child.strip and child.rows and child.slots and child.header and child:IsVisible() then
-            if level ~= 60 then return end
-            -- SimGearForever 0.19 has English and Romanian outfit verdicts.
-            local verdict = (child.header:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-            if verdict:find("What you wear is the best outfit SimGear knows.", 1, true) == 1
-                or verdict:find("Ce porți e cel mai bun echipament pe care îl știe SimGear.", 1, true) == 1 then
-                local review = GearMilestones(true)
-                if review and not review.bisGearAt60 then
-                    review.bisGearAt60 = true
-                    JourneyAward("gear:equipped", journeyCoreAwards["gear:equipped"])
-                    AnnounceJourneyMilestone("gear:equipped", "Reached BiS gear at level 60", "INV_Chest_Chain_05")
-                end
-            end
-            return
+    local model = FC.JourneyGear and FC.JourneyGear:Evaluate() or {state="unavailable"}
+    local review = GearMilestones() or {}
+    local awards = JourneyAwards()
+    if not (model.stats or model.almost or model.absolute or review.bisStatsLevel or review.bisGearAt60
+        or awards and awards["gear:equipped"]) then return model end
+    review = GearMilestones(true)
+    if not review then return model end
+    if model.stats then review.bisStatsLevel = review.bisStatsLevel or model.level end
+    if model.absolute then review.bisGearAt60 = true end
+    if model.almost or review.bisGearAt60 or awards and awards["gear:equipped"] then review.almostAt60 = true end
+    for _, earned in ipairs({
+        {"gear:stats", review.bisStatsLevel, "Get BiS stats at some point in your journey"},
+        {"gear:almost", review.almostAt60, "journey.gear.almost"},
+        {"gear:equipped", review.bisGearAt60, "Get BiS gear at level 60"},
+    }) do
+        if earned[2] and not (JourneyAwards() or {})[earned[1]] then
+            JourneyAward(earned[1], journeyCoreAwards[earned[1]])
+            AnnounceJourneyMilestone(earned[1], earned[3], "INV_Chest_Chain_05")
         end
     end
+    return model
 end
 
 local gearObserver = CreateFrame("Frame", "ForeverCoachingJourneyGearObserver")
-local gearElapsed = 0
-gearObserver:SetScript("OnUpdate", function(_, elapsed)
-    if not _G.SimGearForeverPanel then return end
-    gearElapsed = gearElapsed + elapsed
-    if gearElapsed < .5 then return end
-    gearElapsed = 0
+local function RefreshJourneyGear()
     ObserveSimGear()
+    if FC.RefreshJourneyGearProgress then FC:RefreshJourneyGearProgress() end
+end
+for _, event in ipairs({"PLAYER_LOGIN", "ADDON_LOADED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
+    "PLAYER_TALENT_UPDATE", "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED",
+    "TRAIT_CONFIG_UPDATED", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED"}) do
+    pcall(gearObserver.RegisterEvent, gearObserver, event)
+end
+gearObserver:SetScript("OnEvent", function(self, event, addon)
+    if event == "ADDON_LOADED" and addon ~= "SimGearForever" then return end
+    local api = _G.SimGearForeverAPI
+    if type(api) == "table" and api.journeyGearVersion == 1 and self.companion ~= api
+        and type(api.RegisterJourneyGearCallback) == "function" then
+        self.companion = api
+        pcall(api.RegisterJourneyGearCallback, RefreshJourneyGear)
+    end
+    if event == "PLAYER_LOGIN" and FC.MyLogs and FC.MyLogs.CheckJourneyRunHistory then
+        FC.MyLogs:CheckJourneyRunHistory()
+    end
+    RefreshJourneyGear()
 end)
 
 local journeyCompanion
@@ -1295,9 +1294,10 @@ local function JourneyPointTotals(level, learned)
     local gear = GearMilestones() or {}
     if gear.bisStatsLevel then awards["gear:stats"] = journeyCoreAwards["gear:stats"] end
     if gear.bisGearAt60 then awards["gear:equipped"] = journeyCoreAwards["gear:equipped"] end
+    if gear.almostAt60 or awards["gear:equipped"] then awards["gear:almost"] = journeyCoreAwards["gear:almost"] end
     local earned, total = 0, 0
     for key, rarity in pairs(catalog) do
-        local points = journeyRarities[rarity][1]
+        local points = JourneyReward(key, rarity)
         total = total + points
         if awards[key] then earned = earned + points end
     end
@@ -1498,7 +1498,7 @@ local function BuildJourneyPage(parent)
         return {card, title, detail, status, icon, reward, rarity, check, gear=gear}
     end
 
-    local function Goals(profession)
+    local function Goals(profession, evaluation)
         if category == "Next steps" then
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
@@ -1532,11 +1532,27 @@ local function BuildJourneyPage(parent)
         end
         if category == "Gear" then
             local record = GearMilestones() or {}
-            local state = SimGearStatus()
-            local gearStatus = record.bisStatsLevel and "Reached" or level < 10 and "At level 10" or state == "Ready" and "Upcoming" or state
-            local bestStatus = record.bisGearAt60 and "Reached" or level < 60 and "At level 60" or state == "Ready" and "Upcoming" or state
+            local awards = JourneyAwards() or {}
+            local function status(reached, evaluationState, needs60)
+                if reached then return "Reached" end
+                if needs60 and level < 60 then return "At level 60" end
+                local loaded = SimGearStatus()
+                if loaded ~= "Ready" then return loaded end
+                if evaluation.state == "pending" or evaluationState == "pending" then return "journey.gear.pending" end
+                return evaluationState == "ready" and "Upcoming" or "journey.gear.unavailable"
+            end
+            local bestStatus = status(awards["gear:equipped"], evaluation.bestState, true)
+            local almostStatus = status(awards["gear:almost"], evaluation.progress and evaluation.bestState, true)
+            local almostBody, values = "journey.gear.almost.body", nil
+            if evaluation.progress and not awards["gear:almost"] then
+                almostBody = "journey.gear.almost.progress"
+                values = { qualified=evaluation.progress.qualified, total=evaluation.progress.total,
+                    slots=#evaluation.progress.missing>0 and table.concat(evaluation.progress.missing, ", ")
+                        or {message="journey.gear.outfitRestrictions"} }
+            end
             return {
-                {"Get BiS stats at some point in your journey", record.bisStatsLevel and ("Reached at level " .. record.bisStatsLevel .. ".") or "Reach 100% of SimGearForever's top stat-weighted picks for your enabled sources at your actual level.", nil, gearStatus, rarity=journeyCoreAwards["gear:stats"], destination={tab="Gear", simGear="gear"}},
+                {"Get BiS stats at some point in your journey", record.bisStatsLevel and ("Reached at level " .. record.bisStatsLevel .. ".") or "Reach 100% of SimGearForever's top stat-weighted picks for your enabled sources at your actual level.", nil, status(awards["gear:stats"], evaluation.currentState), rarity=journeyCoreAwards["gear:stats"], destination={tab="Gear", simGear="gear"}},
+                {"journey.gear.almost", almostBody, nil, almostStatus, detailValues=values, points=JourneyReward("gear:almost", "Epic"), rarity="Epic", destination={tab="Gear", simGear="best"}},
                 {"Get BiS gear at level 60", "At level 60, equip an outfit SimGearForever's Best at 60 considers its best known set.", nil, bestStatus, rarity=journeyCoreAwards["gear:equipped"], destination={tab="Gear", simGear="best"}},
             }
         end
@@ -1605,6 +1621,7 @@ local function BuildJourneyPage(parent)
     end
 
     local function DrawGoals(resetScroll)
+        local gearEvaluation = category == "Gear" and ObserveSimGear()
         local professions = ReadProfessions()
         local earned, total = JourneyPointTotals(level, professions)
         local scale = math.max(2000, math.ceil((total + 250) / 500) * 500)
@@ -1674,7 +1691,7 @@ local function BuildJourneyPage(parent)
         end
         scroll:SetPoint("TOPLEFT", 10, active and -74 or isAdvisor and -91 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
-        local goals = Goals(active)
+        local goals = Goals(active, gearEvaluation)
         if isAdvisor then
             local filtered = {}
             for _, goal in ipairs(goals) do
@@ -1721,6 +1738,7 @@ local function BuildJourneyPage(parent)
             else
                 if goal.detailValues and FC.Localization and row[3].SetMessage then row[3]:SetMessage(goal[2],goal.detailValues)
                 else row[3]:SetText(goal[2]) end
+                if goal.points then row[1]:SetHeight(math.max(53, 35 + row[3]:GetStringHeight())) end
                 row[3]:SetTextColor(unpack(TEXT))
             end
             local completed = status == "Reached"
@@ -1743,7 +1761,7 @@ local function BuildJourneyPage(parent)
             local color = completed and TEXT or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
             local reward = goal.rarity and journeyRarities[goal.rarity]
-            row[6]:SetText(reward and (reward[1] .. " pts") or "")
+            row[6]:SetText(reward and ((goal.points or reward[1]) .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
             if isAdvisor then
                 row[7]:SetText(dungeon and "" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
@@ -1843,6 +1861,9 @@ local function BuildJourneyPage(parent)
     end
     function FC:RefreshJourneyScenarioProgress()
         if panel:IsVisible() and category == "Spell practice" then Refresh() end
+    end
+    function FC:RefreshJourneyGearProgress()
+        if panel:IsVisible() and category == "Gear" then Refresh() end
     end
     local pending = false
     local function RefreshAdvisor()

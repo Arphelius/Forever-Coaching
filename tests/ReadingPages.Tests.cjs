@@ -274,7 +274,7 @@ assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsin
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
 run('function ForeverCoaching:GetDungeonsForLevel() return {} end');
-for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/CharacterAdvisor.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/CharacterAdvisor.lua','Core/JourneyGear.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0
@@ -607,7 +607,7 @@ for _,label in ipairs({'Common','Uncommon','Rare','Epic','Legendary','25 pts','4
  assert(keyLabels[label],'The shared rarity key includes '..label)
 end
 local journeyTotal=tonumber(journeyPoints.text:match('/ (%d+) points$'))
-assert(journeyTotal==1700,'The finish line includes the two practice awards and the Legendary recipe')
+assert(journeyTotal==1850,'The finish line includes the 150-point Almost There award')
 local roundLabels, firstCheckpoint={}
 for _,widget in ipairs(TestFrames) do
  if widget.parent==journeyPanel and type(widget.text)=='string' and widget.text:match('^%d+$') and widget:IsShown() then
@@ -751,7 +751,7 @@ local earned,total=journeyPoints.text:match('^(%d+) / (%d+) points$')
 assert(tonumber(total)-tonumber(earned)==25,'The Common first dungeon review is required to finish the points track')
 local finishText, finishGlow
 for _,widget in ipairs(TestFrames) do
- if widget.parent==journeyPanel and widget.text=='1700' and widget:IsShown() then finishText=widget end
+ if widget.parent==journeyPanel and widget.text=='1850' and widget:IsShown() then finishText=widget end
 end
 for _,widget in ipairs(TestFrames) do
  if widget.parent==finishText.anchor[2] and widget.width==23 and widget.height==23
@@ -778,40 +778,57 @@ end
 assert(gearGoal,'The Gear filter shows gear milestones')
 local gearObserver=ForeverCoachingJourneyGearObserver
 local oldAddOns,oldLevel,oldSimGear=C_AddOns,UnitLevel,SimGearForeverPanel
-local preview,bestVisible=false,false
-local score,verdict=99,"Best outfit: +12% over what you wear"
 C_AddOns={IsAddOnLoaded=function(name)return name=='SimGearForever' end}
 UnitLevel=function()return 40 end
-local function shown(flag)return {IsShown=flag}end
-local bestView={strip={},rows={},slots={},header={GetText=function()return verdict end},IsVisible=function()return bestVisible end}
-SimGearForeverPanel={IsVisible=function()return true end, mine=shown(function()return false end),
- left=shown(function()return not bestVisible end),now=shown(function()return preview end),
- subtitle={GetText=function()return 'Your gear: '..score..'% of the top picks at level 40' end},
- banner={IsShown=function()return true end,GetAlpha=function()return 1 end},
- viewTabs={best={}},weightSet={},list={},GetChildren=function()return bestView end}
+local oldGearAPI,oldLink,oldItemID,oldGearCoach=SimGearForeverAPI,GetInventoryItemLink,GetInventoryItemID,ForeverCoaching.EncounterCoach
+local oldAwards=ForeverCoachingDB.journeyAwards
+ForeverCoachingDB.journeyAwards=nil
+ForeverCoaching.EncounterCoach={GetCombatContext=function()
+ return {class='PALADIN',spec='Holy',role='healer',identitySource='detected'}
+end}
+GetInventoryItemID=nil
+GetInventoryItemLink=function(_,slot)if slot~=17 then return 'item:'..slot end end
 local oldGearReviews=ForeverCoachingDB.journeyGearReviews
 ForeverCoachingDB.journeyGearReviews=nil
-preview=true
-gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(not ForeverCoachingDB.journeyGearReviews,'A preview must not satisfy the live gear milestone')
-preview=false
-gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(not ForeverCoachingDB.journeyGearReviews,'Opening a gear review without BiS stats awards nothing')
-score=100
-gearObserver.scripts.OnUpdate(gearObserver,1)
+local function equipmentChanged()gearObserver.scripts.OnEvent(gearObserver,'PLAYER_EQUIPMENT_CHANGED')end
+equipmentChanged()
+assert(not ForeverCoachingDB.journeyGearReviews,'No public companion data must award nothing')
+local isStats,isBest,eligible,valid,stale,callback=false,false,false,true,false,nil
+SimGearForeverAPI={journeyGearVersion=1,RegisterJourneyGearCallback=function(fn)callback=fn end,
+ GetJourneyGearEvaluation=function(request)
+  local slots={}
+  for i=1,18 do if i~=4 then
+   slots[#slots+1]={slotID=i,applicable=i~=17,label=tostring(i),rank=i==11 and not eligible and 4 or 3,qualifies=i~=11 or eligible}
+  end end
+  if stale then request.equipped[1]='item:old' end
+  return {state='ready',context=request,current={state='ready',validOutfit=true,isBestKnownOutfit=isStats},
+    bestAt60={state='ready',validOutfit=valid,isBestKnownOutfit=isBest,slots=slots}}
+ end}
+isStats=true
+stale=true
+equipmentChanged()
+assert(not ForeverCoachingDB.journeyGearReviews,'Stale outfit evidence must award nothing')
+stale=false
+callback()
 local gearRecord=ForeverCoachingDB.journeyGearReviews[UnitGUID('player')]
-assert(gearRecord.bisStatsLevel==40,'A live 100% Gear score records the BiS stat milestone')
-bestVisible=true
-verdict='What you wear is the best outfit SimGear knows.'
-gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(not gearRecord.bisGearAt60,'Previewing Best at 60 below 60 cannot finish the milestone')
+assert(gearRecord.bisStatsLevel==40 and not gearRecord.almostAt60,'Current-level valid outfit uses the player level')
 UnitLevel=function()return 60 end
-verdict='Best outfit: +12% over what you wear'
-gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(not gearRecord.bisGearAt60,'A level 60 review with available upgrades does not count as BiS gear')
-verdict='What you wear is the best outfit SimGear knows.'
-gearObserver.scripts.OnUpdate(gearObserver,1)
-assert(gearRecord.bisGearAt60,'SimGear confirming the equipped outfit completes the level 60 milestone')
+equipmentChanged()
+local gearProgress=ForeverCoaching.JourneyGear:Evaluate().progress
+assert(gearProgress.qualified==15 and gearProgress.total==16 and gearProgress.missing[1]=='11')
+assert(not gearRecord.almostAt60 and not gearRecord.bisGearAt60)
+eligible=true;valid=false;callback()
+assert(not gearRecord.almostAt60,'An invalid outfit does not qualify even with ranked items')
+valid=true;callback()
+assert(gearRecord.almostAt60 and not gearRecord.bisGearAt60)
+isBest=true;callback()
+local earned=ForeverCoachingDB.journeyAwards[UnitGUID('player')]
+assert(gearRecord.bisGearAt60 and earned['gear:stats']=='Epic' and earned['gear:almost']=='Epic' and earned['gear:equipped']=='Legendary')
+SimGearForeverAPI=nil
+gearObserver.scripts.OnEvent(gearObserver,'PLAYER_LOGIN')
+assert(earned['gear:almost']=='Epic' and earned['gear:equipped']=='Legendary','Persisted awards survive reevaluation without SimGear')
+SimGearForeverAPI,GetInventoryItemLink,GetInventoryItemID,ForeverCoaching.EncounterCoach=oldGearAPI,oldLink,oldItemID,oldGearCoach
+ForeverCoachingDB.journeyAwards=oldAwards
 local oldTradeAPI,oldKnown=C_TradeSkillUI,IsSpellKnown
 local oldCoach=ForeverCoaching.EncounterCoach
 local previousRank=ForeverCoaching.CraftedItems.GetProfessionRank
@@ -922,7 +939,7 @@ for _,widget in ipairs(TestFrames) do
  if widget.text=='Tailoring' and widget.underline and widget:IsShown() then tailoring=widget end
  if widget.text=='Skinning' and widget.underline and widget:IsShown() then skinning=widget end
  if widget.text=='Skill 120 / 300' and widget:IsShown() then rankLabel=widget end
- if widget.parent==journeyPanel and widget.text=='1700' and widget:IsShown() then finishLabel=widget end
+ if widget.parent==journeyPanel and widget.text=='1850' and widget:IsShown() then finishLabel=widget end
 end
 assert(finishLabel and finishLabel.anchor[4]<finishLabel.anchor[2]:GetWidth(),'The finish marker leaves space for future checkpoints')
 assert(tailoring and rankLabel and tailoring.parent==rankLabel.parent,'Learned professions and rank share the fixed selector header')

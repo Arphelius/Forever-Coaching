@@ -78,6 +78,7 @@ loadKeyed('learn-effects.tsv');
 loadKeyed('learn-interface.tsv');
 loadKeyed('gear-translations.tsv');
 loadKeyed('progression-templates.tsv');
+loadKeyed('journey-milestones.tsv');
 const learnSources=Object.create(null);
 for(const [id,english] of Object.entries(defaults)){
  if(!/^learn\..+\.(?:when|why|effect|answer)$/.test(id))continue;

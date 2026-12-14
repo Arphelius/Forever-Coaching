@@ -200,11 +200,13 @@ assert(not f:GetModel().journeyImproved,'An incomparable specialization cannot e
 fc.PersonalCombatLog.runs={run}
 run.started=2;run.difficulty=1;run.reportRole=nil;run.reportSpec=nil;run.reportTotal=nil;peer.verifiedCount=nil
 run.deaths=2;run.damage={{amount=10000}};run.segments={{damageTaken=1000,interrupts=0,dispels=0}}
+f:SetSpec('MAGE:fire')
 f:GetModel()
 local improved={id='run-2',guid=run.guid,dungeonKey=run.dungeonKey,kind='run',difficulty=1,
  started=3,duration=60,kill=true,damage={{amount=9000}},casts={},deaths=1,segments={{damageTaken=800,interrupts=2,dispels=1}}}
 fc.PersonalCombatLog.runs={improved}
 f:SetFight('run-2')
+f:SetSpec('MAGE:fire')
 peer.verifiedCount=5
 local improvements=f:GetModel()
 assert(not improvements.journeyImproved and not improvements.journeyImprovements.dps and improvements.journeyImprovements.deaths
@@ -212,12 +214,18 @@ assert(not improvements.journeyImproved and not improvements.journeyImprovements
  and improvements.journeyImprovements.dispels,'Survival and utility improvements do not earn the milestone when DPS drops')
 assert(not improvements.journeyBeatReference,'A lower local DPS does not beat the audited benchmark')
 improved.damage[1].amount=24000
-assert(f:GetModel().journeyImproved,'Improving all applicable recorded metrics earns the milestone')
+assert(f:GetModel().journeyImproved,'A meaningful DPS gain earns the milestone')
 improved.segments[1].interrupts=0
 assert(f:GetModel().journeyImproved,'Two zero interrupt counts do not establish an opportunity to improve')
 improved.deaths=2
-assert(not f:GetModel().journeyImproved,'Tying a nonzero death count blocks the milestone')
+assert(f:GetModel().journeyImproved,'A tied death count does not veto a meaningful DPS gain')
 assert(f:GetModel().journeyBeatReference,'A qualifying local helper import can beat the audited benchmark')
+local previousAwardHandler, retroactive = fc.RecordJourneyDungeonReview, 0
+fc.RecordJourneyDungeonReview=function(_,model,only)
+ if only and model.journeyImproved then retroactive=retroactive+1 end
+end
+assert(f:CheckJourneyRunHistory() and retroactive==1,'Confirmed imported history can award retroactively')
+fc.RecordJourneyDungeonReview=previousAwardHandler
 run.deaths=nil;run.damage={};run.segments=nil;peer.verifiedCount=nil
 fc.PersonalCombatLog.runs={run}
 f:SetFight('run-1')

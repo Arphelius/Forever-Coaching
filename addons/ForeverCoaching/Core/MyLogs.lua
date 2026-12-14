@@ -111,6 +111,7 @@ function M:ImportReport(text)
   reportSpec=spec,reportRole=recordedRole,reportTotal=total,raid=raidInfo})
  while #reports>10 do table.remove(reports)end
  saved.archonRuns=reports;saved.fight=id;saved.dungeonReview=nil
+ self:CheckJourneyRunHistory()
  self.reviewOpen=true
  if FC.myLogsView and FC.myLogsView.parent:IsVisible() then FC.myLogsView.refresh() end
  return true,'Report imported.'
@@ -126,6 +127,7 @@ function M:SetSpec(key)
    break
   end
  end
+ self:CheckJourneyRunHistory()
  if FC.myLogsView then FC.myLogsView.refresh() end
 end
 function M:SelectDungeonReview(visit)
@@ -497,17 +499,25 @@ end
 local function journeyRunStats(run,spec,selectedRole)
  if run.quickReview or not run.kill or not spec or not finite(run.started) or not finite(run.duration) or run.duration<=0 then return end
  local stats={key=importKey(run),started=run.started,dungeon=run.dungeonKey,difficulty=run.difficulty,
+  duration=run.duration,
   source=run.reportRole and 'report' or 'helper',spec=run.reportSpec and normal(run.reportSpec) or normal(spec:match(':(.+)$') or spec),
   role=run.reportRole or selectedRole,deaths=run.deaths}
+ if run.raid then
+  local r=run.raid
+  if not (r.zoneID and r.encounterID and r.difficulty and r.hardMode~=nil and r.size and r.gameVersion) then return end
+  stats.encounter=table.concat({r.zoneID,r.encounterID,r.difficulty,tostring(r.hardMode),r.size,r.gameVersion},':')
+ end
  if run.reportRole then
   if finite(run.reportTotal) then
    if stats.role=='healer' then stats.healing=run.reportTotal;stats.hps=run.reportTotal/run.duration
    else stats.dps=run.reportTotal/run.duration end
   end
  else
-  local damage=0
-  for _,spell in ipairs(run.damage or {}) do if finite(spell.amount) then damage=damage+spell.amount end end
-  stats.dps=damage/run.duration
+  if run.damage and #run.damage>0 then
+   local damage=0
+   for _,spell in ipairs(run.damage) do if not finite(spell.amount) then damage=nil;break end;damage=damage+spell.amount end
+   if damage then stats.dps=damage/run.duration end
+  end
   if finite(run.healing) then stats.healing=run.healing;stats.hps=run.healing/run.duration end
  end
  for _,field in ipairs({'damageTaken','interrupts','dispels'}) do
@@ -523,6 +533,64 @@ local function journeyRunStats(run,spec,selectedRole)
  return stats
 end
 
+local function compatibleJourneyRuns(before,after)
+ return before and before.key~=after.key and finite(before.started) and before.started<after.started
+  and before.dungeon==after.dungeon and before.difficulty==after.difficulty and before.encounter==after.encounter
+  and before.spec==after.spec and before.role==after.role and before.source==after.source
+  and (not after.encounter or finite(before.duration) and math.abs(before.duration-after.duration)<=after.duration*.2)
+end
+
+local function primaryRate(run)
+ if run.role=='healer' then return run.hps end
+ if run.role=='tank' then
+  if finite(run.damageTaken) and run.damageTaken>0 and finite(run.duration) and run.duration>0 then
+   return run.damageTaken/run.duration
+  end
+  return
+ end
+ if run.role=='dps' or run.role=='damage' then return run.dps end
+end
+
+local function meaningfulImprovement(before,after)
+ if not compatibleJourneyRuns(before,after) then return false end
+ local old,new=primaryRate(before),primaryRate(after)
+ if not finite(old) or not finite(new) then return false end
+ local change=after.role=='tank' and old-new or new-old
+ return change>=math.max(.01,math.abs(old)*.01)
+end
+
+function M:CheckJourneyRunHistory()
+ local saved,guid=state()
+ if not guid or not FC.RecordJourneyDungeonReview then return end
+ local _,class=UnitClass('player')
+ if (issecretvalue and issecretvalue(class)) or not class then return end
+ local history={}
+ for _,record in ipairs(saved.journeyRunHistory or {}) do
+  local confirmed=(saved.journeyRunSpecs or {})[record.key]
+  if record.source=='report' or confirmed and normal(confirmed:match(':(.+)$') or confirmed)==record.spec then
+   history[#history+1]=record
+  end
+ end
+ for _,run in ipairs(availableRuns(saved,guid)) do
+  local spec=run.reportRole and run.reportSpec or (saved.journeyRunSpecs or {})[importKey(run)]
+  local stats=spec and journeyRunStats(run,spec,run.reportRole or role(class,spec:match(':(.+)$') or spec))
+  if stats then history[#history+1]=stats end
+ end
+ for _,current in ipairs(history) do
+  local prior
+  if finite(primaryRate(current)) and finite(current.started) then
+   for _,candidate in ipairs(history) do
+    if compatibleJourneyRuns(candidate,current) and finite(primaryRate(candidate))
+     and (not prior or candidate.started>prior.started) then prior=candidate end
+   end
+   if meaningfulImprovement(prior,current) then
+    FC:RecordJourneyDungeonReview({journeyImproved=true},true)
+    return true
+   end
+  end
+ end
+end
+
 local function journeyCompare(model,saved,selected,available,live,reference)
  local confirmed=saved.journeyRunSpecs or {}
  local key=importKey(selected)
@@ -532,12 +600,12 @@ local function journeyCompare(model,saved,selected,available,live,reference)
  local current=journeyRunStats(selected,spec,model.selectedRole)
  if not current then return end
 
- local prior
+ local prior,primaryPrior
  local function consider(record)
-  if record and record.key~=current.key and record.started<current.started
-   and record.dungeon==current.dungeon and record.difficulty==current.difficulty
-   and record.spec==current.spec and record.role==current.role and record.source==current.source
-   and (not prior or record.started>prior.started) then prior=record end
+  if not compatibleJourneyRuns(record,current) then return end
+  if not prior or record.started>prior.started then prior=record end
+  if (record.source=='report' or confirmed[record.key]) and finite(primaryRate(record))
+   and (not primaryPrior or record.started>primaryPrior.started) then primaryPrior=record end
  end
  local history=saved.journeyRunHistory or {}
  for _,record in ipairs(history) do consider(record) end
@@ -546,15 +614,12 @@ local function journeyCompare(model,saved,selected,available,live,reference)
   consider(journeyRunStats(run,recordedSpec,model.selectedRole))
  end
  local improvements={}
- local improvedEveryCategory=prior~=nil
  local function better(field,label,lower,skipZeroTie)
   if not prior then return end
   local before,after=prior[field],current[field]
   if not finite(before) or not finite(after) or skipZeroTie and before==0 and after==0 then return end
   if (lower and after<before) or (not lower and after>before) then
    improvements[field]=label
-  else
-   improvedEveryCategory=false
   end
  end
  if current.role=='healer' then
@@ -568,7 +633,7 @@ local function journeyCompare(model,saved,selected,available,live,reference)
  better('interrupts','More successful interrupts',false,true)
  better('dispels','More successful dispels',false,true)
  model.journeyImprovements=improvements
- model.journeyImproved=improvedEveryCategory and next(improvements)~=nil
+ model.journeyImproved=(selected.reportRole or confirmed[key]) and meaningfulImprovement(primaryPrior,current) or false
 
  local metric=current.role=='healer' and 'hps' or 'dps'
  local rate=current[metric]
