@@ -636,7 +636,7 @@ end
 assert(firstMark,'The checkpoint diamond is centered inside the fill bar')
 assert(firstDivider,'A vertical divider crosses the track at the checkpoint')
 do
- local advisor, general, professionRecommendations, leveling, professionsIcon
+ local advisor, general, professionRecommendations, hiddenTab, leveling, professionsIcon
  local navIcons = {}
  for _,widget in ipairs(TestFrames) do
   local parent=widget.parent
@@ -645,6 +645,7 @@ do
    if type(widget.text)=='string' and widget.text:match('^Smart Character Advisor') then advisor=widget end
    if widget.text=='General' and widget.width==134 then general=widget end
    if widget.text=='Professions' and widget.width==134 then professionRecommendations=widget end
+   if widget.text=='Hidden Items' and widget.width==134 then hiddenTab=widget end
    if widget.text=='Leveling' and widget.width==172 then leveling=widget end
    if widget.texture and widget.width==19 and widget.parent and widget.parent.width==172 then
     assert(not navIcons[widget.texture],'Journey categories have distinct icons')
@@ -655,10 +656,11 @@ do
  end
  local iconCount=0
  for _ in pairs(navIcons) do iconCount=iconCount+1 end
- assert(iconCount==8,'All eight Journey categories show an icon')
- assert(professionsIcon and professionsIcon:match('Trade_Engineering$'),'Professions milestones uses its original icon')
- assert(advisor and general and professionRecommendations and general.parent==professionRecommendations.parent,
-     'Next Steps opens with General and Professions subtabs')
+ assert(iconCount==7,'All seven Journey sidebar categories show an icon')
+ assert(professionsIcon and professionsIcon:match('Trade_BlackSmithing$'),'Professions milestones shows a crafting icon')
+ assert(advisor and general and professionRecommendations and hiddenTab
+     and general.parent==professionRecommendations.parent and general.parent==hiddenTab.parent,
+     'Next Steps opens with General, Professions and Hidden Items subtabs')
  local oldActions=ForeverCoaching.CharacterAdvisor.GetActions
  local oldOpen=ForeverCoaching.CharacterAdvisor.OpenDungeon
  local journal=CreateFrame('Frame')
@@ -723,14 +725,14 @@ do
  local hide = assert(visibleButton('Hide', action.parent))
  hide.scripts.OnClick(hide)
  assert(advisor.text=='Smart Character Advisor  (0)' and not action:IsShown())
- local hiddenTab = assert(visibleButton('Hidden Items'))
+ assert(not visibleButton('Hidden Items', leveling.parent),'Hidden Items is absent from the sidebar')
  hiddenTab.scripts.OnClick(hiddenTab)
  local restore = assert(visibleButton('Restore'))
  assert(restore.parent==action.parent and restore.parent:IsShown())
  restore.scripts.OnClick(restore)
  assert(not visibleButton('Restore') and journeyPoints.text==pointsBefore)
- local nextSteps = assert(visibleButton('Next steps', hiddenTab.parent))
- nextSteps.scripts.OnClick(nextSteps)
+ local nextSteps = assert(visibleButton('Next steps', leveling.parent))
+ general.scripts.OnClick(general)
  assert(advisor.text=='Smart Character Advisor  (1)' and action:IsShown())
  hide.scripts.OnClick(hide)
  hiddenTab.scripts.OnClick(hiddenTab)
@@ -742,10 +744,12 @@ do
   return {{'Fishing','100 / 150',id='profession:Fishing',hiddenGroup='Professions',priority=7,progress=2/3,
       button='View Progress',destination={tab='Professions',profession='Fishing',professionView='progress'}}}
  end
- local professionsTab = assert(visibleButton('Professions', hiddenTab.parent))
+ local professionsTab = assert(visibleButton('Professions', leveling.parent))
  professionsTab.scripts.OnClick(professionsTab)
  assert(not visibleButton('View Progress'),'The Professions sidebar category is milestones only')
+ assert(not hiddenTab:IsShown(),'Hidden Items is visible only in Next Steps')
  nextSteps.scripts.OnClick(nextSteps)
+ general.scripts.OnClick(general)
  assert(not visibleButton('View Progress'),'General does not display profession recommendations')
  professionRecommendations.scripts.OnClick(professionRecommendations)
  local viewProgress = assert(visibleButton('View Progress'))
@@ -763,7 +767,7 @@ do
  hiddenTab.scripts.OnClick(hiddenTab)
  restore = assert(visibleButton('Restore'))
  restore.scripts.OnClick(restore)
- nextSteps.scripts.OnClick(nextSteps)
+ professionRecommendations.scripts.OnClick(professionRecommendations)
  assert(visibleButton('View Progress') and journeyPoints.text==pointsBefore)
  ForeverCoaching.CharacterAdvisor.GetProfessionActions = oldProfessions
  C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER=oldAddons,oldPanel,oldCommand

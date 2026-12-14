@@ -1207,13 +1207,12 @@ local journeyCategories = {
     {"Leveling", "INV_Misc_Book_11"},
     {"Talents", "Ability_Marksmanship"},
     {"Spell practice", "Spell_Nature_Lightning"},
-    {"Professions", "Trade_Engineering"},
+    {"Professions", "Trade_BlackSmithing"},
     {"Gear", "INV_Chest_Chain_05"},
     {"Dungeon reviews", "INV_Misc_Spyglass_03", "Dungeon & Raid Reviews"},
 }
 if FC.CharacterAdvisor then
     table.insert(journeyCategories, 1, {"Next steps", "INV_Misc_Map_01"})
-    journeyCategories[#journeyCategories+1] = {"Hidden Items", "Ability_Stealth", "journey.hidden.title"}
 end
 
 local journeyGoals = {
@@ -1418,10 +1417,10 @@ local function BuildJourneyPage(parent)
             drawAdvisorPage(true)
         end)
         hiddenEmpty = AddText(list, "journey.hidden.empty", 13, TEXT)
-        hiddenEmpty:SetPoint("TOPLEFT", 12, -43)
+        hiddenEmpty:SetPoint("TOPLEFT", 12, -78)
     end
     if advisor then
-        for i, tab in ipairs({"journey.advisor.general", "Professions"}) do
+        for i, tab in ipairs({"journey.advisor.general", "Professions", "journey.hidden.title"}) do
             local button = Theme:Tab(list, tab)
             FC.Localization:Bind(button)
             button:SetText(tab)
@@ -1478,7 +1477,7 @@ local function BuildJourneyPage(parent)
     end
 
     local function Goals(profession)
-        if category == "Next steps" then
+        if category == "Next steps" and advisorTab ~= "journey.hidden.title" then
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
             if advisorTab == "Professions" then
@@ -1505,7 +1504,7 @@ local function BuildJourneyPage(parent)
             end
             return actions
         end
-        if category == "Hidden Items" then
+        if category == "Next steps" and advisorTab == "journey.hidden.title" then
             local goals = {}
             for id, item in pairs(advisor:HiddenRecommendations() or {}) do
                 goals[#goals+1] = {item.title, item.name or "", nil, nil, item.icon,
@@ -1662,11 +1661,12 @@ local function BuildJourneyPage(parent)
         for i = #learned + 1, #professionTabs do professionTabs[i]:Hide() end
         scroll:ClearAllPoints()
         local isAdvisor = category == "Next steps"
+        local isHidden = isAdvisor and advisorTab == "journey.hidden.title"
         for tab, button in pairs(advisorTabs) do
             button:SetShown(isAdvisor)
             Theme:SelectTab(button, tab == advisorTab)
         end
-        local showDungeonNotice = isAdvisor and advisorTab ~= "Professions"
+        local showDungeonNotice = isAdvisor and advisorTab == "journey.advisor.general"
         advisorNotice:SetShown(showDungeonNotice)
         if showDungeonNotice then
             local journal = _G.ForeverDungeonJournal_NS
@@ -1678,7 +1678,6 @@ local function BuildJourneyPage(parent)
         scroll:SetPoint("TOPLEFT", 10, showDungeonNotice and -91 or (active or isAdvisor) and -74 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
         local goals = Goals(active)
-        local isHidden = category == "Hidden Items"
         local hidden = advisor and advisor:HiddenRecommendations() or {}
         if not isHidden then
             local filtered = {}
@@ -1689,9 +1688,13 @@ local function BuildJourneyPage(parent)
             end
             goals = filtered
         end
-        if isHidden then listTitle:SetText("journey.hidden.title")
-        else listTitle:SetMessage("journey.category.milestones",{category={message=category}}) end
-        if isAdvisor then listTitle:SetText(("Smart Character Advisor  (%d)"):format(#goals)) end
+        if isHidden then
+            listTitle:SetText("journey.hidden.title")
+        elseif isAdvisor then
+            listTitle:SetText(("Smart Character Advisor  (%d)"):format(#goals))
+        else
+            listTitle:SetMessage("journey.category.milestones",{category={message=category}})
+        end
         if restoreAll then
             Theme:FitButton(restoreAll, 126)
             restoreAll:SetShown(isHidden and #goals > 0)
@@ -1934,13 +1937,9 @@ local function BuildJourneyPage(parent)
         local name, icon = entry[1], entry[2]
         categoryIcons[name] = "Interface\\Icons\\" .. icon
         local filter = Theme:Tab(sidebar, entry[3] or name)
-        if name == "Hidden Items" then
-            FC.Localization:Bind(filter)
-            filter:SetText(entry[3])
-        end
         filter:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 31)
         filter:SetSize(172, 28)
-        local picture = filter:CreateTexture(nil, "ARTWORK")
+        local picture = filter:CreateTexture(nil, "OVERLAY")
         picture:SetPoint("LEFT", 6, 0)
         picture:SetSize(19, 19)
         picture:SetTexture(categoryIcons[name])
