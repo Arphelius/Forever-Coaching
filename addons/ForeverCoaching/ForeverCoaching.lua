@@ -1251,7 +1251,7 @@ local journeyCategories = {
     {"Leveling", "INV_Misc_Book_11"},
     {"Talents", "Ability_Marksmanship"},
     {"Spell practice", "Spell_Nature_Lightning"},
-    {"Professions", "INV_Misc_Tool_01"},
+    {"Professions", "Trade_Engineering"},
     {"Gear", "INV_Chest_Chain_05"},
     {"Dungeon reviews", "INV_Misc_Spyglass_03", "Dungeon & Raid Reviews"},
 }
@@ -1445,7 +1445,7 @@ local function BuildJourneyPage(parent)
     local professionRank = AddText(professionHeader, "", 13, accent)
     professionRank:SetPoint("RIGHT", -4, 0)
     local professionTabs, selectedProfession = {}, nil
-    local advisorGroup, advisorTabs = "All", {}
+    local advisorTab, advisorTabs = "journey.advisor.general", {}
     local advisorNotice = AddText(list, "", 11, TEXT)
     advisorNotice:SetPoint("TOPLEFT", 12, -65)
     advisorNotice:SetPoint("RIGHT", list, "RIGHT", -20, 0)
@@ -1464,13 +1464,15 @@ local function BuildJourneyPage(parent)
         hiddenEmpty = AddText(list, "journey.hidden.empty", 13, TEXT)
         hiddenEmpty:SetPoint("TOPLEFT", 12, -43)
     end
-    if FC.CharacterAdvisor then
-        for i, group in ipairs({"All", "Character", "Gear", "Progression"}) do
-            local button = Theme:Tab(list, group)
-            button:SetPoint("TOPLEFT", 10 + (i - 1) * 104, -34)
-            button:SetSize(100, 26)
-            button:SetScript("OnClick", function() advisorGroup = group; drawAdvisorPage(true) end)
-            advisorTabs[group] = button
+    if advisor then
+        for i, tab in ipairs({"journey.advisor.general", "Professions"}) do
+            local button = Theme:Tab(list, tab)
+            FC.Localization:Bind(button)
+            button:SetText(tab)
+            button:SetPoint("TOPLEFT", 10 + (i - 1) * 138, -34)
+            button:SetSize(134, 26)
+            button:SetScript("OnClick", function() advisorTab = tab; drawAdvisorPage(true) end)
+            advisorTabs[tab] = button
         end
     end
 
@@ -1524,6 +1526,9 @@ local function BuildJourneyPage(parent)
         if category == "Next steps" then
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+            if advisorTab == "Professions" then
+                return advisor:GetProfessionActions(level, context, ReadProfessions(true))
+            end
             local actions = advisor:GetActions(level, context)
             local _, _, _, key = QuizIdentity(context)
             local records = QuizRecords()
@@ -1713,35 +1718,28 @@ local function BuildJourneyPage(parent)
         for i = #learned + 1, #professionTabs do professionTabs[i]:Hide() end
         scroll:ClearAllPoints()
         local isAdvisor = category == "Next steps"
-        for group, button in pairs(advisorTabs) do
+        for tab, button in pairs(advisorTabs) do
             button:SetShown(isAdvisor)
-            Theme:SelectTab(button, group == advisorGroup)
+            Theme:SelectTab(button, tab == advisorTab)
         end
-        advisorNotice:SetShown(isAdvisor)
-        if isAdvisor then
+        local showDungeonNotice = isAdvisor and advisorTab ~= "Professions"
+        advisorNotice:SetShown(showDungeonNotice)
+        if showDungeonNotice then
             local journal = _G.ForeverDungeonJournal_NS
             local message = journal and journal.OpenBossPage
                 and "Dungeons within your recommended level range appear here."
                 or "Dungeons are listed by level. Enable ForeverDungeonJournal for artwork and quest details."
-            if advisorGroup == "Gear" then message = "Check your missing enchants here, then open SimGearForever for recommendations." end
             advisorNotice:SetText(message)
         end
-        scroll:SetPoint("TOPLEFT", 10, active and -74 or isAdvisor and -91 or -33)
+        scroll:SetPoint("TOPLEFT", 10, showDungeonNotice and -91 or (active or isAdvisor) and -74 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
         local goals = Goals(active, gearEvaluation)
         local isHidden = category == "Hidden Items"
         local hidden = advisor and advisor:HiddenRecommendations() or {}
-        if category == "Professions" and advisor then
-            local coach = FC.EncounterCoach
-            local context = coach and coach.GetCombatContext and coach:GetCombatContext()
-            local recommendations = advisor:GetProfessionActions(level, context, ReadProfessions(true))
-            for _, goal in ipairs(goals) do recommendations[#recommendations+1] = goal end
-            goals = recommendations
-        end
         if not isHidden then
             local filtered = {}
             for _, goal in ipairs(goals) do
-                if not hidden[goal.id] and (not isAdvisor or advisorGroup == "All" or advisorGroup == goal.group) then
+                if not hidden[goal.id] then
                     filtered[#filtered+1] = goal
                 end
             end
@@ -1759,8 +1757,7 @@ local function BuildJourneyPage(parent)
         local groupCount, previousGroup = 0, nil
         for i, goal in ipairs(goals) do
             local recommendation = goal.id ~= nil and not isHidden
-            local group = isHidden and goal.group or category == "Professions" and
-                (recommendation and "journey.profession.recommendations" or "journey.profession.milestones")
+            local group = isHidden and goal.group
             if group and group ~= previousGroup then
                 groupCount = groupCount + 1
                 local heading = groupHeaders[groupCount] or AddText(contents, "", 13, accent)
@@ -1858,16 +1855,21 @@ local function BuildJourneyPage(parent)
                 row.visibility = NewButton(row[1], "journey.hidden.hide", 88)
                 FC.Localization:Bind(row.visibility)
                 row.visibility:SetPoint("TOPRIGHT", -8, -5)
-                row.eye = row.visibility:CreateTexture(nil, "ARTWORK")
+                row.eye = CreateFrame("Frame", nil, row.visibility)
                 row.eye:SetPoint("LEFT", 6, 0)
-                row.eye:SetSize(13, 13)
-                row.eye:SetTexture("Interface\\Icons\\Spell_Shadow_MindVision")
-                local slash = row.visibility:CreateTexture(nil, "OVERLAY")
-                slash:SetColorTexture(.95, .82, .66, 1)
-                slash:SetSize(15, 2)
-                slash:SetPoint("CENTER", row.eye, "CENTER")
-                slash:SetRotation(math.pi / 4)
-                row.eyeSlash = slash
+                row.eye:SetSize(14, 14)
+                -- Draw the crossed-out eye at button size using native UI lines.
+                for _, points in ipairs({
+                    {0, 7, 3, 10}, {3, 10, 4, 10}, {8, 11, 11, 10}, {11, 10, 14, 7},
+                    {14, 7, 11, 4}, {11, 4, 10, 4}, {6, 3, 3, 4}, {3, 4, 0, 7},
+                    {7, 6, 7, 8}, {1, 13, 13, 1},
+                }) do
+                    local line = row.eye:CreateLine(nil, "ARTWORK")
+                    line:SetThickness(1.3)
+                    line:SetColorTexture(.95, .82, .66, 1)
+                    line:SetStartPoint("BOTTOMLEFT", row.eye, points[1], points[2])
+                    line:SetEndPoint("BOTTOMLEFT", row.eye, points[3], points[4])
+                end
             end
             row[7]:ClearAllPoints()
             if row.visibility then
@@ -1879,7 +1881,6 @@ local function BuildJourneyPage(parent)
                     label:ClearAllPoints()
                     label:SetPoint("CENTER", row.visibility, "CENTER", isHidden and 0 or 7, 0)
                     row.eye:SetShown(not isHidden)
-                    row.eyeSlash:SetShown(not isHidden)
                     row.visibility:SetScript("OnClick", function()
                         if isHidden then advisor:RestoreRecommendation(goal.id)
                         else advisor:HideRecommendation(goal) end
