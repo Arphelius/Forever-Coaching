@@ -9,16 +9,23 @@ Instance pulls without an encounter announcement are recorded as ordinary pulls
 in that dungeon or raid. Whether every boss in Forever fires those events needs
 live verification.
 
-The recorder prefers a single positive session ID updated during the pull. It
-checks the rolling archive for that ID after combat and can use evidence that
-arrives just before the combat-start callback. An ID already in the opening list
-needs either a Current reset or an opening row without a positive duration that
-later gains one. If another pull begins before the first settles, the recorder
-keeps identified sessions eligible for 20 seconds and matches each when the
-client allows readable archive queries. An archive-list change alone is
-insufficient after an unresolved pull. Already assigned IDs cannot be reused
-by another pull during the same meter lifetime. The engine reads the matched ID after
-combat and never uses Overall or typed-view totals as fight statistics.
+The recorder retains up to 16 unsettled periods for a 20-second publication
+window. It tracks positive session update IDs and readable archive durations,
+including metadata seen before a rolling archive evicts a row. It compares
+publication timing and duration against every unsettled period before assigning
+an ID. A candidate needs a positive duration within three seconds of the combat
+period. An already finalized opening row needs a Current reset, an early event
+for that ID, and a growing duration. Archive changes that become visible during
+a subsequent pull need independent event evidence. Competing periods and IDs
+remain unassigned. A previously assigned ID cannot be assigned again while it
+remains in the archive or its recent history.
+
+The recorder reads player statistics by the assigned ID outside combat and
+retries during settlement. A local-player flag or the recorded player's readable
+GUID identifies a source row. Absent rows and restricted identity or amounts do
+not become zero. If Blizzard evicts the underlying source data, cached
+metadata can still identify a session, but cannot recover its statistics.
+Current and Overall are never copied into per-period statistics.
 
 Boss totals are available only when combat start, combat end and meter duration
 each agree with the announced encounter to within three seconds. Separate
@@ -28,6 +35,15 @@ are checked on login using the same rules. The Dec 13 regression is Ravasaur
 Hunters, with a 52.991-second raw encounter, roughly 19 seconds of combat before
 it, roughly 36 seconds after it, and an 89-second meter result. The old result
 was incorrectly labeled as boss output.
+
+The December 14 Scholomance snapshot contains a 75.652-second combat period
+that updated ID 39 but was assigned ID 40 with a 17-second duration. The
+duration gate rejects this substitution. The Ravenian and Lady Illucia Barov
+have valid raw encounter windows (29.163 and 23.352 seconds), but their
+assigned archive rows contained zero seconds. These windows retain encounter
+outcomes while waiting for a positive compatible archive duration. The latest
+on-disk snapshot predates the subsequent Blackrock Spire visit, so tests model
+its reported late-publication and missing-personal-row patterns.
 
 | Data | Availability |
 | --- | --- |

@@ -36,8 +36,8 @@ local function begin()
     inCombat = true
     fire("PLAYER_REGEN_DISABLED")
 end
-local function finish()
-    now = now + 8
+local function finish(duration)
+    now = now + (duration or 8)
     inCombat = false
     fire("PLAYER_REGEN_ENABLED")
     return assert(engine:GetLatest())
@@ -83,6 +83,7 @@ kind = "raid"
 begin()
 fire("ENCOUNTER_START", 42, "Boss", 3, 20)
 announce(12)
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 12)
 local first = finish()
 begin()
 fire("ENCOUNTER_END", 42, "Boss", 3, 20, 0)
@@ -90,8 +91,9 @@ announce(13)
 local second = finish()
 assert(first.scope == "raid-boss" and second.scope == "raid-boss")
 assert(first.encounter.key == second.encounter.key and first.encounter.outcome == "wipe")
-assert(first.meterID == 12 and second.meterID == 13)
 runTimers()
+assert(first.meterID == 12 and second.meterState == "encounter-window-unverified")
+assert(queried[12] and not queried[13])
 
 kind = "party"
 engine:EncounterStart(43, "Dungeon Boss", 2, 5)
@@ -106,15 +108,16 @@ begin()
 announce(15)
 announce(16)
 local ambiguous = finish()
+runTimers()
 assert(ambiguous.meterState == "ambiguous" and not queried[15] and not queried[16])
 begin()
 local previous = finish()
 begin()
 announce(17)
 local overlap = finish()
-assert(previous.meterState == "ambiguous" and not overlap.meterID and not queried[17])
+assert(previous.meterState == "pending" and not overlap.meterID and not queried[17])
 runTimers()
-assert(overlap.meterState == "session-unavailable")
+assert(overlap.meterState == "ambiguous" and not queried[17])
 
 begin()
 local stillPending = finish()
@@ -123,8 +126,8 @@ begin()
 announce(19)
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 19)
 local nextPull = finish()
-assert(nextPull.meterID == 19 and not queried[18] and stillPending.meterState == "ambiguous")
 runTimers()
+assert(not nextPull.meterID and not queried[18] and not stillPending.meterID)
 
 rows[#rows + 1] = { sessionID = 20 }
 table.remove(rows, 1)
@@ -230,6 +233,7 @@ fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 0)
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 59)
 fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, 59)
+rows[#rows].durationSeconds = 8
 local opening = finish()
 runTimers()
 SlashCmdList.FOREVERCOACHINGMETERDEBUG("")
@@ -250,6 +254,7 @@ inCombat = true
 fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 60)
 begin()
+rows[#rows].durationSeconds = 8
 local early = finish()
 runTimers()
 assert(early.meterID == 60 and early.meterMatch == "opening-transition")
@@ -317,7 +322,7 @@ for _, command in ipairs({ "summary dungeon", "  SUMMARY   Dungeon  ", "summary\
     "summary dungeon " .. ForeverCoachingDB.nativeCombat.visits[1].id }) do
     output = {}
     SlashCmdList.FOREVERCOACHINGNATIVE(command)
-    assert(output[1]:find("FC native summary [1.2-dev-summary.3] | Example visit #", 1, true))
+    assert(output[1]:find("FC native summary [1.2-dev-correlation.1] | Example visit #", 1, true))
     assert(output[2]:find("Periods 3", 1, true))
 end
 output = {}
@@ -325,7 +330,7 @@ SlashCmdList.FOREVERCOACHINGNATIVEDUNGEON()
 assert(output[2]:find("Periods 3", 1, true))
 output = {}
 SlashCmdList.FOREVERCOACHINGNATIVEBUILD()
-assert(output[1] == "ForeverCoaching native recorder build 1.2-dev-summary.3")
+assert(output[1] == "ForeverCoaching native recorder build 1.2-dev-correlation.1")
 output = {}
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dunegon")
 assert(#output == 1 and output[1]:find("Use /fcnative summary", 1, true))
@@ -334,3 +339,70 @@ SlashCmdList.FOREVERCOACHINGNATIVE("summary")
 print = originalPrint
 assert(table.concat(output, "\n"):find("Periods 2 | matched 1 (50.0%)", 1, true))
 assert(ForeverCoachingDB.playerLogs == oldImports)
+
+-- Scholomance #225: a 75.652s pull updated ID 39. The legacy matcher
+-- substituted ID 40 from the archive and attached a 17s segment.
+fire("DAMAGE_METER_RESET")
+rows = {}
+begin()
+now = now + 5
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 39)
+rows[1] = { sessionID = 40, durationSeconds = 17 }
+local mismatched = finish(70.652)
+runTimers()
+assert(not mismatched.meterID and not queried[39] and not queried[40])
+assert(mismatched.meterReason == "archive duration differs from combat duration")
+
+-- Scholomance #238: a valid 29.057s fight was associated with a zero
+-- archive row. The boss and outcome survive when no positive meter publishes.
+begin()
+fire("ENCOUNTER_START", 2812, "The Ravenian", 1, 5)
+rows[#rows + 1] = { sessionID = 153, durationSeconds = 0 }
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 153)
+local zeroWindow = finish(29.057)
+fire("ENCOUNTER_END", 2812, "The Ravenian", 1, 5, 1)
+runTimers()
+assert(zeroWindow.encounter.outcome == "success" and not zeroWindow.meterID and not queried[153])
+assert(zeroWindow.meterReason == "archive duration missing or zero")
+
+-- Lower Blackrock Spire pattern: an unidentified pull finishes, another
+-- starts, and the archive publishes the first session during the second.
+-- Keep the observed ID even if the rolling list removes it before the read.
+fire("PLAYER_ENTERING_WORLD")
+begin()
+local unidentified = finish(23)
+now = now + 1
+begin()
+now = now + 1
+rows[#rows + 1] = { sessionID = 154, durationSeconds = 23 }
+rows[#rows + 1] = hidden -- Another row's restricted ID must not erase ID 154.
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 154)
+engine:Reconcile()
+assert(not queried[154] and unidentified.meterState == "pending")
+table.remove(rows)
+table.remove(rows)
+rows[#rows + 1] = { sessionID = 155, durationSeconds = 8 }
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 155)
+uploaded[154] = { [0] = { combatSources = { {name = "Another player", sourceGUID = "Other", totalAmount = 99999} } } }
+uploaded[155] = { [0] = player(80, 10) }
+local younger = finish(7)
+assert(unidentified.meterID == 154 and younger.meterID == 155 and younger.metrics.damage.value == 80)
+assert(unidentified.metrics.damage.status == "unavailable")
+assert(unidentified.visitRow.diagnostic.damageRead == "local player row absent")
+
+-- An ID can settle before the personal row and its identity are readable.
+-- Retry the same ID, never a different actor or the Overall view.
+now = now + 1
+uploaded[154][0] = { combatSources = { {isLocalPlayer = hidden, sourceGUID = hidden, totalAmount = 500} } }
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 154)
+assert(unidentified.metrics.damage.status == "unavailable")
+assert(unidentified.visitRow.diagnostic.damageRead == "player identity restricted")
+now = now + 1
+uploaded[154][0] = { durationSeconds = 23, combatSources = {
+    {isLocalPlayer = true, sourceGUID = hidden, totalAmount = 500, amountPerSecond = 500 / 23},
+} }
+local savedCount = #ForeverCoachingDB.nativeCombat.records
+fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 154)
+assert(unidentified.metrics.damage.value == 500 and unidentified.visitRow.damage)
+assert(unidentified.breakdowns.damage.value[1].spellID == 8042)
+assert(#ForeverCoachingDB.nativeCombat.records == savedCount and younger.metrics.damage.value == 80)
