@@ -215,3 +215,67 @@ UnitGUID=function() return "Character A" end
 assert(not next(ForeverCoaching.CharacterAdvisor:HiddenRecommendations()))
 UnitGUID=originalGUID
 `);
+run(`
+local advisor=ForeverCoaching.CharacterAdvisor
+local originalGUID=UnitGUID
+UnitGUID=function() return "Roadmap Player" end
+local function find(id, actions)
+ for _, row in ipairs(actions) do if row.id==id then return row end end
+end
+local stage, rows=advisor:BuildRoadmap(5,{class="MAGE"},{needsBuild=true})
+assert(stage=="roadmap.stage.early" and rows[1].id=="talent:leveling-route")
+advisor.trainerOpen=true
+local _, training=advisor:BuildRoadmap(20,{class="MAGE"})
+assert(training[1].id=="training:MAGE:Fireball:2" and training[1].roadmapValues.ability=="Fireball (Rank 2)")
+advisor.trainerOpen=false
+local _, away=advisor:BuildRoadmap(20,{class="MAGE"})
+assert(not find("training:MAGE:Fireball:2",away),"Trainer-only advice is suppressed when availability is unknown")
+stage=advisor:BuildRoadmap(35,{class="MAGE"})
+assert(stage=="roadmap.stage.middle")
+stage=advisor:BuildRoadmap(50,{class="MAGE"})
+assert(stage=="roadmap.stage.pre_raid")
+UnitFactionGroup=function() return "Horde" end
+C_QuestLog.IsQuestFlaggedCompleted=function()return false end
+C_Item.GetItemCount=function() return 0 end
+local _, low=advisor:BuildRoadmap(54,{class="MAGE"})
+assert(not find("raid:onyxia-attunement",low))
+local _, prep=advisor:BuildRoadmap(55,{class="MAGE"})
+assert(find("raid:onyxia-attunement",prep).detailValues.level==55)
+UnitFactionGroup=function()return "Alliance" end
+local _, alliance=advisor:BuildRoadmap(48,{class="MAGE"})
+assert(find("raid:onyxia-attunement",alliance).detailValues.level==48)
+
+local lockoutNames={"Barrow Deeps","Hyjal Summit"}
+GetNumSavedInstances=function() return #lockoutNames end
+GetSavedInstanceInfo=function(i)
+ return lockoutNames[i],123,1000,1,true,false,nil,true,10,nil,8,i==1 and 8 or 2
+end
+stage, rows=advisor:BuildRoadmap(60,{class="MAGE"},{bestGear=true})
+assert(stage=="roadmap.stage.endgame" and #rows<=4)
+assert(not find("raid:prepare:barrow-deeps",rows) and not find("equipment:preraid",rows))
+local raid=assert(find("raid:prepare:hyjal-summit",rows))
+assert(raid.detailValues.defeated==2 and raid.destination.raid=="raid:hyjal-summit")
+local hidden=assert(find("raid:onyxia-attunement",rows))
+advisor:HideRecommendation(hidden)
+local _, hiddenRows=advisor:BuildRoadmap(60,{class="MAGE"},{bestGear=true})
+assert(not find(hidden.id,hiddenRows))
+advisor:RestoreRecommendation(hidden.id)
+C_Item.GetItemCount=function(id) return id==16309 and 1 or 0 end
+local _, keyedRows=advisor:BuildRoadmap(60,{class="MAGE"},{bestGear=true})
+assert(not find(hidden.id,keyedRows),"Carrying the amulet completes the access objective")
+advisor:HideRecommendation(raid)
+local _, alternate=advisor:BuildRoadmap(60,{class="MAGE"},{bestGear=true})
+assert(find("raid:prepare:onyxias-lair",alternate),"Hiding one raid leaves other raids eligible")
+
+local progress=ForeverCoaching.ProfessionProgress
+local originalRecipes=progress.RareRecipes
+progress.RareRecipes=function()return {{recipe={pattern=20253},known=false}} end
+C_Reputation={GetFactionDataByID=function(id) assert(id==576); return {reaction=4} end}
+local _, reputation=advisor:BuildRoadmap(60,{class="DRUID"},{bestGear=true,professions={{name="Leatherworking",rank=250}}})
+assert(find("reputation:576:20253",reputation))
+C_Reputation.GetFactionDataByID=function()return {reaction=5} end
+local _, friendly=advisor:BuildRoadmap(60,{class="DRUID"},{bestGear=true,professions={{name="Leatherworking",rank=250}}})
+assert(not find("reputation:576:20253",friendly),"An earned reputation threshold is not recommended again")
+progress.RareRecipes=originalRecipes
+UnitGUID=originalGUID
+`);

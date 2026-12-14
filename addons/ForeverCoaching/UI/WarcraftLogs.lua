@@ -537,7 +537,8 @@ function FC:BuildOptimizationPage(parent)
  document.panel:SetPoint('TOPLEFT',parent,'TOPLEFT',269,M.documentTop)
  document.panel:SetPoint('BOTTOMRIGHT',parent,'BOTTOMRIGHT',-14,14)
  local toolbar=Theme:Toolbar(parent,M.toolbarTop,M.pagePadding)
- local view={parent=parent,document=document,toolbar=toolbar}
+ local raid=parent.journeyDestination and parent.journeyDestination.raid
+ local view={parent=parent,document=document,toolbar=toolbar,raid=raid,raidMode=raid~=nil}
  local spec=self:GuidePicker(parent,0,0,220,function(value)view.unrecorded=nil;W:SetPublicSpec(value)end,true)
  local function chooseDungeon(value)
   view.unrecorded=nil
@@ -557,7 +558,7 @@ function FC:BuildOptimizationPage(parent)
  local journalType=Theme:Segmented(catalog,{'Dungeons','Raids'},function(index)
   view.raidMode=index==2;view.unrecorded=nil;view.resetCatalog=true;view.refresh()
  end)
- journalType:SetPoint('TOPLEFT',10,-29);journalType:Select(1)
+ journalType:SetPoint('TOPLEFT',10,-29);journalType:Select(raid and 2 or 1)
  if FC.Localization then
   for _,button in ipairs(journalType.buttons) do
    FC.Localization:SetAuditContext(button,'Optimization / instance catalog filter')

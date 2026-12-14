@@ -829,7 +829,7 @@ local function OpenJourneyCompanion(open, unavailable)
     frame:Hide()
     if frame:IsShown() then return end
     local ok, window = pcall(open)
-    if ok and window then journeyCompanion = window; return end
+    if ok and window then journeyCompanion = window; return true end
     frame:Show()
     print(FC.Localization and FC.Localization:Text(unavailable) or unavailable)
 end
@@ -1168,6 +1168,19 @@ end
 
 local function OpenJourneyGoal(category, goal)
     local destination = goal.destination or {tab = journeyTabs[category], review = category == "Dungeon reviews"}
+    local journal = destination.onyxia and _G.ForeverDungeonJournal_NS
+    if journal and type(journal.OpenOnyxiaChain) == "function" then
+        local opened = OpenJourneyCompanion(function()
+            local window = _G.ForeverDungeonJournalFrame
+            if not window then return end
+            local wasShown = window:IsShown()
+            window:Show()
+            local ok = pcall(journal.OpenOnyxiaChain)
+            if ok and journal.GetSelectedDungeon and journal.GetSelectedDungeon() == journal.ONYXIA_PAGE then return window end
+            if not wasShown then window:Hide() end
+        end, "roadmap.source.onyxia")
+        if opened then return end
+    end
     if destination.tab == "DungeonJournal" then
         return OpenJourneyCompanion(function() return FC.CharacterAdvisor:OpenDungeon(destination) end,
             "Could not open this dungeon in ForeverDungeonJournal.")
@@ -1405,7 +1418,7 @@ local function BuildJourneyPage(parent)
     advisorNotice:SetPoint("TOPLEFT", 12, -65)
     advisorNotice:SetPoint("RIGHT", list, "RIGHT", -20, 0)
     advisorNotice:SetJustifyH("LEFT")
-    local drawAdvisorPage
+    local drawAdvisorPage, RequestRoadmapRaidInfo
     local restoreAll, hiddenEmpty
     if advisor then
         restoreAll = NewButton(list, "journey.hidden.restore_all", 126)
@@ -1473,7 +1486,11 @@ local function BuildJourneyPage(parent)
         gear:SetPoint("RIGHT", card, "RIGHT", -12, 0)
         gear:SetJustifyH("LEFT")
         gear:SetWordWrap(true)
-        return {card, title, detail, status, icon, reward, rarity, check, gear=gear}
+        local roadmap = AddText(card, "", 11, TEXT)
+        roadmap:SetJustifyH("LEFT")
+        roadmap:SetWordWrap(true)
+        roadmap:Hide()
+        return {card, title, detail, status, icon, reward, rarity, check, gear=gear, roadmap=roadmap}
     end
 
     local function Goals(profession)
@@ -1483,7 +1500,6 @@ local function BuildJourneyPage(parent)
             if advisorTab == "Professions" then
                 return advisor:GetProfessionActions(level, context, ReadProfessions(true))
             end
-            local actions = advisor:GetActions(level, context)
             local _, _, _, key = QuizIdentity(context)
             local records = QuizRecords()
             local topics = records and records.practice and records.practice[key]
@@ -1493,22 +1509,36 @@ local function BuildJourneyPage(parent)
                 local count = topics[scenario.id] or 0
                 if count >= 2 and count > (misses or 0) then weakest, misses = scenario, count end
             end
+            local practice
             if weakest then
                 local scenarioID = weakest.id
-                table.insert(actions, 1, {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
+                practice = {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
                     "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario", practiceScenario=weakest.title,
-                    id="quiz-practice:"..key..":"..scenarioID,
+                    id="quiz-practice:"..key..":"..scenarioID, roadmapLane="learning", roadmapScore=66,
                     destination={tab="Scenarios", scenario=scenarioID, onScenarioOpened=function()
                         topics[scenarioID] = nil
-                    end}})
+                    end}}
             end
-            return actions
+            local awards, gear = JourneyAwards() or {}, GearMilestones() or {}
+            local talent, status = JourneyCapstone(context)
+            local guid = UnitGUID("player")
+            local builds = ForeverCoachingDB and ForeverCoachingDB.activeTalentBuilds
+            local stage, actions = advisor:BuildRoadmap(level, context, {
+                professions=ReadProfessions(true), practice=practice,
+                completedDungeons=FC.MyLogs and FC.MyLogs.GetCompletedDungeonKeys and FC.MyLogs:GetCompletedDungeonKeys(),
+                needsBuild=context and context.class and guid and not (issecretvalue and issecretvalue(guid))
+                    and not (builds and builds[guid]),
+                capstone=not awards.capstone and status=="Upcoming" and talent and talent.name,
+                bestGear=awards["gear:equipped"] or gear.manual and gear.manual["gear:equipped"],
+                almostGear=awards["gear:almost"] or gear.manual and gear.manual["gear:almost"],
+            })
+            return actions, stage
         end
         if category == "Next steps" and advisorTab == "journey.hidden.title" then
             local goals = {}
             for id, item in pairs(advisor:HiddenRecommendations() or {}) do
                 goals[#goals+1] = {item.title, item.name or "", nil, nil, item.icon,
-                    id=id, group=item.group, practiceScenario=item.scenario,
+                    id=id, group=item.group, practiceScenario=item.scenario, titleValues=item.titleValues,
                     art=item.art, artCoords=item.artCoords, hiddenDungeon=item.dungeon}
             end
             table.sort(goals, function(a, b)
@@ -1668,16 +1698,10 @@ local function BuildJourneyPage(parent)
         end
         local showDungeonNotice = isAdvisor and advisorTab == "journey.advisor.general"
         advisorNotice:SetShown(showDungeonNotice)
-        if showDungeonNotice then
-            local journal = _G.ForeverDungeonJournal_NS
-            local message = journal and journal.OpenBossPage
-                and "Dungeons within your recommended level range appear here."
-                or "Dungeons are listed by level. Enable ForeverDungeonJournal for artwork and quest details."
-            advisorNotice:SetText(message)
-        end
         scroll:SetPoint("TOPLEFT", 10, showDungeonNotice and -91 or (active or isAdvisor) and -74 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
-        local goals = Goals(active)
+        local goals, roadmapStage = Goals(active)
+        if showDungeonNotice then advisorNotice:SetText(#goals > 0 and roadmapStage or "roadmap.empty") end
         local hidden = advisor and advisor:HiddenRecommendations() or {}
         if not isHidden then
             local filtered = {}
@@ -1690,6 +1714,8 @@ local function BuildJourneyPage(parent)
         end
         if isHidden then
             listTitle:SetText("journey.hidden.title")
+        elseif roadmapStage then
+            listTitle:SetMessage("roadmap.title", {count=#goals})
         elseif isAdvisor then
             listTitle:SetText(("Smart Character Advisor  (%d)"):format(#goals))
         else
@@ -1704,6 +1730,7 @@ local function BuildJourneyPage(parent)
         local groupCount, previousGroup = 0, nil
         for i, goal in ipairs(goals) do
             local recommendation = goal.id ~= nil and not isHidden
+            local roadmap = roadmapStage ~= nil
             local group = isHidden and goal.group
             if group and group ~= previousGroup then
                 groupCount = groupCount + 1
@@ -1819,7 +1846,12 @@ local function BuildJourneyPage(parent)
             row[6]:SetText(reward and ((goal.points or reward[1]) .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
             if recommendation then
-                row[7]:SetText(dungeon and "" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
+                if roadmap then
+                    if i == 1 then row[7]:SetText("roadmap.start")
+                    else row[7]:SetMessage("roadmap.rank", {rank=i}) end
+                else
+                    row[7]:SetText(dungeon and "" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
+                end
                 row[7]:SetTextColor(unpack(accent))
                 row[4]:SetText("")
                 if not row.action then
@@ -1834,6 +1866,27 @@ local function BuildJourneyPage(parent)
                 row.action:SetText(goal.button)
                 row.action:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
                 row.progress:SetWidth(math.max(1, 180 * (goal.progress or 0)))
+            end
+            row.roadmap:SetShown(roadmap and goal.roadmapBody ~= nil)
+            if roadmap and goal.roadmapBody then
+                row.roadmap:ClearAllPoints()
+                row.roadmap:SetPoint("TOPLEFT", dungeon and goal.gearStatus and row.gear or row[3], "BOTTOMLEFT", 0, -4)
+                row.roadmap:SetWidth(width - 188 - (dungeon and 108 or 55))
+                if goal.roadmapValues then row.roadmap:SetMessage(goal.roadmapBody, goal.roadmapValues)
+                else row.roadmap:SetText(goal.roadmapBody) end
+                row[1]:SetHeight(row[1]:GetHeight() + row.roadmap:GetStringHeight() + 6)
+            end
+            if goal.source and not row.source then
+                row.source = NewButton(row[1], "Sources", 84)
+                row.source:SetPoint("LEFT", row.action, "RIGHT", 5, 0)
+            end
+            if row.source then
+                row.source:SetShown(roadmap and goal.source ~= nil)
+                if goal.source then
+                    row.source:SetScript("OnClick", function()
+                        ShowTab("Resources", {roadmapSource={goal.source.title, "roadmap.source.raids.body", goal.source.url}})
+                    end)
+                end
             end
             if goal.id and not row.visibility then
                 row.visibility = NewButton(row[1], "journey.hidden.hide", 88)
@@ -1911,7 +1964,7 @@ local function BuildJourneyPage(parent)
                 else row[7]:SetTextColor(reward[2], reward[3], reward[4]) end
             end
             local cardColor = completed and {.067,.067,.067,.98} or {.19,.12,.07,.95}
-            local border = completed and {.28,.28,.28} or EDGE
+            local border = completed and {.28,.28,.28} or roadmap and i == 1 and accent or EDGE
             MakeBackdrop(row[1], cardColor, border, theme)
             if completed then row[1]:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
             Theme:CopperSurface(row[1],completed and .19 or .66,52)
@@ -1932,6 +1985,7 @@ local function BuildJourneyPage(parent)
         contents:SetHeight(math.max(1, offset))
         if resetScroll then scroll:SetVerticalScroll(0) end
         for name, button in pairs(filters) do Theme:SelectTab(button, name == category) end
+        if RequestRoadmapRaidInfo then RequestRoadmapRaidInfo() end
     end
     for i, entry in ipairs(journeyCategories) do
         local name, icon = entry[1], entry[2]
@@ -1970,6 +2024,15 @@ local function BuildJourneyPage(parent)
         end)
     end
     local subscribedGearAPI
+    local lastRaidRequest
+    RequestRoadmapRaidInfo = function()
+        if not parent:IsVisible() then return end
+        if category ~= "Next steps" or advisorTab ~= "journey.advisor.general" or level < 60 or not RequestRaidInfo then return end
+        local now = GetTime()
+        if lastRaidRequest and now - lastRaidRequest < 30 then return end
+        lastRaidRequest = now
+        pcall(RequestRaidInfo)
+    end
     local function WatchDungeonEvaluation()
         local api = _G.SimGearForeverAPI
         if type(api) == "table" and api.dungeonEvaluationVersion == 1 and api ~= subscribedGearAPI
@@ -2194,6 +2257,11 @@ ShowTab = function(tabName, destination)
             {"Compare gear with SimGear","resources.simgear.body","https://www.curseforge.com/wow/addons/simgearforever"},
             {"Companion Addons"},
         }
+        local roadmapResource
+        if destination and destination.roadmapSource then
+            roadmapResource = #resources
+            table.insert(resources, roadmapResource, destination.roadmapSource)
+        end
         local companions={
             {id="SimGearForever",name="SimGearForever",icon="INV_Chest_Plate04",slug="simgearforever",
              description="resources.companion.simgear",
@@ -2242,7 +2310,7 @@ ShowTab = function(tabName, destination)
         local copyHint=AddText(page,"Ctrl+C to copy the link",10,paper.ink)
         copyHint:SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
         local companionPicker,copyLink,openAddon
-        local entries,selected={},destination and destination.companions and #resources or 1
+        local entries,selected={},roadmapResource or (destination and destination.companions and #resources or 1)
         local companionIndex=1
         local status=AddText(page,"",11,paper.ink)
         status:SetPoint("TOPLEFT",body,"BOTTOMLEFT",0,-6);status:SetWidth(mapWidth-48);status:SetWordWrap(true)

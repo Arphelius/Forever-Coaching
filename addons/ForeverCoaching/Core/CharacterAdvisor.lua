@@ -4,12 +4,12 @@ FC.CharacterAdvisor = Advisor
 
 local function read(api, ...)
     if type(api) ~= "function" then return end
-    local ok, a, b, c, d, e, f, g, h, i, j = pcall(api, ...)
+    local ok, a, b, c, d, e, f, g, h, i, j, k, l = pcall(api, ...)
     if not ok then return end
-    for _, value in pairs({a, b, c, d, e, f, g, h, i, j}) do
+    for _, value in pairs({a, b, c, d, e, f, g, h, i, j, k, l}) do
         if issecretvalue and issecretvalue(value) then return end
     end
-    return a, b, c, d, e, f, g, h, i, j
+    return a, b, c, d, e, f, g, h, i, j, k, l
 end
 
 local actionStyles = {
@@ -17,6 +17,9 @@ local actionStyles = {
     Gear={"Gear", "INV_Chest_Chain_05", "Open Gear", 5},
     DungeonJournal={"Progression", "INV_Misc_Map_01", "View Dungeon", 4},
     Professions={"Progression", "Trade_Engineering", "View profession guide", 7},
+    Talents={"Character", "Ability_Marksmanship", "Talent Builds", 2},
+    Resources={"Progression", "INV_Misc_Book_09", "Resources", 5},
+    Rotation={"Progression", "INV_Misc_Head_Dragon_01", "Study Fights", 5},
 }
 local function action(title, detail, status, destination)
     local style = actionStyles[destination.tab]
@@ -80,6 +83,7 @@ local function dungeonActions(level, rows)
         local range = FC.DungeonLevels[dungeon.key]
         if range and level >= range[1] and level <= range[2] and not (entry and (entry.previewOnly or read(journal.IsDungeonLocked, name) == true)) then
             local active, unlocked, seen, firstActive, firstUnlocked = {}, {}, {}, nil, nil
+            local questNames = {}
             for _, quest in ipairs(quests and entry and entry.quests or {}) do
                 local id = quest.id
                 if type(id) == "number" and id > 0 and not seen[id] and type(quest.name) == "string"
@@ -94,6 +98,7 @@ local function dungeonActions(level, rows)
                         seen[id] = true
                         local title = read(quests.GetTitleForQuestID, id)
                         title = type(title) == "string" and title ~= "" and title or quest.name
+                        questNames[id] = title
                         local rewards = {}
                         for _, reward in ipairs(quest.rewardItems or {}) do
                             if type(reward) == "table" and type(reward[2]) == "string" then rewards[#rewards+1] = reward[2] end
@@ -124,6 +129,7 @@ local function dungeonActions(level, rows)
                     {tab="DungeonJournal", journalName=name, dungeon=dungeon.key})
                 row.id, row.hiddenGroup = "dungeon:" .. dungeon.key, "Dungeons"
                 row.quest = journal and journal.OpenQuestPage and (firstActive or firstUnlocked)
+                row.questName = questNames[firstActive or firstUnlocked]
                 row.questCount = questCount
                 if #active > 0 then
                     row.hasActiveQuests = true
@@ -268,6 +274,179 @@ function Advisor:GetActions(level, context)
     return sortActions(rows)
 end
 
+local raidOverview = "https://worldofwarcraft.blizzard.com/en-us/news/24303009/world-of-warcraft-forever-raid-overview-locations-raid-sizes-and-attunement"
+local raidNames = {
+    ["Barrow Deeps"]={key="barrow-deeps", players=10},
+    ["Hyjal Summit"]={key="hyjal-summit", players=20},
+    ["Onyxia's Lair"]={key="onyxias-lair", players=40},
+}
+raidNames["The Barrow Deeps"] = raidNames["Barrow Deeps"]
+
+local function onyxiaAction(level)
+    local faction = read(UnitFactionGroup, "player")
+    local minimum, final
+    if faction == "Alliance" then minimum, final = 48, 6502
+    elseif faction == "Horde" then minimum, final = 55, 6602 end
+    if not minimum or level < minimum then return end
+    local count = C_Item and C_Item.GetItemCount or GetItemCount
+    if read(count, 16309, false, false, false) ~= 0 then return end
+    local completed = read(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted or IsQuestFlaggedCompleted, final)
+    if completed == nil then return end
+    local title = completed and "roadmap.onyxia.retrieve" or "roadmap.onyxia.attune"
+    local row = action(title, completed and "roadmap.onyxia.key" or "roadmap.onyxia.chain", nil, {
+        tab="Resources", onyxia=not completed,
+        roadmapSource={title, "roadmap.source.onyxia", "https://www.icy-veins.com/wow-forever/onyxia-attunement"},
+    })
+    row.id, row.hiddenGroup, row.button = "raid:onyxia-attunement", "Progression", "roadmap.open.guide"
+    row.detailValues = not completed and {level=minimum}
+    row.roadmapScore, row.roadmapLane = level == 60 and 107 or 88, "access"
+    row[5] = "Interface\\Icons\\INV_Misc_Head_Dragon_01"
+    return row
+end
+
+local function raidActions(hasKey, rows)
+    local count = read(GetNumSavedInstances)
+    if type(count) ~= "number" then return end
+    local progressed, completed = {}, {}
+    for i = 1, count do
+        local name, _, _, _, locked, extended, _, raid, _, _, total, defeated = read(GetSavedInstanceInfo, i)
+        local data = raidNames[name]
+        if raid and data and (locked or extended) and type(defeated) == "number" and type(total) == "number" and total > 0 then
+            if defeated >= total then
+                completed[data.key] = true
+            elseif data.key ~= "onyxias-lair" or hasKey then
+                if not progressed[data.key] or defeated > progressed[data.key].defeated then
+                    progressed[data.key] = {defeated=defeated, total=total}
+                end
+            end
+        end
+    end
+    for order, name in ipairs({"Barrow Deeps", "Hyjal Summit", "Onyxia's Lair"}) do
+        local data = raidNames[name]
+        if not completed[data.key] and (data.key ~= "onyxias-lair" or hasKey) then
+            local lockout = progressed[data.key]
+            local title = lockout and "roadmap.raid.continue" or "roadmap.raid.plan"
+            local row = action(title, lockout and "roadmap.raid.saved" or "roadmap.raid.prepare", nil,
+                {tab="Rotation", raid="raid:" .. data.key})
+            row.id, row.hiddenGroup = "raid:prepare:" .. data.key, "Progression"
+            row.titleValues = {raid=name}
+            row.detailValues = lockout or {players=data.players}
+            row.roadmapScore, row.roadmapLane = lockout and 104 + math.min(lockout.defeated, 8) or 60 - order, "raid"
+            row.source = {title="roadmap.source.raids", url=raidOverview}
+            rows[#rows+1] = row
+        end
+    end
+end
+
+local function reputationAction(level, context, learned)
+    if level < 50 or not FC.ProfessionProgress then return end
+    for _, profession in ipairs(learned or {}) do
+        if profession.name == "Leatherworking" and profession.rank >= 250 then
+            for _, entry in ipairs(FC.ProfessionProgress:RareRecipes(profession.name, context)) do
+                if entry.recipe.pattern == 20253 and entry.known == false then
+                    local modern = read(C_Reputation and C_Reputation.GetFactionDataByID, 576)
+                    local _, _, classic = read(GetFactionInfoByID, 576)
+                    local standing = type(modern) == "table" and read(function() return modern.reaction end) or classic
+                    if type(standing) == "number" and standing >= 1 and standing < 5 then
+                        local row = action("roadmap.rep.timbermaw", "roadmap.rep.warbear", nil,
+                            {tab="Professions", profession=profession.name, professionView="progress"})
+                        row.id, row.hiddenGroup, row.button = "reputation:576:20253", "Professions", "View Progress"
+                        row.roadmapScore, row.roadmapLane = 61, "reputation"
+                        return row
+                    end
+                end
+            end
+        end
+    end
+end
+
+local stages = {
+    early={key="roadmap.stage.early", dungeon=62, quest=82, gear=54, preparation=79, enchant=30},
+    middle={key="roadmap.stage.middle", dungeon=62, quest=91, gear=83, preparation=68, enchant=36},
+    preRaid={key="roadmap.stage.pre_raid", dungeon=59, quest=85, gear=94, preparation=77, enchant=62},
+    endgame={key="roadmap.stage.endgame", dungeon=50, quest=83, gear=99, preparation=86, enchant=80},
+}
+
+-- UI callers and future opt-in coach notifications consume the same ranked
+-- actions. Scores order advice, never characterize item quality or readiness.
+function Advisor:BuildRoadmap(level, context, progression)
+    if type(level) ~= "number" or level < 1 then return stages.early.key, {} end
+    local stage = level >= 60 and stages.endgame or level >= 50 and stages.preRaid
+        or level >= 20 and stages.middle or stages.early
+    progression = progression or {}
+    local hidden = self:HiddenRecommendations() or {}
+    local candidates = self:GetActions(level, context)
+    local function add(row) if row then candidates[#candidates+1] = row end end
+    add(onyxiaAction(level))
+    add(reputationAction(level, context, progression.professions))
+    add(progression.practice)
+    if level >= 60 then
+        local count = C_Item and C_Item.GetItemCount or GetItemCount
+        local keyCount = read(count, 16309, false, false, false)
+        raidActions(type(keyCount) == "number" and keyCount > 0, candidates)
+    end
+    if stage == stages.early and progression.needsBuild then
+        local row = action("roadmap.build.title", "roadmap.build.body", nil, {tab="Talents"})
+        row.id, row.roadmapLane, row.roadmapScore = "talent:leveling-route", "talent", 85
+        add(row)
+    elseif level >= 40 and progression.capstone and context and context.class and context.tree then
+        local talent = progression.capstone
+        local row = action("roadmap.talent.title", "roadmap.talent.route", nil,
+            {tab="Talents", talent=talent, tree=context.tree})
+        row.id, row.roadmapLane, row.roadmapScore = "talent:route:" .. context.class .. ":" .. talent, "talent", 71
+        row.titleValues = {talent=talent}
+        add(row)
+    end
+    local hasUpgrade = false
+    for _, row in ipairs(candidates) do
+        local category = row.id and row.id:match("^[^:]+")
+        if category == "dungeon" then
+            local count, quest = row.gearCount or 0, row.questCount or 0
+            row.roadmapLane = "dungeon"
+            row.roadmapScore = math.max(stage.dungeon, quest > 0 and stage.quest or 0, count > 0 and stage.gear or 0)
+                + math.min(quest, 5) + math.min(count, 5)
+            if row.questName and row.quest and row.levelRange then
+                row.roadmapBody, row.roadmapValues = "roadmap.dungeon.quest", {quest=row.questName, range=row.levelRange}
+            elseif count > 0 and row.levelRange then
+                row.roadmapBody, row.roadmapValues = "roadmap.dungeon.upgrade", {count=count, range=row.levelRange}
+            elseif row.levelRange then
+                row.roadmapBody, row.roadmapValues = "roadmap.dungeon.level", {range=row.levelRange}
+            end
+            hasUpgrade = hasUpgrade or count > 0 and not hidden[row.id]
+        elseif category == "potion" then
+            row.roadmapLane, row.roadmapScore = "preparation", stage.preparation
+            row.roadmapBody, row.roadmapValues = "roadmap.potion.body", row.detailValues
+        elseif category == "enchant" then
+            row.roadmapLane, row.roadmapScore, row.roadmapBody = "equipment", stage.enchant, "roadmap.enchant.body"
+        elseif category == "training" then
+            row.roadmapLane, row.roadmapScore = "training", 120
+            row.roadmapBody, row.roadmapValues = "roadmap.training.body", {ability=row[2]}
+        end
+    end
+    if level >= 50 and not hasUpgrade and not progression.bestGear and not progression.almostGear then
+        local row = action("roadmap.gear.title", "roadmap.gear.body", nil, {tab="Gear"})
+        row.id, row.roadmapLane, row.roadmapScore = "equipment:preraid", "equipment", 75
+        add(row)
+    end
+    table.sort(candidates, function(a, b)
+        local first, second = a.roadmapScore or 0, b.roadmapScore or 0
+        if first ~= second then return first > second end
+        return (a.id or a[1]) < (b.id or b[1])
+    end)
+    local actions, included = {}, {}
+    for _, row in ipairs(candidates) do
+        local lane = row.roadmapLane or row.id
+        local dungeon = row.destination and row.destination.dungeon
+        local cleared = dungeon and (progression.completedDungeons or {})[dungeon]
+        local repeatWithoutOpportunity = cleared and (row.gearCount or 0) == 0 and (row.questCount or 0) == 0
+        if lane and not repeatWithoutOpportunity and not hidden[row.id] and not included[lane] then
+            actions[#actions+1], included[lane] = row, true
+            if #actions == 4 then break end
+        end
+    end
+    return stage.key, actions
+end
+
 function Advisor:GetProfessionActions(level, context, learned)
     local rows = {}
     local primaryCount, known = 0, {}
@@ -331,7 +510,7 @@ function Advisor:HideRecommendation(row)
     if hidden then
         hidden[row.id] = {title=row[1], name=row.hiddenTitle, group=row.hiddenGroup or row.group,
             icon=row[5], art=row.art, artCoords=row.artCoords, dungeon=row.destination.tab=="DungeonJournal",
-            scenario=row.practiceScenario}
+            scenario=row.practiceScenario, titleValues=row.titleValues}
     end
 end
 
@@ -345,7 +524,7 @@ end
 Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
     "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE",
     "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "ITEM_DATA_LOAD_RESULT", "PLAYER_REGEN_ENABLED",
-    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
+    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "UPDATE_FACTION", "UPDATE_INSTANCE_INFO", "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
     "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", "NEW_RECIPE_LEARNED"}
 local trainer = CreateFrame("Frame")
 for _, event in ipairs({"TRAINER_SHOW", "TRAINER_CLOSED"}) do pcall(trainer.RegisterEvent, trainer, event) end

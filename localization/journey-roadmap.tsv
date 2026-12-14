@@ -1,0 +1,35 @@
+ID	English	ro
+roadmap.title	Progression roadmap ({count})	Plan de progres ({count})
+roadmap.stage.early	Early leveling · Build your core toolkit.	Niveluri mici · Învață abilitățile de bază.
+roadmap.stage.middle	Leveling · Improve your build and pick useful dungeon runs.	Creștere în nivel · Îmbunătățește-ți configurația și alege temnițe utile.
+roadmap.stage.pre_raid	Endgame preparation · Work on gear and entry requirements.	Pregătire pentru endgame · Ocupă-te de echipament și de cerințele de acces.
+roadmap.stage.endgame	Level 60 · Prioritize upgrades, raid access and your next clear.	Nivelul 60 · Acordă prioritate echipamentului, accesului la raiduri și următoarei incursiuni.
+roadmap.empty	No recommendations for the progress currently visible. Review Hidden Items or check again after your next upgrade or quest.	Nu există recomandări pentru progresul disponibil acum. Verifică Elemente ascunse sau revino după următorul obiect ori următoarea misiune.
+roadmap.start	Start here	Începe aici
+roadmap.rank	Priority {rank}	Prioritatea {rank}
+roadmap.open.guide	Open guide	Deschide ghidul
+roadmap.build.title	Choose a leveling talent route	Alege un traseu de talente pentru niveluri mici
+roadmap.build.body	Choosing a build now gives you a plan for your first talent points. Open Talent Builds and select a leveling route for your class.	Alege acum o configurație ca să ai un plan pentru primele puncte de talent. Deschide Configurații de talente și alege un traseu de creștere în nivel pentru clasa ta.
+roadmap.training.body	Your trainer offers {ability} now. Train it while you are there, then open Learn to see when to use it.	Instructorul oferă acum {ability}. Învață abilitatea cât timp ești acolo, apoi deschide Învață ca să vezi când se folosește.
+roadmap.potion.body	You have {count} usable potions of this type in your bags. Restock before harder pulls. Preparation shows choices for your level and activity.	Ai în genți {count} poțiuni utilizabile de acest tip. Fă-ți provizii înaintea luptelor mai grele. În Pregătire găsești opțiuni pentru nivelul și activitatea ta.
+roadmap.enchant.body	Keep this slot enchanted if you plan to use the item for several runs. Compare appropriate enchants in SimGearForever, if installed.	Încântă obiectul din acest slot dacă plănuiești să îl folosești în mai multe incursiuni. Compară opțiunile potrivite în SimGearForever, dacă este instalat.
+roadmap.dungeon.quest	{range}. Work on {quest} while the dungeon suits your level. View Quest opens its requirements, objectives and rewards.	{range}. Lucrează la {quest} cât timp temnița este potrivită pentru nivelul tău. Vezi misiunea pentru cerințe, obiective și recompense.
+roadmap.dungeon.upgrade	{range}. SimGearForever found {count} potential upgrades. Compare the drops with your gear before planning the run.	{range}. SimGearForever a găsit {count} posibile îmbunătățiri. Compară obiectele care pot cădea cu echipamentul tău înainte să planifici incursiunea.
+roadmap.dungeon.level	{range}. Use this dungeon to practice your role. Check its entrance and quest requirements before you form a group.	{range}. Exersează-ți rolul în această temniță. Verifică accesul și cerințele misiunilor înainte să formezi un grup.
+roadmap.talent.title	Plan your route to {talent}	Planifică drumul către {talent}
+roadmap.talent.route	This specialization milestone is still open. Follow its talent route and check the prerequisite ranks before spending points toward it.	Obiectivul acestei specializări este încă neîndeplinit. Urmează traseul de talente și verifică rangurile necesare înainte să cheltuiești puncte.
+roadmap.gear.title	Plan your pre-raid gear	Planifică echipamentul pentru raiduri
+roadmap.gear.body	Start with the stat priorities for your specialization in Gear. Compare actual dungeon and quest upgrades in SimGearForever if available, then pick the items you can realistically obtain.	Începe cu prioritățile de statistici pentru specializarea ta din Echipament. Compară îmbunătățirile din temnițe și misiuni în SimGearForever, dacă este disponibil, și alege obiecte pe care le poți obține.
+roadmap.onyxia.retrieve	Locate your Drakefire Amulet	Găsește Drakefire Amulet
+roadmap.onyxia.key	You completed the final quest and the amulet is absent from your carried items. Check your bank and bring the amulet to Onyxia’s Lair.	Ai terminat misiunea finală, iar amuleta lipsește dintre obiectele purtate. Verifică banca și adu amuleta la Onyxia’s Lair.
+roadmap.onyxia.attune	Work on Onyxia attunement	Avansează în misiunile de acces la Onyxia
+roadmap.onyxia.chain	Your faction can start this chain at level {level}. Follow its quest steps to earn the Drakefire Amulet required for Onyxia’s Lair.	Facțiunea ta poate începe acest lanț la nivelul {level}. Urmează pașii misiunilor pentru a obține Drakefire Amulet, necesară la Onyxia’s Lair.
+roadmap.source.onyxia	Use the Forever guide to find the next quest in your faction’s Onyxia chain and its prerequisites.	Folosește ghidul Forever ca să găsești următoarea misiune pentru Onyxia a facțiunii tale și condițiile ei.
+roadmap.raid.plan	Prepare for {raid}	Pregătește-te pentru {raid}
+roadmap.raid.continue	Continue {raid}	Continuă {raid}
+roadmap.raid.saved	Your saved instance shows {defeated} of {total} bosses defeated. Confirm which lockout your group will use and review the remaining fights.	Instanța salvată arată {defeated} din {total} șefi învinși. Confirmă ce salvare folosește grupul și studiază luptele rămase.
+roadmap.raid.prepare	This level 60 raid is designed for {players} players. Review the encounters and confirm assignments, consumables and entry requirements with your group.	Acest raid de nivelul 60 este conceput pentru {players} jucători. Studiază luptele și confirmă cu grupul sarcinile, consumabilele și cerințele de acces.
+roadmap.source.raids	WoW Forever raid overview	Prezentarea raidurilor din WoW Forever
+roadmap.source.raids.body	Blizzard lists the current raid locations, group sizes and entry requirements for WoW Forever.	Blizzard prezintă locurile raidurilor, mărimea grupurilor și cerințele de acces pentru WoW Forever.
+roadmap.rep.timbermaw	Reach Friendly with Timbermaw Hold	Atinge rangul Friendly cu Timbermaw Hold
+roadmap.rep.warbear	Your Leatherworking skill meets the 250 requirement for Pattern: Warbear Harness. Reach Friendly and check Meilosh for the pattern. Crafting also requires Tribal Leatherworking.	Deprinderea ta de Pielărie îndeplinește cerința de 250 pentru Pattern: Warbear Harness. Atinge rangul Friendly și caută modelul la Meilosh. Fabricarea necesită și Tribal Leatherworking.

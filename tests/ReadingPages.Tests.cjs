@@ -642,7 +642,7 @@ do
   local parent=widget.parent
   while parent and parent~=journeyPanel.parent do parent=parent.parent end
   if parent and widget:IsShown() then
-   if type(widget.text)=='string' and widget.text:match('^Smart Character Advisor') then advisor=widget end
+   if type(widget.text)=='string' and widget.text:match('^Progression roadmap') then advisor=widget end
    if widget.text=='General' and widget.width==134 then general=widget end
    if widget.text=='Professions' and widget.width==134 then professionRecommendations=widget end
    if widget.text=='Hidden Items' and widget.width==134 then hiddenTab=widget end
@@ -724,7 +724,7 @@ do
  local pointsBefore = journeyPoints.text
  local hide = assert(visibleButton('Hide', action.parent))
  hide.scripts.OnClick(hide)
- assert(advisor.text=='Smart Character Advisor  (0)' and not action:IsShown())
+ assert(advisor.text=='Progression roadmap (0)' and not action:IsShown())
  assert(not visibleButton('Hidden Items', leveling.parent),'Hidden Items is absent from the sidebar')
  hiddenTab.scripts.OnClick(hiddenTab)
  local restore = assert(visibleButton('Restore'))
@@ -733,7 +733,7 @@ do
  assert(not visibleButton('Restore') and journeyPoints.text==pointsBefore)
  local nextSteps = assert(visibleButton('Next steps', leveling.parent))
  general.scripts.OnClick(general)
- assert(advisor.text=='Smart Character Advisor  (1)' and action:IsShown())
+ assert(advisor.text=='Progression roadmap (1)' and action:IsShown())
  hide.scripts.OnClick(hide)
  hiddenTab.scripts.OnClick(hiddenTab)
  local restoreAll = assert(visibleButton('Restore All'))

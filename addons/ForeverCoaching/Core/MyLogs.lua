@@ -45,6 +45,17 @@ local function availableRuns(saved,guid)
  end)
  return runs
 end
+function M:GetCompletedDungeonKeys()
+ local saved,guid=state()
+ local completed={}
+ for _,run in ipairs(availableRuns(saved,guid)) do
+  if run.kind=='run' and run.kill==true and not run.raid and type(run.dungeonKey)=='string'
+   and (run.quickReview or type(run.startedLocal)=='string' and type(run.endedLocal)=='string') then
+   completed[run.dungeonKey]=true
+  end
+ end
+ return completed
+end
 local function matchesVisit(fight,visit)
  local sameZone=normal(fight.zoneName)==normal(visit.name)
  local source=FC.WarcraftLogs
