@@ -74,7 +74,40 @@ local function dungeonGear(dungeon, journalName)
     return "Gear evaluation unavailable — SimGearForever returned no usable result for this dungeon."
 end
 
-local function dungeonActions(level, rows)
+local function curatedDungeonItem(dungeon, level, context)
+    if not context or not FC.ProgressionCatalog then return end
+    local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+    local stats = C_Item and C_Item.GetItemStats or GetItemStats
+    for _, item in ipairs(FC.ProgressionCatalog.dungeonItems[dungeon.key] or {}) do
+        if item.specs[context.class] then
+            local name, link, _, _, required, _, _, _, equip = read(info, item.id)
+            if not name and C_Item and C_Item.RequestLoadItemDataByID then
+                -- A follow-up item event will reevaluate this row.
+                Advisor.requestedProgressionItems = Advisor.requestedProgressionItems or {}
+                if not Advisor.requestedProgressionItems[item.id] then
+                    Advisor.requestedProgressionItems[item.id] = true
+                    read(C_Item.RequestLoadItemDataByID, item.id)
+                end
+            elseif type(required) == "number" and required <= level and equip == item.equip then
+                local equipped = read(GetInventoryItemLink, "player", item.slot)
+                local candidate, current = read(stats, link), equipped and read(stats, equipped)
+                if type(candidate) == "table" and type(current) == "table"
+                    and read(GetInventoryItemID, "player", item.slot) ~= item.id then
+                    local gain, loss = false, false
+                    for _, stat in ipairs(item.stats) do
+                        gain = gain or (candidate[stat] or 0) > (current[stat] or 0)
+                    end
+                    for stat, amount in pairs(current) do
+                        if type(amount) == "number" and amount > (candidate[stat] or 0) then loss = true end
+                    end
+                    if gain and not loss then return item end
+                end
+            end
+        end
+    end
+end
+
+local function dungeonActions(level, rows, context)
     local journal = _G.ForeverDungeonJournal_NS
     local quests = C_QuestLog
     local candidates = {}
@@ -140,6 +173,9 @@ local function dungeonActions(level, rows)
                 row.levelRange = localized("Level") .. (" %d–%d"):format(range[1], range[2])
                 row.art, row.artCoords = art, coords
                 row.gearStatus, row.gearCount, row.gearItems, row.gearReason = dungeonGear(dungeon, name)
+                if row.gearStatus ~= "No equipment upgrades found" and not row.gearCount then
+                    row.potentialItem = curatedDungeonItem(dungeon, level, context)
+                end
                 candidates[#candidates+1] = row
             end
         end
@@ -149,6 +185,72 @@ local function dungeonActions(level, rows)
         return a[1] < b[1]
     end)
     for _, row in ipairs(candidates) do rows[#rows+1] = row end
+end
+
+local function catalogAction(title, body, id, lane, score, values, url)
+    local row = action(title, body, nil, {tab="Resources", roadmapSource={title, body, url, values}})
+    row.titleValues, row.roadmapValues = values, values
+    row.id, row.roadmapLane, row.roadmapScore, row.roadmapBody = id, lane, score, body
+    return row
+end
+
+local function addCatalogActions(level, context, candidates)
+    local catalog = FC.ProgressionCatalog
+    if not catalog then return end
+    local faction = read(UnitFactionGroup, "player")
+    local map = read(C_Map and C_Map.GetBestMapForUnit, "player")
+    local complete = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    local firstTrinket = GetInventorySlotInfo and read(GetInventorySlotInfo, "Trinket0Slot")
+    local secondTrinket = GetInventorySlotInfo and read(GetInventorySlotInfo, "Trinket1Slot")
+    local emptyTrinket = firstTrinket and secondTrinket and type(GetInventoryItemID) == "function"
+        and (not GetInventoryItemID("player", firstTrinket) or not GetInventoryItemID("player", secondTrinket))
+    for _, chain in ipairs(catalog.chains) do
+        local known = chain.spell and read(IsPlayerSpell, chain.spell)
+        local carried = chain.item and read(C_Item and C_Item.GetItemCount or GetItemCount, chain.item)
+        local last = chain.steps[#chain.steps][1]
+        if level >= chain.level and level <= (chain.max or 60)
+            and (not chain.faction or faction == chain.faction)
+            and (not chain.class or context and context.class == chain.class)
+            and (not chain.classes or context and chain.classes[context.class])
+            and (not chain.emptyTrinket or emptyTrinket)
+            and known ~= true and not (type(carried) == "number" and carried > 0)
+            and read(complete, last) == false then
+            for _, step in ipairs(chain.steps) do
+                local done = read(complete, step[1])
+                if done == nil then break end
+                if done == false then
+                    candidates[#candidates+1] = catalogAction("roadmap.chain.title", "roadmap.chain.body",
+                        "chain:" .. chain.key, "questline", chain.score,
+                        {quest=step[2], where=step[3], how=step[4], gain=chain.gain},
+                        "https://www.wowhead.com/forever/quest=" .. step[1])
+                    break
+                end
+            end
+        end
+    end
+    if level >= 60 or not faction then return end
+    for _, zone in ipairs(catalog.zones) do
+        local id, name, minimum, maximum, hub, side, dungeon = (unpack or table.unpack)(zone, 1, 7)
+        if level >= minimum and level <= maximum and (not side or faction == side) then
+            local score = 67 - math.abs(level - (minimum + maximum) / 2)
+            local dungeonRange = dungeon and FC.DungeonLevels and FC.DungeonLevels[dungeon]
+            local localQuest
+            for _, quest in ipairs(read(C_QuestLog and C_QuestLog.GetQuestsOnMap, id) or {}) do
+                local questID = quest.questID
+                local index = read(C_QuestLog.GetLogIndexForQuestID, questID)
+                if type(index) == "number" and index > 0 and read(complete, questID) == false then
+                    localQuest = read(C_QuestLog.GetTitleForQuestID, questID)
+                    if localQuest then break end
+                end
+            end
+            score = score + (id == map and 8 or 0) + (localQuest and 12 or 0)
+            if dungeonRange and level >= dungeonRange[1] and level <= dungeonRange[2] then score = score + 3 end
+            candidates[#candidates+1] = catalogAction("roadmap.zone.title",
+                localQuest and "roadmap.zone.quest" or "roadmap.zone.body",
+                "zone:" .. id, "outdoor", score,
+                {zone=name, hub=hub, minimum=minimum, maximum=maximum, quest=localQuest}, catalog.zoneSource)
+        end
+    end
 end
 
 local enchantSlots = {
@@ -270,7 +372,7 @@ function Advisor:GetActions(level, context)
         end
     end
 
-    dungeonActions(level, rows)
+    dungeonActions(level, rows, context)
     return sortActions(rows)
 end
 
@@ -380,6 +482,7 @@ function Advisor:BuildRoadmap(level, context, progression)
     add(onyxiaAction(level))
     add(reputationAction(level, context, progression.professions))
     add(progression.practice)
+    addCatalogActions(level, context, candidates)
     if level >= 60 then
         local count = C_Item and C_Item.GetItemCount or GetItemCount
         local keyCount = read(count, 16309, false, false, false)
@@ -405,7 +508,15 @@ function Advisor:BuildRoadmap(level, context, progression)
             row.roadmapLane = "dungeon"
             row.roadmapScore = math.max(stage.dungeon, quest > 0 and stage.quest or 0, count > 0 and stage.gear or 0)
                 + math.min(quest, 5) + math.min(count, 5)
-            if row.questName and row.quest and row.levelRange then
+            if row.potentialItem and row.levelRange then
+                local item = row.potentialItem
+                row.roadmapScore = math.max(row.roadmapScore, stage.gear - 6) + math.min(quest, 5)
+                row.roadmapBody = row.questName and "roadmap.dungeon.potential.quest" or "roadmap.dungeon.potential"
+                row.roadmapValues = {item=item.name, slot=item.slotName, boss=item.source, quest=row.questName}
+            elseif count > 0 and row.gearItems and row.gearItems[1] then
+                row.roadmapBody = row.questName and "roadmap.dungeon.item.quest" or "roadmap.dungeon.item"
+                row.roadmapValues = {count=count, item=row.gearItems[1], quest=row.questName}
+            elseif row.questName and row.quest and row.levelRange then
                 row.roadmapBody, row.roadmapValues = "roadmap.dungeon.quest", {quest=row.questName, range=row.levelRange}
             elseif count > 0 and row.levelRange then
                 row.roadmapBody, row.roadmapValues = "roadmap.dungeon.upgrade", {count=count, range=row.levelRange}
@@ -438,7 +549,8 @@ function Advisor:BuildRoadmap(level, context, progression)
         local lane = row.roadmapLane or row.id
         local dungeon = row.destination and row.destination.dungeon
         local cleared = dungeon and (progression.completedDungeons or {})[dungeon]
-        local repeatWithoutOpportunity = cleared and (row.gearCount or 0) == 0 and (row.questCount or 0) == 0
+        local repeatWithoutOpportunity = cleared and (row.gearCount or 0) == 0 and not row.potentialItem
+            and (row.questCount or 0) == 0
         if lane and not repeatWithoutOpportunity and not hidden[row.id] and not included[lane] then
             actions[#actions+1], included[lane] = row, true
             if #actions == 4 then break end
@@ -524,7 +636,7 @@ end
 Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
     "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE",
     "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "ITEM_DATA_LOAD_RESULT", "PLAYER_REGEN_ENABLED",
-    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "UPDATE_FACTION", "UPDATE_INSTANCE_INFO", "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
+    "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ZONE_CHANGED_NEW_AREA", "UPDATE_FACTION", "UPDATE_INSTANCE_INFO", "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
     "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", "NEW_RECIPE_LEARNED"}
 local trainer = CreateFrame("Frame")
 for _, event in ipairs({"TRAINER_SHOW", "TRAINER_CLOSED"}) do pcall(trainer.RegisterEvent, trainer, event) end

@@ -1,0 +1,65 @@
+local FC = ForeverCoaching
+local wowhead = "https://www.wowhead.com/forever/"
+FC.ProgressionCatalog = {
+    schema = 1, gameVersion = "1.60.1", verified = "2026-12-14",
+    zoneSource = wowhead .. "guide/the-wow-forever-completionists-guide-quests-zones-rares-lore-35389",
+    -- Suggested leveling bands, not entry requirements.
+    zones = {
+        {1429, "Elwynn Forest", 1, 14, "Goldshire", "Alliance"},
+        {1426, "Dun Morogh", 1, 14, "Kharanos", "Alliance"},
+        {1438, "Teldrassil", 1, 14, "Dolanaar", "Alliance"},
+        {1411, "Durotar", 1, 14, "Razor Hill", "Horde"},
+        {1412, "Mulgore", 1, 14, "Bloodhoof Village", "Horde"},
+        {1420, "Tirisfal Glades", 1, 14, "Brill", "Horde"},
+        {1436, "Westfall", 8, 24, "Sentinel Hill", "Alliance", "deadmines"},
+        {1439, "Darkshore", 8, 24, "Auberdine", "Alliance"},
+        {1432, "Loch Modan", 8, 24, "Thelsamar", "Alliance"},
+        {1413, "The Barrens", 8, 30, "The Crossroads", "Horde", "wailing-caverns"},
+        {1421, "Silverpine Forest", 8, 24, "The Sepulcher", "Horde", "shadowfang-keep"},
+        {1433, "Redridge Mountains", 13, 30, "Lakeshire", "Alliance"},
+        {1440, "Ashenvale", 18, 34, "Astranaar", "Alliance"},
+        {1440, "Ashenvale", 18, 34, "Splintertree Post", "Horde"},
+        {1424, "Hillsbrad Foothills", 18, 34, "Southshore", "Alliance", "city-of-dalaran"},
+        {1424, "Hillsbrad Foothills", 18, 34, "Tarren Mill", "Horde", "city-of-dalaran"},
+        {1443, "Desolace", 28, 44, "Nijel’s Point", "Alliance"},
+        {1443, "Desolace", 28, 44, "Shadowprey Village", "Horde"},
+        {1434, "Stranglethorn Vale", 28, 50, "Booty Bay"},
+        {1446, "Tanaris", 38, 54, "Gadgetzan"},
+        {1444, "Feralas", 38, 54, "Feathermoon Stronghold", "Alliance"},
+        {1444, "Feralas", 38, 54, "Camp Mojache", "Horde"},
+        {1449, "Un’Goro Crater", 45, 60, "Marshal’s Refuge"},
+        {1452, "Winterspring", 53, 60, "Everlook"},
+        {1451, "Silithus", 53, 60, "Cenarion Hold"},
+    },
+    chains = {
+        {key="drakkisath-trinket", faction="Alliance", classes={MAGE=true,WARLOCK=true},
+            level=55, emptyTrinket=true, score=103, gain="Eye of the Beast", steps={
+                {5089, "General Drakkisath’s Command", "Overlord Wyrmthalak in Lower Blackrock Spire", "Loot the command and deliver it to Marshal Maxwell in Burning Steppes."},
+                {5102, "General Drakkisath’s Demise", "Marshal Maxwell in Burning Steppes", "Defeat General Drakkisath in Upper Blackrock Spire, then compare the reward options before choosing a trinket."},
+            }},
+        {key="warrior-stance", class="WARRIOR", level=30, spell=2458, score=112,
+            gain="Berserker Stance", steps={
+                {1718, "The Islander", "your Warrior trainer", "Travel to Fray Island off the Barrens coast and find Klannoc Macleod."},
+                {1719, "The Affray", "Klannoc Macleod on Fray Island", "Enter the arena, defeat the challengers and Big Will, then return to Klannoc."},
+            }},
+        {key="dalaran-key", faction="Alliance", level=30, max=34, item=277507, score=102,
+            gain="Dalaran Sewer Key", steps={
+                {92432, "An Alarming Request", "Emissary Jacques in Southshore", "Take the request to the Image of Archmage Modera outside Dalaran."},
+                {96984, "Heart of Disruption", "Image of Archmage Modera outside Dalaran", "Ask Modera for the key before entering. Bring back the Arcane Mote to finish the dungeon quest."},
+            }},
+        {key="dalaran-key", faction="Horde", level=30, max=34, item=277507, score=102,
+            gain="Dalaran Sewer Key", steps={
+                {544, "Prison Break In", "Magus Wordeen Voidglare in Tarren Mill", "Pick up Key to the City on the same visit and recover the traitors’ artifacts."},
+                {93680, "Key to the City", "Magus Wordeen Voidglare in Tarren Mill", "Recover the Grimy Key while dealing with the traitors around Dalaran."},
+                {545, "Dalaran Patrols", "Magus Wordeen Voidglare in Tarren Mill", "Defeat the patrol targets listed in your quest log."},
+                {92434, "Blood in the Streets", "Magus Wordeen Voidglare in Tarren Mill", "Follow the route to the Image of Archmage Modera outside Dalaran."},
+                {96984, "Heart of Disruption", "Image of Archmage Modera outside Dalaran", "Get the sewer key from Modera and enter to recover the Arcane Mote."},
+            }},
+    },
+    dungeonItems = {
+        -- Armor type and level are checked against the live client before display.
+        deadmines = {{id=5193, slot=15, slotName="Back", equip="INVTYPE_CLOAK",
+            name="Cape of the Brotherhood", source="Edwin VanCleef",
+            specs={ROGUE=true,HUNTER=true}, stats={"ITEM_MOD_AGILITY_SHORT","ITEM_MOD_STAMINA_SHORT"}}},
+    },
+}

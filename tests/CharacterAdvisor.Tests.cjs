@@ -20,6 +20,7 @@ for (const file of ['Data/SupportedDungeons.lua', 'UI/WarcraftLogs.lua', 'Core/P
     'Core/ProfessionProgress.lua', 'Core/CharacterAdvisor.lua']) {
     run(fs.readFileSync(path.join('addons/ForeverCoaching', file), 'utf8'));
 }
+const progressionCatalog = fs.readFileSync('addons/ForeverCoaching/Data/ProgressionCatalog.lua', 'utf8');
 run(`
 local fc=ForeverCoaching
 local advisor=fc.CharacterAdvisor
@@ -278,4 +279,47 @@ local _, friendly=advisor:BuildRoadmap(60,{class="DRUID"},{bestGear=true,profess
 assert(not find("reputation:576:20253",friendly),"An earned reputation threshold is not recommended again")
 progress.RareRecipes=originalRecipes
 UnitGUID=originalGUID
+`);
+run(progressionCatalog);
+run(`
+local advisor=ForeverCoaching.CharacterAdvisor
+UnitGUID=function() return "Catalog Player" end
+C_Reputation=nil
+local done={}
+C_QuestLog={IsQuestFlaggedCompleted=function(id)return done[id]==true end,
+ GetQuestsOnMap=function(id)return id==1413 and {{questID=200}} or {} end,
+ GetLogIndexForQuestID=function(id)return id==200 and 1 end,
+ GetTitleForQuestID=function(id)return id==200 and "Local task" end}
+C_Item.GetItemCount=function() return 0 end
+UnitFactionGroup=function()return "Horde" end
+C_Map={GetBestMapForUnit=function()return 1413 end}
+local function lookup(level,class,id)
+ local _,rows=advisor:BuildRoadmap(level,{class=class})
+ for _,row in ipairs(rows) do if row.id==id then return row end end
+end
+assert(lookup(20,"ROGUE","zone:1413").roadmapValues.quest=="Local task")
+assert(not lookup(60,"ROGUE","zone:1413"))
+assert(lookup(30,"WARRIOR","chain:warrior-stance").roadmapValues.quest=="The Islander")
+done[1718]=true
+assert(lookup(30,"WARRIOR","chain:warrior-stance").roadmapValues.quest=="The Affray")
+done[1719]=true
+assert(not lookup(30,"WARRIOR","chain:warrior-stance"))
+assert(lookup(32,"MAGE","chain:dalaran-key").roadmapValues.quest=="Prison Break In")
+done[544]=true
+assert(lookup(32,"MAGE","chain:dalaran-key").roadmapValues.quest=="Key to the City")
+UnitFactionGroup=function() return "Alliance" end
+assert(lookup(32,"MAGE","chain:dalaran-key").roadmapValues.quest=="An Alarming Request")
+assert(not lookup(35,"MAGE","chain:dalaran-key"))
+C_Item.GetItemInfo=function()return "Cape","cape",3,24,16,nil,nil,nil,"INVTYPE_CLOAK" end
+C_Item.GetItemStats=function(link)return {ITEM_MOD_AGILITY_SHORT=link=="cape" and 6 or 2} end
+GetInventoryItemLink=function(_,slot)if slot==15 then return "old" end end
+GetInventoryItemID=function(_,slot)if slot==15 then return 123 end end
+local function findCape()
+ for _,row in ipairs(advisor:GetActions(20,{class="ROGUE"})) do
+  if row.id=="dungeon:deadmines" then return row.potentialItem end
+ end
+end
+assert(findCape() and findCape().id==5193)
+C_Item.GetItemStats=function(link)return {ITEM_MOD_AGILITY_SHORT=link=="cape" and 6 or 9} end
+assert(not findCape(),"Skip an inferior item")
 `);

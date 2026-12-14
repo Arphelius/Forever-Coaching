@@ -6,20 +6,20 @@ The build checks UTF-8, invalid characters, empty entries in complete catalogs, 
 
 | Locale | Translated | Identical to English | Missing | Coverage |
 | --- | ---: | ---: | ---: | ---: |
-| en | 2482 | 0 | 0 | 100.0% |
-| ro | 1028 | 3 | 1451 | 41.4% |
-| es | 674 | 3 | 1805 | 27.2% |
-| fr | 671 | 6 | 1805 | 27.0% |
-| de | 670 | 7 | 1805 | 27.0% |
-| pt | 672 | 5 | 1805 | 27.1% |
-| zhcn | 342 | 0 | 2140 | 13.8% |
-| ru | 349 | 0 | 2133 | 14.1% |
-| da | 340 | 2 | 2140 | 13.7% |
-| nb | 341 | 1 | 2140 | 13.7% |
-| sv | 341 | 1 | 2140 | 13.7% |
-| ja | 342 | 0 | 2140 | 13.8% |
-| ar | 342 | 0 | 2140 | 13.8% |
-| it | 357 | 3 | 2122 | 14.4% |
+| en | 2491 | 0 | 0 | 100.0% |
+| ro | 1037 | 3 | 1451 | 41.6% |
+| es | 674 | 3 | 1814 | 27.1% |
+| fr | 671 | 6 | 1814 | 26.9% |
+| de | 670 | 7 | 1814 | 26.9% |
+| pt | 672 | 5 | 1814 | 27.0% |
+| zhcn | 342 | 0 | 2149 | 13.7% |
+| ru | 349 | 0 | 2142 | 14.0% |
+| da | 340 | 2 | 2149 | 13.6% |
+| nb | 341 | 1 | 2149 | 13.7% |
+| sv | 341 | 1 | 2149 | 13.7% |
+| ja | 342 | 0 | 2149 | 13.7% |
+| ar | 342 | 0 | 2149 | 13.7% |
+| it | 357 | 3 | 2131 | 14.3% |
 
 Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.
 

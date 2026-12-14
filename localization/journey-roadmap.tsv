@@ -33,3 +33,12 @@ roadmap.source.raids	WoW Forever raid overview	Prezentarea raidurilor din WoW Fo
 roadmap.source.raids.body	Blizzard lists the current raid locations, group sizes and entry requirements for WoW Forever.	Blizzard prezintă locurile raidurilor, mărimea grupurilor și cerințele de acces pentru WoW Forever.
 roadmap.rep.timbermaw	Reach Friendly with Timbermaw Hold	Atinge rangul Friendly cu Timbermaw Hold
 roadmap.rep.warbear	Your Leatherworking skill meets the 250 requirement for Pattern: Warbear Harness. Reach Friendly and check Meilosh for the pattern. Crafting also requires Tribal Leatherworking.	Deprinderea ta de Pielărie îndeplinește cerința de 250 pentru Pattern: Warbear Harness. Atinge rangul Friendly și caută modelul la Meilosh. Fabricarea necesită și Tribal Leatherworking.
+roadmap.chain.title	Continue {quest}	Continuă {quest}
+roadmap.chain.body	Go to {where}. {how} Progress here helps you unlock {gain}.	Mergi la {where}. {how} Acest pas te apropie de deblocarea recompensei {gain}.
+roadmap.zone.title	Quest in {zone}	Fă misiuni în {zone}
+roadmap.zone.body	At levels {minimum}–{maximum}, check the quest hub at {hub} for experience and quest rewards.	La nivelurile {minimum}–{maximum}, caută misiuni pentru experiență și recompense la {hub}.
+roadmap.zone.quest	Continue {quest} in {zone} for experience and quest rewards. Check {hub} for follow-up quests.	Continuă {quest} în {zone} pentru experiență și recompense. Caută misiunile următoare la {hub}.
+roadmap.dungeon.potential	Potential upgrade for {slot}: {item}, dropped by {boss}. Compare its full effects with what you wear before replacing it.	Posibilă îmbunătățire pentru {slot}: {item}, obținut de la {boss}. Compară toate efectele cu echipamentul purtat înainte de a-l înlocui.
+roadmap.dungeon.potential.quest	Pick up or continue {quest} before the run. {boss} can also drop {item}, a potential upgrade for {slot}.	Ia sau continuă {quest} înainte de intrare. De la {boss} poți obține și {item}, o posibilă îmbunătățire pentru {slot}.
+roadmap.dungeon.item	SimGearForever found {count} potential upgrades, including {item}. Open Compare Gear for the full evaluation.	SimGearForever a găsit {count} posibile îmbunătățiri, inclusiv {item}. Deschide comparația de echipament pentru evaluarea completă.
+roadmap.dungeon.item.quest	Pick up or continue {quest} before the run. SimGearForever also found {count} potential upgrades, including {item}.	Ia sau continuă {quest} înainte de intrare. SimGearForever a găsit și {count} posibile îmbunătățiri, inclusiv {item}.

@@ -2347,7 +2347,12 @@ ShowTab = function(tabName, destination)
             objective:ClearAllPoints()
             objective:SetPoint("TOPLEFT",isCompanion and companionPicker or title,"BOTTOMLEFT",0,-9)
             page:SetHeight(isCompanion and 326 or mapHeight)
-            title:SetText(heading);body:SetText(description);url:SetText(link or "")
+            if resource[4] and not isCompanion and title.SetMessage and body.SetMessage then
+                title:SetMessage(heading,resource[4]);body:SetMessage(description,resource[4])
+            else
+                title:SetText(heading);body:SetText(description)
+            end
+            url:SetText(link or "")
             for index,entry in ipairs(entries) do
                 local active=index==selected
                 entry.selection:SetShown(active)
