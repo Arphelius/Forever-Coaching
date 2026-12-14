@@ -1,10 +1,11 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-correlation.1"
+local recorderBuild = "1.2-dev-sessions.1"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
-    pending = {}, claims = {}, archiveEvidence = {}, signals = {} }
+    sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine
-local settlementSeconds, durationTolerance, pendingLimit = 20, 3, 16
+local settlementSeconds, linkLimit, captureBatch = 20, 32, 6
+local retryDelays = {1, 2, 5, 12}
 
 local function safe(value, kind)
     if issecretvalue and issecretvalue(value) then return nil, "restricted" end
@@ -29,8 +30,28 @@ end
 
 local function storage()
     ForeverCoachingDB = ForeverCoachingDB or {}
-    ForeverCoachingDB.nativeCombat = ForeverCoachingDB.nativeCombat or { schema = 1, nextID = 0, records = {} }
-    return ForeverCoachingDB.nativeCombat
+    local db = ForeverCoachingDB.nativeCombat or { nextID = 0, records = {} }
+    ForeverCoachingDB.nativeCombat = db
+    if db.schema ~= 2 then
+        db.sessions, db.encounters = db.sessions or {}, db.encounters or {}
+        local known = {}
+        local function retain(encounter, guid, visitID, location)
+            if not encounter or not encounter.key or known[encounter.key] or #db.encounters >= Engine.encounterLimit then return end
+            known[encounter.key] = true
+            local copy = { guid=guid, visitID=visitID, instance=location, legacy=true }
+            for key, value in pairs(encounter) do copy[key] = value end
+            db.encounters[#db.encounters + 1] = copy
+            db.nextEncounterID = math.max(db.nextEncounterID or 0, encounter.key)
+        end
+        for _, visit in ipairs(db.visits or {}) do
+            for index = #visit.periods, 1, -1 do
+                retain(visit.periods[index].encounter, visit.guid, visit.id, {id=visit.instanceID,name=visit.name,kind="party"})
+            end
+        end
+        for _, record in ipairs(db.records) do retain(record.encounter, record.guid, nil, record.instance) end
+        db.schema = 2
+    end
+    return db
 end
 
 local function instance()
@@ -43,7 +64,7 @@ end
 local function sessions(trace, allowPartial)
     local rows, state = probe(C_DamageMeter and C_DamageMeter.GetAvailableCombatSessions, "table")
     if not rows then return nil, state end
-    local ids, complete, notes = {}, true, trace and {}
+    local ids, complete, notes, head = {}, true, trace and {}
     for _, value in ipairs(rows) do
         local row, rowState = safe(value, "table")
         local id, idState
@@ -57,14 +78,17 @@ local function sessions(trace, allowPartial)
         if not id then
             complete = false
             if not trace and not allowPartial then return nil, "unreadable ID" end
-        elseif id > 0 then ids[id] = { duration = duration } end
+        elseif id > 0 then
+            ids[id] = { duration = duration }
+            head = id
+        end
         if notes then
             notes[#notes + 1] = {
                 id = id, idState = idState or rowState, duration = duration, durationState = durationState,
             }
         end
     end
-    return (complete or allowPartial) and ids or nil, complete and "readable" or "unreadable ID", notes
+    return (complete or allowPartial) and ids or nil, complete and "readable" or "unreadable ID", notes, complete and head or nil
 end
 
 local function describe(value, state)
@@ -183,36 +207,6 @@ local meterTypes = {
     interrupts = "Interrupts", dispels = "Dispels", deaths = "Deaths",
 }
 
-local function encounterBoundaries(record)
-    local encounter = record.encounter
-    if not encounter then return end
-    if record.multipleEncounters then return "overlapping boss attempts" end
-    if not encounter.finish then return "boss end unavailable" end
-    if math.abs(record.start - encounter.start) > 3 or math.abs(record.finish - encounter.finish) > 3 then
-        return "combat boundaries differ from boss boundaries"
-    end
-end
-
-local function encounterWindow(record)
-    if not record.encounter then return end
-    local reason = encounterBoundaries(record)
-    if reason then return reason end
-    local duration = record.metrics.meterDuration and record.metrics.meterDuration.value
-    if not duration or duration <= 0 then return "meter duration unavailable" end
-    if math.abs(duration - (record.encounter.finish - record.encounter.start)) > durationTolerance then
-        return "meter duration differs from boss duration"
-    end
-end
-
-local function rejectEncounterMeter(record, reason)
-    record.meterState = "encounter-window-unverified"
-    record.meterReason = reason
-    for key, sample in pairs(record.metrics) do
-        if sample.source == "meter" and key ~= "meterDuration" then record.metrics[key] = field("unavailable") end
-    end
-    for key in pairs(record.breakdowns) do record.breakdowns[key] = field("unavailable") end
-end
-
 local function covers(record, key)
     local sample = record.metrics[key]
     return sample and sample.status == "recorded" and sample.value ~= nil
@@ -223,21 +217,6 @@ local function hasBreakdown(record)
         if sample.value and #sample.value > 0 then return true end
     end
     return false
-end
-
-local function updateVisitRecord(record)
-    local row = record.visitRow
-    if not row then return end
-    row.state = record.meterState
-    row.damage = covers(record, "damage")
-    row.healing = covers(record, "healing")
-    row.abilities = hasBreakdown(record)
-    if row.diagnostic then
-        row.diagnostic.reason = record.meterReason
-        row.diagnostic.meterID = record.meterID
-        row.diagnostic.match = record.meterMatch
-        row.diagnostic.meterDuration = record.metrics.meterDuration.value
-    end
 end
 
 local function breakdown(id, meterType, guid, limit)
@@ -260,11 +239,13 @@ local function breakdown(id, meterType, guid, limit)
     return field(incomplete and "partial" or "recorded", entries, "meter")
 end
 
-local function merge(fields, key, sample)
+local function merge(fields, key, sample, duration)
     local previous = fields[key]
+    if sample.value ~= nil then sample.meterDuration = duration end
+    if sample.meterDuration and previous.meterDuration and sample.meterDuration < previous.meterDuration then return end
     if sample.status == "recorded" or previous.status == "unavailable" then
         fields[key] = sample
-    elseif sample.status == "partial" and previous.status == "partial" and #sample.value > #previous.value then
+    elseif sample.status == "partial" and previous.status == "partial" then
         fields[key] = sample
     end
 end
@@ -272,14 +253,16 @@ end
 function Engine:ReadMeter(record)
     local enums = Enum and Enum.DamageMeterType
     if not (C_DamageMeter and enums) then return end
+    local duration = record.metrics.meterDuration.value
     for key, enumKey in pairs(meterTypes) do
         local meterType = enums[enumKey]
         local session, sessionState = probe(meterType and C_DamageMeter.GetCombatSessionFromID, "table", record.meterID, meterType)
-        local sources, sourceState
+        local sources, sourceState, sourceDuration
         if session then
             sources, sourceState = safe(session.combatSources, "table")
-            local duration, durationState = safe(session.durationSeconds, "number")
-            if duration and (duration <= 0 or math.abs(duration - record.metrics.meterDuration.value) > 1) then
+            local durationState
+            sourceDuration, durationState = safe(session.durationSeconds, "number")
+            if sourceDuration and (sourceDuration <= 0 or math.abs(sourceDuration - duration) > 1) then
                 sources, sourceState = nil, "from a different or unfinished meter window"
             elseif durationState == "restricted" then
                 sources, sourceState = nil, "duration restricted"
@@ -302,196 +285,220 @@ function Engine:ReadMeter(record)
                 identified, readState = false, "local player identity conflicts with recorder"
             end
             if row and identified then
-                merge(record.metrics, key, metric(row.totalAmount, "meter"))
+                local sampledDuration = sourceDuration or duration
+                merge(record.metrics, key, metric(row.totalAmount, "meter"), sampledDuration)
                 local total, totalState = safe(row.totalAmount, "number")
                 readState = total and total < 0 and "total invalid" or ("total " .. totalState)
                 local rate = key == "damage" and "dps" or key == "healing" and "hps"
-                if rate then merge(record.metrics, rate, metric(row.amountPerSecond, "meter")) end
+                if rate then merge(record.metrics, rate, metric(row.amountPerSecond, "meter"), sampledDuration) end
                 if key ~= "deaths" then
-                    merge(record.breakdowns, key, breakdown(record.meterID, meterType, guid or record.guid, self.breakdownLimit))
+                    merge(record.breakdowns, key, breakdown(record.meterID, meterType, guid or record.guid, self.breakdownLimit), sampledDuration)
                 end
                 break
             end
         end
-        if key == "damage" and record.visitRow and record.visitRow.diagnostic then
-            local diagnostic = record.visitRow.diagnostic
-            diagnostic.damageRead = covers(record, key) and "recorded" or readState
-        end
+        if key == "damage" then record.damageRead = readState end
     end
 end
 
--- Keep readable archive metadata through rolling eviction. This does not read
--- player totals while combat is active.
-function Engine:ObserveArchive(current, now, complete)
-    self.archiveVersion = (self.archiveVersion or 0) + 1
-    local earliest = self.active and self.active.fight.started or now
-    for _, pending in ipairs(self.pending) do earliest = math.min(earliest, pending.record.start) end
+local function boundedInsert(rows, record, limit)
+    table.insert(rows, 1, record)
+    if #rows > limit then return table.remove(rows) end
+end
+
+function Engine:VisitFor(location, guid)
+    if location.kind ~= "party" then return end
+    if self.visit and self.visit.instanceID == location.id and self.visit.guid == guid then return self.visit end
+    local db = storage()
+    db.nextVisitID = (db.nextVisitID or 0) + 1
+    db.visits = db.visits or {}
+    self.visit = { id=db.nextVisitID, instanceID=location.id, name=location.name, guid=guid, periods={} }
+    boundedInsert(db.visits, self.visit, 5)
+    return self.visit
+end
+
+function Engine:StartMeterEpoch()
+    local db = storage()
+    db.nextMeterEpoch = (db.nextMeterEpoch or 0) + 1
+    self.epoch = db.nextMeterEpoch
+    db.meterEpochFloor = db.meterEpochFloor or self.epoch
+    self.archiveEvidence, self.signals = {}, {}
+    self.archiveBaseline, self.captureTimer, self.captureWindow, self.reloadIDs = nil, nil, nil, nil
+    self.retiredMeterID = nil
+end
+
+-- Seed the archive on startup/reset. Existing rows have no reliable
+-- provenance across an addon reload and must not be captured a second time.
+function Engine:SeedArchive(current)
+    if not self.epoch then self:StartMeterEpoch() end
+    if not self.archiveBaseline and current then self.archiveBaseline = current end
+end
+
+local function sessionKey(epoch, id)
+    return epoch .. ":" .. id
+end
+
+local function linkSession(session, period, events)
+    local event
+    for _, sample in ipairs(events or {}) do
+        if sample.id == session.meterID then event = sample; break end
+    end
+    if not event then return end
+    local links = session.periodLinks
+    if links[period.id] or session.linksTruncated then return end
+    if period.epoch ~= session.epoch or period.guid ~= session.guid
+        or period.visitID ~= session.visitID or period.instanceID ~= session.instance.id then
+        session.scope = "cross-context"
+        return
+    end
+    if session.periodCount >= linkLimit then session.linksTruncated = true; return end
+    -- A repeated update verifies an ID was observed inside this period. Such
+    -- events carry no authoritative start/end boundaries for statistical attribution.
+    local state = event.count > 1 and event.last - event.first >= 1 and "verified-update" or "partial-update"
+    links[period.id] = {state=state, first=event.first, last=event.last, count=event.count}
+    session.periodCount = session.periodCount + 1
+    if session.association ~= "verified-update" then session.association = state end
+    if not period.encounterKeys or #period.encounterKeys == 0 then session.hasNonEncounterPeriod = true end
+    for _, key in ipairs(period.encounterKeys or {}) do
+        if not session.encounterLinks[key] and session.encounterCount < linkLimit then
+            session.encounterLinks[key] = "period-overlap"
+            session.encounterCount = session.encounterCount + 1
+        end
+    end
+    if session.scope ~= "cross-context" then
+        session.scope = session.encounterCount == 0 and "unclassified"
+            or (session.hasNonEncounterPeriod or session.encounterCount > 1) and "mixed"
+            or "boss-overlap-unverified"
+    end
+end
+
+function Engine:LinkVisitPeriods(session, visit)
+    for _, period in ipairs(visit and visit.periods or {}) do
+        linkSession(session, period, period.diagnostic and period.diagnostic.events)
+    end
+end
+
+function Engine:CaptureSession(id, evidence, now)
+    local signal = self.signals[id]
+    local record = evidence.record
+    if not record then
+        local key = sessionKey(self.epoch, id)
+        for _, saved in ipairs(storage().sessions) do
+            if saved.key == key then record = saved; break end
+        end
+        evidence.record = record
+    end
+    if not record then
+        local location = signal and signal.instance or evidence.instance
+        local guid = signal and signal.guid or evidence.guid
+        if not guid then return end
+        local visit = signal and signal.visit or evidence.visit
+        record = { key=sessionKey(self.epoch, id), epoch=self.epoch, meterID=id, guid=guid,
+            instance=location, visitID=visit and visit.id, firstSeen=evidence.firstSeen,
+            recordedAt=safe(call(GetServerTime or time), "number"), metrics={}, breakdowns={},
+            periodLinks={}, encounterLinks={}, periodCount=0, encounterCount=0,
+            association="unassociated", scope="unclassified", phase="evolving" }
+        for key in pairs(meterTypes) do
+            record.metrics[key] = field("unavailable")
+            if key ~= "deaths" then record.breakdowns[key] = field("unavailable") end
+        end
+        record.metrics.dps, record.metrics.hps = field("unavailable"), field("unavailable")
+        evidence.record = record
+        local retired = boundedInsert(storage().sessions, record, self.sessionLimit)
+        if retired and retired.epoch == self.epoch then
+            self.retiredMeterID = math.max(self.retiredMeterID or 0, retired.meterID)
+        end
+        self:LinkVisitPeriods(record, visit)
+        -- Detailed records also cover world/raid pulls and transitions between visits.
+        for _, period in ipairs(storage().records) do
+            if period.meterContext then linkSession(record, period.meterContext, period.meterEvents) end
+        end
+    end
+    record.lastSeen = evidence.lastSeen
+    record.firstUpdate = signal and signal.first or record.firstUpdate
+    record.lastUpdate = signal and signal.last or record.lastUpdate
+    record.durationChangedAt = evidence.changed
+    record.metrics.meterDuration = metric(evidence.duration, "meter")
+    record.phase = evidence.supersededAt and now - math.max(evidence.supersededAt, evidence.changed or 0,
+        record.lastUpdate or 0) >= 1 and "settled" or "evolving"
+    if evidence.duration then self:ReadMeter(record)
+    else record.damageRead = "positive archive duration unavailable" end
+    evidence.lastRead = now
+    local revision = math.max(evidence.changed or evidence.firstSeen, record.lastUpdate or 0)
+    evidence.retryIndex = evidence.readRevision == revision and (evidence.retryIndex + 1) or 1
+    evidence.readRevision = revision
+    evidence.nextRetry = now + (retryDelays[evidence.retryIndex] or math.huge)
+end
+
+function Engine:Reconcile()
+    local current, state, _, head = sessions(false, true)
+    self.lastArchiveState = state
+    if not self.epoch then self:StartMeterEpoch() end
+    if not self.archiveBaseline then
+        if state == "readable" then self:SeedArchive(current) end
+        return
+    end
+
+    local now, due = GetTime(), {}
+    local locked = self.active or safe(call(InCombatLockdown), "boolean") == true
+    local observed, guid = instance(), safe(call(UnitGUID, "player"), "string")
     for id, row in pairs(current or {}) do
-        local evidence = self.archiveEvidence[id]
-        if not evidence then
-            evidence = { first = now }
-            self.archiveEvidence[id] = evidence
+        if not self.archiveBaseline[id] and not (self.reloadIDs and self.reloadIDs[id])
+            and (self.archiveEvidence[id] or not self.retiredMeterID or id > self.retiredMeterID) then
+            local evidence = self.archiveEvidence[id]
+            if not evidence then
+                evidence = {firstSeen=now, instance=observed, guid=guid, visit=self:VisitFor(observed, guid)}
+                self.archiveEvidence[id] = evidence
+            end
+            evidence.lastSeen = now
+            if row.duration and row.duration > 0 and row.duration ~= evidence.duration then
+                evidence.duration, evidence.changed = row.duration, now
+            end
+            if head == id then evidence.supersededAt = nil
+            elseif head then evidence.supersededAt = evidence.supersededAt or now end
         end
-        if row.duration ~= evidence.duration then
-            evidence.duration, evidence.changed = row.duration, now
-            evidence.changeVersion = self.archiveVersion
-            evidence.completeSnapshot = complete
-        end
-        evidence.seen = now
     end
     for id, evidence in pairs(self.archiveEvidence) do
-        if now - evidence.seen > settlementSeconds then self.archiveEvidence[id] = nil end
+        local signal = self.signals[id]
+        if now - evidence.lastSeen > settlementSeconds then
+            self.archiveEvidence[id], self.signals[id] = nil, nil
+        elseif not locked and (not evidence.lastRead or now - evidence.lastRead >= 1) then
+            local lastChange = math.max(evidence.changed or evidence.firstSeen, signal and signal.last or 0)
+            local settle = evidence.record and evidence.record.phase ~= "settled" and evidence.supersededAt
+                and now - math.max(evidence.supersededAt, lastChange) >= 1
+            if not evidence.lastRead or lastChange > evidence.lastRead or settle
+                or (now - lastChange <= settlementSeconds and now >= evidence.nextRetry) then
+                due[#due + 1] = {id=id, evidence=evidence}
+            end
+        end
     end
     for id, signal in pairs(self.signals) do
-        if signal.last < earliest - 1 and now - signal.last > settlementSeconds and not self.archiveEvidence[id] then
-            self.signals[id] = nil
-        end
+        if not self.archiveEvidence[id] and now - signal.last > settlementSeconds then self.signals[id] = nil end
     end
-    for id, claimedAt in pairs(self.claims) do
-        if now - claimedAt > settlementSeconds and not self.archiveEvidence[id] then self.claims[id] = nil end
+    if locked then return end
+    table.sort(due, function(a, b)
+        -- Prefer unrecorded IDs before they roll out of the readable archive.
+        if (a.evidence.lastRead == nil) ~= (b.evidence.lastRead == nil) then return a.evidence.lastRead == nil end
+        return a.id > b.id
+    end)
+    for index = 1, math.min(captureBatch, #due) do
+        local entry = due[index]
+        self:CaptureSession(entry.id, entry.evidence, now)
     end
+    return #due > captureBatch
 end
 
-local function candidateFor(pending, id, evidence, signal)
-    local record, duration = pending.record, evidence.duration
-    local opening = pending.baseline[id]
-    local eventRecent = signal and signal.first >= record.start - 1 and signal.first <= record.finish + settlementSeconds
-    if signal and not eventRecent then return end
-    local opened = eventRecent and pending.currentOpened and signal.first <= record.start + 2
-    if opening and opening.duration and opening.duration > 0 then
-        if not opened or duration == nil or duration <= opening.duration then return end
-    elseif opening and not eventRecent then
-        return
-    elseif not opening and evidence.first < record.start - 1 then
-        return
-    end
-    if not duration or duration <= 0 then return nil, "archive duration missing or zero" end
-    if math.abs(duration - (record.finish - record.start)) > durationTolerance then
-        return nil, "archive duration differs from combat duration"
-    end
-    if not evidence.changed or evidence.changed < record.finish - durationTolerance
-        or evidence.changed > record.finish + settlementSeconds then return nil, "archive publication outside pull window" end
-    if eventRecent then
-        return opening and (opened and "opening-transition" or "active-archive-row") or "combat-session-event"
-    end
-    if pending.eventID or pending.rejectedOpeningEvent then
-        return nil, "archive addition conflicts with recorded event ID"
-    end
-    if not evidence.completeSnapshot or pending.multipleMeterIDs
-        or (pending.nextArchiveVersion and evidence.changeVersion >= pending.nextArchiveVersion) then
-        return nil, "archive addition lacks independent event evidence", true
-    end
-    return "archive addition"
-end
-
-function Engine:Reconcile(updatedID)
-    if #self.pending == 0 then return end
-    local now = GetTime()
-    local current, archiveState = sessions(false, true)
-    self:ObserveArchive(current, now, archiveState == "readable")
-    if self.active or safe(call(InCombatLockdown), "boolean") == true then return end
-
-    local choices, owners, rejected = {}, {}, {}
-    for _, pending in ipairs(self.pending) do
-        local record = pending.record
-        if not record.meterID then
-            local candidates = {}
-            choices[pending] = candidates
-            local anchoredID = pending.eventID
-            local anchor = anchoredID and self.archiveEvidence[anchoredID]
-            local signal = anchoredID and self.signals[anchoredID]
-            local anchored = anchor and signal and signal.first < record.finish
-                and not self.claims[anchoredID] and not anchor.ambiguous
-                and candidateFor(pending, anchoredID, anchor, signal)
-            for id, evidence in pairs(self.archiveEvidence) do
-                if not self.claims[id] and not evidence.ambiguous then
-                    local event = self.signals[id]
-                    local laterUpdate = anchored and id ~= anchoredID and pending.nextStart
-                        and event and event.first >= pending.nextStart
-                    local match, reason, possible
-                    if self.retiredUntil and evidence.changed and evidence.changed <= self.retiredUntil then
-                        reason = "archive publication overlaps a retired combat period"
-                    elseif not laterUpdate then
-                        match, reason, possible = candidateFor(pending, id, evidence, event)
-                    end
-                    if match or possible then owners[id] = (owners[id] or 0) + 1 end
-                    if match or possible then
-                        candidates[#candidates + 1] = { id = id, match = match, evidence = evidence }
-                    end
-                    if reason and (id == pending.eventID or not rejected[pending]) then
-                        rejected[pending] = reason
-                    end
-                end
-            end
-        end
-    end
-    local remaining = {}
-    for _, pending in ipairs(self.pending) do
-        local record = pending.record
-        local expired = pending.expired or now >= record.finish + settlementSeconds
-        local diagnostic = record.visitRow and record.visitRow.diagnostic
-        local boundary = encounterBoundaries(record)
-        local candidates = choices[pending] or {}
-        local candidate = candidates[1]
-        local contested = #candidates > 1 or (candidate and owners[candidate.id] > 1)
-        if contested then pending.sawCompetition = true end
-        if expired and contested then
-            for _, competing in ipairs(candidates) do competing.evidence.ambiguous = true end
-        end
-        if diagnostic then
-            diagnostic.lastArchiveState = archiveState
-            diagnostic.checks = (diagnostic.checks or 0) + 1
-            local eventRow = pending.eventID and self.archiveEvidence[pending.eventID]
-            diagnostic.eventArchiveDuration = eventRow and eventRow.duration
-            diagnostic.eventListed = eventRow ~= nil and eventRow ~= false
-            if diagnostic.eventListed and not diagnostic.eventFirstListedAfter then
-                diagnostic.eventFirstListedAfter = eventRow.first - record.finish
-            end
-            diagnostic.candidateReject = rejected[pending]
-            if contested then diagnostic.conflictingArchiveIDs = { candidate.id, candidates[2] and candidates[2].id } end
-        end
-
-        if boundary and (boundary ~= "boss end unavailable" or expired) then
-            rejectEncounterMeter(record, boundary)
-        elseif not boundary and candidate and candidate.match and not contested then
-            record.meterID, record.meterMatch = candidate.id, candidate.match
-            self.claims[candidate.id] = now
-            record.metrics.meterDuration = metric(candidate.evidence.duration, "meter")
-            if diagnostic then
-                diagnostic.matchedAfter = now - record.finish
-                diagnostic.archiveChangedAfter = candidate.evidence.changed - record.finish
-            end
-        elseif expired and not record.meterID then
-            record.meterState = pending.sawCompetition and "ambiguous" or "session-unavailable"
-            record.meterReason = pending.sawCompetition and "competing sessions or combat periods"
-                or rejected[pending] or "no eligible archive session"
-        end
-
-        if record.meterID and not boundary then
-            local evidence = self.archiveEvidence[record.meterID]
-            local reason = encounterWindow(record)
-            if reason then
-                rejectEncounterMeter(record, reason)
-                expired = true
-            elseif evidence and evidence.duration ~= record.metrics.meterDuration.value then
-                rejectEncounterMeter(record, "claimed archive duration changed")
-                if not record.encounter then record.meterState = "session-unavailable" end
-                expired = true
-            elseif record.meterState ~= "encounter-window-unverified" then
-                if expired or not pending.lastRead
-                    or ((not updatedID or updatedID == record.meterID) and now - pending.lastRead >= 0.3) then
-                    pending.lastRead = now
-                    self:ReadMeter(record)
-                end
-                record.meterState, record.meterReason = "matched", nil
-            end
-        end
-        updateVisitRecord(record)
-        if not expired then
-            remaining[#remaining + 1] = pending
-        end
-    end
-    self.pending = remaining
+function Engine:ScheduleCapture()
+    if self.captureTimer or not (C_Timer and C_Timer.After) then return end
+    local marker = {}
+    self.captureTimer = marker
+    C_Timer.After(1, function()
+        if self.captureTimer ~= marker then return end
+        self.captureTimer = nil
+        local more = self:Reconcile()
+        if self.active or safe(call(InCombatLockdown), "boolean") == true then return end
+        if more or self.captureWindow and GetTime() < self.captureWindow then self:ScheduleCapture() end
+    end)
 end
 
 local function noteMeterEvent(active, id, elapsed, owned)
@@ -510,70 +517,37 @@ local function noteMeterEvent(active, id, elapsed, owned)
     events[#events + 1] = { id = id, first = elapsed, last = elapsed, count = 1, owned = owned or nil }
 end
 
-local function trackOpening(active, event, id, elapsed)
-    if event == "DAMAGE_METER_CURRENT_SESSION_UPDATED" and elapsed <= 2 then
-        local types = Enum and Enum.DamageMeterSessionType
-        local duration = types and types.Current and safe(call(
-            C_DamageMeter and C_DamageMeter.GetSessionDurationSeconds, types.Current), "number")
-        if duration and duration >= 0 and duration <= 2 then active.currentOpened = true end
-    elseif event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" and id and id > 0 and id % 1 == 0 then
-        if active.updatedMeterID and active.updatedMeterID ~= id then active.multipleMeterIDs = true end
-        active.updatedMeterID = id
-    end
-end
-
 function Engine:Begin(fight)
-    if not self.active then self:Reconcile() end
     local trace = self.meterTrace
-    local baseline, baselineState
     if trace and not trace.started then
         trace.started = GetTime()
         trace.begin = snapshot("Pull start", true)
-        baseline = trace.begin.ids
-        baselineState = trace.begin.state
-    else
-        if trace and not trace.closed then trace.superseded = true end
-        baseline, baselineState = sessions()
+    elseif trace and not trace.closed then
+        trace.superseded = true
     end
-    self:ObserveArchive(baseline, GetTime(), baselineState == "readable")
-    local unresolved = false
-    for _, pending in ipairs(self.pending) do
-        if not pending.record.meterID then
-            unresolved = true
-            pending.nextStart = pending.nextStart or fight.started
-            pending.nextArchiveVersion = pending.nextArchiveVersion or self.archiveVersion
-            local diagnostic = pending.record.visitRow and pending.record.visitRow.diagnostic
-            if diagnostic then diagnostic.nextPullAfter = pending.nextStart - pending.record.finish end
-        end
+    if not self.archiveBaseline then
+        local baseline = sessions()
+        self:SeedArchive(baseline)
     end
-    local observed = instance()
-    if observed.kind ~= "party" then self.visit = nil end
-    if self.visit and self.visit.instanceID ~= observed.id then self.visit = nil end
-    if self.encounter and self.encounter.instanceID and observed.id and self.encounter.instanceID ~= observed.id then
-        self.encounter = nil
-    end
+    local observed, guid = instance(), safe(call(UnitGUID, "player"), "string")
+    local visit = self:VisitFor(observed, guid)
     local class
     if UnitClass then
         local ok, _, token = pcall(UnitClass, "player")
         if ok then class = safe(token, "string") end
     end
-    self.active = {
-        fight = fight, baseline = baseline, baselineState = baselineState,
-        priorPullUnresolved = unresolved,
-        meterState = baseline and "pending" or "baseline-unavailable",
-        instance = observed, guid = safe(call(UnitGUID, "player"), "string"),
-        encounter = self.encounter, class = fight.class or class,
-    }
+    local encounters = {}
+    if self.encounter and self.encounter.instanceID == observed.id then encounters[1] = self.encounter.key end
+    self.active = {fight=fight, instance=observed, guid=guid, visit=visit, epoch=self.epoch,
+        encounters=encounters, class=fight.class or class}
     local opening = self.earlyOpening
     self.earlyOpening = nil
     if opening and GetTime() - opening.at <= 1 then
-        self.active.currentOpened = opening.currentOpened
-        self.active.updatedMeterID = opening.updatedMeterID
-        self.active.multipleMeterIDs = opening.multipleMeterIDs
-        self.active.meterEvents = opening.meterEvents
-        self.active.meterEventsTruncated = opening.meterEventsTruncated
+        self.active.meterEvents, self.active.meterEventsTruncated = opening.meterEvents, opening.meterEventsTruncated
     end
-    if trace and not trace.superseded and not trace.closed then trace.baselineState = self.active.meterState end
+    if trace and not trace.superseded and not trace.closed then
+        trace.baselineState = self.archiveBaseline and "pending" or "baseline-unavailable"
+    end
 end
 
 local function observations(fight, limit)
@@ -614,50 +588,42 @@ function Engine:Finish(fight)
     db.nextID = db.nextID + 1
     local samples, deaths = observations(fight, self.observationLimit)
     local kind = active.instance.kind
+    local boss = #active.encounters > 0
     local record = {
-        id = db.nextID, character = fight.character, guid = active.guid, player = fight.player,
-        class = active.class, specTree = fight.specTree, role = fight.specRole,
-        spec = fight.build and fight.build.spec, specSource = fight.build and fight.build.identitySource,
-        instance = active.instance, encounter = active.encounter, meterState = active.meterState,
-        multipleEncounters = active.multipleEncounters,
-        scope = kind == "raid" and (active.encounter and "raid-boss" or "raid-pull")
-            or kind == "party" and (active.encounter and "dungeon-boss" or "dungeon-pull")
+        id=db.nextID, character=fight.character, guid=active.guid, player=fight.player,
+        class=active.class, specTree=fight.specTree, role=fight.specRole,
+        spec=fight.build and fight.build.spec, specSource=fight.build and fight.build.identitySource,
+        instance=active.instance, encounterKeys=active.encounters,
+        scope=kind == "raid" and (boss and "raid-boss" or "raid-pull")
+            or kind == "party" and (boss and "dungeon-boss" or "dungeon-pull")
             or kind == "none" and "world-pull" or "other-pull",
-        start = fight.started, finish = fight.ended, recordedAt = safe(call(GetServerTime or time), "number"),
-        observations = samples, metrics = {}, breakdowns = {},
+        start=fight.started, finish=fight.ended, recordedAt=safe(call(GetServerTime or time), "number"),
+        observations=samples, metrics={duration=metric(fight.duration, "unit-events"),
+            deaths=deaths > 0 and field("partial", deaths, "unit-events") or field("unavailable")},
+        meterEvents=active.meterEvents,
     }
-    for key in pairs(meterTypes) do
-        record.metrics[key] = field("unavailable")
-        if key ~= "deaths" then record.breakdowns[key] = field("unavailable") end
-    end
-    for _, key in ipairs({ "dps", "hps", "meterDuration" }) do record.metrics[key] = field("unavailable") end
-    record.metrics.duration = metric(fight.duration, "unit-events")
-    if deaths > 0 then record.metrics.deaths = field("partial", deaths, "unit-events") end
-    if kind == "party" then
-        if not self.visit then
-            db.nextVisitID = (db.nextVisitID or 0) + 1
-            db.visits = db.visits or {}
-            self.visit = { id = db.nextVisitID, instanceID = active.instance.id,
-                name = active.instance.name, guid = active.guid, periods = {} }
-            table.insert(db.visits, 1, self.visit)
-            while #db.visits > 5 do table.remove(db.visits) end
+    local period = {id=record.id, guid=record.guid, epoch=active.epoch, instanceID=active.instance.id,
+        visitID=active.visit and active.visit.id, encounterKeys=active.encounters}
+    record.meterContext = period
+    if active.visit then
+        local row = {id=period.id, guid=period.guid, epoch=period.epoch, instanceID=period.instanceID,
+            visitID=period.visitID, encounterKeys=period.encounterKeys, diagnostic={
+                recordID=record.id, recordedAt=record.recordedAt, start=record.start, finish=record.finish,
+                archiveState=self.lastArchiveState, events=active.meterEvents, eventsTruncated=active.meterEventsTruncated,
+            }}
+        active.visit.periods[#active.visit.periods + 1] = row
+        if #active.visit.periods > 500 then
+            table.remove(active.visit.periods, 1)
+            active.visit.truncated = true
         end
-        local visit = self.visit
-        record.visitRow = { encounter = record.encounter, diagnostic = {
-            recordID = record.id, recordedAt = record.recordedAt, start = record.start, finish = record.finish,
-            baseline = active.baselineState, events = active.meterEvents,
-            eventsTruncated = active.meterEventsTruncated, currentOpened = active.currentOpened,
-            priorPullUnresolved = active.priorPullUnresolved,
-        } }
-        visit.periods[#visit.periods + 1] = record.visitRow
-        if #visit.periods > 500 then
-            table.remove(visit.periods, 1)
-            visit.truncated = true
-        end
-        updateVisitRecord(record)
+        self.lastVisitPeriod = row
     end
-    table.insert(db.records, 1, record)
-    while #db.records > self.keep do table.remove(db.records) end
+    boundedInsert(db.records, record, self.keep)
+    for _, event in ipairs(active.meterEvents or {}) do
+        local evidence = self.archiveEvidence[event.id]
+        if evidence and evidence.record then linkSession(evidence.record, period, active.meterEvents) end
+    end
+
     local trace = self.meterTrace
     if trace and trace.started and not trace.finished and not trace.superseded then
         trace.finished = GetTime()
@@ -675,83 +641,54 @@ function Engine:Finish(fight)
             end)
         end
     end
-    if not active.baseline then
-        record.meterReason = active.baselineInvalidation or ("pull-start archive " .. (active.baselineState or "unavailable"))
-        updateVisitRecord(record)
-        self:Reconcile()
-        return
-    end
-    -- The meter can create the new ID before PLAYER_REGEN_DISABLED reaches us.
-    -- A Current transition at the opening and one ID updated during the pull
-    -- identify that session even when it already appeared in our baseline.
-    local eventID = not active.multipleMeterIDs and active.updatedMeterID or nil
-    record.meterEvent = active.multipleMeterIDs and "multiple IDs" or eventID
-    local prior = eventID and active.baseline[eventID]
-    if prior and prior.duration and prior.duration > 0 and (not active.currentOpened or active.foreignMeterUpdate) then
-        eventID = nil
-    end
-    local pending = {
-        record = record, baseline = active.baseline, eventID = eventID, currentOpened = active.currentOpened,
-        multipleMeterIDs = active.multipleMeterIDs, rejectedOpeningEvent = record.meterEvent and not eventID
-            and not active.multipleMeterIDs,
-    }
-    if record.visitRow then
-        local diagnostic = record.visitRow.diagnostic
-        diagnostic.eligibleEventID = eventID
-        diagnostic.archiveDiffAllowed = not (pending.multipleMeterIDs or pending.eventID or pending.rejectedOpeningEvent)
-        diagnostic.eventReject = active.multipleMeterIDs and "multiple distinct eligible IDs"
-            or record.meterEvent and not eventID and "ID already finalized in opening archive" or nil
-        diagnostic.openingEventDuration = prior and prior.duration
-    end
-    if #self.pending >= pendingLimit then
-        local retired = table.remove(self.pending, 1).record
-        if retired.meterState == "pending" then
-            self.retiredUntil = math.max(self.retiredUntil or 0, retired.finish + settlementSeconds)
-            retired.meterState, retired.meterReason = "session-unavailable", "pending combat queue limit reached"
-            updateVisitRecord(retired)
-        end
-    end
-    self.pending[#self.pending + 1] = pending
+    self.captureWindow = GetTime() + settlementSeconds
     self:Reconcile()
-    if C_Timer and C_Timer.After then
-        for _, delay in ipairs({ 0.3, 1, 3, 8, settlementSeconds }) do
-            local final = delay == settlementSeconds
-            C_Timer.After(delay, function()
-                for _, queued in ipairs(self.pending) do
-                    if queued == pending then
-                        if final then queued.expired = true end
-                        self:Reconcile()
-                        break
-                    end
-                end
-            end)
-        end
-    end
+    if active.visit then self.lastVisitPeriod.diagnostic.archiveState = self.lastArchiveState end
+    self:ScheduleCapture()
+end
+
+local function newEncounter(engine, id, name, difficulty, size, started)
+    local db = storage()
+    local observed, guid = instance(), safe(call(UnitGUID, "player"), "string")
+    local visit = engine:VisitFor(observed, guid)
+    db.nextEncounterID = (db.nextEncounterID or 0) + 1
+    local encounter = {
+        key=db.nextEncounterID, id=id, name=safe(name, "string"), guid=guid, instance=observed,
+        difficulty=safe(difficulty, "number"), size=safe(size, "number"),
+        instanceID=observed.id, visitID=visit and visit.id, start=started,
+        recordedAt=safe(call(GetServerTime or time), "number"), outcome="unknown",
+    }
+    boundedInsert(db.encounters, encounter, engine.encounterLimit)
+    return encounter
 end
 
 function Engine:EncounterStart(id, name, difficulty, size)
     id = safe(id, "number")
     if not id then return end
-    local db = storage()
-    db.nextEncounterID = (db.nextEncounterID or 0) + 1
-    self.encounter = {
-        key = db.nextEncounterID, id = id, name = safe(name, "string"),
-        difficulty = safe(difficulty, "number"), size = safe(size, "number"),
-        instanceID = instance().id, start = GetTime(), outcome = "unknown",
-    }
-    if self.active then
-        if self.active.encounter then self.active.multipleEncounters = true end
-        self.active.encounter = self.active.encounter or self.encounter
+    self.encounter = newEncounter(self, id, name, difficulty, size, GetTime())
+    if self.active and self.active.instance.id == self.encounter.instanceID and #self.active.encounters < linkLimit then
+        self.active.encounters[#self.active.encounters + 1] = self.encounter.key
     end
 end
 
-function Engine:EncounterEnd(id, _, _, _, success)
-    local encounter = self.encounter
-    if not encounter or encounter.id ~= safe(id, "number") then return end
+function Engine:EncounterEnd(id, name, difficulty, size, success)
+    id = safe(id, "number")
+    if not id then return end
     success = safe(success, "number")
-    encounter.outcome = success == 1 and "success" or success == 0 and "wipe" or "unknown"
+    local outcome = success == 1 and "success" or success == 0 and "wipe" or "unknown"
+    local encounter = self.encounter
+    if encounter and encounter.id == id then
+        self.encounter = nil
+    else
+        local latest = storage().encounters[1]
+        if latest and latest.id == id and latest.finish and latest.outcome == outcome
+            and latest.instanceID == instance().id and GetTime() - latest.finish <= 1 then return end
+        -- An outcome remains useful when the addon did not observe the start.
+        encounter = newEncounter(self, id, name, difficulty, size)
+        encounter.boundary = "end-only"
+    end
+    encounter.outcome = outcome
     encounter.finish = GetTime()
-    self.encounter = nil
 end
 
 function Engine:GetLatest()
@@ -775,96 +712,55 @@ events:SetScript("OnEvent", function(_, event, ...)
         Engine:EncounterStart(...)
     elseif event == "ENCOUNTER_END" then
         Engine:EncounterEnd(...)
-        Engine:Reconcile()
-    elseif event == "PLAYER_LOGIN" then
+        Engine:ScheduleCapture()
+    elseif event == "PLAYER_LOGIN" or event == "DAMAGE_METER_RESET" then
+        Engine:StartMeterEpoch()
+        if event == "DAMAGE_METER_RESET" then storage().meterEpochFloor = Engine.epoch end
+        Engine:SeedArchive(sessions())
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        Engine.encounter, Engine.visit, Engine.lastVisitPeriod, Engine.earlyOpening = nil, nil, nil, nil
+        if not Engine.archiveBaseline then Engine:SeedArchive(sessions()) end
+        local initialLogin, reloading = ...
         local db = storage()
-        for _, record in ipairs(db.records) do
-            if record.meterState == "pending" then
-                record.meterState = "session-unavailable"
-                record.meterReason = "UI reloaded before the meter settled"
-            end
-            if record.meterID and record.encounter then
-                local reason = encounterWindow(record)
-                if reason then rejectEncounterMeter(record, reason) end
-            end
-        end
-        for _, visit in ipairs(db.visits or {}) do
-            for _, row in ipairs(visit.periods) do
-                if row.state == "pending" then
-                    row.state = "session-unavailable"
-                    if row.diagnostic then row.diagnostic.reason = "UI reloaded before the meter settled" end
+        if safe(reloading, "boolean") == true then
+            local guid = safe(call(UnitGUID, "player"), "string")
+            Engine.reloadIDs = {}
+            for _, session in ipairs(db.sessions) do
+                if session.guid == guid and session.epoch >= db.meterEpochFloor and session.epoch < Engine.epoch then
+                    Engine.reloadIDs[session.meterID] = true
                 end
             end
+        elseif safe(initialLogin, "boolean") == true then
+            db.meterEpochFloor = Engine.epoch
         end
-    elseif event == "PLAYER_ENTERING_WORLD" or event == "DAMAGE_METER_RESET" then
-        if event == "PLAYER_ENTERING_WORLD" then Engine.encounter = nil; Engine.visit = nil end
-        if Engine.active then
-            Engine.active.baseline = nil
-            Engine.active.meterState = "baseline-invalidated"
-            Engine.active.baselineInvalidation = event
-        end
-        for _, pending in ipairs(Engine.pending) do
-            if not pending.record.meterID then
-                pending.record.meterState = "baseline-invalidated"
-                pending.record.meterReason = event
-                updateVisitRecord(pending.record)
-            end
-        end
-        Engine.pending = {}
-        Engine.earlyOpening = nil
-        Engine.archiveEvidence, Engine.signals = {}, {}
-        Engine.retiredUntil, Engine.archiveCheckQueued = nil, nil
-        if event == "DAMAGE_METER_RESET" then Engine.claims = {} end
-    else
-        local id = event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" and safe(select(2, ...), "number")
-        if id and (id < 0 or id % 1 ~= 0) then id = nil end
-        local now = GetTime()
-        if id and id > 0 then
-            local signal = Engine.signals[id] or { first = now }
-            signal.last = now
+    elseif event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" then
+        local id = safe(select(2, ...), "number")
+        if not id or id <= 0 or id % 1 ~= 0 then return end
+        local now, active = GetTime(), Engine.active
+        local signal = Engine.signals[id]
+        if not signal then
+            local location = active and active.instance or instance()
+            local guid = active and active.guid or safe(call(UnitGUID, "player"), "string")
+            signal = { first=now, instance=location, guid=guid, visit=active and active.visit or Engine:VisitFor(location, guid) }
             Engine.signals[id] = signal
+            Engine:ScheduleCapture()
         end
-        local active = Engine.active
-        local alreadyOwned = id and Engine.claims[id]
-        if id and not alreadyOwned then
-            for _, pending in ipairs(Engine.pending) do
-                if pending.eventID == id then alreadyOwned = true; break end
+        signal.last = now
+        if Engine.lastVisitPeriod then
+            local diag = Engine.lastVisitPeriod.diagnostic
+            if now - diag.finish <= settlementSeconds then
+                diag.afterCombat = diag.afterCombat or {}
+                noteMeterEvent(diag.afterCombat, id, now - diag.finish)
             end
         end
-        if id and id > 0 then
-            for _, pending in ipairs(Engine.pending) do
-                local record = pending.record
-                local diagnostic = record.visitRow and record.visitRow.diagnostic
-                local ownerID = record.meterID or pending.eventID
-                if diagnostic and (id == ownerID or not ownerID) then
-                    diagnostic.afterCombat = diagnostic.afterCombat or {}
-                    noteMeterEvent(diagnostic.afterCombat, id, GetTime() - record.finish, id ~= ownerID and alreadyOwned and true)
-                end
-            end
-        end
-        if active and active.baseline then
-            noteMeterEvent(active, id, GetTime() - active.fight.started, alreadyOwned and true)
-            if alreadyOwned then active.foreignMeterUpdate = true
-            else trackOpening(active, event, id, GetTime() - active.fight.started) end
-        elseif not active and not alreadyOwned and safe(call(InCombatLockdown), "boolean") == true then
+        if active and active.epoch == Engine.epoch then
+            noteMeterEvent(active, id, now - active.fight.started)
+        elseif not active and safe(call(InCombatLockdown), "boolean") == true then
             local opening = Engine.earlyOpening
-            if not opening or now - opening.at > 1 then opening = { at = now }; Engine.earlyOpening = opening end
-            noteMeterEvent(opening, id, now - opening.at, false)
-            trackOpening(opening, event, id, now - opening.at)
+            if not opening or now - opening.at > 1 then opening = {at=now}; Engine.earlyOpening = opening end
+            noteMeterEvent(opening, id, now - opening.at)
         end
-        if id ~= 0 and #Engine.pending > 0 then
-            if not active and safe(call(InCombatLockdown), "boolean") ~= true then
-                Engine:Reconcile(id)
-            elseif id and not Engine.archiveCheckQueued and C_Timer and C_Timer.After then
-                local marker = {}
-                Engine.archiveCheckQueued = marker
-                C_Timer.After(0.3, function()
-                    if Engine.archiveCheckQueued ~= marker then return end
-                    Engine.archiveCheckQueued = nil
-                    Engine:Reconcile()
-                end)
-            end
-        end
+        if not active then Engine:ScheduleCapture() end
     end
 end)
 
@@ -895,7 +791,7 @@ SlashCmdList.FOREVERCOACHINGMETERDEBUG = function(command)
     if not trace then print("FC meter: Run /fcmeterdebug start before the test pull."); return end
     local record = trace.record
     local latest = trace.late or (not trace.superseded and trace.finished and snapshot("Now", true)) or trace.after
-    print("FC meter | " .. (record and (record.scope .. " #" .. record.id .. " | " .. record.meterState)
+    print("FC meter | " .. (record and (record.scope .. " #" .. record.id .. " | " .. (record.meterState or "personal observations"))
         or "waiting for combat end") .. (trace.superseded and " | next pull started" or ""))
     for _, sample in ipairs({ trace.before, trace.begin, trace.after }) do print(formatArchive(sample)) end
     if latest and latest ~= trace.after then print(formatArchive(latest)) end
@@ -924,7 +820,9 @@ SlashCmdList.FOREVERCOACHINGMETERDEBUG = function(command)
     end
     local ids, existing = {}, {}
     for id in pairs(candidates) do
-        if trace.begin and trace.begin.ids and trace.begin.ids[id] and (not record or record.meterID ~= id) then
+        local evidence = Engine.archiveEvidence[id]
+        if trace.begin and trace.begin.ids and trace.begin.ids[id] and not (evidence and evidence.record)
+            and (not record or record.meterID ~= id) then
             existing[#existing + 1] = id
         else
             ids[#ids + 1] = id
@@ -933,11 +831,14 @@ SlashCmdList.FOREVERCOACHINGMETERDEBUG = function(command)
     table.sort(ids)
     if #existing > 0 then
         table.sort(existing)
-        print("Rejected (already in pull-start list): " .. table.concat(existing, ", "))
+        print("Already listed at pull start: " .. table.concat(existing, ", "))
     end
     for _, id in ipairs(ids) do
         local reason
-        if record and record.meterID == id then
+        local evidence = Engine.archiveEvidence[id]
+        if evidence and evidence.record then
+            reason = "captured independently: " .. evidence.record.phase .. " / " .. evidence.record.association
+        elseif record and record.meterID == id then
             reason = record.meterReason or (record.meterMatch == "opening-transition"
                 and "accepted: Current opened with this ID" or "accepted: " .. (record.meterMatch or "archive addition"))
         elseif trace.baselineState ~= "pending" then reason = "rejected: " .. (trace.baselineState or "no pull-start baseline")
@@ -956,9 +857,8 @@ local function printSummary(filter)
     local db = storage()
     local guid = safe(call(UnitGUID, "player"), "string")
     if not guid then print("FC native summary: character identity unavailable."); return end
-    local rows, title, truncated = {}, "recent character history", false
+    local visit, rows, title = nil, {}, "recent character history"
     if filter then
-        local visit
         for _, candidate in ipairs(db.visits or {}) do
             if candidate.guid == guid and (filter == "" or tostring(candidate.id) == filter
                 or (candidate.name or ""):lower():find(filter, 1, true)) then
@@ -970,53 +870,102 @@ local function printSummary(filter)
             print("FC native summary [" .. recorderBuild .. "] | No matching dungeon visit in saved history.")
             return
         end
-        rows, truncated = visit.periods, visit.truncated
-        title = (visit.name or "Dungeon") .. " visit #" .. visit.id
+        rows, title = visit.periods, (visit.name or "Dungeon") .. " visit #" .. visit.id
     else
         for _, record in ipairs(db.records) do
-            if record.guid == guid then
-                rows[#rows + 1] = { state = record.meterState, encounter = record.encounter,
-                    damage = covers(record, "damage"), healing = covers(record, "healing"), abilities = hasBreakdown(record) }
+            if record.guid == guid then rows[#rows + 1] = record end
+        end
+    end
+    local periodIDs, encounterKeys, reasons = {}, {}, {}
+    local encounterRefs, legacy = 0, 0
+    local encounters, kills, wipes = 0, 0, 0
+    for _, encounter in ipairs(db.encounters) do
+        if encounter.guid == guid and (not visit or encounter.visitID == visit.id) then
+            encounterKeys[encounter.key] = true
+            encounters = encounters + 1
+            if encounter.outcome == "success" then kills = kills + 1 end
+            if encounter.outcome == "wipe" then wipes = wipes + 1 end
+        end
+    end
+    for _, period in ipairs(rows) do
+        local diagnostic = period.diagnostic
+        local id = period.id or diagnostic and diagnostic.recordID
+        if id then periodIDs[id] = true end
+        for _, key in ipairs(period.encounterKeys or {}) do
+            if encounterKeys[key] then encounterRefs = encounterRefs + 1 end
+        end
+        local reason = period.meterReason or diagnostic and diagnostic.reason
+        if period.meterState or period.state then legacy = legacy + 1 end
+        if reason then reasons[reason] = (reasons[reason] or 0) + 1 end
+    end
+    local captured, damage, healing, abilities, evolving, olderDamage = 0, 0, 0, 0, 0, 0
+    local verified, partial, bossOverlap, unassociated = 0, 0, 0, 0
+    local linkedPeriods, linkedCount = {}, 0
+    for _, session in ipairs(db.sessions) do
+        if session.guid == guid and (not visit or session.visitID == visit.id) then
+            captured = captured + 1
+            if covers(session, "damage") then
+                damage = damage + 1
+                if session.metrics.damage.meterDuration ~= session.metrics.meterDuration.value then olderDamage = olderDamage + 1 end
+            else
+                local reason = "meter damage: " .. (session.damageRead or "unavailable")
+                reasons[reason] = (reasons[reason] or 0) + 1
+            end
+            if covers(session, "healing") then healing = healing + 1 end
+            if hasBreakdown(session) then abilities = abilities + 1 end
+            if session.phase == "evolving" then evolving = evolving + 1 end
+            if session.association == "unassociated" then unassociated = unassociated + 1 end
+            for id, link in pairs(session.periodLinks) do
+                if periodIDs[id] then
+                    if not linkedPeriods[id] then linkedPeriods[id] = true; linkedCount = linkedCount + 1 end
+                    if link.state == "verified-update" then verified = verified + 1
+                    else partial = partial + 1 end
+                end
+            end
+            for key in pairs(session.encounterLinks) do
+                if encounterKeys[key] then bossOverlap = bossOverlap + 1 end
             end
         end
     end
-    local matched, unavailable, ambiguous, pending, excluded = 0, 0, 0, 0, 0
-    local kills, wipes, damage, healing, abilities = 0, 0, 0, 0, 0
-    local encounters, reasons = {}, {}
-    for _, row in ipairs(rows) do
-        if row.state == "matched" then matched = matched + 1
-        elseif row.state == "ambiguous" then ambiguous = ambiguous + 1
-        elseif row.state == "pending" then pending = pending + 1
-        elseif row.state == "encounter-window-unverified" then excluded = excluded + 1
-        else unavailable = unavailable + 1 end
-        if row.damage then damage = damage + 1 end
-        if row.healing then healing = healing + 1 end
-        if row.abilities then abilities = abilities + 1 end
-        if filter and (row.state ~= "matched" or not row.damage) then
-            local diagnostic = row.diagnostic
-            local reason = diagnostic and (diagnostic.reason
-                or row.state == "matched" and ("damage: " .. (diagnostic.damageRead or "unavailable")))
-                or (row.state .. ": no saved reason")
-            reasons[reason] = (reasons[reason] or 0) + 1
-        end
-        local encounter = row.encounter
-        if encounter and encounter.key and not encounters[encounter.key] then
-            encounters[encounter.key] = true
-            if encounter.outcome == "success" then kills = kills + 1
-            elseif encounter.outcome == "wipe" then wipes = wipes + 1 end
-        end
-    end
-    local total = #rows
-    local rate = total > 0 and string.format("%.1f%%", matched / total * 100) or "n/a"
-    print("FC native summary [" .. recorderBuild .. "] | " .. title .. (truncated and " (latest 500 periods)" or ""))
-    print(string.format("Periods %d | matched %d (%s) | unavailable %d | ambiguous %d | pending %d",
-        total, matched, rate, unavailable, ambiguous, pending))
-    print(string.format("Boss kills %d | wipes %d | boss windows excluded %d", kills, wipes, excluded))
-    print(string.format("Records with damage %d | healing %d | ability breakdowns %d", damage, healing, abilities))
+    print("FC native summary [" .. recorderBuild .. "] | " .. title .. (visit and visit.truncated and " (latest 500 periods)" or ""))
+    print(string.format("Meter sessions retained %d | with personal damage %d (%d older snapshots) | healing %d | ability breakdowns %d",
+        captured, damage, olderDamage, healing, abilities))
+    print(string.format("Personal combat periods %d | boss encounters %d (%d kills, %d wipes)", #rows, encounters, kills, wipes))
+    print(string.format("Verified links: meter updates to periods %d | periods to encounters %d", verified, encounterRefs))
+    print(string.format("Partial update links %d | boss overlaps (scope unverified) %d | unassociated sessions %d | evolving sessions %d",
+        partial, bossOverlap, unassociated, evolving))
+    print(string.format("Personal periods without a retained session link %d", #rows - linkedCount))
+    if legacy > 0 then print("Legacy personal periods " .. legacy .. " | their totals are excluded from meter session counts.") end
     local labels = {}
     for reason in pairs(reasons) do labels[#labels + 1] = reason end
     table.sort(labels)
     for _, reason in ipairs(labels) do print(string.format("  %d | %s", reasons[reason], reason)) end
+end
+
+local function printMeterSession(id)
+    Engine:Reconcile()
+    local guid = safe(call(UnitGUID, "player"), "string")
+    for _, session in ipairs(storage().sessions) do
+        if guid and session.guid == guid and (not id or session.meterID == id) then
+            print(string.format("Meter session %s | %s | %s | %s | %s", session.key,
+                session.instance.name or "unknown location", session.phase, session.association, session.scope))
+            for _, key in ipairs({"meterDuration", "damage", "dps", "healing", "hps", "damageTaken", "interrupts", "dispels", "deaths"}) do
+                local sample = session.metrics[key]
+                local older = sample.meterDuration and sample.meterDuration ~= session.metrics.meterDuration.value
+                print(key .. " | " .. sample.status .. (sample.value ~= nil and (" | " .. tostring(sample.value)) or "")
+                    .. (older and (" | earlier " .. sample.meterDuration .. "s snapshot") or ""))
+            end
+            print("Latest damage read: " .. (session.damageRead or "unavailable"))
+            for _, key in ipairs({"damage", "healing", "damageTaken", "interrupts", "dispels"}) do
+                local sample = session.breakdowns[key]
+                if sample.value then
+                    print(key .. " abilities | " .. sample.status .. " | " .. #sample.value)
+                end
+            end
+            return
+        end
+    end
+    print("No corresponding native meter session retained.")
 end
 
 local function commandText(command)
@@ -1038,37 +987,40 @@ SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
     command = commandText(command)
     if command == "summary" then printSummary(); return end
     if command == "summary dungeon" then printSummary(""); return end
+    if command == "session" then printMeterSession(); return end
+    local id = command:match("^session (%d+)$")
+    if id then printMeterSession(tonumber(id)); return end
     local filter = command:match("^summary dungeon%s+(.+)$")
     if filter then printSummary(filter); return end
     if command ~= "" then
-        print("FC native [" .. recorderBuild .. "] | Use /fcnative summary or /fcnativedungeon [name or visit ID].")
+        print("FC native [" .. recorderBuild .. "] | Use /fcnative summary, /fcnativedungeon [name or visit ID], or /fcnative session [ID].")
         return
     end
     print("ForeverCoaching native combat [" .. recorderBuild .. "] | session event: " .. tostring(registered.DAMAGE_METER_COMBAT_SESSION_UPDATED)
         .. " | archive API: " .. tostring(C_DamageMeter and C_DamageMeter.GetAvailableCombatSessions ~= nil or false))
     local record = Engine:GetLatest()
     if not record then print("No native combat record for this character."); return end
-    print(string.format("Record %d | %s | %s | encounter: %s | meter: %s (%s)",
-        record.id, record.scope, record.instance.name or "unknown location",
-        record.encounter and ((record.encounter.name or tostring(record.encounter.id)) .. " / " .. record.encounter.outcome) or "none",
-        record.meterState, tostring(record.meterID or "none")))
-    if record.meterReason then print("Meter correlation: " .. record.meterReason) end
-    if record.meterEvent then print("Meter event evidence: " .. record.meterEvent) end
-    if record.encounter and record.encounter.finish then
-        print(string.format("Boss window %.1fs | combat started %.1fs and ended %.1fs relative to boss boundaries",
-            record.encounter.finish - record.encounter.start, record.start - record.encounter.start,
-            record.finish - record.encounter.finish))
+    print(string.format("Personal combat period %d | %s | %s | %.1fs", record.id, record.scope,
+        record.instance.name or "unknown location", record.finish - record.start))
+    for _, encounter in ipairs(storage().encounters) do
+        for _, key in ipairs(record.encounterKeys or {}) do
+            if key == encounter.key then
+                print("Encounter: " .. (encounter.name or tostring(encounter.id)) .. " / " .. encounter.outcome)
+            end
+        end
     end
-    for _, key in ipairs({ "duration", "meterDuration", "damage", "dps", "healing", "hps", "damageTaken", "interrupts", "dispels", "deaths" }) do
-        local sample = record.metrics[key]
-        print(key .. " | " .. sample.status .. (sample.value ~= nil and (" | " .. tostring(sample.value)) or ""))
+    if record.meterState then
+        print("Legacy meter result: " .. record.meterState .. (record.meterReason and (" | " .. record.meterReason) or ""))
+    else
+        local links = 0
+        for _, session in ipairs(storage().sessions) do
+            if session.periodLinks[record.id] then links = links + 1 end
+        end
+        print("Meter IDs observed: " .. #(record.meterEvents or {}) .. " | retained session links: " .. links
+            .. " | /fcnative session for saved statistics")
     end
     for _, key in ipairs({ "casts", "resources", "cooldowns" }) do
-        local sample = record.observations[key]
-        print(key .. " | " .. sample.status .. (sample.value and (" | " .. #sample.value) or ""))
-    end
-    for _, key in ipairs({ "damage", "healing", "damageTaken", "interrupts", "dispels" }) do
-        local sample = record.breakdowns[key]
-        print(key .. " abilities | " .. sample.status .. (sample.value and (" | " .. #sample.value) or ""))
+        local sample = record.observations and record.observations[key]
+        if sample then print(key .. " | " .. sample.status .. (sample.value and (" | " .. #sample.value) or "")) end
     end
 end

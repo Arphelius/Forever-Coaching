@@ -1,133 +1,78 @@
 # Native Combat Engine, Phase 1
 
-ForeverCoaching saves up to 40 personal combat periods across the account in
-`ForeverCoachingDB.nativeCombat`. This is separate from imported reviews and
-Journey progress. Each fight gets its own persistent ID. Combat periods that
-occur under the same announced boss attempt share an encounter key. A failed
-encounter event records a wipe, while a missing result leaves the outcome unknown.
-Instance pulls without an encounter announcement are recorded as ordinary pulls
-in that dungeon or raid. Whether every boss in Forever fires those events needs
-live verification.
+## SavedVariables schema 2
 
-The recorder retains up to 16 unsettled periods for a 20-second publication
-window. It tracks positive session update IDs and readable archive durations,
-including metadata seen before a rolling archive evicts a row. It compares
-publication timing and duration against every unsettled period before assigning
-an ID. A candidate needs a positive duration within three seconds of the combat
-period. An already finalized opening row needs a Current reset, an early event
-for that ID, and a growing duration. Archive changes that become visible during
-a subsequent pull need independent event evidence. Competing periods and IDs
-remain unassigned. A previously assigned ID cannot be assigned again while it
-remains in the archive or its recent history.
+`ForeverCoachingDB.nativeCombat` contains three independent record types.
 
-The recorder reads player statistics by the assigned ID outside combat and
-retries during settlement. A local-player flag or the recorded player's readable
-GUID identifies a source row. Absent rows and restricted identity or amounts do
-not become zero. If Blizzard evicts the underlying source data, cached
-metadata can still identify a session, but cannot recover its statistics.
-Current and Overall are never copied into per-period statistics.
+| Collection | Limit | Contents |
+| --- | ---: | --- |
+| `sessions` | 80 | Blizzard archive ID, recorder epoch, character, observed instance and visit, latest positive archive duration, readable personal totals and rates, per-ability breakdowns, and meter update links |
+| `records` | 40 | Personal combat start and end, instance and character context, observed casts, cooldowns, resource samples, personal death observations, and encounter keys |
+| `encounters` | 160 | Unique attempt key, Blizzard encounter ID and name, character, instance, visit, start and end when observed, and kill/wipe outcome |
 
-Boss totals are available only when combat start, combat end and meter duration
-each agree with the announced encounter to within three seconds. Separate
-combat periods retain their encounter identity and outcome even when their
-totals cannot be attributed to the complete boss attempt. Prior boss records
-are checked on login using the same rules. The Dec 13 regression is Ravasaur
-Hunters, with a 52.991-second raw encounter, roughly 19 seconds of combat before
-it, roughly 36 seconds after it, and an 89-second meter result. The old result
-was incorrectly labeled as boss output.
+Five dungeon visits retain up to 500 compact personal periods each, including
+timestamps and a bounded record of positive meter events before and after combat.
+Each native session retains at most 32 period links and 32 encounter links.
 
-The December 14 Scholomance snapshot contains a 75.652-second combat period
-that updated ID 39 but was assigned ID 40 with a 17-second duration. The
-duration gate rejects this substitution. The Ravenian and Lady Illucia Barov
-have valid raw encounter windows (29.163 and 23.352 seconds), but their
-assigned archive rows contained zero seconds. These windows retain encounter
-outcomes while waiting for a positive compatible archive duration. The latest
-on-disk snapshot predates the subsequent Blackrock Spire visit, so tests model
-its reported late-publication and missing-personal-row patterns.
+The migration keeps the original schema-1 period and visit records, including
+their stored totals and diagnostic reasons. It copies identifiable legacy boss
+attempts into the independent encounter history by attempt key. Legacy period
+totals stay in legacy history and are excluded from new meter-session summaries.
+Imported reviews and progression data are stored separately.
 
-| Data | Availability |
-| --- | --- |
-| Combat period duration | Elapsed time between the recorder's combat start and end events |
-| Class, spec and role | Class token from the client when readable. Spec and role use the existing detector and retain its identity source, including manual fallback |
-| Casts, resource and cooldown observations | Partial observations from readable personal FightRecorder events. These cannot establish a full cast sequence, missed cooldowns or resource uptime |
-| Damage, healing, DPS, HPS and incoming damage | Readable values on the local player's row of a matched meter session. DPS and HPS use meter rates |
-| Interrupts and dispels | Readable corresponding meter values. An absent player row is unavailable |
-| Deaths | Meter value if the enum and player data are exposed. A positive firsthand observation is otherwise partial |
-| Ability breakdowns | Readable spell IDs and amounts from the meter's per-source API, with an explicit partial state for omitted or capped entries |
+## Session capture and association
 
-An explicit readable zero is stored as zero. Secret values are discarded before
-use. No raw combat log access, file reader or external process is required for
-these records.
+Archived IDs are keyed by recorder epoch and Blizzard ID. The recorder opens
+a new epoch at login or meter reset. It seeds the archive as a baseline to
+avoid recording existing entries again. On a UI reload, recent IDs from the
+same login/reset lineage also remain excluded if the startup archive appears
+late. The public API provides no persistent native session identity across
+client restarts. Already saved snapshots survive these transitions.
 
-## Live checks
+The recorder captures readable archive metadata in batches and reads personal
+statistics by positive archive ID outside combat. A new archive row can exist
+before its duration or player row becomes readable. The record stays incomplete
+until usable data arrives. A later unreadable response preserves the last valid
+snapshots. Each recorded statistic retains the meter duration at which it was
+read so older values remain identifiable after the archive duration grows.
+Current and Overall are available to the meter diagnostic for inspection.
+Their totals are excluded from stored session statistics.
 
-After a world pull, dungeon trash pull, dungeon boss kill, and raid boss wipe,
-run `/fcnative`. Check the record ID, encounter outcome, meter session ID and
-metric status. Compare the available numbers with the same fight in the native
-damage meter. Run two pulls quickly and check that older totals do not appear
-on the second. Reload after a fight and confirm the last record can still be
-inspected. Native records are available through the diagnostic during Phase 1.
+A session is **evolving** until a successor appears in a readable archive and
+the older session shows a quiet interval. **Settled** describes this observed
+transition. A later update can revise the stored record. The API does not expose
+an authoritative finalization timestamp. Source rows that remain restricted,
+absent, or evicted are unavailable. A readable explicit zero stays zero.
 
-- `/fcnative summary` covers the character's retained detailed records.
-- `/fcnative summary dungeon` covers the most recent visit recorded by the
-  updated addon. Append a dungeon name or a visit ID to select a prior visit.
-  Five visits retain up to 500 compact periods each, beyond the 40 detailed
-  records. A reload or world transition starts a new visit.
-- The match rate uses all recorded periods as its denominator and excludes
-  unverified boss windows from successful matches. Ability coverage counts
-  records with a nonempty recorded or partial breakdown. Boss attempts are
-  counted once even when they span multiple combat periods.
-- Build `1.2-dev-summary.3` retains diagnostic reasons in the compact visit
-  rows, even after detailed combat records roll out. It records the combat
-  timestamps, up to six positive meter event IDs with first and last offsets
-  and ownership, archive read status, conflicting candidate IDs, matching
-  delay, and why a matched record had no readable personal damage. Dungeon
-  summaries group those reasons. Older rows still count toward the summary
-  and are reported as having no saved reason when applicable.
+Repeated updates of an ID within a personal period establish a **verified
+update link**. A short or single update gives a **partial update link**.
+These links establish where the ID was observed. They do not prove which events
+contributed to the session totals. One session can link to several periods
+and one period can observe several IDs. An ID that appears only after a period
+remains unassociated unless direct updates establish another link.
 
-### Meter session trace
+Encounter events associate directly with personal periods. Meter sessions
+related through those periods carry **boss-overlap-unverified** or **mixed**
+scope. Session totals are stored once and are never split across periods or
+reported as boss-only statistics. Encounter outcomes remain available without
+meter data. An end-only event records the outcome with a missing start.
 
-On the installed Forever 1.60.1.71346 client, the Blizzard meter is built in and
-its per-character settings were found locally. The installed Interface folder
-does not contain an extracted copy of Blizzard's UI Lua or a Details! install.
-The Forever UI source shows that the archive picker lists session IDs with an
-optional duration. It queries Current and Overall separately by type. The session
-update event reports a damage-meter type and a session ID and can fire for the
-current session as well as for the overall view. Details! likewise separates
-typed views from ID lookups and enumerates history through the native API.
+## Live verification
 
-The first live world-pull test reached the end of retries without matching an
-archive. That observation alone cannot distinguish a missing archive entry, a
-late entry, or a positive ID already present in the pull-start snapshot.
+- `/fcnativebuild` should report `1.2-dev-sessions.1`.
+- `/fcnative summary` reports retained meter sessions, usable damage snapshots,
+  personal combat periods, boss encounters, and association counts separately.
+- `/fcnative summary dungeon [name or visit ID]` or `/fcnativedungeon` scopes
+  the same counts to a saved visit. The counts reflect the retained history.
+- `/fcnative session [ID]` shows available metrics, snapshot duration,
+  association state, scope, and readable ability counts.
+- `/fcnative` shows the latest personal observation record.
+- `/fcmeterdebug start` arms a single-pull trace. After combat,
+  `/fcmeterdebug` shows archive snapshots, update events and API readability.
 
-1. Reload once to load the diagnostic build, then enter `/fcmeterdebug start`
-   out of combat.
-2. Fight one ordinary mob without starting a second pull. Wait 12 seconds.
-3. Enter `/fcmeterdebug` and share the chat output. If possible, also check
-   whether that pull appears in Blizzard's meter history dropdown.
-
-The trace runs for one pull and stays in memory. It captures the archive before
-combat, at combat start, at combat end, and 12 seconds later. Typed views are
-also sampled on the first relevant in-combat update and one second after
-combat. Current and Expired show readable personal damage and DPS, the separate
-meter clock and the readable spell-row count. This helps distinguish a view
-retaining the previous pull from a view that resets or changes after combat.
-
-Blizzard retrieves its typed views via `GetCombatSessionFromType` and drill-downs
-via `GetCombatSessionSourceFromType`. Its Current timer uses
-`GetSessionDurationSeconds`. Expired is an API enum but is absent from the
-Forever window's session picker. The API return for a typed view contains no
-session ID or start timestamp. A readable value, a similar duration, or a
-generic meter update alone cannot establish that the view belongs to our pull.
-The typed and by-ID probes are read-only and never contribute statistics to the
-record. The overall total and player identifiers are excluded from the report.
-
-## API references
-
-- [Forever damage-meter APIs and events](https://wowlua.dev/api/C_DamageMeter)
-- [Archived session update event](https://wowlua.dev/api/events/DAMAGE_METER_COMBAT_SESSION_UPDATED)
-- [Archived session restrictions and returned fields](https://warcraft.wiki.gg/wiki/API:C_DamageMeter.GetCombatSessionFromID)
-- [Per-source ability breakdown](https://warcraft.wiki.gg/wiki/API:C_DamageMeter.GetCombatSessionSourceFromID)
-- [Blizzard's Forever meter window source](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_DamageMeter/DamageMeterSessionWindow.lua)
-- [Blizzard's generated Forever DamageMeter definitions](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/DamageMeterDocumentation.lua)
-- [Details! native-meter access](https://github.com/Tercioo/Details-Damage-Meter/blob/master/boot.lua)
+Automated tests reproduce Blackrock Spire IDs 133, 134, 135 and 160 from
+records #327, #329, #330 and the multi-period Drakkisath encounter. They also
+reproduce the unrelated 17-second archive entry from Scholomance #225.
+Remaining live checks include how often the per-ID player row arrives after
+the archive entry, whether the archive reliably identifies a successor,
+and which settled snapshots remain readable after extended consecutive combat.

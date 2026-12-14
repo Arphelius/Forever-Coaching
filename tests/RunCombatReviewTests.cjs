@@ -21,6 +21,10 @@ async function install(name,version){
  const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
  lauxlib.luaL_dostring(L,to_luastring('unpack=unpack or table.unpack; SlashCmdList={}'));
  for(const file of files){
+  if(file==='tests/NativeCombat.Tests.lua'){
+   lua.lua_pushstring(L,to_luastring(fs.readFileSync('addons/ForeverCoaching/Core/NativeCombat.lua','utf8')));
+   lua.lua_setglobal(L,to_luastring('NativeCombatTestSource'));
+  }
   const status=lauxlib.luaL_dostring(L,to_luastring(fs.readFileSync(file,'utf8')));
   if(status!==lua.LUA_OK)throw new Error(file+': '+to_jsstring(lua.lua_tostring(L,-1)));
  }
