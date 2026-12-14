@@ -1,6 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-sessions.1"
+local recorderBuild = "1.2-dev-sessions.2"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine
@@ -254,31 +254,34 @@ function Engine:ReadMeter(record)
     local enums = Enum and Enum.DamageMeterType
     if not (C_DamageMeter and enums) then return end
     local duration = record.metrics.meterDuration.value
+    record.readDiagnostics = record.readDiagnostics or {}
     for key, enumKey in pairs(meterTypes) do
         local meterType = enums[enumKey]
         local session, sessionState = probe(meterType and C_DamageMeter.GetCombatSessionFromID, "table", record.meterID, meterType)
         local sources, sourceState, sourceDuration
+        local durationState
         if session then
             sources, sourceState = safe(session.combatSources, "table")
-            local durationState
             sourceDuration, durationState = safe(session.durationSeconds, "number")
-            if sourceDuration and (sourceDuration <= 0 or math.abs(sourceDuration - duration) > 1) then
-                sources, sourceState = nil, "from a different or unfinished meter window"
+            if sourceDuration and sourceDuration <= 0 then
+                sources, sourceState = nil, "duration not positive"
             elseif durationState == "restricted" then
                 sources, sourceState = nil, "duration restricted"
             end
         end
         local readState = not session and ("session " .. sessionState)
             or not sources and ("sources " .. sourceState) or "local player row absent"
+        local rows, identityRestricted = 0, false
         for _, entry in ipairs(sources or {}) do
+            rows = rows + 1
             local row, rowState = safe(entry, "table")
-            if rowState == "restricted" then readState = "source row restricted" end
+            if rowState == "restricted" then identityRestricted = true end
             local guid, guidState
             local localPlayer, localState
             if row then
                 guid, guidState = safe(row.sourceGUID, "string")
                 localPlayer, localState = safe(row.isLocalPlayer, "boolean")
-                if guidState == "restricted" or localState == "restricted" then readState = "player identity restricted" end
+                if guidState == "restricted" or localState == "restricted" then identityRestricted = true end
             end
             local identified = localPlayer == true or (guid and guid == record.guid)
             if localPlayer == true and guid and record.guid and guid ~= record.guid then
@@ -297,6 +300,9 @@ function Engine:ReadMeter(record)
                 break
             end
         end
+        if readState == "local player row absent" and identityRestricted then readState = "player identity restricted" end
+        record.readDiagnostics[key] = {state=readState, rows=rows, archiveDuration=duration,
+            sourceDuration=sourceDuration, durationState=durationState}
         if key == "damage" then record.damageRead = readState end
     end
 end
@@ -307,13 +313,16 @@ local function boundedInsert(rows, record, limit)
 end
 
 function Engine:VisitFor(location, guid)
-    if location.kind ~= "party" then return end
-    if self.visit and self.visit.instanceID == location.id and self.visit.guid == guid then return self.visit end
+    if not guid or (location.kind ~= "party" and location.kind ~= "raid") then return end
+    if self.visit and self.visit.kind == location.kind and self.visit.instanceID == location.id
+        and self.visit.difficulty == location.difficulty and self.visit.guid == guid then return self.visit end
     local db = storage()
     db.nextVisitID = (db.nextVisitID or 0) + 1
-    db.visits = db.visits or {}
-    self.visit = { id=db.nextVisitID, instanceID=location.id, name=location.name, guid=guid, periods={} }
-    boundedInsert(db.visits, self.visit, 5)
+    local bucket = location.kind == "raid" and "raidVisits" or "visits"
+    db[bucket] = db[bucket] or {}
+    self.visit = { id=db.nextVisitID, instanceID=location.id, name=location.name, kind=location.kind,
+        difficulty=location.difficulty, guid=guid, periods={}, enteredAt=safe(call(GetServerTime or time),"number") }
+    boundedInsert(db[bucket], self.visit, location.kind == "raid" and 12 or 5)
     return self.visit
 end
 
@@ -345,12 +354,12 @@ local function linkSession(session, period, events)
     end
     if not event then return end
     local links = session.periodLinks
-    if links[period.id] or session.linksTruncated then return end
     if period.epoch ~= session.epoch or period.guid ~= session.guid
         or period.visitID ~= session.visitID or period.instanceID ~= session.instance.id then
         session.scope = "cross-context"
         return
     end
+    if links[period.id] or session.linksTruncated then return end
     if session.periodCount >= linkLimit then session.linksTruncated = true; return end
     -- A repeated update verifies an ID was observed inside this period. Such
     -- events carry no authoritative start/end boundaries for statistical attribution.
@@ -417,6 +426,11 @@ function Engine:CaptureSession(id, evidence, now)
     record.lastSeen = evidence.lastSeen
     record.firstUpdate = signal and signal.first or record.firstUpdate
     record.lastUpdate = signal and signal.last or record.lastUpdate
+    if signal and (signal.crossContext or signal.guid~=record.guid
+        or signal.instance.kind~=record.instance.kind or signal.instance.id~=record.instance.id
+        or (signal.visit and signal.visit.id)~=record.visitID) then
+        record.scope = "cross-context"
+    end
     record.durationChangedAt = evidence.changed
     record.metrics.meterDuration = metric(evidence.duration, "meter")
     record.phase = evidence.supersededAt and now - math.max(evidence.supersededAt, evidence.changed or 0,
@@ -612,7 +626,7 @@ function Engine:Finish(fight)
                 archiveState=self.lastArchiveState, events=active.meterEvents, eventsTruncated=active.meterEventsTruncated,
             }}
         active.visit.periods[#active.visit.periods + 1] = row
-        if #active.visit.periods > 500 then
+        if #active.visit.periods > (kind=="raid" and 160 or 500) then
             table.remove(active.visit.periods, 1)
             active.visit.truncated = true
         end
@@ -746,6 +760,12 @@ events:SetScript("OnEvent", function(_, event, ...)
             Engine:ScheduleCapture()
         end
         signal.last = now
+        if active and (active.guid ~= signal.guid or active.instance.id ~= signal.instance.id
+            or active.instance.kind ~= signal.instance.kind or active.visit ~= signal.visit) then
+            signal.crossContext = true
+            local evidence = Engine.archiveEvidence[id]
+            if evidence and evidence.record then evidence.record.scope = "cross-context" end
+        end
         if Engine.lastVisitPeriod then
             local diag = Engine.lastVisitPeriod.diagnostic
             if now - diag.finish <= settlementSeconds then
@@ -898,7 +918,7 @@ local function printSummary(filter)
         if period.meterState or period.state then legacy = legacy + 1 end
         if reason then reasons[reason] = (reasons[reason] or 0) + 1 end
     end
-    local captured, damage, healing, abilities, evolving, olderDamage = 0, 0, 0, 0, 0, 0
+    local captured, damage, healing, abilities, evolving, differentClock = 0, 0, 0, 0, 0, 0
     local verified, partial, bossOverlap, unassociated = 0, 0, 0, 0
     local linkedPeriods, linkedCount = {}, 0
     for _, session in ipairs(db.sessions) do
@@ -906,7 +926,9 @@ local function printSummary(filter)
             captured = captured + 1
             if covers(session, "damage") then
                 damage = damage + 1
-                if session.metrics.damage.meterDuration ~= session.metrics.meterDuration.value then olderDamage = olderDamage + 1 end
+                if session.metrics.damage.meterDuration ~= session.metrics.meterDuration.value then
+                    differentClock = differentClock + 1
+                end
             else
                 local reason = "meter damage: " .. (session.damageRead or "unavailable")
                 reasons[reason] = (reasons[reason] or 0) + 1
@@ -928,8 +950,8 @@ local function printSummary(filter)
         end
     end
     print("FC native summary [" .. recorderBuild .. "] | " .. title .. (visit and visit.truncated and " (latest 500 periods)" or ""))
-    print(string.format("Meter sessions retained %d | with personal damage %d (%d older snapshots) | healing %d | ability breakdowns %d",
-        captured, damage, olderDamage, healing, abilities))
+    print(string.format("Meter sessions retained %d | with personal damage %d (%d duration differences) | healing %d | ability breakdowns %d",
+        captured, damage, differentClock, healing, abilities))
     print(string.format("Personal combat periods %d | boss encounters %d (%d kills, %d wipes)", #rows, encounters, kills, wipes))
     print(string.format("Verified links: meter updates to periods %d | periods to encounters %d", verified, encounterRefs))
     print(string.format("Partial update links %d | boss overlaps (scope unverified) %d | unassociated sessions %d | evolving sessions %d",
@@ -942,6 +964,106 @@ local function printSummary(filter)
     for _, reason in ipairs(labels) do print(string.format("  %d | %s", reasons[reason], reason)) end
 end
 
+function Engine:GetRaidSummary(guid, filter)
+    if not guid then return end
+    filter = filter or ""
+    local db = storage()
+    local function matches(name, id)
+        return filter == "" or tostring(id) == filter or (name or ""):lower():find(filter,1,true)
+    end
+    local name, instanceID, selectedVisit
+    for _, visit in ipairs(db.raidVisits or {}) do
+        if visit.guid == guid and matches(visit.name,visit.id) then
+            name, instanceID = visit.name,visit.instanceID
+            if tostring(visit.id)==filter then selectedVisit=visit.id end
+            break
+        end
+    end
+    if not name then
+        for _, encounter in ipairs(db.encounters) do
+            local location = encounter.instance
+            if encounter.guid==guid and location and location.kind=="raid" and matches(location.name,encounter.visitID) then
+                name,instanceID=location.name,location.id
+                break
+            end
+        end
+    end
+    if not name then return end
+    local report = {name=name,visits={},attempts={},sessions=0,readable=0,damage=0,healing=0,mixed=0,crossContext=0,
+        unknownScope=0,unassociated=0,settled=0,evolving=0,clockDifferences=0,earlierReads=0,
+        missingDamage={},kills=0,wipes=0,unknown=0,bossOnly=0,legacyVisits=false}
+    local function sameRaid(location)
+        return location and location.kind=="raid"
+            and ((instanceID and location.id==instanceID) or (not instanceID and location.name==name))
+    end
+    for _, visit in ipairs(db.raidVisits or {}) do
+        if visit.guid==guid and sameRaid({kind="raid",id=visit.instanceID,name=visit.name})
+            and (not selectedVisit or selectedVisit==visit.id) then
+            report.visits[#report.visits+1]={id=visit.id,enteredAt=visit.enteredAt,periods=#visit.periods,truncated=visit.truncated}
+        end
+    end
+    for _, encounter in ipairs(db.encounters) do
+        if encounter.guid==guid and sameRaid(encounter.instance) and (not selectedVisit or selectedVisit==encounter.visitID) then
+            report.attempts[#report.attempts+1]=encounter
+            report.legacyVisits=report.legacyVisits or not encounter.visitID
+            local outcome = encounter.outcome=="success" and "kills" or encounter.outcome=="wipe" and "wipes" or "unknown"
+            report[outcome]=report[outcome]+1
+        end
+    end
+    for _, session in ipairs(db.sessions) do
+        if session.guid==guid and sameRaid(session.instance) and (not selectedVisit or selectedVisit==session.visitID) then
+            report.sessions=report.sessions+1
+            local hasPersonal = false
+            for key in pairs(meterTypes) do if covers(session,key) then hasPersonal=true;break end end
+            if hasPersonal then report.readable=report.readable+1 end
+            if covers(session,"healing") then report.healing=report.healing+1 end
+            if covers(session,"damage") then
+                report.damage=report.damage+1
+                local diagnostics=session.readDiagnostics and session.readDiagnostics.damage
+                local archive=session.metrics.meterDuration and session.metrics.meterDuration.value
+                local sample=session.metrics.damage.meterDuration
+                if archive and sample and archive~=sample then report.clockDifferences=report.clockDifferences+1 end
+                if diagnostics and diagnostics.state~="total readable" then report.earlierReads=report.earlierReads+1 end
+            else
+                local reason=session.damageRead or "unavailable"
+                report.missingDamage[reason]=(report.missingDamage[reason] or 0)+1
+            end
+            if session.scope=="mixed" then report.mixed=report.mixed+1
+            elseif session.scope=="cross-context" then report.crossContext=report.crossContext+1
+            else report.unknownScope=report.unknownScope+1 end
+            if session.association=="unassociated" then report.unassociated=report.unassociated+1 end
+            local phase=session.phase=="settled" and "settled" or "evolving"
+            report[phase]=report[phase]+1
+        end
+    end
+    return report
+end
+
+local function printRaidSummary(filter)
+    Engine:Reconcile()
+    local report=Engine:GetRaidSummary(safe(call(UnitGUID,"player"),"string"),filter)
+    if not report then print("FC native raid summary | No matching raid history."); return end
+    print(("FC native raid summary [%s] | %s | visits retained %d"):format(recorderBuild,report.name,#report.visits))
+    for _, visit in ipairs(report.visits) do
+        print(("Visit #%d | %d personal periods retained%s"):format(visit.id,visit.periods,visit.truncated and " (truncated)" or ""))
+    end
+    if report.legacyVisits then print("Older attempts without visit IDs are listed under this raid instance.") end
+    print(("Attempts %d | kills %d | wipes %d | unknown %d"):format(#report.attempts,report.kills,report.wipes,report.unknown))
+    for index=math.min(20,#report.attempts),1,-1 do
+        local attempt=report.attempts[index]
+        local seconds=attempt.start and attempt.finish and (" | %.3fs"):format(attempt.finish-attempt.start) or ""
+        print(("  #%d %s | %s%s"):format(attempt.key,attempt.name or "Unknown boss",attempt.outcome or "unknown",seconds))
+    end
+    if #report.attempts>20 then print("Showing the latest 20 attempts.") end
+    print(("Meter sessions %d | readable personal stats %d | damage %d | healing %d | verified boss-only %d")
+        :format(report.sessions,report.readable,report.damage,report.healing,report.bossOnly))
+    print(("Mixed %d | cross-context %d | scope unverified %d | unassociated %d")
+        :format(report.mixed,report.crossContext,report.unknownScope,report.unassociated))
+    print(("Settled %d | evolving %d | archive/snapshot duration differences %d | retained after unavailable reads %d")
+        :format(report.settled,report.evolving,report.clockDifferences,report.earlierReads))
+    for reason,count in pairs(report.missingDamage) do print(("  %d | damage %s"):format(count,reason)) end
+end
+
 local function printMeterSession(id)
     Engine:Reconcile()
     local guid = safe(call(UnitGUID, "player"), "string")
@@ -951,11 +1073,18 @@ local function printMeterSession(id)
                 session.instance.name or "unknown location", session.phase, session.association, session.scope))
             for _, key in ipairs({"meterDuration", "damage", "dps", "healing", "hps", "damageTaken", "interrupts", "dispels", "deaths"}) do
                 local sample = session.metrics[key]
-                local older = sample.meterDuration and sample.meterDuration ~= session.metrics.meterDuration.value
+                local differs = sample.meterDuration and sample.meterDuration ~= session.metrics.meterDuration.value
                 print(key .. " | " .. sample.status .. (sample.value ~= nil and (" | " .. tostring(sample.value)) or "")
-                    .. (older and (" | earlier " .. sample.meterDuration .. "s snapshot") or ""))
+                    .. (differs and (" | snapshot " .. sample.meterDuration .. "s; archive "
+                        .. tostring(session.metrics.meterDuration.value) .. "s") or ""))
             end
             print("Latest damage read: " .. (session.damageRead or "unavailable"))
+            local diagnostics=session.readDiagnostics and session.readDiagnostics.damage
+            if diagnostics then print(("Damage rows %d | source duration %s"):format(diagnostics.rows,
+                describe(diagnostics.sourceDuration,diagnostics.durationState or "unknown"))) end
+            if session.scope=="mixed" or session.scope=="cross-context" then
+                print("Totals describe a mixed meter window. Do not use for an individual encounter or instance.")
+            end
             for _, key in ipairs({"damage", "healing", "damageTaken", "interrupts", "dispels"}) do
                 local sample = session.breakdowns[key]
                 if sample.value then
@@ -982,18 +1111,23 @@ SLASH_FOREVERCOACHINGNATIVEDUNGEON1 = "/fcnativedungeon"
 SlashCmdList.FOREVERCOACHINGNATIVEDUNGEON = function(command)
     printSummary(commandText(command))
 end
+SLASH_FOREVERCOACHINGNATIVERAID1 = "/fcnativeraid"
+SlashCmdList.FOREVERCOACHINGNATIVERAID = function(command) printRaidSummary(commandText(command)) end
 
 SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
     command = commandText(command)
     if command == "summary" then printSummary(); return end
     if command == "summary dungeon" then printSummary(""); return end
+    if command == "summary raid" then printRaidSummary(""); return end
+    local raidFilter=command:match("^summary raid%s+(.+)$")
+    if raidFilter then printRaidSummary(raidFilter); return end
     if command == "session" then printMeterSession(); return end
     local id = command:match("^session (%d+)$")
     if id then printMeterSession(tonumber(id)); return end
     local filter = command:match("^summary dungeon%s+(.+)$")
     if filter then printSummary(filter); return end
     if command ~= "" then
-        print("FC native [" .. recorderBuild .. "] | Use /fcnative summary, /fcnativedungeon [name or visit ID], or /fcnative session [ID].")
+        print("FC native [" .. recorderBuild .. "] | Use /fcnative summary, /fcnativedungeon, /fcnativeraid [name or visit ID], or /fcnative session [ID].")
         return
     end
     print("ForeverCoaching native combat [" .. recorderBuild .. "] | session event: " .. tostring(registered.DAMAGE_METER_COMBAT_SESSION_UPDATED)

@@ -268,7 +268,7 @@ assert(session(163)==s163 and s163.metrics.damage.value==500)
 local output, originalPrint = {}, print
 print = function(message) output[#output+1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon")
-assert(output[1]:find("1.2-dev-sessions.1",1,true))
+assert(output[1]:find("1.2-dev-sessions.2",1,true))
 assert(output[2]:find("Meter sessions retained",1,true))
 assert(output[3]:find("Personal combat periods",1,true))
 assert(output[4]:find("Verified links",1,true))
@@ -288,3 +288,60 @@ advance(2)
 local reset164 = assert(session(164))
 assert(reset164.key ~= previous164.key and reset164.metrics.damage.value==1100)
 assert(previous164.metrics.damage.value==400 and #db.sessions==engine.sessionLimit)
+
+-- Reduced fixture from the Barrow Deeps capture. The raw effective damage
+-- reconciliation is offline evidence and must not promote the live association.
+engine.sessionLimit=80
+local kind, map="raid",3052
+location="The Barrow Deeps"
+GetInstanceInfo=function() return location,kind,243,nil,nil,nil,nil,map end
+fire("PLAYER_ENTERING_WORLD",false,false)
+start()
+fire("ENCOUNTER_START",3491,"Chillhowl",243,10)
+local chillhowl=db.encounters[1]
+update(165)
+advance(259.725)
+fire("ENCOUNTER_END",3491,"Chillhowl",243,10,1)
+publish(165,259,108719)
+sources[165][0].durationSeconds=261
+sources[165][0].combatSources[1].amountPerSecond=108719/261
+update(165)
+finish(.1)
+local raidSample=assert(session(165))
+assert(raidSample.metrics.damage.value==108719 and raidSample.metrics.damage.meterDuration==261)
+assert(raidSample.metrics.meterDuration.value==259 and raidSample.readDiagnostics.damage.sourceDuration==261)
+assert(raidSample.scope=="boss-overlap-unverified" and chillhowl.visitID)
+assert(math.abs(chillhowl.finish-chillhowl.start-259.725)<.001)
+local oldVisit=chillhowl.visitID
+fire("PLAYER_ENTERING_WORLD",false,false)
+start()
+fire("ENCOUNTER_START",3491,"Chillhowl",243,10)
+local nextAttempt=db.encounters[1]
+fire("ENCOUNTER_END",3491,"Chillhowl",243,10,0)
+finish(1)
+assert(nextAttempt.visitID~=oldVisit)
+assert(engine:GetRaidSummary(guid,"barrow").kills==1 and engine:GetRaidSummary(guid,"barrow").wipes==1)
+assert(#engine:GetRaidSummary(guid,"barrow").visits==2)
+
+-- An ID observed in a raid and then in active PvP stays cross-context.
+start()
+publish(166,2305,103352)
+update(166)
+finish(2)
+local cross=assert(session(166))
+kind,map,location="pvp",30,"Alterac Valley"
+fire("PLAYER_ENTERING_WORLD",false,false)
+start()
+update(166)
+finish(2)
+assert(cross.scope=="cross-context" and cross.metrics.damage.value==103352)
+assert(engine:GetRaidSummary(guid,"barrow").crossContext>=1)
+local raidHistory=engine:GetRaidSummary(guid,"barrow")
+for _=1,engine.keep+1 do start();finish(1) end
+assert(engine:GetRaidSummary(guid,"barrow").kills==raidHistory.kills)
+assert(engine:GetRaidSummary(guid,"barrow").bossOnly==0)
+output={}
+print=function(message) output[#output+1]=message end
+SlashCmdList.FOREVERCOACHINGNATIVE("summary raid barrow")
+assert(table.concat(output,"\n"):find("verified boss-only 0",1,true))
+print=originalPrint
