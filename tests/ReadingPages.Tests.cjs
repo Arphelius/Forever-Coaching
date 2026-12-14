@@ -648,7 +648,7 @@ do
  end
  local iconCount=0
  for _ in pairs(navIcons) do iconCount=iconCount+1 end
- assert(iconCount==7,'All seven Journey categories show an icon')
+ assert(iconCount==8,'All eight Journey categories show an icon')
  assert(advisor and gearFilter,'Advisor opens with category filters')
  gearFilter.scripts.OnClick(gearFilter)
  assert(advisor.text=='Smart Character Advisor  (0)','Gear filter has no invented upgrade recommendations')
@@ -657,7 +657,8 @@ do
  local journal=CreateFrame('Frame')
  journal:Hide()
  ForeverCoaching.CharacterAdvisor.GetActions=function()return {{
-  'Test wing','An active quest with rewards',group='Progression',priority=4,button='View Dungeon',hasActiveQuests=true,
+  'Test wing','An active quest with rewards',id='dungeon:test-wing',hiddenGroup='Dungeons',
+  group='Progression',priority=4,button='View Dungeon',hasActiveQuests=true,
   gearStatus='Gear worth checking out',gearCount=1,gearItems={'Test reward'},
   destination={tab='DungeonJournal',journalName='Test wing',dungeon='test-wing'},art='Journal art',artCoords={0,1,.1,.9},
  }}end
@@ -705,6 +706,48 @@ do
  assert(dungeonTabOpened and SimGearForeverPanel:IsShown() and not ForeverCoachingFrame:IsShown())
  ForeverCoaching:ToggleWindow()
  assert(not SimGearForeverPanel:IsShown() and action:IsShown() and scroll:GetVerticalScroll()==9)
+ local function visibleButton(text, parent)
+  for _,widget in ipairs(TestFrames) do
+   if widget.text==text and widget:IsShown() and widget.scripts.OnClick
+       and (not parent or widget.parent==parent) then return widget end
+  end
+ end
+ local pointsBefore = journeyPoints.text
+ local hide = assert(visibleButton('Hide', action.parent))
+ hide.scripts.OnClick(hide)
+ assert(advisor.text=='Smart Character Advisor  (0)' and not action:IsShown())
+ local hiddenTab = assert(visibleButton('Hidden Items'))
+ hiddenTab.scripts.OnClick(hiddenTab)
+ local restore = assert(visibleButton('Restore'))
+ assert(restore.parent==action.parent and restore.parent:IsShown())
+ restore.scripts.OnClick(restore)
+ assert(not visibleButton('Restore') and journeyPoints.text==pointsBefore)
+ local nextSteps = assert(visibleButton('Next steps', hiddenTab.parent))
+ nextSteps.scripts.OnClick(nextSteps)
+ progression.scripts.OnClick(progression)
+ assert(advisor.text=='Smart Character Advisor  (1)' and action:IsShown())
+ hide.scripts.OnClick(hide)
+ hiddenTab.scripts.OnClick(hiddenTab)
+ local restoreAll = assert(visibleButton('Restore All'))
+ restoreAll.scripts.OnClick(restoreAll)
+ assert(not visibleButton('Restore') and not visibleButton('Restore All'))
+ local oldProfessions = ForeverCoaching.CharacterAdvisor.GetProfessionActions
+ ForeverCoaching.CharacterAdvisor.GetProfessionActions = function()
+  return {{'Fishing','100 / 150',id='profession:Fishing',hiddenGroup='Professions',priority=7,progress=2/3,
+      button='View Progress',destination={tab='Professions',profession='Fishing',professionView='progress'}}}
+ end
+ local professionsTab = assert(visibleButton('Professions', hiddenTab.parent))
+ professionsTab.scripts.OnClick(professionsTab)
+ local viewProgress = assert(visibleButton('View Progress'))
+ local hideFishing = assert(visibleButton('Hide', viewProgress.parent))
+ hideFishing.scripts.OnClick(hideFishing)
+ assert(not visibleButton('View Progress'))
+ hiddenTab.scripts.OnClick(hiddenTab)
+ restore = assert(visibleButton('Restore'))
+ restore.scripts.OnClick(restore)
+ professionsTab.scripts.OnClick(professionsTab)
+ assert(visibleButton('View Progress') and journeyPoints.text==pointsBefore)
+ ForeverCoaching.CharacterAdvisor.GetProfessionActions = oldProfessions
  C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER=oldAddons,oldPanel,oldCommand
  ForeverCoaching.CharacterAdvisor.GetActions=oldActions
  ForeverCoaching.CharacterAdvisor.OpenDungeon=oldOpen

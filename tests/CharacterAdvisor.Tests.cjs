@@ -149,9 +149,49 @@ progress.book=book
 C_Item.GetItemCount=function(id)return id==1 and 5 or id==2 and 1 or 10 end
 local plan=progress:ForProfession({name="Tailoring",rank=50,cap=75})
 assert(plan.ready and plan.capacity==1 and plan.recipe.name=="Linen Belt")
-local two=advisor:GetActions(20,nil,{{name="Tailoring",rank=50,cap=75},{name="Cooking",rank=150,cap=150,secondary=true}})
+local professions={{name="Tailoring",rank=50,cap=75},{name="Cooking",rank=150,cap=150,secondary=true},
+ {name="Fishing",rank=100,cap=150,secondary=true},{name="First Aid",rank=300,cap=300,secondary=true}}
+local two=advisor:GetProfessionActions(20,nil,professions)
 assert(find(two,"Tailoring").priority==2)
 assert(find(two,"Cooking")[2]:find("Trainer required",1,true))
+assert(find(two,"Fishing") and find(two,"First Aid"))
+assert(not find(advisor:GetActions(20,nil,professions),"Tailoring"))
+local originalGUID=UnitGUID
+UnitGUID=function() return "Character A" end
+for _,row in ipairs(two) do advisor:HideRecommendation(row) end
+local hall=assert(find(advisor:GetActions(20),"Hall of Thanes"))
+advisor:HideRecommendation(hall)
+assert(advisor:HiddenRecommendations()[hall.id].title=="Hall of Thanes")
+local enchantment=assert(find(rows,"Chest / Chestplate"))
+local potion=assert(find(rows,"Stock up on healing potions"))
+advisor:HideRecommendation(enchantment)
+advisor:HideRecommendation(potion)
+advisor:HideRecommendation(training[1])
+assert(advisor:HiddenRecommendations()[enchantment.id].group=="Gear")
+assert(advisor:HiddenRecommendations()[potion.id].icon==potion[5])
+assert(advisor:HiddenRecommendations()[training[1].id].name=="Fireball (Rank 2)")
+local itemCount=C_Item.GetItemCount
+C_Item.GetItemCount=function() return 0 end
+assert(find(advisor:GetActions(60),"Stock up on healing potions").id==potion.id)
+C_Item.GetItemCount=itemCount
+for _,row in ipairs({enchantment,potion,training[1]}) do
+ advisor:RestoreRecommendation(row.id)
+ assert(not advisor:HiddenRecommendations()[row.id])
+end
+professions[3].rank=125
+local fish=assert(find(advisor:GetProfessionActions(20,nil,professions),"Fishing"))
+assert(advisor:HiddenRecommendations()[fish.id].title=="Fishing")
+UnitGUID=function() return "Character B" end
+assert(not advisor:HiddenRecommendations())
+advisor:HideRecommendation(fish)
+UnitGUID=function() return "Character A" end
+advisor:RestoreRecommendation(fish.id)
+assert(not advisor:HiddenRecommendations()[fish.id] and advisor:HiddenRecommendations()[hall.id])
+advisor:RestoreRecommendation()
+assert(not next(advisor:HiddenRecommendations()))
+UnitGUID=function() return "Character B" end
+assert(advisor:HiddenRecommendations()[fish.id])
+UnitGUID=originalGUID
 assert(progress:ForProfession({name="Tailoring",rank=300,cap=300}).status=="Maximum skill reached")
 progress.book=nil
 local before=progress:ForProfession({name="Tailoring",rank=50,cap=75})
@@ -164,4 +204,14 @@ assert(alternate.recipe.name=="Light Armor Kit" and alternate.substituted and al
 C_Item.GetItemCount=function()return 0 end
 local blocked=progress:ForProfession({name="Leatherworking",rank=35,cap=75})
 assert(blocked.recipe.name=="Cured Light Hide" and not blocked.ready and blocked.status=="Missing materials")
+`);
+run(fs.readFileSync('addons/ForeverCoaching/Core/CharacterAdvisor.lua', 'utf8'));
+run(`
+local originalGUID=UnitGUID
+UnitGUID=function() return "Character B" end
+assert(ForeverCoaching.CharacterAdvisor:HiddenRecommendations()["profession:Fishing"].title=="Fishing",
+    "A new advisor instance reads hidden cards from the character's SavedVariables")
+UnitGUID=function() return "Character A" end
+assert(not next(ForeverCoaching.CharacterAdvisor:HiddenRecommendations()))
+UnitGUID=originalGUID
 `);

@@ -122,6 +122,7 @@ local function dungeonActions(level, rows)
                 end
                 local row = action(name or dungeon.name, table.concat(lines, "\n"), "Dungeon",
                     {tab="DungeonJournal", journalName=name, dungeon=dungeon.key})
+                row.id, row.hiddenGroup = "dungeon:" .. dungeon.key, "Dungeons"
                 row.quest = journal and journal.OpenQuestPage and (firstActive or firstUnlocked)
                 row.questCount = questCount
                 if #active > 0 then
@@ -168,6 +169,7 @@ local function enchantActions(level, rows)
                     local text = "Missing permanent enchant"
                     if FC.Localization then text = FC.Localization:Text(text) end
                     local row = action(slot[2] .. " / " .. name, text, "Equipment", {tab="Gear", simGear="enchants"})
+                    row.id = "enchant:" .. slot[1] .. ":" .. link:match("|Hitem:(%-?%d+):")
                     row[5], row.button, row.priority = icon or row[5], "View Enchants", 3
                     rows[#rows+1] = row
                 end
@@ -221,13 +223,26 @@ function Advisor:TrainingActions(class)
         if state == "available" and name and classSpells[name] then
             local spell = classSpells[name]
             local label = type(rank) == "string" and rank ~= "" and spell.." ("..rank..")" or spell
-            rows[#rows + 1] = action("Train an ability or rank", label, "At this trainer", {tab="Learn", spell=spell})
+            local row = action("Train an ability or rank", label, "At this trainer", {tab="Learn", spell=spell})
+            local rankNumber = type(rank) == "string" and rank:match("%d+")
+            row.id = "training:" .. class .. ":" .. spell .. ":" .. (rankNumber or "base")
+            row.hiddenTitle = label
+            rows[#rows + 1] = row
         end
     end
     return rows
 end
 
-function Advisor:GetActions(level, context, learned)
+local function sortActions(rows)
+    for index, row in ipairs(rows) do row.order = index end
+    table.sort(rows, function(a, b)
+        if a.priority == b.priority then return a.order < b.order end
+        return a.priority < b.priority
+    end)
+    return rows
+end
+
+function Advisor:GetActions(level, context)
     local rows = self:TrainingActions(context and context.class)
     if type(level) ~= "number" or level < 1 then return rows end
     enchantActions(level, rows)
@@ -243,57 +258,88 @@ function Advisor:GetActions(level, context, learned)
                 "advisor.potion_stock",
                 "Preparation", {tab="Professions", professionView="preparation", goal=level < 60 and "leveling" or "dungeons"})
             row.detailValues={count=count}
+            row.id = "potion:" .. check[1]
             row[5], row.group, row.button, row.priority = "Interface\\Icons\\"..check[3], "Character", "View preparation", 2
             rows[#rows+1] = row
         end
     end
 
     dungeonActions(level, rows)
-    do
-        local primaryCount = 0
-        for _, entry in ipairs(learned or {}) do
-            if not entry.secondary then primaryCount=primaryCount+1 end
-            if entry.rank < 300 then
-                local plan = FC.ProfessionProgress and FC.ProfessionProgress:ForProfession(entry)
-                local detail = ("%d / %s"):format(entry.rank,tostring(entry.cap or "?"))
-                if plan then
-                    local state = FC.Localization and FC.Localization:Text(plan.status) or plan.status
-                    detail = detail .. " · " .. state .. (plan.recipe and (" · " .. plan.recipe.name) or "")
-                    local missing = plan.shopping and plan.shopping[1]
-                    if plan.status=="Missing materials" and missing then
-                        detail = detail .. (" · %s × %d"):format(missing.name,missing.amount)
-                    end
+    return sortActions(rows)
+end
+
+function Advisor:GetProfessionActions(level, context, learned)
+    local rows = {}
+    local primaryCount, known = 0, {}
+    for _, entry in ipairs(learned or {}) do
+        if not entry.secondary then primaryCount = primaryCount + 1 end
+        known[entry.name] = true
+        local plan = FC.ProfessionProgress and FC.ProfessionProgress:ForProfession(entry)
+        local detail = ("%d / %s"):format(entry.rank, tostring(entry.cap or "?"))
+        if plan then
+            local state = FC.Localization and FC.Localization:Text(plan.status) or plan.status
+            detail = detail .. " · " .. state .. (plan.recipe and (" · " .. plan.recipe.name) or "")
+            if plan.status == "Missing materials" then
+                for _, missing in ipairs(plan.shopping or {}) do
+                    detail = detail .. (" · %s × %d"):format(missing.name, missing.amount)
                 end
-                local row = action(entry.name, detail, "Profession",
-                    {tab="Professions", profession=entry.name, professionView="progress"})
-                row.button = "View Progress"
-                row.progress = entry.rank / (entry.cap and entry.cap >= entry.rank and entry.cap or 300)
-                if plan and plan.ready then row.priority=2 end
-                if entry.icon then row[5] = "Interface\\Icons\\"..entry.icon end
-                rows[#rows+1] = row
             end
         end
-        if primaryCount < 2 and context and context.class and context.tree and FC.ProfessionGuide then
-            local guide = FC.ProfessionGuide:ForBuild(context.class, context, level < 60 and "leveling" or "dungeons",
-                {treeIndex=context.tree, spec=context.spec})
-            local known = {}
-            for _,entry in ipairs(learned or {}) do known[entry.name]=true end
-            for _, entry in ipairs(guide.rankings or {}) do
-                if not known[entry.value] then
-                    rows[#rows + 1] = action("Explore a profession for your spec",
-                        entry.value.." / "..(guide.spec or context.class),
-                        "Profession", {tab="Professions", profession=entry.value})
-                    break
-                end
+        local row = action(entry.name, detail, "Profession",
+            {tab="Professions", profession=entry.name, professionView="progress"})
+        row.button = "View Progress"
+        row.id, row.hiddenGroup = "profession:" .. entry.name, "Professions"
+        row.progress = math.min(1, entry.rank / (entry.cap and entry.cap >= entry.rank and entry.cap or 300))
+        if plan and plan.ready then row.priority = 2 end
+        if plan then row.hint = plan.hintKey or plan.hint end
+        if entry.icon then row[5] = "Interface\\Icons\\" .. entry.icon end
+        rows[#rows+1] = row
+    end
+    if primaryCount < 2 and context and context.class and context.tree and FC.ProfessionGuide then
+        local guide = FC.ProfessionGuide:ForBuild(context.class, context, level < 60 and "leveling" or "dungeons",
+            {treeIndex=context.tree, spec=context.spec})
+        for _, entry in ipairs(guide and guide.rankings or {}) do
+            if not known[entry.value] then
+                local row = action("Explore a profession for your spec", entry.value .. " / " .. (guide.spec or context.class),
+                    "Profession", {tab="Professions", profession=entry.value})
+                row.id, row.hiddenGroup, row.hiddenTitle = "profession:" .. entry.value, "Professions", entry.value
+                local icon = FC.ProfessionIcons and FC.ProfessionIcons[entry.value]
+                if icon then row[5] = "Interface\\Icons\\" .. icon end
+                rows[#rows + 1] = row
+                break
             end
         end
     end
-    for index, row in ipairs(rows) do row.order = index end
-    table.sort(rows, function(a, b)
-        if a.priority == b.priority then return a.order < b.order end
-        return a.priority < b.priority
-    end)
-    return rows
+    return sortActions(rows)
+end
+
+function Advisor:HiddenRecommendations(create)
+    local guid = read(UnitGUID, "player")
+    if not guid or not ForeverCoachingDB then return end
+    if create then
+        ForeverCoachingDB.hiddenRecommendations = ForeverCoachingDB.hiddenRecommendations or {}
+        local characters = ForeverCoachingDB.hiddenRecommendations
+        characters[guid] = characters[guid] or {}
+    end
+    local characters = ForeverCoachingDB.hiddenRecommendations
+    return characters and characters[guid]
+end
+
+function Advisor:HideRecommendation(row)
+    if not row.id then return end
+    local hidden = self:HiddenRecommendations(true)
+    if hidden then
+        hidden[row.id] = {title=row[1], name=row.hiddenTitle, group=row.hiddenGroup or row.group,
+            icon=row[5], art=row.art, artCoords=row.artCoords, dungeon=row.destination.tab=="DungeonJournal",
+            scenario=row.practiceScenario}
+    end
+end
+
+function Advisor:RestoreRecommendation(id)
+    local hidden = self:HiddenRecommendations()
+    if not hidden then return end
+    if id then hidden[id] = nil
+    else for key in pairs(hidden) do hidden[key] = nil end end
 end
 
 Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED", "PLAYER_EQUIPMENT_CHANGED",

@@ -1251,12 +1251,13 @@ local journeyCategories = {
     {"Leveling", "INV_Misc_Book_11"},
     {"Talents", "Ability_Marksmanship"},
     {"Spell practice", "Spell_Nature_Lightning"},
-    {"Professions", "Trade_Engineering"},
+    {"Professions", "INV_Misc_Tool_01"},
     {"Gear", "INV_Chest_Chain_05"},
     {"Dungeon reviews", "INV_Misc_Spyglass_03", "Dungeon & Raid Reviews"},
 }
 if FC.CharacterAdvisor then
     table.insert(journeyCategories, 1, {"Next steps", "INV_Misc_Map_01"})
+    journeyCategories[#journeyCategories+1] = {"Hidden Items", "Ability_Stealth", "journey.hidden.title"}
 end
 
 local journeyGoals = {
@@ -1436,6 +1437,7 @@ local function BuildJourneyPage(parent)
     MakeBackdrop(list, {.10,.055,.035,.94}, metal, theme)
     local listTitle = AddText(list, "", 16, accent)
     listTitle:SetPoint("TOPLEFT", 12, -9)
+    local advisor = FC.CharacterAdvisor
     local professionHeader = CreateFrame("Frame", nil, list)
     professionHeader:SetPoint("TOPLEFT", 12, -34)
     professionHeader:SetPoint("TOPRIGHT", -12, -34)
@@ -1449,6 +1451,19 @@ local function BuildJourneyPage(parent)
     advisorNotice:SetPoint("RIGHT", list, "RIGHT", -20, 0)
     advisorNotice:SetJustifyH("LEFT")
     local drawAdvisorPage
+    local restoreAll, hiddenEmpty
+    if advisor then
+        restoreAll = NewButton(list, "journey.hidden.restore_all", 126)
+        FC.Localization:Bind(restoreAll)
+        restoreAll:SetText("journey.hidden.restore_all")
+        restoreAll:SetPoint("TOPRIGHT", -12, -5)
+        restoreAll:SetScript("OnClick", function()
+            advisor:RestoreRecommendation()
+            drawAdvisorPage(true)
+        end)
+        hiddenEmpty = AddText(list, "journey.hidden.empty", 13, TEXT)
+        hiddenEmpty:SetPoint("TOPLEFT", 12, -43)
+    end
     if FC.CharacterAdvisor then
         for i, group in ipairs({"All", "Character", "Gear", "Progression"}) do
             local button = Theme:Tab(list, group)
@@ -1509,7 +1524,7 @@ local function BuildJourneyPage(parent)
         if category == "Next steps" then
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
-            local actions = FC.CharacterAdvisor:GetActions(level, context, ReadProfessions(true))
+            local actions = advisor:GetActions(level, context)
             local _, _, _, key = QuizIdentity(context)
             local records = QuizRecords()
             local topics = records and records.practice and records.practice[key]
@@ -1523,11 +1538,25 @@ local function BuildJourneyPage(parent)
                 local scenarioID = weakest.id
                 table.insert(actions, 1, {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
                     "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario", practiceScenario=weakest.title,
+                    id="quiz-practice:"..key..":"..scenarioID,
                     destination={tab="Scenarios", scenario=scenarioID, onScenarioOpened=function()
                         topics[scenarioID] = nil
                     end}})
             end
             return actions
+        end
+        if category == "Hidden Items" then
+            local goals = {}
+            for id, item in pairs(advisor:HiddenRecommendations() or {}) do
+                goals[#goals+1] = {item.title, item.name or "", nil, nil, item.icon,
+                    id=id, group=item.group, practiceScenario=item.scenario,
+                    art=item.art, artCoords=item.artCoords, hiddenDungeon=item.dungeon}
+            end
+            table.sort(goals, function(a, b)
+                if a.group ~= b.group then return a.group < b.group end
+                return a[1] == b[1] and a.id < b.id or a[1] < b[1]
+            end)
+            return goals
         end
         if category == "Leveling" then
             local goals = {}
@@ -1627,6 +1656,7 @@ local function BuildJourneyPage(parent)
         return journeyGoals[category]
     end
 
+    local groupHeaders = {}
     local function DrawGoals(resetScroll)
         local gearEvaluation = category == "Gear" and ObserveSimGear()
         local professions = ReadProfessions()
@@ -1699,26 +1729,56 @@ local function BuildJourneyPage(parent)
         scroll:SetPoint("TOPLEFT", 10, active and -74 or isAdvisor and -91 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
         local goals = Goals(active, gearEvaluation)
-        if isAdvisor then
+        local isHidden = category == "Hidden Items"
+        local hidden = advisor and advisor:HiddenRecommendations() or {}
+        if category == "Professions" and advisor then
+            local coach = FC.EncounterCoach
+            local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+            local recommendations = advisor:GetProfessionActions(level, context, ReadProfessions(true))
+            for _, goal in ipairs(goals) do recommendations[#recommendations+1] = goal end
+            goals = recommendations
+        end
+        if not isHidden then
             local filtered = {}
             for _, goal in ipairs(goals) do
-                if advisorGroup == "All" or advisorGroup == goal.group then
+                if not hidden[goal.id] and (not isAdvisor or advisorGroup == "All" or advisorGroup == goal.group) then
                     filtered[#filtered+1] = goal
                 end
             end
             goals = filtered
         end
-        if category=="Next steps" then listTitle:SetText("Smart Character Advisor")
+        if isHidden then listTitle:SetText("journey.hidden.title")
         else listTitle:SetMessage("journey.category.milestones",{category={message=category}}) end
         if isAdvisor then listTitle:SetText(("Smart Character Advisor  (%d)"):format(#goals)) end
+        if restoreAll then
+            Theme:FitButton(restoreAll, 126)
+            restoreAll:SetShown(isHidden and #goals > 0)
+            hiddenEmpty:SetShown(isHidden and #goals == 0)
+        end
         local offset = 0
+        local groupCount, previousGroup = 0, nil
         for i, goal in ipairs(goals) do
+            local recommendation = goal.id ~= nil and not isHidden
+            local group = isHidden and goal.group or category == "Professions" and
+                (recommendation and "journey.profession.recommendations" or "journey.profession.milestones")
+            if group and group ~= previousGroup then
+                groupCount = groupCount + 1
+                local heading = groupHeaders[groupCount] or AddText(contents, "", 13, accent)
+                groupHeaders[groupCount] = heading
+                heading:ClearAllPoints()
+                heading:SetPoint("TOPLEFT", 3, -offset)
+                heading:SetText(group)
+                heading:Show()
+                previousGroup = group
+                offset = offset + 24
+            end
             local row = rows[i] or NewRow()
             rows[i] = row
             row[1]:ClearAllPoints()
             row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
-            local dungeon = isAdvisor and goal.destination.tab == "DungeonJournal"
-            row[1]:SetHeight(dungeon and 86 or isAdvisor and 77 or 53)
+            local dungeon = recommendation and goal.destination.tab == "DungeonJournal"
+            local artwork = dungeon or goal.hiddenDungeon
+            row[1]:SetHeight(dungeon and 86 or recommendation and 77 or 53)
             row.gear:SetShown(dungeon and goal.gearStatus ~= nil)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
@@ -1745,15 +1805,22 @@ local function BuildJourneyPage(parent)
             else
                 if goal.detailValues and FC.Localization and row[3].SetMessage then row[3]:SetMessage(goal[2],goal.detailValues)
                 else row[3]:SetText(goal[2]) end
-                if goal.points then row[1]:SetHeight(math.max(53, 35 + row[3]:GetStringHeight())) end
+                if goal.hint then
+                    row.gear:SetText(FC:Text(goal.hint))
+                    row.gear:SetTextColor(unpack(TEXT))
+                    row.gear:Show()
+                end
+                if recommendation then
+                    row[1]:SetHeight(math.max(77, 50 + row[3]:GetStringHeight() + (goal.hint and row.gear:GetStringHeight() or 0)))
+                elseif goal.points then row[1]:SetHeight(math.max(53, 35 + row[3]:GetStringHeight())) end
                 row[3]:SetTextColor(unpack(TEXT))
             end
             local completed = status == "Reached"
             row[4]:SetText(completed and "Complete" or status)
             row[2]:ClearAllPoints()
-            row[2]:SetPoint("TOPLEFT", dungeon and 96 or 43, -7)
+            row[2]:SetPoint("TOPLEFT", artwork and 96 or 43, -7)
             row[5]:ClearAllPoints()
-            if dungeon then
+            if artwork then
                 row[5]:SetPoint("LEFT", 9, 0)
                 FC:SetJournalArtwork(row[5], goal.art, goal.artCoords, 78, 44)
             else
@@ -1770,7 +1837,7 @@ local function BuildJourneyPage(parent)
             local reward = goal.rarity and journeyRarities[goal.rarity]
             row[6]:SetText(reward and ((goal.points or reward[1]) .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
-            if isAdvisor then
+            if recommendation then
                 row[7]:SetText(dungeon and "" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
                 row[7]:SetTextColor(unpack(accent))
                 row[4]:SetText("")
@@ -1787,6 +1854,43 @@ local function BuildJourneyPage(parent)
                 row.action:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
                 row.progress:SetWidth(math.max(1, 180 * (goal.progress or 0)))
             end
+            if goal.id and not row.visibility then
+                row.visibility = NewButton(row[1], "journey.hidden.hide", 88)
+                FC.Localization:Bind(row.visibility)
+                row.visibility:SetPoint("TOPRIGHT", -8, -5)
+                row.eye = row.visibility:CreateTexture(nil, "ARTWORK")
+                row.eye:SetPoint("LEFT", 6, 0)
+                row.eye:SetSize(13, 13)
+                row.eye:SetTexture("Interface\\Icons\\Spell_Shadow_MindVision")
+                local slash = row.visibility:CreateTexture(nil, "OVERLAY")
+                slash:SetColorTexture(.95, .82, .66, 1)
+                slash:SetSize(15, 2)
+                slash:SetPoint("CENTER", row.eye, "CENTER")
+                slash:SetRotation(math.pi / 4)
+                row.eyeSlash = slash
+            end
+            row[7]:ClearAllPoints()
+            if row.visibility then
+                row.visibility:SetShown(goal.id ~= nil)
+                if goal.id then
+                    row.visibility:SetText(isHidden and "journey.hidden.restore" or "journey.hidden.hide")
+                    Theme:FitButton(row.visibility, 88, 34)
+                    local label = row.visibility:GetFontString()
+                    label:ClearAllPoints()
+                    label:SetPoint("CENTER", row.visibility, "CENTER", isHidden and 0 or 7, 0)
+                    row.eye:SetShown(not isHidden)
+                    row.eyeSlash:SetShown(not isHidden)
+                    row.visibility:SetScript("OnClick", function()
+                        if isHidden then advisor:RestoreRecommendation(goal.id)
+                        else advisor:HideRecommendation(goal) end
+                        drawAdvisorPage(false)
+                        scroll:SetVerticalScroll(math.min(scroll:GetVerticalScroll(), scroll:GetVerticalScrollRange()))
+                    end)
+                end
+            end
+            if recommendation then row[7]:SetPoint("RIGHT", row.visibility, "LEFT", -8, 0)
+            else row[7]:SetPoint("TOPRIGHT", -9, -7) end
+            if isHidden then row[4]:SetText("") end
             if dungeon then
                 if not row.workflow then
                     row.workflow = {}
@@ -1814,8 +1918,8 @@ local function BuildJourneyPage(parent)
                 for _, button in ipairs(row.workflow) do button:Hide() end
             end
             if row.action then
-                row.action:SetShown(isAdvisor)
-                row.progress:SetShown(isAdvisor and goal.progress ~= nil)
+                row.action:SetShown(recommendation)
+                row.progress:SetShown(recommendation and goal.progress ~= nil)
             end
             if reward then
                 if completed then row[7]:SetTextColor(.69,.69,.69)
@@ -1828,7 +1932,7 @@ local function BuildJourneyPage(parent)
             Theme:CopperSurface(row[1],completed and .19 or .66,52)
             row[1].copperSurface:SetDesaturated(completed)
             local hover = completed and {.52,.52,.52} or accent
-            local clickable = category ~= "Leveling" and (category ~= "Spell practice" or goal.destination ~= nil)
+            local clickable = not isHidden and category ~= "Leveling" and (category ~= "Spell practice" or goal.destination ~= nil)
             row[1]:EnableMouse(clickable)
             row[1]:SetScript("OnClick", clickable and function() OpenJourneyGoal(category, goal) end or nil)
             row[1]:SetScript("OnEnter", clickable and function(button) button:SetBackdropBorderColor(hover[1], hover[2], hover[3], 1) end or nil)
@@ -1838,6 +1942,7 @@ local function BuildJourneyPage(parent)
             end or nil)
             offset = offset + row[1]:GetHeight() + (dungeon and 5 or 8)
         end
+        for i = groupCount + 1, #groupHeaders do groupHeaders[i]:Hide() end
         for i = #goals + 1, #rows do rows[i][1]:Hide() end
         contents:SetHeight(math.max(1, offset))
         if resetScroll then scroll:SetVerticalScroll(0) end
@@ -1847,8 +1952,12 @@ local function BuildJourneyPage(parent)
         local name, icon = entry[1], entry[2]
         categoryIcons[name] = "Interface\\Icons\\" .. icon
         local filter = Theme:Tab(sidebar, entry[3] or name)
-        filter:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 36)
-        filter:SetSize(172, 33)
+        if name == "Hidden Items" then
+            FC.Localization:Bind(filter)
+            filter:SetText(entry[3])
+        end
+        filter:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 31)
+        filter:SetSize(172, 28)
         local picture = filter:CreateTexture(nil, "ARTWORK")
         picture:SetPoint("LEFT", 6, 0)
         picture:SetSize(19, 19)
@@ -1874,12 +1983,12 @@ local function BuildJourneyPage(parent)
     end
     local pending = false
     local function RefreshAdvisor()
-        if category ~= "Next steps" or pending then return end
+        if (category ~= "Next steps" and category ~= "Professions") or pending then return end
         if not (C_Timer and C_Timer.After) then Refresh(); return end
         pending = true
         C_Timer.After(0, function()
             pending = false
-            if panel:IsVisible() and category == "Next steps" then Refresh() end
+            if panel:IsVisible() and (category == "Next steps" or category == "Professions") then Refresh() end
         end)
     end
     local subscribedGearAPI
@@ -2526,7 +2635,7 @@ local function buildSetupTutorial()
 
     local steps={
         {"Guided tour","Start with Next Steps in My Journey. Select Next to tour the addon, or skip and return to Tutorial later."},
-        {"My Journey and Journey Points",{"Complete milestones to earn Journey Points. Browse the categories to see your progress and the rewards.","Start here for suggested actions based on your level, specialization, equipment, and learned professions. Use each action button to open its guide."},tab="Journey"},
+        {"My Journey and Journey Points",{"Complete milestones to earn Journey Points. Browse the categories to see your progress and the rewards.","journey.customization.tutorial"},tab="Journey"},
         {"Talent Builds","Pick a class, specialization, and activity. Select Use this build for talent-point guidance, or scroll down to browse its level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a combat situation. Read the spell conditions and priorities. Follow a fixed order only when the guide specifies one.",tab="Scenarios"},
