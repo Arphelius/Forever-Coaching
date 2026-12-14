@@ -3,7 +3,7 @@ for(const manifest of fs.readdirSync('addons/ForeverCoaching').filter(file=>file
  const entries=fs.readFileSync(path.join('addons/ForeverCoaching',manifest),'utf8').split(/\r?\n/).map(line=>line.trim());
  const guide=entries.indexOf('UI\\ProfessionGuide.lua');
  if(guide<0||guide>=entries.indexOf('ForeverCoaching.lua'))throw Error(manifest+' must load the Professions page before the dashboard');
- const coachFiles=['Data\\ProgressionCatalog.lua','Core\\ProgressionSystems.lua','Core\\CharacterAdvisor.lua','UI\\NextSteps.lua','ForeverCoaching.lua'];
+ const coachFiles=['Data\\ProgressionCatalog.lua','Core\\ProgressionSystems.lua','Core\\ProgressionState.lua','Core\\CharacterAdvisor.lua','UI\\NextSteps.lua','ForeverCoaching.lua'];
  let previous=-1;
  for(const file of coachFiles){
   const index=entries.indexOf(file);
@@ -286,7 +286,7 @@ assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsin
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
 run('function ForeverCoaching:GetDungeonsForLevel() return {} end');
-for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/CharacterAdvisor.lua','Core/JourneyGear.lua','UI/NextSteps.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/ProgressionState.lua','Core/CharacterAdvisor.lua','Core/JourneyGear.lua','UI/NextSteps.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0

@@ -116,7 +116,7 @@ FC.ProgressionCatalog.reals = {
         ["lower-blackrock-spire"]={2,"Overlord Wyrmthalak"},
         ["blackrock-depths"]={3,"Emperor Dagran Thaurissan"},
     }},
-    maelstrom=272432,
+    maelstrom=272432, maelstromCost=50,
 }
 FC.ProgressionCatalog.dungeonObjectives = {
     scholomance={

@@ -68,6 +68,7 @@ UI\BlizzardTalentGuide.lua
 UI\TalentArtPreview.lua
 Data\ProgressionCatalog.lua
 Core\ProgressionSystems.lua
+Core\ProgressionState.lua
 Core\CharacterAdvisor.lua
 UI\NextSteps.lua
 Core\JourneyGear.lua

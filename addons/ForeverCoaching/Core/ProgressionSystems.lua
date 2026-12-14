@@ -29,18 +29,16 @@ function systems.PriorityBonus(focus,row)
     return preferences and preferences[row.roadmapLane] or 0
 end
 
-function systems.Collect(level, focus, read, add)
+function systems.Collect(level, focus, read, add, character)
     local data = FC.ProgressionCatalog and FC.ProgressionCatalog.systems
     if not data then return end
-    local faction = read(UnitFactionGroup,"player")
-    local _, race = read(UnitRace,"player")
-    local _, class = read(UnitClass,"player")
-    local trainer = data.riding.trainers[race]
+    local faction, class = character.faction, character.class
+    local trainer = data.riding.trainers[character.race]
     local spell = level>=60 and data.riding.journeyman or data.riding.apprentice
     local learned = read(IsPlayerSpell,spell)
     if level>=40 and learned==false and (trainer or class=="WARLOCK" or class=="PALADIN") then
         local classMount = class=="WARLOCK" or class=="PALADIN"
-        local gold = not classMount and number(read(GetMoney))
+        local gold = not classMount and character.gold
         local cost = level>=60 and data.riding.swiftGold or data.riding.basicGold
         local content = classMount and "roadmap.riding.class" or gold and "roadmap.riding.savings" or "roadmap.riding.body"
         add("roadmap.riding.title",content,"riding:"..spell,"riding",86,
@@ -53,20 +51,19 @@ function systems.Collect(level, focus, read, add)
     end
     if level<10 then return end
     local pvp = data.pvp
-    local honorInfo = read(C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo,pvp.honor)
+    local honorInfo = character.currency(pvp.honor)
     local rankInfo = read(C_MajorFactions and C_MajorFactions.GetMajorFactionData,pvp.faction)
-    local honor = field(honorInfo,"quantity")
-    local honorCap = field(honorInfo,"maxQuantity")
+    local honor = honorInfo and honorInfo.amount
+    local honorCap = honorInfo and honorInfo.cap
     local rank = field(rankInfo,"renownLevel")
     local earned = field(rankInfo,"renownReputationEarned")
     local threshold = field(rankInfo,"renownLevelThreshold")
     local vendor = pvp.vendors[faction]
-    local questAPI = C_QuestLog
-    if level>=60 and questAPI then
+    if level>=60 then
         for _, quest in ipairs(pvp.quests) do
-            local index = number(read(questAPI.GetLogIndexForQuestID,quest.id))
-            if index and index>0 and read(questAPI.IsQuestFlaggedCompleted,quest.id)==false then
-                local turnIn = read(questAPI.IsComplete,quest.id)==true
+            local status = character.quest(quest.id)
+            if status.active and status.state=="incomplete" then
+                local turnIn = status.ready
                 add("roadmap.pvp.quest.title",turnIn and "roadmap.pvp.quest.turnin" or quest.body,
                     "pvp:quest:"..quest.id,"pvp",turnIn and 115 or 74,
                     {week=quest.week,honor=quest.honor,points=quest.points},
@@ -76,8 +73,8 @@ function systems.Collect(level, focus, read, add)
     end
     local warsong = pvp.warsong[faction]
     if warsong and (focus=="pvp" or focus=="completionist") then
-        local reputation = read(C_Reputation and C_Reputation.GetFactionDataByID,warsong.id)
-        local reaction = field(reputation,"reaction")
+        local reputation = character.reputation(warsong.id)
+        local reaction = reputation and reputation.standing
         if reaction and reaction>=1 and reaction<8 then
             add("roadmap.pvp.reputation.title","roadmap.pvp.reputation.body",
                 "reputation:"..warsong.id,"reputation",62,
@@ -88,11 +85,10 @@ function systems.Collect(level, focus, read, add)
     if not vendor or (focus~="pvp" and not (honor and honorCap and honorCap>0 and honor>=honorCap*.9)) then return end
     local insignia = pvp.insignia[faction]
     if insignia and rank and rank>=2 and honor and honor>=5250
-        and (number(read(GetMoney)) or 0)>=15000 and GetInventoryItemID then
-        local count = number(read(C_Item and C_Item.GetItemCount or GetItemCount,insignia.id,true))
-        local hasEmptySlot = read(function()
-            return GetInventoryItemID("player",13)==nil or GetInventoryItemID("player",14)==nil
-        end)
+        and character.gold and character.gold>=15000 then
+        local count = character.owned(insignia.id)
+        local first, second = character.slot(13), character.slot(14)
+        local hasEmptySlot = first and first.empty or second and second.empty
         if count==0 and hasEmptySlot then
             add("roadmap.pvp.insignia.title","roadmap.pvp.insignia.body","pvp:insignia",
                 "pvp",92,{where=insignia.where},"https://www.wowhead.com/forever/item="..insignia.id)

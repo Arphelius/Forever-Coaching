@@ -17,7 +17,7 @@ function run(source) {
 }
 run(fs.readFileSync('tests/CombatReviewHarness.lua', 'utf8'));
 for (const file of ['Data/SupportedDungeons.lua', 'UI/WarcraftLogs.lua', 'Core/ProfessionItems.lua',
-    'Core/ProfessionProgress.lua', 'Core/CharacterAdvisor.lua']) {
+    'Core/ProfessionProgress.lua', 'Core/ProgressionState.lua','Core/CharacterAdvisor.lua']) {
     run(fs.readFileSync(path.join('addons/ForeverCoaching', file), 'utf8'));
 }
 const progressionCatalog = fs.readFileSync('addons/ForeverCoaching/Data/ProgressionCatalog.lua', 'utf8');
@@ -418,6 +418,13 @@ C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=50} end
 rows=lookup()
 assert(not rows["daily-reals:scholomance"])
 assert(rows["gear:maelstrom"].roadmapBody=="roadmap.goal.buy")
+assert(rows["dungeon:lower-blackrock-spire"].roadmapLane=="weekly",
+ "The boss document remains actionable after the currency target is affordable")
+C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=35,maxQuantity=35} end
+assert(not lookup()["daily-reals:scholomance"],"A capped balance must not generate earning activities")
+C_CurrencyInfo.GetCurrencyInfo=function()return nil end
+rows=lookup()
+assert(not rows["daily-reals:scholomance"] and rows["gear:maelstrom"].roadmapBody=="roadmap.reals.totem.body")
 C_Item.GetItemCount=function(item) return item==272432 and 1 or 0 end
 rows=lookup()
 assert(not rows["gear:maelstrom"] and not rows["daily-reals:scholomance"])
@@ -426,4 +433,29 @@ assert(#achievements==1 and achievements[1].today and not achievements[1].manual
 assert(achievements[1].label=="Totem of the Maelstrom")
 lookup()
 assert(#advisor:RoadmapHistory()==1)
+`);
+run(`
+local state=ForeverCoaching.ProgressionState
+local known,reads=nil,0
+C_QuestLog={IsQuestFlaggedCompleted=function() reads=reads+1;return known end}
+local function safe(api,...)
+ if not api then return end
+ local ok,a,b,c,d=pcall(api,...)
+ if ok then return a,b,c,d end
+end
+for _, level in ipairs({1,10,25,40,50,60}) do
+ local character=state.Capture(safe,level,{class="SHAMAN",tree=2})
+ assert(character.level==level and character.account.legacy=="unknown")
+ character.quest(123);character.quest(123)
+end
+assert(reads==6,"Quest evidence is read once per evaluation")
+local before=state.Capture(safe,60)
+assert(before.quest(123).state=="unknown")
+known=true
+local after=state.Capture(safe,60)
+assert(before.quest(123).state=="unknown" and after.quest(123).state=="complete")
+assert(state.Funding(nil,50,0,true)=="unknown")
+assert(state.Funding({amount=50},50,nil,true)=="unknown")
+assert(state.Funding({amount=50},50,0,false)=="not_applicable")
+assert(state.Funding(nil,50,1,true)=="complete")
 `);

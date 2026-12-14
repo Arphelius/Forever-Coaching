@@ -575,30 +575,29 @@ function Advisor:RoadmapHistory()
     return entries
 end
 
-local function addEndgameObjectives(advisor, context, candidates)
+local function addEndgameObjectives(advisor, context, candidates, character)
     local data = FC.ProgressionCatalog and FC.ProgressionCatalog.reals
     if not data then return end
     local now = dailyClock()
     local state = advisor:RoadmapState()
     local hidden = advisor:HiddenRecommendations() or {}
     local weekly = data.weekly
-    local quests = C_QuestLog
-    local index = read(quests and quests.GetLogIndexForQuestID,weekly.id)
-    local weeklyActive = type(index)=="number" and index>0
-        and read(quests.IsQuestFlaggedCompleted,weekly.id)==false
-    local weeklyReady = weeklyActive and read(quests.IsComplete,weekly.id)==true
-    local objectives = weeklyActive and not weeklyReady and read(quests.GetQuestObjectives,weekly.id)
+    local weeklyQuest = character.quest(weekly.id)
+    local weeklyActive = weeklyQuest.active and weeklyQuest.state=="incomplete"
+    local weeklyReady = weeklyActive and weeklyQuest.ready
+    local objectives = weeklyActive and not weeklyReady and weeklyQuest.objectives
     local target
-    local balance
-    if enhancement(context) and type(GetInventoryItemID)=="function" then
-        local ok, relic = pcall(GetInventoryItemID,"player",18)
-        local owned = read(C_Item and C_Item.GetItemCount or GetItemCount,data.maelstrom,true)
-        local needed = ok and relic==nil and owned==0
+    local balance, funding, remaining
+    if enhancement(context) then
+        local relic = character.slot(18)
+        local owned = character.owned(data.maelstrom)
+        local needed = relic and relic.empty and owned==0
         rememberGoal(advisor,"gear:maelstrom",needed,type(owned)=="number" and owned>0,"Totem of the Maelstrom")
         if needed then
             target = "Totem of the Maelstrom"
-            local currency = read(C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo,data.currency)
-            balance = currency and read(function() return currency.quantity end)
+            local currency = character.currency(data.currency)
+            balance = currency and currency.amount
+            funding, remaining = FC.ProgressionState.Funding(currency,data.maelstromCost,owned,true)
         end
     end
     local byDungeon = {}
@@ -610,13 +609,18 @@ local function addEndgameObjectives(advisor, context, candidates)
     local sources = {}
     for _, key in ipairs(data.bossSources) do sources[key]=true end
     for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
-        if target and type(balance)=="number" and balance<50 and sources[dungeon.key] then
+        local objective = type(objectives)=="table" and weekly.dungeons[dungeon.key]
+        local stillNeeded = objective and read(function()
+            local progress = objectives[objective[1]]
+            if progress then return progress.finished==false end
+        end)
+        if funding=="earn" and sources[dungeon.key] then
             local id = "daily-reals:"..dungeon.key
             local old = byDungeon[dungeon.key]
             local claimed = now and state and state.daily[id] and state.daily[id]>now
             local row = catalogAction(dungeon.name, claimed and "roadmap.reals.checked"
                 or "roadmap.goal.reals", id,"daily",57,
-                {target=target,remaining=50-balance},data.url)
+                {target=target,remaining=remaining},data.url)
             row.dailyReward, row.dailyChecked = now~=nil, claimed
             if old then
                 row.art, row.artCoords = old.art, old.artCoords
@@ -632,21 +636,21 @@ local function addEndgameObjectives(advisor, context, candidates)
                     end
                 end
             end
-            local objective = type(objectives)=="table" and weekly.dungeons[dungeon.key]
-            local stillNeeded = objective and read(function()
-                local progress = objectives[objective[1]]
-                if progress then return progress.finished==false end
-            end)
             if not claimed and stillNeeded then
                 row.roadmapBody="roadmap.goal.reals.weekly"
                 row.roadmapValues.boss=objective[2]
                 row.roadmapScore=row.roadmapScore+25
             end
             candidates[#candidates+1] = row
+        elseif stillNeeded and byDungeon[dungeon.key] then
+            local row = byDungeon[dungeon.key]
+            row.roadmapLane = "weekly"
+            row.roadmapScore = math.max(row.roadmapScore or 0, 104)
+            row.hint = weekly.name .. " — " .. objective[2]
         end
     end
     local weeklyID="weekly:"..weekly.id
-    rememberGoal(advisor,weeklyID,weeklyActive,read(quests and quests.IsQuestFlaggedCompleted,weekly.id)==true,weekly.name)
+    rememberGoal(advisor,weeklyID,weeklyActive,weeklyQuest.state=="complete",weekly.name)
     if weeklyActive then
         candidates[#candidates+1] = catalogAction(weekly.name,weeklyReady and "roadmap.reals.weekly.turnin"
             or "roadmap.reals.weekly.run",weeklyID,"weekly",weeklyReady and 119 or 105,{},
@@ -654,20 +658,20 @@ local function addEndgameObjectives(advisor, context, candidates)
     end
     if enhancement(context) and type(GetInventoryItemID)=="function" then
         if target then
-            local row = catalogAction("roadmap.reals.totem",type(balance)=="number" and (balance>=50
-                and "roadmap.goal.buy" or "roadmap.goal.save") or "roadmap.reals.totem.body",
-                "gear:maelstrom","equipment",95,{balance=balance,remaining=type(balance)=="number" and 50-balance},
+            local row = catalogAction("roadmap.reals.totem",funding=="purchase" and "roadmap.goal.buy"
+                or funding=="earn" and "roadmap.goal.save" or "roadmap.reals.totem.body",
+                "gear:maelstrom","equipment",95,{balance=balance,remaining=remaining},
                 "https://www.wowhead.com/forever/item="..data.maelstrom)
-            if type(balance)=="number" then row.progress=math.min(1,balance/50) end
+            if balance then row.progress=math.min(1,balance/data.maelstromCost) end
             candidates[#candidates+1] = row
         end
-        local knownRing = read(C_Item and C_Item.GetItemCount or GetItemCount,272071,true)
-        local empty = read(function() return GetInventoryItemID("player",11)==nil or GetInventoryItemID("player",12)==nil end)
-        if knownRing==0 and empty and read(UnitFactionGroup,"player")=="Horde" then
-            local rep = read(C_Reputation and C_Reputation.GetFactionDataByID,2798)
-            local reaction, current, low, high = read(function()
-                if rep then return rep.reaction,rep.currentStanding,rep.currentReactionThreshold,rep.nextReactionThreshold end
-            end)
+        local knownRing = character.owned(272071)
+        local left, right = character.slot(11), character.slot(12)
+        local empty = left and left.empty or right and right.empty
+        if knownRing==0 and empty and character.faction=="Horde" then
+            local rep = character.reputation(2798)
+            local reaction, current, low, high
+            if rep then reaction, current, low, high = rep.standing, rep.current, rep.low, rep.high end
             if type(reaction)=="number" and reaction>=1 and reaction<=8 then
                 local remaining = reaction==5 and type(current)=="number" and type(high)=="number"
                     and high>=current and high-current or nil
@@ -682,29 +686,25 @@ local function addEndgameObjectives(advisor, context, candidates)
             end
         end
     end
-    local faction = read(UnitFactionGroup,"player")
+    local faction = character.faction
     for _, item in ipairs(FC.ProgressionCatalog.reputationGear or {}) do
-        if context and context.class==item.class and context.tree==item.tree and item.factions[faction]
-            and GetInventoryItemID then
+        if context and context.class==item.class and context.tree==item.tree and item.factions[faction] then
             local factionID, factionName, vendor = (unpack or table.unpack)(item.factions[faction])
-            local empty = read(function()
-                for _, slot in ipairs(item.slots) do
-                    if GetInventoryItemID("player",slot)==nil then return true end
-                end
-                return false
-            end)
-            local owned = read(C_Item and C_Item.GetItemCount or GetItemCount,item.id,true)
+            local empty
+            for _, slot in ipairs(item.slots) do
+                local equipped = character.slot(slot)
+                if equipped and equipped.empty then empty = true; break end
+            end
+            local owned = character.owned(item.id)
             local goalID = "reputation:item:"..item.id
             rememberGoal(advisor,goalID,empty and owned==0,type(owned)=="number" and owned>0,item.name)
-            local rep = empty and owned==0 and read(C_Reputation and C_Reputation.GetFactionDataByID,factionID)
+            local rep = empty and owned==0 and character.reputation(factionID)
             if rep then
-                local reaction, current, limit = read(function()
-                    return rep.reaction,rep.currentStanding,rep.nextReactionThreshold
-                end)
+                local reaction, current, limit = rep.standing, rep.current, rep.high
                 if type(reaction)=="number" and reaction>=1 and reaction<=8 then
                     local remaining = reaction==7 and type(current)=="number" and type(limit)=="number"
                         and math.max(0,limit-current) or nil
-                    local gold = read(GetMoney)
+                    local gold = character.gold
                     local row = catalogAction("roadmap.av.item",reaction>=8 and "roadmap.av.buy"
                         or remaining and "roadmap.av.progress" or "roadmap.av.earn",
                         goalID,"reputation",84,{item=item.name,faction=factionName,where=vendor,
@@ -729,6 +729,7 @@ function Advisor:BuildRoadmap(level, context, progression)
     local candidates = self:GetActions(level, context)
     local function add(row) if row then candidates[#candidates+1] = row end end
     local systems = FC.ProgressionSystems
+    local character = FC.ProgressionState.Capture(read,level,context)
     local focus = self:GetProgressionFocus()
     add(onyxiaAction(level))
     add(reputationAction(level, context, progression.professions))
@@ -739,7 +740,7 @@ function Advisor:BuildRoadmap(level, context, progression)
             local row=catalogAction(title, body, id, lane, score, values, url)
             row.progress=progress
             add(row)
-        end)
+        end, character)
         if focus=="professions" then
             for _, row in ipairs(self:GetProfessionActions(level, context, progression.professions)) do
                 if not hidden[row.id] then
@@ -812,7 +813,9 @@ function Advisor:BuildRoadmap(level, context, progression)
         row.id, row.roadmapLane, row.roadmapScore = "equipment:preraid", "equipment", 75
         add(row)
     end
-    if level>=60 and progression.full then addEndgameObjectives(self,context,candidates) end
+    if level>=60 and progression.full then
+        addEndgameObjectives(self,context,candidates,character)
+    end
     local state = progression.full and self:RoadmapState()
     table.sort(candidates, function(a, b)
         local function priority(row)

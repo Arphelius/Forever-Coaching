@@ -359,6 +359,7 @@ local function createWindow()
     local pending,resetTimer,lastRaidRequest,subscribedAPI
     local function queueRefresh()
         if pending or not frame:IsShown() then return end
+        if InCombatLockdown and InCombatLockdown() then return end
         if not (C_Timer and C_Timer.After) then refresh(false);return end
         pending=true
         C_Timer.After(0,function() pending=false;refresh(false) end)
@@ -384,7 +385,7 @@ local function createWindow()
         if event=="DISPLAY_SIZE_CHANGED" or event=="UI_SCALE_CHANGED" then fitWindow(frame) end
         queueRefresh()
     end)
-    local events={"PLAYER_LEVEL_UP","DISPLAY_SIZE_CHANGED","UI_SCALE_CHANGED"}
+    local events={"PLAYER_LEVEL_UP","PLAYER_REGEN_ENABLED","DISPLAY_SIZE_CHANGED","UI_SCALE_CHANGED"}
     for _, event in ipairs(advisor.events or {}) do events[#events+1]=event end
     frame:SetScript("OnShow",function()
         fitWindow(frame)
