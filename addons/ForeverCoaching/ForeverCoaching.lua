@@ -1060,8 +1060,15 @@ local function OpenJourneyQuiz(context)
             local option = NewButton(quiz, "", 534)
             option:SetSize(534, 38)
             local label = option:GetFontString()
+            -- Blank buttons can defer creating their caption until the first SetText.
+            if not label then
+                label = option:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                label:SetPoint("CENTER")
+                option:SetFontString(label)
+            end
             label:SetWidth(508)
             label:SetWordWrap(true)
+            option.answerLabel = label
             quiz.options[i] = option
         end
         quiz.feedback = AddText(quiz, "", 12, TEXT)
@@ -1074,7 +1081,7 @@ local function OpenJourneyQuiz(context)
             local offset = math.max(150, 100 + self.prompt:GetStringHeight())
             for _, button in ipairs(self.options) do
                 if button:IsShown() then
-                    local height = math.max(38, button:GetFontString():GetStringHeight() + 14)
+                    local height = math.max(38, button.answerLabel:GetStringHeight() + 14)
                     button:ClearAllPoints()
                     button:SetPoint("TOPLEFT", self, "TOPLEFT", 18, -offset)
                     button:SetHeight(height)

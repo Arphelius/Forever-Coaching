@@ -992,9 +992,23 @@ journeyFC.SpecScenarios.ForCurrent=function(self,context,...)
  return {scenarios={{id='aoe',title='Area damage',steps={{spell='Hellfire',when='A short-lived pack surrounds you.',action='Channel Hellfire.',why='The pack is close.'}}},
   {id='resources',title='Mana',steps={{spell='Life Tap',when='You are low on mana and safe.',action='Use Life Tap.',why='Recover mana safely.'}}}}}
 end
+local awardsBeforeQuiz = ForeverCoachingDB.journeyAwards
+ForeverCoachingDB.journeyAwards = {}
+TestLazyQuizCaptions = true
 assert(quizCard).parent.scripts.OnClick(quizCard.parent)
+TestLazyQuizCaptions = nil
 local quiz=ForeverCoachingJourneyQuiz
 assert(quiz:IsShown() and not ForeverCoachingFrame:IsShown(),'The quiz opens separately')
+assert(#quiz.options == 4)
+for _, button in ipairs(quiz.options) do
+ local label = assert(button:GetFontString(), 'An initially blank answer button has its own caption')
+ assert(label:GetText() == button:GetText() and label:GetText() ~= '', 'The attached caption displays the answer text')
+ label.GetStringHeight = function() return 70 end
+end
+quiz:LayoutText()
+for _, button in ipairs(quiz.options) do
+ assert(button:GetHeight() == 84, 'The caption height determines the answer button height')
+end
 local firstPrompt=quiz.prompt.text
 assert(firstPrompt:find('short-lived pack',1,true) and not firstPrompt:find('Hellfire',1,true))
 for question=1,2 do
@@ -1008,12 +1022,16 @@ for question=1,2 do
   assert(locale:SetLanguage('es'))
   assert(quiz.prompt.text:find(locale:Text('quiz.what_to_do'),1,true))
   assert(quiz.feedback.text:find(locale:Text('quiz.correct'),1,true))
+  for _, button in ipairs(quiz.options) do
+   assert(button:GetFontString():GetText() == button:GetText() and button:GetText() ~= '')
+  end
   assert(quiz.advance:IsShown(),'Switching languages preserves the answered state')
   assert(locale:SetLanguage('en'))
  end
  quiz.advance.scripts.OnClick(quiz.advance)
 end
 assert(ForeverCoachingDB.journeyQuizzes[UnitGUID('player')]['WARLOCK:1:damage'])
+assert(ForeverCoachingDB.journeyAwards[UnitGUID('player')].spellQuiz == 'Rare', 'Passing the quiz saves the Rare Journey award')
 quiz.advance.scripts.OnClick(quiz.advance)
 quizCard.parent.scripts.OnClick(quizCard.parent)
 assert(quiz.prompt.text~=firstPrompt,'Retakes rotate the live scenario pool')
@@ -1023,6 +1041,7 @@ assert(quiz.prompt.text:find('No combat questions',1,true) and not quiz.options[
 journeyFC.SpecScenarios.ForCurrent=realScenarios
 quiz:Hide()
 ForeverCoachingDB.journeyQuizzes=oldQuizzes
+ForeverCoachingDB.journeyAwards=awardsBeforeQuiz
 ForeverCoachingFrame:Show()
 journeyFC.EncounterCoach.GetCombatContext=originalContext
 browser.class,browser.buildID,browser.activity=oldClass,oldBuild,oldActivity
