@@ -3,6 +3,13 @@ for(const manifest of fs.readdirSync('addons/ForeverCoaching').filter(file=>file
  const entries=fs.readFileSync(path.join('addons/ForeverCoaching',manifest),'utf8').split(/\r?\n/).map(line=>line.trim());
  const guide=entries.indexOf('UI\\ProfessionGuide.lua');
  if(guide<0||guide>=entries.indexOf('ForeverCoaching.lua'))throw Error(manifest+' must load the Professions page before the dashboard');
+ const coachFiles=['Data\\ProgressionCatalog.lua','Core\\ProgressionSystems.lua','Core\\CharacterAdvisor.lua','UI\\NextSteps.lua','ForeverCoaching.lua'];
+ let previous=-1;
+ for(const file of coachFiles){
+  const index=entries.indexOf(file);
+  if(index<=previous)throw Error(manifest+' must load '+file+' in Next Steps dependency order');
+  previous=index;
+ }
 }
 for(const p of ['tools/preview-runtime/node_modules/fengari',path.join(os.tmpdir(),'fc-lua-test-runtime/node_modules/fengari')]){try{f=require(path.resolve(p));break;}catch{}}
 const {lua,lauxlib,lualib,to_luastring,to_jsstring}=f,L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
@@ -665,6 +672,11 @@ do
  assert(not button('Next steps',leveling.parent))
  local launch=assert(page.nextStepsButton)
  assert(launch.anchor[2]==journeyPanel,'The coach launcher sits underneath Journey Points')
+ assert(launch.height==80 and launch:IsVisible(),'Next Steps is a visible 80-unit button')
+ local talents=assert(button('Talents',leveling.parent))
+ talents.scripts.OnClick(talents)
+ assert(launch:IsVisible(),'Changing milestone categories keeps the launcher visible')
+ leveling.scripts.OnClick(leveling)
  assert(hasText('Discover what to do next in your adventure.',launch))
  local oldActions=fc.CharacterAdvisor.GetActions
  local oldOpen=fc.CharacterAdvisor.OpenDungeon
@@ -689,6 +701,11 @@ do
  launch.scripts.OnClick(launch)
  local coach=assert(fc.NextStepsWindow)
  assert(coach.parent==UIParent and coach:IsShown() and not ForeverCoachingFrame:IsShown())
+ coach:Hide();ForeverCoachingFrame:Show()
+ assert(launch:IsVisible() and SLASH_FOREVERCOACHINGNEXT1=='/fcnext')
+ SlashCmdList.FOREVERCOACHINGNEXT()
+ assert(coach:IsShown() and not ForeverCoachingFrame:IsShown(),'The slash command opens the same standalone coach')
+ launch.scripts.OnClick(launch)
  assert(hasText('Test wing',coach) and hasText('Test reward',coach) and hasText('Test quest',coach))
  local action=assert(button('View Dungeon',coach))
  local scroll=action.parent.parent.parent

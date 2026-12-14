@@ -1320,7 +1320,18 @@ local function JourneyPointTotals(level, learned)
     return earned, total
 end
 
-local journeyWidth, journeyHeight = 960, 750
+local function OpenNextStepsWindow(returnToJourney)
+    frame:Hide()
+    if frame:IsShown() then return end
+    FC:OpenNextSteps(function(goal, source) OpenJourneyGoal("Next steps", goal, source) end, returnToJourney)
+end
+
+SLASH_FOREVERCOACHINGNEXT1 = "/fcnext"
+SlashCmdList.FOREVERCOACHINGNEXT = function()
+    OpenNextStepsWindow(function() ShowTab("Journey"); frame:Show() end)
+end
+
+local journeyWidth, journeyHeight = 960, 768
 local function BuildJourneyPage(parent)
     local theme = Theme:ForFrame(parent)
     local accent = theme:Palette({1,.72,.20}, GOLD)
@@ -1424,24 +1435,26 @@ local function BuildJourneyPage(parent)
 
     local nextSteps
     if FC.CharacterAdvisor and FC.OpenNextSteps then
-        nextSteps = Theme:NewButton(parent, "Next steps", width+44)
+        nextSteps = theme:NewButton(parent, "", false)
+        nextSteps:SetPoint("TOPRIGHT",panel,"BOTTOMRIGHT",0,-9)
         nextSteps:SetPoint("TOPLEFT",panel,"BOTTOMLEFT",0,-9)
-        nextSteps:SetSize(width+44,62)
+        nextSteps:SetHeight(80)
         nextSteps:SetText("")
+        theme:CopperSurface(nextSteps,.72)
         local icon=nextSteps:CreateTexture(nil,"ARTWORK")
         icon:SetPoint("LEFT",16,0)
-        icon:SetSize(38,38)
+        icon:SetSize(48,48)
         icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
-        local title=AddText(nextSteps,"Next steps",21,accent)
-        title:SetPoint("TOPLEFT",69,-8)
-        local subtitle=AddText(nextSteps,"coach.launch.subtitle",13,TEXT)
+        local title=AddText(nextSteps,"coach.title",24,GOLD)
+        if FC.Localization then FC.Localization:Bind(title) end
+        title:SetText("coach.title")
+        title:SetPoint("TOPLEFT",80,-13)
+        local subtitle=AddText(nextSteps,"coach.launch.subtitle",14,TEXT)
         if FC.Localization then FC.Localization:Bind(subtitle) end
         subtitle:SetText("coach.launch.subtitle")
         subtitle:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-3)
         nextSteps:SetScript("OnClick",function()
-            frame:Hide()
-            if frame:IsShown() then return end
-            FC:OpenNextSteps(function(goal, source) OpenJourneyGoal("Next steps",goal,source) end,function() frame:Show() end)
+            OpenNextStepsWindow(function() frame:Show() end)
         end)
         parent.nextStepsButton=nextSteps
     end
