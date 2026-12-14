@@ -61,6 +61,13 @@ inspected. Native records are available through the diagnostic during Phase 1.
   unverified boss windows from successful matches. Ability coverage counts
   records with a nonempty recorded or partial breakdown. Boss attempts are
   counted once even when they span multiple combat periods.
+- Build `1.2-dev-summary.3` retains diagnostic reasons in the compact visit
+  rows, even after detailed combat records roll out. It records the combat
+  timestamps, up to six positive meter event IDs with first and last offsets
+  and ownership, archive read status, conflicting candidate IDs, matching
+  delay, and why a matched record had no readable personal damage. Dungeon
+  summaries group those reasons. Older rows still count toward the summary
+  and are reported as having no saved reason when applicable.
 
 ### Meter session trace
 
