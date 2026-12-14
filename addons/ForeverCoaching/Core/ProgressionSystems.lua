@@ -40,9 +40,13 @@ function systems.Collect(level, focus, read, add)
     local learned = read(IsPlayerSpell,spell)
     if level>=40 and learned==false and (trainer or class=="WARLOCK" or class=="PALADIN") then
         local classMount = class=="WARLOCK" or class=="PALADIN"
-        add("roadmap.riding.title", classMount and "roadmap.riding.class" or "roadmap.riding.body",
-            "riding:"..spell, "riding", 86, {where=trainer, level=level>=60 and 60 or 40,
-                speed=level>=60 and 100 or 60}, data.riding.url)
+        local gold = not classMount and number(read(GetMoney))
+        local cost = level>=60 and data.riding.swiftGold or data.riding.basicGold
+        local content = classMount and "roadmap.riding.class" or gold and "roadmap.riding.savings" or "roadmap.riding.body"
+        add("roadmap.riding.title",content,"riding:"..spell,"riding",86,
+            {where=trainer,level=level>=60 and 60 or 40,speed=level>=60 and 100 or 60,
+                gold=gold and math.floor(gold/10000),cost=cost},data.riding.url,
+            gold and math.min(1,gold/(cost*10000)))
     end
     if focus=="completionist" and level>=25 then
         add("roadmap.legacy.title","roadmap.legacy.body","legacy:track","legacy",47,{},data.legacy)

@@ -71,3 +71,42 @@ roadmap.pvp.queue.body	At your level you can queue for {maps}. Speak with {where
 roadmap.pvp.queue.rank	You are rank {rank}, with {earned} of {threshold} points toward the next rank. Queue for {maps} through {where} for Honor. Check the current cap in the PvP panel.	Ai rangul {rank}, cu {earned} din {threshold} puncte către rangul următor. Intră la coadă pentru {maps} prin {where} pentru onoare. Verifică plafonul actual în panoul PvP.
 roadmap.pvp.reputation.title	Build reputation with {faction}	Crește reputația cu {faction}
 roadmap.pvp.reputation.body	Queue for Warsong Gulch through {where} and capture flags to gain reputation. Exalted unlocks {reward}.	Intră la coadă pentru Warsong Gulch prin {where} și capturează steaguri pentru reputație. Rangul Exalted deblochează {reward}.
+roadmap.section.today	Today's objectives	Obiectivele de azi
+roadmap.section.week	This week's objectives	Obiectivele săptămânii
+roadmap.section.equipment	Equipment and enchantments	Echipament și vrăji de încântare
+roadmap.section.quests	Questlines and reputation	Serii de misiuni și reputație
+roadmap.section.long	Long-term goals	Obiective pe termen lung
+roadmap.pin	Pin	Fixează
+roadmap.unpin	Unpin	Anulează fixarea
+roadmap.claim	Mark coins looted	Marchează monedele colectate
+roadmap.undo_claim	Undo check	Anulează marcajul
+roadmap.reals.checked	Marked looted for this reset. Change the check if there are still bosses you want to loot.	Marcat ca jefuit pentru această perioadă. Anulează marcajul dacă mai ai șefi de jefuit.
+roadmap.reals.track	Loot Tarnished Undermine Reals from eligible bosses on Normal. Check this dungeon after you finish looting for today. Previous loot is unknown until you mark it.	Adună Tarnished Undermine Reals de la șefii eligibili pe Normal. Marchează temnița după ce ai terminat de adunat monedele pentru astăzi.
+roadmap.reals.clock	Loot Tarnished Undermine Reals from eligible bosses on Normal. The game has not supplied the daily reset timer, so the checklist is unavailable.	Adună Tarnished Undermine Reals de la șefii eligibili pe Normal. Jocul nu a furnizat ora resetării zilnice, deci lista nu poate fi marcată.
+roadmap.reals.quest	Loot Tarnished Undermine Reals from eligible bosses on Normal. Pick up or continue {quest} before the run.	Adună Tarnished Undermine Reals de la șefii eligibili pe Normal. Ia sau continuă {quest} înainte de intrare.
+roadmap.reals.gear	Loot Tarnished Undermine Reals from eligible bosses on Normal. SimGearForever found {count} potential equipment upgrades here.	Adună Tarnished Undermine Reals de la șefii eligibili pe Normal. SimGearForever a găsit aici {count} posibile îmbunătățiri de echipament.
+roadmap.reals.weekly.run	Loot the required documents from General Drakkisath, Overlord Wyrmthalak and Emperor Dagran Thaurissan. Return to Pix Xizzix in Booty Bay for an Undermine Satchel.	Adună documentele de la General Drakkisath, Overlord Wyrmthalak și Emperor Dagran Thaurissan. Întoarce-te la Pix Xizzix în Booty Bay pentru un Undermine Satchel.
+roadmap.reals.weekly.turnin	Return the collected documents to Pix Xizzix in Booty Bay for an Undermine Satchel.	Du documentele la Pix Xizzix în Booty Bay pentru un Undermine Satchel.
+roadmap.enchant.specific	Ask an enchanter for {enchant}, or bring the required materials for the arcanum where applicable. Open the guide to check materials and alternatives.	Cere unui vrăjitor {enchant} sau adu materialele necesare pentru arcanum, după caz. Deschide ghidul pentru materiale și alternative.
+roadmap.reals.totem	Fill your relic slot with Totem of the Maelstrom	Ocupă locul de relicvă cu Totem of the Maelstrom
+roadmap.reals.totem.body	Bring 50 Tarnished Undermine Reals to Pix Xizzix in Booty Bay. Totem of the Maelstrom supports Enhancement damage and fills your empty relic slot.	Du 50 de Tarnished Undermine Reals la Pix Xizzix în Booty Bay. Totem of the Maelstrom susține daunele Enhancement și ocupă locul liber pentru relicvă.
+roadmap.reals.totem.balance	You have {balance} of the 50 Tarnished Undermine Reals needed. Buy Totem of the Maelstrom from Pix Xizzix in Booty Bay to fill your empty relic slot.	Ai {balance} din cele 50 de Tarnished Undermine Reals necesare. Cumpără Totem of the Maelstrom de la Pix Xizzix în Booty Bay pentru locul liber de relicvă.
+roadmap.signet.title	Fill an empty ring slot with Darkspear Signet	Ocupă un loc liber pentru inel cu Darkspear Signet
+roadmap.signet.queue	Play Darkspear Islands to reach Honored with the Darkspear Raiders. Creeg Bothunk north of Ratchet sells this stamina and mana-regeneration ring.	Joacă Darkspear Islands pentru a ajunge la rangul Honored cu Darkspear Raiders. Creeg Bothunk, la nord de Ratchet, vinde acest inel cu rezistență și regenerare de mană.
+roadmap.signet.progress	You are Friendly with the Darkspear Raiders. Earn {remaining} more reputation in Darkspear Islands to reach Honored, then buy the ring from Creeg Bothunk north of Ratchet.	Ești Friendly cu Darkspear Raiders. Mai câștigă {remaining} reputație în Darkspear Islands pentru Honored, apoi cumpără inelul de la Creeg Bothunk, la nord de Ratchet.
+roadmap.signet.vendor	You meet the Honored requirement. Buy the stamina and mana-regeneration ring from Creeg Bothunk north of Ratchet.	Îndeplinești cerința de Honored. Cumpără inelul cu rezistență și regenerare de mană de la Creeg Bothunk, la nord de Ratchet.
+roadmap.goal.reals	Loot eligible Normal bosses here. You need {remaining} more Tarnished Undermine Reals for {target}. Mark the dungeon only after looting.	Adună monedele de la șefii eligibili pe Normal. Îți mai trebuie {remaining} Tarnished Undermine Reals pentru {target}. Marchează temnița după ce ai colectat monedele.
+roadmap.goal.reals.weekly	Loot eligible Normal bosses for the {remaining} Reals still needed for {target}. Collect the weekly quest item from {boss} on the same run.	Adună monedele de la șefii eligibili pe Normal pentru cele {remaining} Reals necesare pentru {target}. În aceeași vizită, ia obiectul misiunii săptămânale de la {boss}.
+roadmap.goal.buy	You have {balance} Reals and need 50. Buy Totem of the Maelstrom from Pix Xizzix in Booty Bay to fill your empty relic slot.	Ai {balance} Reals și ai nevoie de 50. Cumpără Totem of the Maelstrom de la Pix Xizzix în Booty Bay pentru locul liber de relicvă.
+roadmap.goal.save	You have {balance} of 50 Reals. Collect {remaining} more for Totem of the Maelstrom from Pix Xizzix in Booty Bay.	Ai {balance} din 50 Reals. Adună încă {remaining} pentru Totem of the Maelstrom de la Pix Xizzix în Booty Bay.
+roadmap.accept_goal	Accept goal	Acceptă obiectivul
+roadmap.drop_goal	Drop goal	Renunță la obiectiv
+roadmap.section.history	Progress history	Istoricul progresului
+roadmap.history.manual	Daily loot marked by you	Pradă zilnică marcată de tine
+roadmap.history.verified	Completed and verified by the game	Finalizat și confirmat de joc
+roadmap.riding.savings	You have {gold} gold. Budget up to {cost} gold for riding training from {where} at level {level}. Check your reputation discount and first mount reward there. Your mount grants {speed}% faster ground travel.	Ai {gold} aur. Pune deoparte până la {cost} aur pentru instruirea de la {where}, la nivelul {level}. Verifică reducerea de reputație și recompensa pentru prima montură. Viteza la sol crește cu {speed}%.
+roadmap.no_verified_next	No verified next action is available. The coach may lack data for some goals. Review optional goals or your progression history below.	Nu există o acțiune următoare verificată. Este posibil să lipsească date pentru unele obiective. Verifică mai jos obiectivele opționale sau istoricul.
+roadmap.av.item	Work toward {item}	Urmărește obținerea obiectului {item}
+roadmap.av.earn	Play Alterac Valley and capture objectives to reach Exalted with {faction}. At Exalted, {where} sells {item} for about {cost} gold before discounts.	Joacă Alterac Valley și capturează obiective pentru rangul Exalted cu {faction}. La Exalted, {where} vinde {item} pentru aproximativ {cost} aur înainte de reduceri.
+roadmap.av.progress	Earn {remaining} more reputation in Alterac Valley to reach Exalted with {faction}. Then visit {where} for {item}.	Mai câștigă {remaining} reputație în Alterac Valley pentru rangul Exalted cu {faction}. Apoi mergi la {where} pentru {item}.
+roadmap.av.buy	You are Exalted with {faction}. Visit {where} for {item}. Budget about {cost} gold before discounts.	Ești Exalted cu {faction}. Mergi la {where} pentru {item}. Pune deoparte aproximativ {cost} aur înainte de reduceri.

@@ -365,3 +365,65 @@ GetInventoryItemID=function()return 123 end
 assert(not lookup(60,"pvp:insignia"))
 assert(lookup(60,"pvp:queue").roadmapValues.rank==2)
 `);
+run(`
+local advisor=ForeverCoaching.CharacterAdvisor
+UnitGUID=function() return "Level 60 Enhancement" end
+UnitFactionGroup=function() return "Horde" end
+local now, reset=120000,120120
+GetServerTime=function() return now end
+C_DateAndTime={GetSecondsUntilDailyReset=function()return reset-now end}
+C_CurrencyInfo.GetCurrencyInfo=function(id)return {quantity=id==3469 and 35 or 0} end
+C_Reputation={GetFactionDataByID=function(id)
+ if id==2798 then return {reaction=5,currentStanding=48000,currentReactionThreshold=45000,nextReactionThreshold=51000} end
+end}
+C_QuestLog={IsQuestFlaggedCompleted=function()return false end,IsComplete=function(id)return id==96075 end,
+ GetLogIndexForQuestID=function(id)if id==96075 then return 1 end end}
+C_Item.GetItemCount=function() return 0 end
+GetInventoryItemID=function(_,slot)if slot==11 then return 123 end end
+GetInventoryItemLink=function(_,slot)
+ if slot==1 then return "|Hitem:101:0:0:|h[Test helm]|h" end
+ if slot==7 then return "|Hitem:102:0:0:|h[Test legs]|h" end
+end
+C_Item.GetItemInfo=function(link)
+ return "Test gear",link,3,60,55,nil,nil,nil,link:find(":101:",1,true) and "INVTYPE_HEAD" or "INVTYPE_LEGS"
+end
+local function lookup()
+ local _,rows=advisor:BuildRoadmap(60,{class="SHAMAN",tree=2},{full=true,completedDungeons={scholomance=true}})
+ local byID={}
+ for _,row in ipairs(rows) do byID[row.id]=row end
+ return byID,rows[1]
+end
+local rows=lookup()
+assert(rows["daily-reals:scholomance"].dailyReward and not rows["daily-reals:scholomance"].dailyChecked)
+assert(rows["enchant:1:101"].roadmapValues.enchant=="Arcanum of Rapidity")
+assert(rows["enchant:7:102"])
+assert(rows["gear:maelstrom"].roadmapValues.balance==35)
+assert(rows["reputation:darkspear-signet"].roadmapValues.remaining==3000)
+assert(rows["weekly:96075"].roadmapBody=="roadmap.reals.weekly.turnin")
+C_QuestLog.IsComplete=function()return false end
+C_QuestLog.GetQuestObjectives=function() return {{finished=true},{finished=false},{finished=true}} end
+rows=lookup()
+assert(rows["daily-reals:lower-blackrock-spire"].roadmapValues.boss=="Overlord Wyrmthalak")
+assert(not rows["daily-reals:upper-blackrock-spire"].roadmapValues.boss)
+advisor:ToggleRoadmapPin("enchant:7:102")
+local _,first=lookup()
+assert(first.id=="enchant:7:102")
+advisor:ToggleDailyReward("daily-reals:scholomance")
+rows=lookup()
+assert(rows["daily-reals:scholomance"].dailyChecked)
+now,reset=120121,206520
+rows=lookup()
+assert(not rows["daily-reals:scholomance"].dailyChecked)
+C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=50} end
+rows=lookup()
+assert(not rows["daily-reals:scholomance"])
+assert(rows["gear:maelstrom"].roadmapBody=="roadmap.goal.buy")
+C_Item.GetItemCount=function(item) return item==272432 and 1 or 0 end
+rows=lookup()
+assert(not rows["gear:maelstrom"] and not rows["daily-reals:scholomance"])
+local achievements=advisor:RoadmapHistory()
+assert(#achievements==1 and achievements[1].today and not achievements[1].manual)
+assert(achievements[1].label=="Totem of the Maelstrom")
+lookup()
+assert(#advisor:RoadmapHistory()==1)
+`);

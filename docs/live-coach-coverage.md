@@ -14,7 +14,18 @@ Catalog schema 1. Reviewed for WoW Forever 1.60.1 on 2026-12-14. The addon ships
 | Professions and reputation | Professions focus surfaces one existing recipe, skill or profession recommendation in General. The detailed Professions tab remains available. Existing reputation and rare recipe checks still apply. | Profession recommendations rely on readable skill, recipe and bag data. Additional reputation-linked recipes and rewards need verification. |
 | World bosses, outdoor and seasonal events, economy | Outdoor leveling hubs already use readable active quests. | World-boss timelines, seasonal objectives, live rewards, and gold-making profitability remain unverified. A source listing alone does not establish a current event or profitable craft. |
 
-## Sources
+## Dynamic roadmap
+
+The General page shows one priority objective and expandable groups. Pinning changes the order of eligible objectives and uses the existing per-character SavedVariables. Hide and Restore still control visibility independently.
+
+- Daily Reals uses a curated dungeon list and the game’s daily reset timer. Runs appear for the tracked Enhancement relic when the currency is below its cost. Status is manually recorded for each dungeon and expires at the game reset. The addon cannot distinguish unlooted bosses, earlier loot and loot from a different source using a character currency balance alone. It does not infer a known unclaimed reward or guarantee a per-dungeon coin total.
+- The verified Blackrock Legal Records weekly appears only while it is in the quest log. Readable quest completion distinguishes the run objectives from the hand-in. An unfinished weekly boss objective can be shown alongside the coin goal for its dungeon. Active class and attunement quests from the curated catalog supplement dungeon journal information.
+- Missing enchantments are detected from equipped item links. Level-60 Enhancement has named suggestions for researched slots. Other specializations use existing guidance. Enchant quality comparisons and full acquisition and alternatives data remain incomplete.
+- The Enhancement relic and curated battleground rewards only target empty applicable slots. A full best-in-slot comparison, including procs and set bonuses, still needs a compatible authoritative evaluation source. The coach shows a neutral no-action state when its evidence runs out, since coverage is insufficient to prove that all progression is complete.
+- The current reset lists manually checked dungeon loot and previously watched goals with verified completion. Historical tracking of purchases and turns-ins starts after the addon first observes those goals. History keeps the most recent 30 verified accomplishments.
+- Level 60 riding savings use the actual money balance and base training cost. Optional goals remain out of the primary recommendation until accepted. Auction House prices, full consumable and profession budgets, and profitable gold-per-hour estimates are outside the verified catalog.
+
+### References
 
 - [Wowhead Forever launch guide compendium](https://www.wowhead.com/forever/news/every-guide-youll-need-for-launch-the-wow-forever-guide-compendium-383727)
 - [Wowhead Forever PvP ranks, vendors, battlegrounds and quests](https://www.wowhead.com/forever/guide/pvp-overview-ranking-rewards)
@@ -24,3 +35,6 @@ Catalog schema 1. Reviewed for WoW Forever 1.60.1 on 2026-12-14. The addon ships
 - [Wowhead Forever riding trainers and mount requirements](https://www.wowhead.com/forever/guide/unlocking-riding-skill-mounts)
 - [Blizzard Forever Legacy System](https://worldofwarcraft.blizzard.com/en-us/news/24307383)
 - [Wowhead mount and collection catalog](https://www.wowhead.com/forever/guide/collections/mounts-locations-appearances)
+- [Wowhead Forever Undermine Reals guide](https://www.wowhead.com/forever/guide/currency/tarnished-undermine-real-overview)
+- [Wowhead Forever Blackrock Legal Records](https://www.wowhead.com/forever/quest=96075)
+- [Wowhead Forever Enhancement enchant guide](https://www.wowhead.com/forever/guide/classes/shaman/enhancement/enchants-consumables-pve-dps)

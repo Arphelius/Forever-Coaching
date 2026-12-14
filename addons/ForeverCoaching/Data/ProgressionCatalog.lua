@@ -32,6 +32,12 @@ FC.ProgressionCatalog = {
         {1451, "Silithus", 53, 60, "Cenarion Hold"},
     },
     chains = {
+        {key="shaman-sunken-temple", class="SHAMAN", faction="Horde", level=50, score=92,
+            gain="Azurite Fists, Wildstaff, or Enamored Water Spirit",steps={
+                {8411, "Mastering the Elements", "Bath’rah the Windwatcher in Alterac Mountains", "Bring one each of Elemental Air, Earth, Fire and Water."},
+                {8412, "Spirit Totem", "Bath’rah the Windwatcher in Alterac Mountains", "Bring eight Bloodshot Spider Eyes and eight Thick Black Claws."},
+                {8413, "Da Voodoo", "Bath’rah the Windwatcher in Alterac Mountains", "Collect the feathers for Bath’rah in Sunken Temple and compare the reward options."},
+            }},
         {key="drakkisath-trinket", faction="Alliance", classes={MAGE=true,WARLOCK=true},
             level=55, emptyTrinket=true, score=103, gain="Eye of the Beast", steps={
                 {5089, "General Drakkisath’s Command", "Overlord Wyrmthalak in Lower Blackrock Spire", "Loot the command and deliver it to Marshal Maxwell in Burning Steppes."},
@@ -67,7 +73,7 @@ FC.ProgressionCatalog.systems = {
     legacy = "https://worldofwarcraft.blizzard.com/en-us/news/24307383",
     riding = {
         url=wowhead.."guide/unlocking-riding-skill-mounts",
-        apprentice=33388, journeyman=33391,
+        apprentice=33388, journeyman=33391, basicGold=100, swiftGold=1000,
         trainers={Human="Randal Hunter at Eastvale Logging Camp", Dwarf="Ultham Ironhorn at Gol’Bolar Quarry",
             NightElf="Jartsam in Darnassus", Gnome="Binjy Featherwhistle in Kharanos",
             Skyborne="Genn Fairweather on Zephras Isle", Orc="Kildar in Orgrimmar",
@@ -99,4 +105,40 @@ FC.ProgressionCatalog.systems = {
             {id=96917,week=6,honor=300,points=750,body="roadmap.pvp.islands"},
         },
     },
+}
+FC.ProgressionCatalog.reals = {
+    currency=3469, url=wowhead.."guide/currency/tarnished-undermine-real-overview",
+    bossSources={"blackrock-depths","lower-blackrock-spire","upper-blackrock-spire","dire-maul-east",
+        "dire-maul-west","dire-maul-north","scholomance","stratholme-living","stratholme-undead",
+        "blackmaw-hold","shapers-terrace","sunken-temple"},
+    weekly={id=96075,name="In Demand - Blackrock Legal Records",dungeons={
+        ["upper-blackrock-spire"]={1,"General Drakkisath"},
+        ["lower-blackrock-spire"]={2,"Overlord Wyrmthalak"},
+        ["blackrock-depths"]={3,"Emperor Dagran Thaurissan"},
+    }},
+    maelstrom=272432,
+}
+FC.ProgressionCatalog.dungeonObjectives = {
+    scholomance={
+        {id=97169,class="SHAMAN",level=58,name="The Darkreaver Menace",reward="Skyfury Helm or Skyfury Gauntlets"},
+        {id=7668,class="SHAMAN",level=58,name="The Darkreaver Menace",reward="Helm of Latent Power"},
+    },
+    ["upper-blackrock-spire"]={
+        {id=6602,level=55,faction="Horde",name="Blood of the Black Dragon Champion",reward="Drakefire Amulet"},
+        {id=6502,level=48,faction="Alliance",name="Drakefire Amulet",reward="Drakefire Amulet"},
+    },
+}
+FC.ProgressionCatalog.reputationGear = {
+    {class="SHAMAN",tree=2,id=19325,slots={11,12},name="Don Julio’s Band",cost=755555,level=60,
+        factions={Horde={729,"Frostwolf Clan","Jekyll Flandring in Alterac Mountains"},
+            Alliance={730,"Stormpike Guard","Thanthaldis Snowgleam in Alterac Mountains"}}},
+    {class="SHAMAN",tree=2,id=19323,slots={16},name="The Unstoppable Force",cost=1564900,level=60,
+        factions={Horde={729,"Frostwolf Clan","Jekyll Flandring in Alterac Mountains"},
+            Alliance={730,"Stormpike Guard","Thanthaldis Snowgleam in Alterac Mountains"}}},
+}
+FC.ProgressionCatalog.enhancementEnchants = {
+    [1]="Arcanum of Rapidity", [2]="Strength", [5]="Greater Stats",
+    [7]="Arcanum of Rapidity", [8]="Greater Agility", [9]="Superior Strength",
+    [10]="Superior Strength", [15]="Agility", [16]="Crusader or Spellblasting on a two-handed weapon",
+    [17]="Crusader on an eligible off-hand weapon",
 }

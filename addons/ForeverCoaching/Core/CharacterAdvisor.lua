@@ -127,7 +127,7 @@ local function dungeonActions(level, rows, context)
                     local chainReady = not inLog and not quest.noPickUp
                         and read(journal.IsQuestUnavailable, quest) ~= true
                         and read(journal.QuestChainUnlocked, quest) == true
-                    if inLog or chainReady then
+                    if (inLog or chainReady) and read(quests.IsComplete,id)~=true then
                         seen[id] = true
                         local title = read(quests.GetTitleForQuestID, id)
                         title = type(title) == "string" and title ~= "" and title or quest.name
@@ -140,6 +140,21 @@ local function dungeonActions(level, rows, context)
                         list[#list+1] = #rewards > 0 and (title .. " — " .. table.concat(rewards, ", ")) or title
                         if inLog then firstActive = firstActive or id else firstUnlocked = firstUnlocked or id end
                     end
+                end
+            end
+            local faction = read(UnitFactionGroup,"player")
+            local catalog = FC.ProgressionCatalog and FC.ProgressionCatalog.dungeonObjectives
+            for _, quest in ipairs(catalog and catalog[dungeon.key] or {}) do
+                local index = read(quests and quests.GetLogIndexForQuestID,quest.id)
+                if not seen[quest.id] and type(index)=="number" and index>0 and level>=quest.level
+                    and (not quest.class or context and quest.class==context.class)
+                    and (not quest.faction or quest.faction==faction)
+                    and read(quests.IsQuestFlaggedCompleted,quest.id)==false
+                    and read(quests.IsComplete,quest.id)~=true then
+                    seen[quest.id]=true
+                    firstActive=firstActive or quest.id
+                    questNames[quest.id]=quest.name
+                    active[#active+1]=quest.name.." · "..quest.reward
                 end
             end
             local questCount = #active + #unlocked
@@ -164,6 +179,9 @@ local function dungeonActions(level, rows, context)
                 row.quest = journal and journal.OpenQuestPage and (firstActive or firstUnlocked)
                 row.questName = questNames[firstActive or firstUnlocked]
                 row.questCount = questCount
+                row.questList = {}
+                for _, title in ipairs(active) do row.questList[#row.questList+1]=title end
+                for _, title in ipairs(unlocked) do row.questList[#row.questList+1]=title end
                 if #active > 0 then
                     row.hasActiveQuests = true
                 elseif entry and quests and type(quests.GetLogIndexForQuestID) == "function"
@@ -254,8 +272,10 @@ local function addCatalogActions(level, context, candidates)
 end
 
 local enchantSlots = {
+    {1, INVTYPE_HEAD or "Head", 50, {INVTYPE_HEAD=true}},
     {2, INVTYPE_NECK or "Neck", 40, {INVTYPE_NECK=true}},
     {5, INVTYPE_CHEST or "Chest", 10, {INVTYPE_CHEST=true, INVTYPE_ROBE=true}},
+    {7, INVTYPE_LEGS or "Legs", 50, {INVTYPE_LEGS=true}},
     {8, INVTYPE_FEET or "Feet", 10, {INVTYPE_FEET=true}},
     {9, INVTYPE_WRIST or "Wrists", 10, {INVTYPE_WRIST=true}},
     {10, INVTYPE_HAND or "Hands", 10, {INVTYPE_HAND=true}},
@@ -263,7 +283,11 @@ local enchantSlots = {
     {16, INVTYPE_WEAPONMAINHAND or "Main Hand", 10, {INVTYPE_WEAPON=true, INVTYPE_WEAPONMAINHAND=true, INVTYPE_2HWEAPON=true}},
     {17, INVTYPE_WEAPONOFFHAND or "Off Hand", 10, {INVTYPE_WEAPON=true, INVTYPE_WEAPONOFFHAND=true, INVTYPE_SHIELD=true, INVTYPE_HOLDABLE=60}},
 }
-local function enchantActions(level, rows)
+local function enhancement(context)
+    return context and context.class=="SHAMAN"
+        and (context.tree==2 or tostring(context.spec or ""):lower()=="enhancement")
+end
+local function enchantActions(level, rows, context)
     local itemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
     for _, slot in ipairs(enchantSlots) do
         if level >= slot[3] then
@@ -278,6 +302,11 @@ local function enchantActions(level, rows)
                     if FC.Localization then text = FC.Localization:Text(text) end
                     local row = action(slot[2] .. " / " .. name, text, "Equipment", {tab="Gear", simGear="enchants"})
                     row.id = "enchant:" .. slot[1] .. ":" .. link:match("|Hitem:(%-?%d+):")
+                    local suggestions = FC.ProgressionCatalog and FC.ProgressionCatalog.enhancementEnchants
+                    if level==60 and enhancement(context) and suggestions
+                        and (slot[1]~=17 or equip=="INVTYPE_WEAPON" or equip=="INVTYPE_WEAPONOFFHAND") then
+                        row.enchantSuggestion = suggestions[slot[1]]
+                    end
                     row[5], row.button, row.priority = icon or row[5], "View Enchants", 3
                     rows[#rows+1] = row
                 end
@@ -353,7 +382,7 @@ end
 function Advisor:GetActions(level, context)
     local rows = self:TrainingActions(context and context.class)
     if type(level) ~= "number" or level < 1 then return rows end
-    enchantActions(level, rows)
+    enchantActions(level, rows, context)
 
     local potionChecks = {{"healing", healingPotions, "INV_Potion_54"}}
     if context and context.powerType == 0 then
@@ -471,6 +500,226 @@ local stages = {
 
 -- UI callers and future opt-in coach notifications consume the same ranked
 -- actions. Scores order advice, never characterize item quality or readiness.
+function Advisor:RoadmapState(create)
+    local guid = read(UnitGUID,"player")
+    if not guid or not ForeverCoachingDB then return end
+    local saved = ForeverCoachingDB.roadmap
+    if create then
+        saved = saved or {}
+        ForeverCoachingDB.roadmap = saved
+        saved[guid] = saved[guid] or {pins={},daily={}}
+    end
+    return saved and saved[guid]
+end
+
+function Advisor:ToggleRoadmapPin(id)
+    local state = self:RoadmapState(true)
+    if state then state.pins[id] = not state.pins[id] or nil end
+end
+
+local function dailyClock()
+    local now = read(GetServerTime)
+    local remaining = read(C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset or GetQuestResetTime)
+    if type(now)=="number" and type(remaining)=="number" and remaining>0 and remaining<=90000 then
+        return now, now+remaining
+    end
+end
+
+function Advisor:SecondsUntilRoadmapReset()
+    local now, reset = dailyClock()
+    local weekly = read(C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset)
+    if type(weekly)~="number" or weekly<=0 or weekly>604800 then weekly=nil end
+    local daily = now and reset-now
+    if daily and weekly then return math.min(daily,weekly) end
+    return daily or weekly
+end
+
+function Advisor:ToggleDailyReward(id)
+    local now, reset = dailyClock()
+    local state = now and self:RoadmapState(true)
+    if not state then return end
+    local entry = state.daily[id]
+    if entry and entry>now then state.daily[id] = nil
+    else state.daily[id] = reset end
+end
+
+local function rememberGoal(advisor, id, eligible, completed, label)
+    if not eligible and not completed then return end
+    local state = advisor:RoadmapState(eligible)
+    if not state then return end
+    state.tracked = state.tracked or {}
+    state.history = state.history or {}
+    if completed and state.tracked[id] then
+        local now, reset = dailyClock()
+        if not now then return end
+        state.tracked[id] = nil
+        table.insert(state.history,1,{label=label,at=now,reset=reset})
+        while #state.history>30 do table.remove(state.history) end
+    elseif eligible then
+        state.tracked[id] = true
+    end
+end
+
+function Advisor:RoadmapHistory()
+    local state = self:RoadmapState()
+    local now = read(GetServerTime)
+    local entries = {}
+    if not state or type(now)~="number" then return entries end
+    for _, entry in ipairs(state.history or {}) do
+        entries[#entries+1] = {label=entry.label,today=entry.reset>now}
+    end
+    for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
+        local deadline=state.daily["daily-reals:"..dungeon.key]
+        if deadline and deadline>now then entries[#entries+1]={label=dungeon.name,today=true,manual=true} end
+    end
+    return entries
+end
+
+local function addEndgameObjectives(advisor, context, candidates)
+    local data = FC.ProgressionCatalog and FC.ProgressionCatalog.reals
+    if not data then return end
+    local now = dailyClock()
+    local state = advisor:RoadmapState()
+    local hidden = advisor:HiddenRecommendations() or {}
+    local weekly = data.weekly
+    local quests = C_QuestLog
+    local index = read(quests and quests.GetLogIndexForQuestID,weekly.id)
+    local weeklyActive = type(index)=="number" and index>0
+        and read(quests.IsQuestFlaggedCompleted,weekly.id)==false
+    local weeklyReady = weeklyActive and read(quests.IsComplete,weekly.id)==true
+    local objectives = weeklyActive and not weeklyReady and read(quests.GetQuestObjectives,weekly.id)
+    local target
+    local balance
+    if enhancement(context) and type(GetInventoryItemID)=="function" then
+        local ok, relic = pcall(GetInventoryItemID,"player",18)
+        local owned = read(C_Item and C_Item.GetItemCount or GetItemCount,data.maelstrom,true)
+        local needed = ok and relic==nil and owned==0
+        rememberGoal(advisor,"gear:maelstrom",needed,type(owned)=="number" and owned>0,"Totem of the Maelstrom")
+        if needed then
+            target = "Totem of the Maelstrom"
+            local currency = read(C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo,data.currency)
+            balance = currency and read(function() return currency.quantity end)
+        end
+    end
+    local byDungeon = {}
+    for _, row in ipairs(candidates) do
+        if row.destination and row.destination.dungeon and not hidden[row.id] then
+            byDungeon[row.destination.dungeon]=row
+        end
+    end
+    local sources = {}
+    for _, key in ipairs(data.bossSources) do sources[key]=true end
+    for _, dungeon in ipairs(FC.SupportedDungeons or {}) do
+        if target and type(balance)=="number" and balance<50 and sources[dungeon.key] then
+            local id = "daily-reals:"..dungeon.key
+            local old = byDungeon[dungeon.key]
+            local claimed = now and state and state.daily[id] and state.daily[id]>now
+            local row = catalogAction(dungeon.name, claimed and "roadmap.reals.checked"
+                or "roadmap.goal.reals", id,"daily",57,
+                {target=target,remaining=50-balance},data.url)
+            row.dailyReward, row.dailyChecked = now~=nil, claimed
+            if old then
+                row.art, row.artCoords = old.art, old.artCoords
+                row.destination, row.button = old.destination, old.button
+                if not claimed and not hidden[id] then
+                    if (old.questCount or 0)>0 or (old.gearCount or 0)>0 or old.potentialItem then
+                        row.roadmapScore=math.max(row.roadmapScore,old.roadmapScore or 0)+8
+                        row[2]=old[2]
+                        row.hasActiveQuests,row.quest,row.gearStatus,row.gearCount,row.gearItems =
+                            old.hasActiveQuests,old.quest,old.gearStatus,old.gearCount,old.gearItems
+                        row.questList=old.questList
+                        old.combined=true
+                    end
+                end
+            end
+            local objective = type(objectives)=="table" and weekly.dungeons[dungeon.key]
+            local stillNeeded = objective and read(function()
+                local progress = objectives[objective[1]]
+                if progress then return progress.finished==false end
+            end)
+            if not claimed and stillNeeded then
+                row.roadmapBody="roadmap.goal.reals.weekly"
+                row.roadmapValues.boss=objective[2]
+                row.roadmapScore=row.roadmapScore+25
+            end
+            candidates[#candidates+1] = row
+        end
+    end
+    local weeklyID="weekly:"..weekly.id
+    rememberGoal(advisor,weeklyID,weeklyActive,read(quests and quests.IsQuestFlaggedCompleted,weekly.id)==true,weekly.name)
+    if weeklyActive then
+        candidates[#candidates+1] = catalogAction(weekly.name,weeklyReady and "roadmap.reals.weekly.turnin"
+            or "roadmap.reals.weekly.run",weeklyID,"weekly",weeklyReady and 119 or 105,{},
+            "https://www.wowhead.com/forever/quest="..weekly.id)
+    end
+    if enhancement(context) and type(GetInventoryItemID)=="function" then
+        if target then
+            local row = catalogAction("roadmap.reals.totem",type(balance)=="number" and (balance>=50
+                and "roadmap.goal.buy" or "roadmap.goal.save") or "roadmap.reals.totem.body",
+                "gear:maelstrom","equipment",95,{balance=balance,remaining=type(balance)=="number" and 50-balance},
+                "https://www.wowhead.com/forever/item="..data.maelstrom)
+            if type(balance)=="number" then row.progress=math.min(1,balance/50) end
+            candidates[#candidates+1] = row
+        end
+        local knownRing = read(C_Item and C_Item.GetItemCount or GetItemCount,272071,true)
+        local empty = read(function() return GetInventoryItemID("player",11)==nil or GetInventoryItemID("player",12)==nil end)
+        if knownRing==0 and empty and read(UnitFactionGroup,"player")=="Horde" then
+            local rep = read(C_Reputation and C_Reputation.GetFactionDataByID,2798)
+            local reaction, current, low, high = read(function()
+                if rep then return rep.reaction,rep.currentStanding,rep.currentReactionThreshold,rep.nextReactionThreshold end
+            end)
+            if type(reaction)=="number" and reaction>=1 and reaction<=8 then
+                local remaining = reaction==5 and type(current)=="number" and type(high)=="number"
+                    and high>=current and high-current or nil
+                local row = catalogAction("roadmap.signet.title",reaction>=6 and "roadmap.signet.vendor"
+                    or remaining and "roadmap.signet.progress" or "roadmap.signet.queue",
+                    "reputation:darkspear-signet","reputation",83,{remaining=remaining,reaction=reaction},
+                    "https://www.wowhead.com/forever/item=272071")
+                if remaining and type(low)=="number" and high>low then
+                    row.progress=math.max(0,math.min(1,(current-low)/(high-low)))
+                end
+                candidates[#candidates+1]=row
+            end
+        end
+    end
+    local faction = read(UnitFactionGroup,"player")
+    for _, item in ipairs(FC.ProgressionCatalog.reputationGear or {}) do
+        if context and context.class==item.class and context.tree==item.tree and item.factions[faction]
+            and GetInventoryItemID then
+            local factionID, factionName, vendor = (unpack or table.unpack)(item.factions[faction])
+            local empty = read(function()
+                for _, slot in ipairs(item.slots) do
+                    if GetInventoryItemID("player",slot)==nil then return true end
+                end
+                return false
+            end)
+            local owned = read(C_Item and C_Item.GetItemCount or GetItemCount,item.id,true)
+            local goalID = "reputation:item:"..item.id
+            rememberGoal(advisor,goalID,empty and owned==0,type(owned)=="number" and owned>0,item.name)
+            local rep = empty and owned==0 and read(C_Reputation and C_Reputation.GetFactionDataByID,factionID)
+            if rep then
+                local reaction, current, limit = read(function()
+                    return rep.reaction,rep.currentStanding,rep.nextReactionThreshold
+                end)
+                if type(reaction)=="number" and reaction>=1 and reaction<=8 then
+                    local remaining = reaction==7 and type(current)=="number" and type(limit)=="number"
+                        and math.max(0,limit-current) or nil
+                    local gold = read(GetMoney)
+                    local row = catalogAction("roadmap.av.item",reaction>=8 and "roadmap.av.buy"
+                        or remaining and "roadmap.av.progress" or "roadmap.av.earn",
+                        goalID,"reputation",84,{item=item.name,faction=factionName,where=vendor,
+                            remaining=remaining,cost=string.format("%.2f",item.cost/10000)},
+                        "https://www.wowhead.com/forever/item="..item.id)
+                    if reaction>=8 and type(gold)=="number" then
+                        row.progress=math.min(1,gold/item.cost)
+                    end
+                    candidates[#candidates+1]=row
+                end
+            end
+        end
+    end
+end
+
 function Advisor:BuildRoadmap(level, context, progression)
     if type(level) ~= "number" or level < 1 then return stages.early.key, {} end
     local stage = level >= 60 and stages.endgame or level >= 50 and stages.preRaid
@@ -486,8 +735,10 @@ function Advisor:BuildRoadmap(level, context, progression)
     add(progression.practice)
     addCatalogActions(level, context, candidates)
     if systems then
-        systems.Collect(level, focus, read, function(title, body, id, lane, score, values, url)
-            add(catalogAction(title, body, id, lane, score, values, url))
+        systems.Collect(level, focus, read, function(title, body, id, lane, score, values, url, progress)
+            local row=catalogAction(title, body, id, lane, score, values, url)
+            row.progress=progress
+            add(row)
         end)
         if focus=="professions" then
             for _, row in ipairs(self:GetProfessionActions(level, context, progression.professions)) do
@@ -545,19 +796,32 @@ function Advisor:BuildRoadmap(level, context, progression)
             row.roadmapBody, row.roadmapValues = "roadmap.potion.body", row.detailValues
         elseif category == "enchant" then
             row.roadmapLane, row.roadmapScore, row.roadmapBody = "equipment", stage.enchant, "roadmap.enchant.body"
+            if row.enchantSuggestion then
+                row.roadmapBody = "roadmap.enchant.specific"
+                row.roadmapValues = {enchant=row.enchantSuggestion}
+                row.destination = {tab="Resources",roadmapSource={row[1],row.roadmapBody,
+                    "https://www.wowhead.com/forever/guide/classes/shaman/enhancement/enchants-consumables-pve-dps",row.roadmapValues}}
+            end
         elseif category == "training" then
             row.roadmapLane, row.roadmapScore = "training", 120
             row.roadmapBody, row.roadmapValues = "roadmap.training.body", {ability=row[2]}
         end
     end
-    if level >= 50 and not hasUpgrade and not progression.bestGear and not progression.almostGear then
+    if not progression.full and level >= 50 and not hasUpgrade and not progression.bestGear and not progression.almostGear then
         local row = action("roadmap.gear.title", "roadmap.gear.body", nil, {tab="Gear"})
         row.id, row.roadmapLane, row.roadmapScore = "equipment:preraid", "equipment", 75
         add(row)
     end
+    if level>=60 and progression.full then addEndgameObjectives(self,context,candidates) end
+    local state = progression.full and self:RoadmapState()
     table.sort(candidates, function(a, b)
-        local first = (a.roadmapScore or 0) + (systems and systems.PriorityBonus(focus,a) or 0)
-        local second = (b.roadmapScore or 0) + (systems and systems.PriorityBonus(focus,b) or 0)
+        local function priority(row)
+            if row.dailyChecked then return -1 end
+            if row.optional and not (state and state.pins[row.id]) then return -2 end
+            return (row.roadmapScore or 0) + (systems and systems.PriorityBonus(focus,row) or 0)
+                + (state and state.pins[row.id] and 1000 or 0)
+        end
+        local first, second = priority(a), priority(b)
         if first ~= second then return first > second end
         return (a.id or a[1]) < (b.id or b[1])
     end)
@@ -566,11 +830,22 @@ function Advisor:BuildRoadmap(level, context, progression)
         local lane = row.roadmapLane or row.id
         local dungeon = row.destination and row.destination.dungeon
         local cleared = dungeon and (progression.completedDungeons or {})[dungeon]
-        local repeatWithoutOpportunity = cleared and (row.gearCount or 0) == 0 and not row.potentialItem
+        local repeatWithoutOpportunity = lane=="dungeon" and cleared and (row.gearCount or 0) == 0 and not row.potentialItem
             and (row.questCount or 0) == 0
-        if lane and not repeatWithoutOpportunity and not hidden[row.id] and not included[lane] then
+        local genericDungeon = progression.full and level==60 and lane=="dungeon" and (row.gearCount or 0)==0
+            and (row.questCount or 0)==0 and not row.potentialItem
+        if progression.full and (row.roadmapLane=="legacy" or level==60 and row.roadmapLane=="riding"
+            or level==60 and row.roadmapLane=="preparation"
+            or row.id=="pvp:honor-cap"
+            or row.id:find("^raid:prepare:") or row.id:find("^reputation:89[09]$")) then
+            row.optional=true
+        end
+        row.roadmapPrimaryEligible=not row.optional or state and state.pins[row.id]
+        if lane and not row.combined and not genericDungeon and not repeatWithoutOpportunity and not hidden[row.id]
+            and (not progression.full or row.id~="pvp:queue")
+            and (progression.full or not included[lane]) then
             actions[#actions+1], included[lane] = row, true
-            if #actions == 4 then break end
+            if not progression.full and #actions == 4 then break end
         end
     end
     return stage.key, actions
@@ -669,7 +944,7 @@ Advisor.events = {"SPELLS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_C
     "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE",
     "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "ITEM_DATA_LOAD_RESULT", "PLAYER_REGEN_ENABLED",
     "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "ZONE_CHANGED_NEW_AREA", "UPDATE_FACTION", "UPDATE_INSTANCE_INFO",
-    "CURRENCY_DISPLAY_UPDATE", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PVP_MATCH_COMPLETE",
+    "CURRENCY_DISPLAY_UPDATE", "PLAYER_MONEY", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PVP_MATCH_COMPLETE",
     "ADDON_LOADED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE",
     "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", "NEW_RECIPE_LEARNED"}
 local trainer = CreateFrame("Frame")
