@@ -110,3 +110,18 @@ roadmap.av.item	Work toward {item}	Urmărește obținerea obiectului {item}
 roadmap.av.earn	Play Alterac Valley and capture objectives to reach Exalted with {faction}. At Exalted, {where} sells {item} for about {cost} gold before discounts.	Joacă Alterac Valley și capturează obiective pentru rangul Exalted cu {faction}. La Exalted, {where} vinde {item} pentru aproximativ {cost} aur înainte de reduceri.
 roadmap.av.progress	Earn {remaining} more reputation in Alterac Valley to reach Exalted with {faction}. Then visit {where} for {item}.	Mai câștigă {remaining} reputație în Alterac Valley pentru rangul Exalted cu {faction}. Apoi mergi la {where} pentru {item}.
 roadmap.av.buy	You are Exalted with {faction}. Visit {where} for {item}. Budget about {cost} gold before discounts.	Ești Exalted cu {faction}. Mergi la {where} pentru {item}. Pune deoparte aproximativ {cost} aur înainte de reduceri.
+coach.title	Next Steps	Pașii următori
+coach.launch.subtitle	Discover what to do next in your adventure.	Descoperă ce urmează în aventura ta.
+coach.overview	Overview	Prezentare
+coach.completed	Completed	Finalizate
+coach.identity	{name} · Level {level} · {class} · {spec}	{name} · Nivelul {level} · {class} · {spec}
+coach.spec_unknown	Spec undetermined	Specializare nedeterminată
+coach.optional	Optional activities	Activități opționale
+coach.optional_goal	Optional goal	Obiectiv opțional
+coach.open	Open	Deschide
+coach.complete	Journey Complete... for now!	Călătorie încheiată... deocamdată!
+coach.complete.body	You’ve completed your current goals. Take a breather, explore Azeroth, or help another adventurer get started.	Ți-ai îndeplinit obiectivele actuale. Ia o pauză, explorează Azeroth sau ajută un alt aventurier aflat la început.
+coach.unknown	No verified next activity	Nu există o activitate următoare verificată
+coach.no_professions	No profession recommendations available.	Nu există recomandări pentru profesii.
+coach.history.today	Completed today	Finalizate astăzi
+coach.no_history	Completed goals and manually checked dungeon rewards will appear here.	Aici vor apărea obiectivele finalizate și recompensele din temnițe marcate manual.

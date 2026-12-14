@@ -279,7 +279,7 @@ assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsin
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
 run('function ForeverCoaching:GetDungeonsForLevel() return {} end');
-for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/CharacterAdvisor.lua','Core/JourneyGear.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/CharacterAdvisor.lua','Core/JourneyGear.lua','UI/NextSteps.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0
@@ -636,143 +636,104 @@ end
 assert(firstMark,'The checkpoint diamond is centered inside the fill bar')
 assert(firstDivider,'A vertical divider crosses the track at the checkpoint')
 do
- local advisor, general, professionRecommendations, hiddenTab, leveling, professionsIcon
- local navIcons = {}
- for _,widget in ipairs(TestFrames) do
-  local parent=widget.parent
-  while parent and parent~=journeyPanel.parent do parent=parent.parent end
-  if parent and widget:IsShown() then
-   if type(widget.text)=='string' and widget.text:match('^Progression roadmap') then advisor=widget end
-   if widget.text=='General' and widget.width==134 then general=widget end
-   if widget.text=='Professions' and widget.width==134 then professionRecommendations=widget end
-   if widget.text=='Hidden Items' and widget.width==134 then hiddenTab=widget end
-   if widget.text=='Leveling' and widget.width==172 then leveling=widget end
-   if widget.texture and widget.width==19 and widget.parent and widget.parent.width==172 then
-    assert(not navIcons[widget.texture],'Journey categories have distinct icons')
-    navIcons[widget.texture]=true
-    if widget.parent.text=='Professions' then professionsIcon=widget.texture end
-   end
+ local fc=ForeverCoaching
+ local page=journeyPanel.parent
+ local function descendant(widget, ancestor)
+  local node=widget
+  while node and node~=ancestor do node=node.parent end
+  return node==ancestor
+ end
+ local function button(text,ancestor)
+  for _,widget in ipairs(TestFrames) do
+   if widget.text==text and widget:IsVisible() and widget.scripts.OnClick
+     and (not ancestor or descendant(widget,ancestor)) then return widget end
   end
  end
- local iconCount=0
- for _ in pairs(navIcons) do iconCount=iconCount+1 end
- assert(iconCount==7,'All seven Journey sidebar categories show an icon')
- assert(professionsIcon and professionsIcon:match('Trade_BlackSmithing$'),'Professions milestones shows a crafting icon')
- assert(advisor and general and professionRecommendations and hiddenTab
-     and general.parent==professionRecommendations.parent and general.parent==hiddenTab.parent,
-     'Next Steps opens with General, Professions and Hidden Items subtabs')
- local oldActions=ForeverCoaching.CharacterAdvisor.GetActions
- local oldOpen=ForeverCoaching.CharacterAdvisor.OpenDungeon
+ local function hasText(text,ancestor)
+  for _,widget in ipairs(TestFrames) do
+   if widget:IsVisible() and descendant(widget,ancestor) and (widget.text or ''):find(text,1,true) then return true end
+  end
+ end
+ local iconCount,seen=0,{}
+ local leveling=assert(button('Leveling',page))
+ for _,widget in ipairs(TestFrames) do
+  if widget.parent and widget.parent.parent==leveling.parent and widget.width==19 and widget.texture then
+   assert(not seen[widget.texture]);seen[widget.texture]=true;iconCount=iconCount+1
+  end
+ end
+ assert(iconCount==6,'Only the six milestone categories remain in the sidebar')
+ assert(not button('Next steps',leveling.parent))
+ local launch=assert(page.nextStepsButton)
+ assert(launch.anchor[2]==journeyPanel,'The coach launcher sits underneath Journey Points')
+ assert(hasText('Discover what to do next in your adventure.',launch))
+ local oldActions=fc.CharacterAdvisor.GetActions
+ local oldOpen=fc.CharacterAdvisor.OpenDungeon
+ local oldProfessions=fc.CharacterAdvisor.GetProfessionActions
  local journal=CreateFrame('Frame')
  journal:Hide()
- ForeverCoaching.CharacterAdvisor.GetActions=function()return {{
+ fc.CharacterAdvisor.GetActions=function()return {{
   'Test wing','An active quest with rewards',id='dungeon:test-wing',hiddenGroup='Dungeons',
-  group='Progression',priority=4,button='View Dungeon',hasActiveQuests=true,
-  gearStatus='Gear worth checking out',gearCount=1,gearItems={'Test reward'},
+  group='Progression',priority=4,button='View Dungeon',hasActiveQuests=true,questCount=1,questName='Test quest',
+  questList={'Test quest'},gearStatus='Gear worth checking out',gearCount=1,gearItems={'Test reward'},
   destination={tab='DungeonJournal',journalName='Test wing',dungeon='test-wing'},art='Journal art',artCoords={0,1,.1,.9},
  }}end
+ fc.CharacterAdvisor.GetProfessionActions=function()return {{
+  'Fishing','100 / 150',id='profession:Fishing',hiddenGroup='Professions',priority=7,progress=2/3,
+  button='View Progress',destination={tab='Professions',profession='Fishing',professionView='progress'},
+ }}end
  local canOpen=true
- ForeverCoaching.CharacterAdvisor.OpenDungeon=function(_,destination)
+ fc.CharacterAdvisor.OpenDungeon=function(_,destination)
   assert(destination.journalName=='Test wing' and not ForeverCoachingFrame:IsShown())
   if canOpen then journal:Show();return journal end
  end
- general.scripts.OnClick(general)
- local action,compare
- for _,widget in ipairs(TestFrames) do
-  if widget:IsShown() and widget.text=='View Dungeon' then action=widget end
-  if widget:IsShown() and widget.text=='Compare Gear' then compare=widget end
- end
- assert(action and compare)
- local compactStatus, gearStatus
- for _,widget in ipairs(TestFrames) do
-  if widget.parent==action.parent and widget:IsShown() then
-   assert(widget.text~='An active quest with rewards','Dungeon cards omit long recommendation details')
-   if widget.text=='Active quests' then compactStatus=widget end
-   if widget.text=='Gear worth checking out (1) — Test reward' then gearStatus=widget end
-  end
- end
- assert(compactStatus and gearStatus and action.parent:GetHeight()>=86,'Dungeon cards display independent quest and gear statuses above the actions')
+ launch.scripts.OnClick(launch)
+ local coach=assert(fc.NextStepsWindow)
+ assert(coach.parent==UIParent and coach:IsShown() and not ForeverCoachingFrame:IsShown())
+ assert(hasText('Test wing',coach) and hasText('Test reward',coach) and hasText('Test quest',coach))
+ local action=assert(button('View Dungeon',coach))
  local scroll=action.parent.parent.parent
  scroll:SetVerticalScroll(9)
  action.scripts.OnClick(action)
- assert(journal:IsShown() and not ForeverCoachingFrame:IsShown())
- ForeverCoaching:ToggleWindow()
- assert(not journal:IsShown() and action:IsShown() and scroll:GetVerticalScroll()==9)
+ assert(journal:IsShown() and not coach:IsShown())
+ fc:ToggleWindow()
+ assert(not journal:IsShown() and coach:IsShown())
  canOpen=false
- action.scripts.OnClick(action)
- assert(ForeverCoachingFrame:IsShown() and action:IsShown(),'Failed external open restores the dashboard')
+ button('View Dungeon',coach).scripts.OnClick(action)
+ assert(coach:IsShown() and not ForeverCoachingFrame:IsShown(),'A failed companion open restores the coach')
  local oldAddons,oldPanel,oldCommand=C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER
  C_AddOns={IsAddOnLoaded=function(name)return name=='SimGearForever'end}
  SimGearForeverPanel=CreateFrame('Frame')
  local dungeonTabOpened
  SimGearForeverPanel.viewTabs={dungeons={Click=function()dungeonTabOpened=true end}}
  SimGearForeverPanel:Hide()
- SlashCmdList.SIMGEARFOREVER=function(command)
-  assert(command=='panel' and not ForeverCoachingFrame:IsShown())
-  SimGearForeverPanel:Show()
- end
+ SlashCmdList.SIMGEARFOREVER=function(command) assert(command=='panel');SimGearForeverPanel:Show() end
+ local compare=assert(button('Compare Gear',coach))
  compare.scripts.OnClick(compare)
- assert(dungeonTabOpened and SimGearForeverPanel:IsShown() and not ForeverCoachingFrame:IsShown())
- ForeverCoaching:ToggleWindow()
- assert(not SimGearForeverPanel:IsShown() and action:IsShown() and scroll:GetVerticalScroll()==9)
- local function visibleButton(text, parent)
-  for _,widget in ipairs(TestFrames) do
-   if widget.text==text and widget:IsShown() and widget.scripts.OnClick
-       and (not parent or widget.parent==parent) then return widget end
-  end
- end
- local pointsBefore = journeyPoints.text
- local hide = assert(visibleButton('Hide', action.parent))
- hide.scripts.OnClick(hide)
- assert(advisor.text=='Progression roadmap (0)' and not action:IsShown())
- assert(not visibleButton('Hidden Items', leveling.parent),'Hidden Items is absent from the sidebar')
- hiddenTab.scripts.OnClick(hiddenTab)
- local restore = assert(visibleButton('Restore'))
- assert(restore.parent==action.parent and restore.parent:IsShown())
- restore.scripts.OnClick(restore)
- assert(not visibleButton('Restore') and journeyPoints.text==pointsBefore)
- local nextSteps = assert(visibleButton('Next steps', leveling.parent))
- general.scripts.OnClick(general)
- assert(advisor.text=='Progression roadmap (1)' and action:IsShown())
- hide.scripts.OnClick(hide)
- hiddenTab.scripts.OnClick(hiddenTab)
- local restoreAll = assert(visibleButton('Restore All'))
- restoreAll.scripts.OnClick(restoreAll)
- assert(not visibleButton('Restore') and not visibleButton('Restore All'))
- local oldProfessions = ForeverCoaching.CharacterAdvisor.GetProfessionActions
- ForeverCoaching.CharacterAdvisor.GetProfessionActions = function()
-  return {{'Fishing','100 / 150',id='profession:Fishing',hiddenGroup='Professions',priority=7,progress=2/3,
-      button='View Progress',destination={tab='Professions',profession='Fishing',professionView='progress'}}}
- end
- local professionsTab = assert(visibleButton('Professions', leveling.parent))
- professionsTab.scripts.OnClick(professionsTab)
- assert(not visibleButton('View Progress'),'The Professions sidebar category is milestones only')
- assert(not hiddenTab:IsShown(),'Hidden Items is visible only in Next Steps')
- nextSteps.scripts.OnClick(nextSteps)
- general.scripts.OnClick(general)
- assert(not visibleButton('View Progress'),'General does not display profession recommendations')
- professionRecommendations.scripts.OnClick(professionRecommendations)
- local viewProgress = assert(visibleButton('View Progress'))
- assert(not visibleButton('View Dungeon'),'Dungeon recommendations stay in General')
- local hideFishing = assert(visibleButton('Hide', viewProgress.parent))
- local iconStrokes = 0
- for _, widget in ipairs(TestFrames) do
-  if widget.frameType=='Line' and widget.parent.parent==hideFishing and widget:IsShown() then
-   iconStrokes = iconStrokes + 1
-  end
- end
- assert(iconStrokes>0,'Hide uses a drawn crossed-out eye')
- hideFishing.scripts.OnClick(hideFishing)
- assert(not visibleButton('View Progress'))
- hiddenTab.scripts.OnClick(hiddenTab)
- restore = assert(visibleButton('Restore'))
- restore.scripts.OnClick(restore)
- professionRecommendations.scripts.OnClick(professionRecommendations)
- assert(visibleButton('View Progress') and journeyPoints.text==pointsBefore)
- ForeverCoaching.CharacterAdvisor.GetProfessionActions = oldProfessions
+ assert(dungeonTabOpened and SimGearForeverPanel:IsShown() and not coach:IsShown())
+ fc:ToggleWindow()
+ assert(not SimGearForeverPanel:IsShown() and coach:IsShown())
+ local hide=assert(button('Hide',coach));hide.scripts.OnClick(hide)
+ assert(not button('View Dungeon',coach))
+ local hidden=assert(button('Hidden Items',coach));hidden.scripts.OnClick(hidden)
+ local restore=assert(button('Restore',coach));restore.scripts.OnClick(restore)
+ assert(not button('Restore',coach))
+ local professions=assert(button('Professions',coach));professions.scripts.OnClick(professions)
+ assert(button('View Progress',coach) and not button('View Dungeon',coach))
+ local completed=assert(button('Completed',coach));completed.scripts.OnClick(completed)
+ assert(hasText('Completed goals',coach))
+ local overview=assert(button('Overview',coach));overview.scripts.OnClick(overview)
+ assert(button('View Dungeon',coach))
+ local realRoadmap=fc.GetNextStepsRoadmap
+ fc.GetNextStepsRoadmap=function() return {},'roadmap.stage.endgame',true end
+ coach.Refresh(false)
+ assert(hasText('Journey Complete... for now!',coach))
+ fc.GetNextStepsRoadmap=function() return {},'roadmap.stage.endgame' end
+ coach.Refresh(false)
+ assert(not hasText('Journey Complete... for now!',coach) and hasText('No verified next activity',coach))
+ fc.GetNextStepsRoadmap=realRoadmap
+ coach:Hide();fc:ToggleWindow()
+ fc.CharacterAdvisor.GetActions,fc.CharacterAdvisor.OpenDungeon,fc.CharacterAdvisor.GetProfessionActions=oldActions,oldOpen,oldProfessions
  C_AddOns,SimGearForeverPanel,SlashCmdList.SIMGEARFOREVER=oldAddons,oldPanel,oldCommand
- ForeverCoaching.CharacterAdvisor.GetActions=oldActions
- ForeverCoaching.CharacterAdvisor.OpenDungeon=oldOpen
  assert(leveling).scripts.OnClick(leveling)
 end
 local levels={}

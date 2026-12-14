@@ -800,7 +800,7 @@ for _, event in ipairs({"PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "SPELLS_
 end
 recipeEvents:SetScript("OnEvent", function() FC:CheckJourneyRecipeMilestone() end)
 
-local journeyCompanion
+local journeyCompanion, journeyCompanionSource
 local function OpenSimGear(mode, item)
     local command = SlashCmdList and SlashCmdList.SIMGEARFOREVER
     if SimGearStatus() ~= "Ready" or type(command) ~= "function" then return false end
@@ -825,12 +825,13 @@ local function OpenSimGear(mode, item)
     if panel and panel:IsShown() then return panel end
 end
 
-local function OpenJourneyCompanion(open, unavailable)
-    frame:Hide()
-    if frame:IsShown() then return end
+local function OpenJourneyCompanion(open, unavailable, source)
+    source = source or frame
+    source:Hide()
+    if source:IsShown() then return end
     local ok, window = pcall(open)
-    if ok and window then journeyCompanion = window; return true end
-    frame:Show()
+    if ok and window then journeyCompanion, journeyCompanionSource = window, source; return true end
+    source:Show()
     print(FC.Localization and FC.Localization:Text(unavailable) or unavailable)
 end
 
@@ -1166,7 +1167,7 @@ local function OpenJourneyQuiz(context)
     quiz:Show()
 end
 
-local function OpenJourneyGoal(category, goal)
+local function OpenJourneyGoal(category, goal, source)
     local destination = goal.destination or {tab = journeyTabs[category], review = category == "Dungeon reviews"}
     local journal = destination.onyxia and _G.ForeverDungeonJournal_NS
     if journal and type(journal.OpenOnyxiaChain) == "function" then
@@ -1178,21 +1179,26 @@ local function OpenJourneyGoal(category, goal)
             local ok = pcall(journal.OpenOnyxiaChain)
             if ok and journal.GetSelectedDungeon and journal.GetSelectedDungeon() == journal.ONYXIA_PAGE then return window end
             if not wasShown then window:Hide() end
-        end, "roadmap.source.onyxia")
+        end, "roadmap.source.onyxia", source)
         if opened then return end
     end
     if destination.tab == "DungeonJournal" then
         return OpenJourneyCompanion(function() return FC.CharacterAdvisor:OpenDungeon(destination) end,
-            "Could not open this dungeon in ForeverDungeonJournal.")
+            "Could not open this dungeon in ForeverDungeonJournal.", source)
     end
     if destination.tab == "MyLogs" and destination.dungeon and FC.MyLogs then
+        if source then source:Hide() end
         local _, notice = FC.MyLogs:OpenLatestSavedReview(destination.dungeon)
         FC:OpenMyLogs(nil, notice)
         return
     end
     if destination.simGear then
         return OpenJourneyCompanion(function() return OpenSimGear(destination.simGear, destination.item) end,
-            "Could not open SimGearForever. Check that it is installed and enabled.")
+            "Could not open SimGearForever. Check that it is installed and enabled.", source)
+    end
+    if source then
+        source:Hide()
+        frame:Show()
     end
     local browser, coach = FC.GuideBrowser, FC.EncounterCoach
     local context = coach and coach.GetCombatContext and coach:GetCombatContext()
@@ -1224,9 +1230,43 @@ local journeyCategories = {
     {"Gear", "INV_Chest_Chain_05"},
     {"Dungeon reviews", "INV_Misc_Spyglass_03", "Dungeon & Raid Reviews"},
 }
-if FC.CharacterAdvisor then
-    table.insert(journeyCategories, 1, {"Next steps", "INV_Misc_Map_01"})
+function FC:GetNextStepsRoadmap(level, context)
+    local advisor = self.CharacterAdvisor
+    local _, _, _, key = QuizIdentity(context)
+    local records = QuizRecords()
+    local topics = records and records.practice and records.practice[key]
+    local model = topics and FC.SpecScenarios:ForCurrent(context)
+    local weakest, misses
+    for _, scenario in ipairs(model and model.scenarios or {}) do
+        local count = topics[scenario.id] or 0
+        if count >= 2 and count > (misses or 0) then weakest, misses = scenario, count end
+    end
+    local practice
+    if weakest then
+        local scenarioID = weakest.id
+        practice = {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
+            "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario", practiceScenario=weakest.title,
+            id="quiz-practice:"..key..":"..scenarioID, roadmapLane="learning", roadmapScore=66,
+            destination={tab="Scenarios", scenario=scenarioID, onScenarioOpened=function()
+                topics[scenarioID] = nil
+            end}}
+    end
+    local awards, gear = JourneyAwards() or {}, GearMilestones() or {}
+    local talent, status = JourneyCapstone(context)
+    local guid = UnitGUID("player")
+    local builds = ForeverCoachingDB and ForeverCoachingDB.activeTalentBuilds
+    local stage, actions = advisor:BuildRoadmap(level, context, {
+        professions=ReadProfessions(true), practice=practice, full=true,
+        completedDungeons=FC.MyLogs and FC.MyLogs.GetCompletedDungeonKeys and FC.MyLogs:GetCompletedDungeonKeys(),
+        needsBuild=context and context.class and guid and not (issecretvalue and issecretvalue(guid))
+            and not (builds and builds[guid]),
+        capstone=not awards.capstone and status=="Upcoming" and talent and talent.name,
+        bestGear=awards["gear:equipped"] or gear.manual and gear.manual["gear:equipped"],
+        almostGear=awards["gear:almost"] or gear.manual and gear.manual["gear:almost"],
+    })
+    return actions, stage
 end
+
 
 local journeyGoals = {
     Talents = {
@@ -1280,7 +1320,7 @@ local function JourneyPointTotals(level, learned)
     return earned, total
 end
 
-local journeyWidth, journeyHeight = 960, 684
+local journeyWidth, journeyHeight = 960, 750
 local function BuildJourneyPage(parent)
     local theme = Theme:ForFrame(parent)
     local accent = theme:Palette({1,.72,.20}, GOLD)
@@ -1382,18 +1422,42 @@ local function BuildJourneyPage(parent)
     local nextText = AddText(panel, "", 13, TEXT)
     nextText:SetPoint("BOTTOMLEFT", 22, 11)
 
+    local nextSteps
+    if FC.CharacterAdvisor and FC.OpenNextSteps then
+        nextSteps = Theme:NewButton(parent, "Next steps", width+44)
+        nextSteps:SetPoint("TOPLEFT",panel,"BOTTOMLEFT",0,-9)
+        nextSteps:SetSize(width+44,62)
+        nextSteps:SetText("")
+        local icon=nextSteps:CreateTexture(nil,"ARTWORK")
+        icon:SetPoint("LEFT",16,0)
+        icon:SetSize(38,38)
+        icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+        local title=AddText(nextSteps,"Next steps",21,accent)
+        title:SetPoint("TOPLEFT",69,-8)
+        local subtitle=AddText(nextSteps,"coach.launch.subtitle",13,TEXT)
+        if FC.Localization then FC.Localization:Bind(subtitle) end
+        subtitle:SetText("coach.launch.subtitle")
+        subtitle:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-3)
+        nextSteps:SetScript("OnClick",function()
+            frame:Hide()
+            if frame:IsShown() then return end
+            FC:OpenNextSteps(function(goal, source) OpenJourneyGoal("Next steps",goal,source) end,function() frame:Show() end)
+        end)
+        parent.nextStepsButton=nextSteps
+    end
     local destination=parent.journeyDestination
-    local category, level = destination and destination.journeyCategory or (FC.CharacterAdvisor and "Next steps" or "Leveling"), 1
+    local category, level = destination and destination.journeyCategory or "Leveling", 1
+    if category=="Next steps" then category="Leveling" end
     local sidebar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    sidebar:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -10)
+    sidebar:SetPoint("TOPLEFT", nextSteps or panel, "BOTTOMLEFT", 0, -10)
     sidebar:SetSize(188, 346)
     MakeBackdrop(sidebar, {.14,.075,.039,.93}, metal, theme)
     Theme:CopperSurface(sidebar,.42)
     local rarityKey = AddText(sidebar, "Milestone rarities", 13, TEXT)
-    rarityKey:SetPoint("TOPLEFT", 13, FC.CharacterAdvisor and -257 or -234)
+    rarityKey:SetPoint("TOPLEFT", 13, -234)
     for i, name in ipairs(journeyRarityOrder) do
         local tier = journeyRarities[name]
-        local y = FC.CharacterAdvisor and (-276 - (i - 1) * 13) or (-255 - (i - 1) * 16)
+        local y = -255 - (i - 1) * 16
         local rarity = AddText(sidebar, name, 12, {tier[2], tier[3], tier[4]})
         rarity:SetPoint("TOPLEFT", 13, y)
         local points = AddText(sidebar, tier[1] .. " pts", 11, TEXT)
@@ -1405,7 +1469,6 @@ local function BuildJourneyPage(parent)
     MakeBackdrop(list, {.10,.055,.035,.94}, metal, theme)
     local listTitle = AddText(list, "", 16, accent)
     listTitle:SetPoint("TOPLEFT", 12, -9)
-    local advisor = FC.CharacterAdvisor
     local professionHeader = CreateFrame("Frame", nil, list)
     professionHeader:SetPoint("TOPLEFT", 12, -34)
     professionHeader:SetPoint("TOPRIGHT", -12, -34)
@@ -1413,51 +1476,7 @@ local function BuildJourneyPage(parent)
     local professionRank = AddText(professionHeader, "", 13, accent)
     professionRank:SetPoint("RIGHT", -4, 0)
     local professionTabs, selectedProfession = {}, nil
-    local advisorTab, advisorTabs = "journey.advisor.general", {}
-    local advisorNotice = AddText(list, "", 11, TEXT)
-    advisorNotice:SetPoint("TOPLEFT", 12, -65)
-    advisorNotice:SetPoint("RIGHT", list, "RIGHT", -20, 0)
-    advisorNotice:SetJustifyH("LEFT")
-    local drawAdvisorPage, RequestRoadmapRaidInfo
-    local focusPicker, focusOptions, focusLabel
-    if advisor and FC.ProgressionSystems then
-        focusOptions = {}
-        for _, name in ipairs(FC.ProgressionSystems.focusNames) do
-            focusOptions[#focusOptions+1] = {value=name,label="roadmap.focus."..name}
-        end
-        focusLabel = AddText(list,"roadmap.focus.label",11,TEXT)
-        focusPicker = FC:GuidePicker(list,0,0,148,function(value)
-            advisor:SetProgressionFocus(value)
-            drawAdvisorPage(true)
-        end)
-        focusPicker:ClearAllPoints()
-        focusPicker:SetPoint("TOPRIGHT",list,"TOPRIGHT",-12,-34)
-        focusLabel:SetPoint("RIGHT",focusPicker,"LEFT",-8,0)
-    end
-    local restoreAll, hiddenEmpty
-    if advisor then
-        restoreAll = NewButton(list, "journey.hidden.restore_all", 126)
-        FC.Localization:Bind(restoreAll)
-        restoreAll:SetText("journey.hidden.restore_all")
-        restoreAll:SetPoint("TOPRIGHT", -12, -5)
-        restoreAll:SetScript("OnClick", function()
-            advisor:RestoreRecommendation()
-            drawAdvisorPage(true)
-        end)
-        hiddenEmpty = AddText(list, "journey.hidden.empty", 13, TEXT)
-        hiddenEmpty:SetPoint("TOPLEFT", 12, -78)
-    end
-    if advisor then
-        for i, tab in ipairs({"journey.advisor.general", "Professions", "journey.hidden.title"}) do
-            local button = Theme:Tab(list, tab)
-            FC.Localization:Bind(button)
-            button:SetText(tab)
-            button:SetPoint("TOPLEFT", 10 + (i - 1) * 138, -34)
-            button:SetSize(134, 26)
-            button:SetScript("OnClick", function() advisorTab = tab; drawAdvisorPage(true) end)
-            advisorTabs[tab] = button
-        end
-    end
+    local redrawMilestones
 
     local scroll = CreateFrame("ScrollFrame", nil, list)
     scroll:SetPoint("TOPLEFT", 10, -33)
@@ -1496,72 +1515,10 @@ local function BuildJourneyPage(parent)
         check:SetSize(18, 18)
         check:SetPoint("RIGHT", status, "LEFT", -4, 0)
         check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-        local gear = AddText(card, "", 11, TEXT)
-        gear:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -3)
-        gear:SetPoint("RIGHT", card, "RIGHT", -12, 0)
-        gear:SetJustifyH("LEFT")
-        gear:SetWordWrap(true)
-        local roadmap = AddText(card, "", 11, TEXT)
-        roadmap:SetJustifyH("LEFT")
-        roadmap:SetWordWrap(true)
-        roadmap:Hide()
-        return {card, title, detail, status, icon, reward, rarity, check, gear=gear, roadmap=roadmap}
+        return {card, title, detail, status, icon, reward, rarity, check}
     end
 
     local function Goals(profession)
-        if category == "Next steps" and advisorTab ~= "journey.hidden.title" then
-            local coach = FC.EncounterCoach
-            local context = coach and coach.GetCombatContext and coach:GetCombatContext()
-            if advisorTab == "Professions" then
-                return advisor:GetProfessionActions(level, context, ReadProfessions(true))
-            end
-            local _, _, _, key = QuizIdentity(context)
-            local records = QuizRecords()
-            local topics = records and records.practice and records.practice[key]
-            local model = topics and FC.SpecScenarios:ForCurrent(context)
-            local weakest, misses
-            for _, scenario in ipairs(model and model.scenarios or {}) do
-                local count = topics[scenario.id] or 0
-                if count >= 2 and count > (misses or 0) then weakest, misses = scenario, count end
-            end
-            local practice
-            if weakest then
-                local scenarioID = weakest.id
-                practice = {"Practice "..weakest.title, "Review decisions you missed in the combat quiz.", nil, nil,
-                    "Interface\\Icons\\Spell_Nature_Lightning", priority=3, group="Character", button="Open scenario", practiceScenario=weakest.title,
-                    id="quiz-practice:"..key..":"..scenarioID, roadmapLane="learning", roadmapScore=66,
-                    destination={tab="Scenarios", scenario=scenarioID, onScenarioOpened=function()
-                        topics[scenarioID] = nil
-                    end}}
-            end
-            local awards, gear = JourneyAwards() or {}, GearMilestones() or {}
-            local talent, status = JourneyCapstone(context)
-            local guid = UnitGUID("player")
-            local builds = ForeverCoachingDB and ForeverCoachingDB.activeTalentBuilds
-            local stage, actions = advisor:BuildRoadmap(level, context, {
-                professions=ReadProfessions(true), practice=practice, full=true,
-                completedDungeons=FC.MyLogs and FC.MyLogs.GetCompletedDungeonKeys and FC.MyLogs:GetCompletedDungeonKeys(),
-                needsBuild=context and context.class and guid and not (issecretvalue and issecretvalue(guid))
-                    and not (builds and builds[guid]),
-                capstone=not awards.capstone and status=="Upcoming" and talent and talent.name,
-                bestGear=awards["gear:equipped"] or gear.manual and gear.manual["gear:equipped"],
-                almostGear=awards["gear:almost"] or gear.manual and gear.manual["gear:almost"],
-            })
-            return actions, stage
-        end
-        if category == "Next steps" and advisorTab == "journey.hidden.title" then
-            local goals = {}
-            for id, item in pairs(advisor:HiddenRecommendations() or {}) do
-                goals[#goals+1] = {item.title, item.name or "", nil, nil, item.icon,
-                    id=id, group=item.group, practiceScenario=item.scenario, titleValues=item.titleValues,
-                    art=item.art, artCoords=item.artCoords, hiddenDungeon=item.dungeon}
-            end
-            table.sort(goals, function(a, b)
-                if a.group ~= b.group then return a.group < b.group end
-                return a[1] == b[1] and a.id < b.id or a[1] < b[1]
-            end)
-            return goals
-        end
         if category == "Leveling" then
             local goals = {}
             for i, milestone in ipairs(journeyMilestones) do
@@ -1650,16 +1607,6 @@ local function BuildJourneyPage(parent)
         return journeyGoals[category]
     end
 
-    local groupHeaders = {}
-    local roadmapHeaders, expandedRoadmap = {}, {}
-    local roadmapGroups = {
-        {"roadmap.section.today",{daily=true,dungeon=true,outdoor=true,training=true,preparation=true}},
-        {"roadmap.section.week",{weekly=true,raid=true,pvp=true}},
-        {"roadmap.section.equipment",{equipment=true}},
-        {"roadmap.section.quests",{questline=true,access=true,reputation=true}},
-        {"roadmap.section.long",{}},
-        {"roadmap.section.history",{}},
-    }
     local function DrawGoals(resetScroll)
         local professions = ReadProfessions()
         local earned, total = JourneyPointTotals(level, professions)
@@ -1714,171 +1661,32 @@ local function BuildJourneyPage(parent)
         end
         for i = #learned + 1, #professionTabs do professionTabs[i]:Hide() end
         scroll:ClearAllPoints()
-        local isAdvisor = category == "Next steps"
-        local isHidden = isAdvisor and advisorTab == "journey.hidden.title"
-        for tab, button in pairs(advisorTabs) do
-            button:SetShown(isAdvisor)
-            Theme:SelectTab(button, tab == advisorTab)
-        end
-        local showDungeonNotice = isAdvisor and advisorTab == "journey.advisor.general"
-        if focusPicker then
-            focusLabel:SetShown(showDungeonNotice)
-            focusPicker:SetShown(showDungeonNotice)
-            if showDungeonNotice then focusPicker:SetOptions(focusOptions,advisor:GetProgressionFocus()) end
-        end
-        advisorNotice:SetShown(showDungeonNotice)
-        scroll:SetPoint("TOPLEFT", 10, showDungeonNotice and -91 or (active or isAdvisor) and -74 or -33)
+        scroll:SetPoint("TOPLEFT", 10, active and -74 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
-        local goals, roadmapStage = Goals(active)
-        if showDungeonNotice then advisorNotice:SetText(#goals > 0 and roadmapStage or "roadmap.empty") end
-        local hidden = advisor and advisor:HiddenRecommendations() or {}
-        if not isHidden then
-            local filtered = {}
-            for _, goal in ipairs(goals) do
-                if not hidden[goal.id] then
-                    filtered[#filtered+1] = goal
-                end
-            end
-            goals = filtered
-        end
-        if isHidden then
-            listTitle:SetText("journey.hidden.title")
-        elseif roadmapStage then
-            listTitle:SetMessage("roadmap.title", {count=#goals})
-        elseif isAdvisor then
-            listTitle:SetText(("Smart Character Advisor  (%d)"):format(#goals))
-        else
-            listTitle:SetMessage("journey.category.milestones",{category={message=category}})
-        end
-        if restoreAll then
-            Theme:FitButton(restoreAll, 126)
-            restoreAll:SetShown(isHidden and #goals > 0)
-            hiddenEmpty:SetShown(isHidden and #goals == 0)
-        end
-        local offset = 0
-        local headings = {}
-        if roadmapStage then
-            local ordered, buckets = {}, {}
-            for _, goal in ipairs(goals) do
-                if #ordered==0 and not goal.dailyChecked and goal.roadmapPrimaryEligible then
-                    goal.roadmapPrimary = true
-                    ordered[1] = goal
-                else
-                    local group = #roadmapGroups-1
-                    for j, entry in ipairs(roadmapGroups) do
-                        if entry[2][goal.roadmapLane] then group=j;break end
-                    end
-                    buckets[group] = buckets[group] or {}
-                    table.insert(buckets[group],goal)
-                end
-            end
-            for _, entry in ipairs(advisor:RoadmapHistory()) do
-                local group = entry.today and 1 or #roadmapGroups
-                buckets[group]=buckets[group] or {}
-                table.insert(buckets[group],{entry.label,entry.manual and "roadmap.history.manual"
-                    or "roadmap.history.verified",nil,"Reached"})
-            end
-            if #ordered==0 then advisorNotice:SetText("roadmap.no_verified_next") end
-            for index, entry in ipairs(roadmapGroups) do
-                local bucket = buckets[index]
-                if bucket then
-                    headings[#ordered+1] = {key=entry[1],count=#bucket}
-                    if expandedRoadmap[entry[1]] then
-                        for _, goal in ipairs(bucket) do ordered[#ordered+1]=goal end
-                    else
-                        ordered[#ordered+1]={sectionOnly=true}
-                    end
-                end
-            end
-            goals=ordered
-        end
-        for _, header in pairs(roadmapHeaders) do header:Hide() end
-        local routeState = roadmapStage and advisor:RoadmapState()
-        local groupCount, previousGroup, cardIndex = 0, nil, 0
+        local goals=Goals(active)
+        listTitle:SetMessage("journey.category.milestones",{category={message=category}})
+        local offset=0
         for i, goal in ipairs(goals) do
-            local heading = headings[i]
-            if heading then
-                local key=heading.key
-                local button=roadmapHeaders[key] or NewButton(contents,"",280)
-                roadmapHeaders[key]=button
-                button:ClearAllPoints()
-                button:SetPoint("TOPLEFT",3,-offset)
-                button:SetText((expandedRoadmap[key] and "− " or "+ ")..FC:Text(key).." ("..heading.count..")")
-                button:SetScript("OnClick",function()
-                    expandedRoadmap[key]=not expandedRoadmap[key]
-                    drawAdvisorPage(false)
-                end)
-                button:Show()
-                offset=offset+31
-            end
-            if not goal.sectionOnly then
-            local recommendation = goal.id ~= nil and not isHidden
-            local roadmap = roadmapStage ~= nil
-            local group = isHidden and goal.group
-            if group and group ~= previousGroup then
-                groupCount = groupCount + 1
-                local heading = groupHeaders[groupCount] or AddText(contents, "", 13, accent)
-                groupHeaders[groupCount] = heading
-                heading:ClearAllPoints()
-                heading:SetPoint("TOPLEFT", 3, -offset)
-                heading:SetText(group)
-                heading:Show()
-                previousGroup = group
-                offset = offset + 24
-            end
-            cardIndex=cardIndex+1
-            local row = rows[cardIndex] or NewRow()
-            rows[cardIndex] = row
+            local row=rows[i] or NewRow()
+            rows[i]=row
             row[1]:ClearAllPoints()
-            row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
-            local dungeon = recommendation and goal.destination.tab == "DungeonJournal"
-            local artwork = dungeon or goal.hiddenDungeon
-            row[3]:SetWidth(width - 188 - (artwork and 96 or 43) - (goal.gearKey and 12 or 144))
-            row[1]:SetHeight(dungeon and 86 or recommendation and 77 or 53)
-            row.gear:SetShown(dungeon and goal.gearStatus ~= nil)
+            row[1]:SetPoint("TOPLEFT",contents,"TOPLEFT",0,-offset)
+            row[3]:SetWidth(width-188-187)
+            row[1]:SetHeight(53)
             row[1]:Show()
             local status = goal[4] or (goal[3] and (level >= goal[3] and "Reached" or "Upcoming")) or "Goal"
             if goal.practiceScenario and FC.Localization and row[2].SetMessage then
                 row[2]:SetMessage("Practice {scenario}",{scenario=FC:Text(goal.practiceScenario)})
             elseif goal.titleValues and row[2].SetMessage then row[2]:SetMessage(goal[1],goal.titleValues)
             else row[2]:SetText(goal[1]) end
-            if dungeon then
-                row[3]:SetText(roadmap and goal.questList and #goal.questList>0 and table.concat(goal.questList,"\n")
-                    or goal.hasActiveQuests and "Active quests" or goal.hasActiveQuests == false
-                    and "No active quests" or "Dungeon quest information unavailable")
-                row[3]:SetTextColor(unpack(goal.hasActiveQuests and {1,.72,.20} or theme.MUTED))
-                if goal.gearStatus then
-                    local L = FC.Localization
-                    local message = L and L:Text(goal.gearStatus) or goal.gearStatus
-                    if goal.gearCount then
-                        message = message .. " (" .. goal.gearCount .. ")"
-                        if #goal.gearItems > 0 then message = message .. " — " .. table.concat(goal.gearItems, ", ") end
-                    elseif goal.gearReason then
-                        message = message .. " — " .. goal.gearReason
-                    end
-                    row.gear:SetText(message)
-                    row.gear:SetTextColor(unpack(goal.gearCount and {.54,.88,.53} or theme.MUTED))
-                    row[1]:SetHeight(74 + math.max(12, row.gear:GetStringHeight()))
-                end
-                row[1]:SetHeight(row[1]:GetHeight()+math.max(0,row[3]:GetStringHeight()-14))
-            else
-                if roadmap and goal[2]==goal.roadmapBody then row[3]:SetText("")
-                elseif goal.detailValues and FC.Localization and row[3].SetMessage then row[3]:SetMessage(goal[2],goal.detailValues)
-                else row[3]:SetText(goal[2]) end
-                if goal.hint then
-                    row.gear:SetText(FC:Text(goal.hint))
-                    row.gear:SetTextColor(unpack(TEXT))
-                    row.gear:Show()
-                end
-                if recommendation then
-                    row[1]:SetHeight(math.max(77, 50 + row[3]:GetStringHeight() + (goal.hint and row.gear:GetStringHeight() or 0)))
-                elseif goal.points then row[1]:SetHeight(math.max(53, 35 + row[3]:GetStringHeight())) end
-                row[3]:SetTextColor(unpack(TEXT))
-            end
+            if goal.detailValues and row[3].SetMessage then row[3]:SetMessage(goal[2],goal.detailValues)
+            else row[3]:SetText(goal[2]) end
+            if goal.points then row[1]:SetHeight(math.max(53,35+row[3]:GetStringHeight())) end
+            row[3]:SetTextColor(unpack(TEXT))
             local completed = status == "Reached"
             row[4]:SetText(completed and "Complete" or status)
             row[2]:ClearAllPoints()
-            row[2]:SetPoint("TOPLEFT", artwork and 96 or 43, -7)
+            row[2]:SetPoint("TOPLEFT", 43, -7)
             row[4]:ClearAllPoints()
             if goal.gearKey then
                 row[2]:SetPoint("TOPRIGHT", row[1], "TOPRIGHT", -144, -7)
@@ -1905,7 +1713,7 @@ local function BuildJourneyPage(parent)
                             end
                         end
                     end
-                    drawAdvisorPage(false)
+                    redrawMilestones(false)
                 end)
                 row[4]:SetPoint("LEFT", checkbox, "RIGHT", 3, 0)
                 row[4]:SetText(goal.previouslyEarned and "journey.gear.manual.earned"
@@ -1916,15 +1724,8 @@ local function BuildJourneyPage(parent)
                 row[4]:SetPoint("RIGHT", row[6], "LEFT", -12, 0)
             end
             row[5]:ClearAllPoints()
-            if artwork then
-                row[5]:SetPoint("LEFT", 9, 0)
-                FC:SetJournalArtwork(row[5], goal.art, goal.artCoords, 78, 44)
-            else
-                row[5]:SetPoint("LEFT", 9, 0)
-                row[5]:SetSize(26, 26)
-                row[5]:SetTexCoord(0, 1, 0, 1)
-                row[5]:SetTexture(goal[5] or categoryIcons[category])
-            end
+            row[5]:SetPoint("LEFT",9,0)
+            row[5]:SetTexture(goal[5] or categoryIcons[category])
             row[5]:SetDesaturated(completed)
             row[8]:SetShown(completed and not goal.gearKey)
             row[8]:SetVertexColor(.85,.85,.85)
@@ -1933,157 +1734,18 @@ local function BuildJourneyPage(parent)
             local reward = goal.rarity and journeyRarities[goal.rarity]
             row[6]:SetText(reward and ((goal.points or reward[1]) .. " pts") or "")
             row[7]:SetText(reward and goal.rarity or "")
-            if recommendation then
-                if roadmap then
-                    if goal.roadmapPrimary then row[7]:SetText("roadmap.start")
-                    else row[7]:SetText("") end
-                else
-                    row[7]:SetText(dungeon and "" or goal.priority <= 2 and "High priority" or goal.priority <= 5 and "Recommended" or "Explore")
-                end
-                row[7]:SetTextColor(unpack(accent))
-                row[4]:SetText("")
-                if not row.action then
-                    row.action = theme:NewButton(row[1], "", 145)
-                    row.progress = row[1]:CreateTexture(nil, "ARTWORK")
-                    row.progress:SetPoint("BOTTOMLEFT", 196, 16)
-                    row.progress:SetHeight(3)
-                    row.progress:SetColorTexture(unpack(accent))
-                end
-                row.action:ClearAllPoints()
-                row.action:SetPoint("BOTTOMLEFT", dungeon and 95 or 42, 5)
-                row.action:SetText(goal.button)
-                row.action:SetScript("OnClick", function() OpenJourneyGoal(category, goal) end)
-                row.progress:SetWidth(math.max(1, 180 * (goal.progress or 0)))
-            end
-            row.roadmap:SetShown(roadmap and goal.roadmapBody ~= nil)
-            if roadmap and goal.roadmapBody then
-                row.roadmap:ClearAllPoints()
-                row.roadmap:SetPoint("TOPLEFT", dungeon and goal.gearStatus and row.gear or row[3], "BOTTOMLEFT", 0, -4)
-                row.roadmap:SetWidth(width - 188 - (dungeon and 108 or 55))
-                if goal.roadmapValues then row.roadmap:SetMessage(goal.roadmapBody, goal.roadmapValues)
-                else row.roadmap:SetText(goal.roadmapBody) end
-                row[1]:SetHeight(row[1]:GetHeight() + row.roadmap:GetStringHeight() + 6)
-            end
-            if goal.source and not row.source then
-                row.source = NewButton(row[1], "Sources", 84)
-                row.source:SetPoint("LEFT", row.action, "RIGHT", 5, 0)
-            end
-            if row.source then
-                row.source:SetShown(roadmap and goal.source ~= nil)
-                if goal.source then
-                    row.source:SetScript("OnClick", function()
-                        ShowTab("Resources", {roadmapSource={goal.source.title, "roadmap.source.raids.body", goal.source.url}})
-                    end)
-                end
-            end
-            if goal.id and not row.visibility then
-                row.visibility = NewButton(row[1], "journey.hidden.hide", 88)
-                FC.Localization:Bind(row.visibility)
-                row.visibility:SetPoint("TOPRIGHT", -8, -5)
-                row.eye = CreateFrame("Frame", nil, row.visibility)
-                row.eye:SetPoint("LEFT", 6, 0)
-                row.eye:SetSize(14, 14)
-                -- Draw the crossed-out eye at button size using native UI lines.
-                for _, points in ipairs({
-                    {0, 7, 3, 10}, {3, 10, 4, 10}, {8, 11, 11, 10}, {11, 10, 14, 7},
-                    {14, 7, 11, 4}, {11, 4, 10, 4}, {6, 3, 3, 4}, {3, 4, 0, 7},
-                    {7, 6, 7, 8}, {1, 13, 13, 1},
-                }) do
-                    local line = row.eye:CreateLine(nil, "ARTWORK")
-                    line:SetThickness(1.3)
-                    line:SetColorTexture(.95, .82, .66, 1)
-                    line:SetStartPoint("BOTTOMLEFT", row.eye, points[1], points[2])
-                    line:SetEndPoint("BOTTOMLEFT", row.eye, points[3], points[4])
-                end
-            end
-            row[7]:ClearAllPoints()
-            if row.visibility then
-                row.visibility:SetShown(goal.id ~= nil)
-                if goal.id then
-                    row.visibility:SetText(isHidden and "journey.hidden.restore" or "journey.hidden.hide")
-                    Theme:FitButton(row.visibility, 88, 34)
-                    local label = row.visibility:GetFontString()
-                    label:ClearAllPoints()
-                    label:SetPoint("CENTER", row.visibility, "CENTER", isHidden and 0 or 7, 0)
-                    row.eye:SetShown(not isHidden)
-                    row.visibility:SetScript("OnClick", function()
-                        if isHidden then advisor:RestoreRecommendation(goal.id)
-                        else advisor:HideRecommendation(goal) end
-                        drawAdvisorPage(false)
-                        scroll:SetVerticalScroll(math.min(scroll:GetVerticalScroll(), scroll:GetVerticalScrollRange()))
-                    end)
-                end
-            end
-            if recommendation then row[7]:SetPoint("RIGHT", row.visibility, "LEFT", -8, 0)
-            else row[7]:SetPoint("TOPRIGHT", -9, -7) end
-            if isHidden then row[4]:SetText("") end
-            if dungeon then
-                if not row.workflow then
-                    row.workflow = {}
-                    for i, label in ipairs({"View Quest", "Compare Gear", "Study Fights", "Review Run"}) do
-                        local button = theme:NewButton(row[1], label, 85)
-                        row.workflow[i] = button
-                    end
-                end
-                local destination = goal.destination
-                local routes = {{tab="DungeonJournal", journalName=destination.journalName, quest=goal.quest},
-                    {tab="Gear", simGear="dungeons"}, {tab="Rotation", dungeon=destination.dungeon},
-                    {tab="MyLogs", dungeon=destination.dungeon}}
-                local previous = row.action
-                for i, button in ipairs(row.workflow) do
-                    local visible = i ~= 1 or goal.quest ~= nil
-                    button:SetShown(visible)
-                    if visible then
-                        button:ClearAllPoints()
-                        button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-                        previous = button
-                    end
-                    button:SetScript("OnClick", function() OpenJourneyGoal(category, {destination=routes[i]}) end)
-                end
-            elseif row.workflow then
-                for _, button in ipairs(row.workflow) do button:Hide() end
-            end
-            if row.action then
-                row.action:SetShown(recommendation)
-                row.progress:SetShown(recommendation and goal.progress ~= nil)
-            end
-            if roadmap and recommendation and not row.pin then
-                row.pin=NewButton(row[1],"roadmap.pin",100)
-                row.pin:SetPoint("BOTTOMRIGHT",-8,5)
-                row.claim=NewButton(row[1],"roadmap.claim",140)
-                row.claim:SetPoint("RIGHT",row.pin,"LEFT",-5,0)
-            end
-            if row.pin then
-                row.pin:SetShown(roadmap and recommendation)
-                row.claim:SetShown(roadmap and goal.dailyReward==true)
-                if roadmap and recommendation then
-                    row[1]:SetHeight(row[1]:GetHeight()+29)
-                    local pinned=routeState and routeState.pins[goal.id]
-                    row.pin:SetText(pinned and (goal.optional and "roadmap.drop_goal" or "roadmap.unpin")
-                        or (goal.optional and "roadmap.accept_goal" or "roadmap.pin"))
-                    row.pin:SetScript("OnClick",function()
-                        advisor:ToggleRoadmapPin(goal.id)
-                        drawAdvisorPage(false)
-                    end)
-                    row.claim:SetText(goal.dailyChecked and "roadmap.undo_claim" or "roadmap.claim")
-                    row.claim:SetScript("OnClick",function()
-                        advisor:ToggleDailyReward(goal.id)
-                        drawAdvisorPage(false)
-                    end)
-                end
-            end
             if reward then
                 if completed then row[7]:SetTextColor(.69,.69,.69)
                 else row[7]:SetTextColor(reward[2], reward[3], reward[4]) end
             end
             local cardColor = completed and {.067,.067,.067,.98} or {.19,.12,.07,.95}
-            local border = completed and {.28,.28,.28} or roadmap and i == 1 and accent or EDGE
+            local border = completed and {.28,.28,.28} or EDGE
             MakeBackdrop(row[1], cardColor, border, theme)
             if completed then row[1]:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
             Theme:CopperSurface(row[1],completed and .19 or .66,52)
             row[1].copperSurface:SetDesaturated(completed)
             local hover = completed and {.52,.52,.52} or accent
-            local clickable = not goal.gearKey and not isHidden and category ~= "Leveling" and (category ~= "Spell practice" or goal.destination ~= nil)
+            local clickable = not goal.gearKey and category ~= "Leveling" and (category ~= "Spell practice" or goal.destination ~= nil)
             row[1]:EnableMouse(clickable)
             row[1]:SetScript("OnClick", clickable and function() OpenJourneyGoal(category, goal) end or nil)
             row[1]:SetScript("OnEnter", clickable and function(button) button:SetBackdropBorderColor(hover[1], hover[2], hover[3], 1) end or nil)
@@ -2091,15 +1753,12 @@ local function BuildJourneyPage(parent)
                 MakeBackdrop(button, cardColor, border, theme)
                 if completed then button:SetBackdropBorderColor(border[1], border[2], border[3], 1) end
             end or nil)
-            offset = offset + row[1]:GetHeight() + (dungeon and 5 or 8)
-            end
+            offset=offset+row[1]:GetHeight()+8
         end
-        for i = groupCount + 1, #groupHeaders do groupHeaders[i]:Hide() end
-        for i = cardIndex + 1, #rows do rows[i][1]:Hide() end
+        for i=#goals+1,#rows do rows[i][1]:Hide() end
         contents:SetHeight(math.max(1, offset))
         if resetScroll then scroll:SetVerticalScroll(0) end
         for name, button in pairs(filters) do Theme:SelectTab(button, name == category) end
-        if RequestRoadmapRaidInfo then RequestRoadmapRaidInfo() end
     end
     for i, entry in ipairs(journeyCategories) do
         local name, icon = entry[1], entry[2]
@@ -2118,7 +1777,7 @@ local function BuildJourneyPage(parent)
         filters[name] = filter
     end
 
-    drawAdvisorPage = DrawGoals
+    redrawMilestones = DrawGoals
     parent.refreshLanguage = DrawGoals
     local function Refresh(newLevel)
         level = math.max(1, math.min(60, tonumber(newLevel) or UnitLevel("player") or 1))
@@ -2127,54 +1786,14 @@ local function BuildJourneyPage(parent)
     function FC:RefreshJourneyScenarioProgress()
         if panel:IsVisible() and category == "Spell practice" then Refresh() end
     end
-    local pending = false
-    local function RefreshAdvisor()
-        if (category ~= "Next steps" and category ~= "Professions") or pending then return end
-        if not (C_Timer and C_Timer.After) then Refresh(); return end
-        pending = true
-        C_Timer.After(0, function()
-            pending = false
-            if panel:IsVisible() and (category == "Next steps" or category == "Professions") then Refresh() end
-        end)
-    end
-    local subscribedGearAPI
-    local lastRaidRequest
-    local roadmapResetTimer
-    RequestRoadmapRaidInfo = function()
-        if not parent:IsVisible() then return end
-        if category ~= "Next steps" or advisorTab ~= "journey.advisor.general" or level < 60 then return end
-        if not roadmapResetTimer and advisor and advisor.SecondsUntilRoadmapReset and C_Timer and C_Timer.NewTimer then
-            local seconds = advisor:SecondsUntilRoadmapReset()
-            if seconds then
-                roadmapResetTimer = C_Timer.NewTimer(seconds+2,function()
-                    roadmapResetTimer=nil
-                    if parent:IsVisible() then RefreshAdvisor() end
-                end)
-            end
-        end
-        if not RequestRaidInfo then return end
-        local now = GetTime()
-        if lastRaidRequest and now - lastRaidRequest < 30 then return end
-        lastRaidRequest = now
-        pcall(RequestRaidInfo)
-    end
-    local function WatchDungeonEvaluation()
-        local api = _G.SimGearForeverAPI
-        if type(api) == "table" and api.dungeonEvaluationVersion == 1 and api ~= subscribedGearAPI
-            and type(api.RegisterDungeonEvaluationCallback) == "function" then
-            local ok = pcall(api.RegisterDungeonEvaluationCallback, function()
-                if panel:IsVisible() then RefreshAdvisor() end
-            end)
-            if ok then subscribedGearAPI = api end
-        end
+    local function RefreshProfessionMilestones()
+        if category=="Professions" and panel:IsVisible() then Refresh() end
     end
     panel:SetScript("OnEvent", function(_, event, newLevel)
         if event == "PLAYER_LEVEL_UP" then Refresh(newLevel); return end
-        if event == "ADDON_LOADED" then WatchDungeonEvaluation() end
-        RefreshAdvisor()
+        RefreshProfessionMilestones()
     end)
     local function RegisterJourneyEvents()
-        WatchDungeonEvaluation()
         panel:RegisterEvent("PLAYER_LEVEL_UP")
         for _, event in ipairs(FC.CharacterAdvisor and FC.CharacterAdvisor.events or {}) do
             pcall(panel.RegisterEvent, panel, event)
@@ -2658,6 +2277,13 @@ end)
 
 -- Window controls
 function FC:ToggleWindow()
+    if journeyCompanion and journeyCompanionSource and journeyCompanionSource~=frame then
+        local companion, source = journeyCompanion, journeyCompanionSource
+        journeyCompanion, journeyCompanionSource = nil, nil
+        if companion:IsShown() then companion:Hide() end
+        source:Show()
+        return
+    end
     if frame:IsShown() then
         frame:Hide()
     else
@@ -2702,7 +2328,7 @@ end)
 frame:SetScript("OnShow", function()
     if journeyCompanion then
         local companion = journeyCompanion
-        journeyCompanion = nil
+        journeyCompanion, journeyCompanionSource = nil, nil
         if companion:IsShown() then companion:Hide() end
     end
     UpdateCharacterInfo()

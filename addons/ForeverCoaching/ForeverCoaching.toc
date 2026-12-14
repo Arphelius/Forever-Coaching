@@ -69,6 +69,7 @@ UI\TalentArtPreview.lua
 Data\ProgressionCatalog.lua
 Core\ProgressionSystems.lua
 Core\CharacterAdvisor.lua
+UI\NextSteps.lua
 Core\JourneyGear.lua
 ForeverCoaching.lua
 UI\MinimapButton.lua
