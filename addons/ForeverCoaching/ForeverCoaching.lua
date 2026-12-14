@@ -725,10 +725,14 @@ local function ScanJourneyMilestones(initial, scanTalents)
 end
 
 local journeyEvents = CreateFrame("Frame", "ForeverCoachingJourneyMilestoneEvents")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "SPELLS_CHANGED"}) do
+for _, event in ipairs({"PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "SPELLS_CHANGED"}) do
     pcall(journeyEvents.RegisterEvent, journeyEvents, event)
 end
 journeyEvents:SetScript("OnEvent", function(_, event, newLevel)
+    if event == "PLAYER_LOGIN" then
+        if FC.MyLogs and FC.MyLogs.CheckJourneyRunHistory then FC.MyLogs:CheckJourneyRunHistory() end
+        return
+    end
     if event == "PLAYER_LEVEL_UP" then
         for _, milestone in ipairs(journeyMilestones) do
             if milestone[1] == tonumber(newLevel) then
@@ -795,54 +799,6 @@ for _, event in ipairs({"PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "SPELLS_
     pcall(recipeEvents.RegisterEvent, recipeEvents, event)
 end
 recipeEvents:SetScript("OnEvent", function() FC:CheckJourneyRecipeMilestone() end)
-
-local function ObserveSimGear()
-    local model = FC.JourneyGear and FC.JourneyGear:Evaluate() or {state="unavailable"}
-    local review = GearMilestones() or {}
-    local awards = JourneyAwards()
-    if not (model.stats or model.almost or model.absolute or review.bisStatsLevel or review.bisGearAt60
-        or awards and awards["gear:equipped"]) then return model end
-    review = GearMilestones(true)
-    if not review then return model end
-    if model.stats then review.bisStatsLevel = review.bisStatsLevel or model.level end
-    if model.absolute then review.bisGearAt60 = true end
-    if model.almost or review.bisGearAt60 or awards and awards["gear:equipped"] then review.almostAt60 = true end
-    for _, earned in ipairs({
-        {"gear:stats", review.bisStatsLevel, "Get BiS stats at some point in your journey"},
-        {"gear:almost", review.almostAt60, "journey.gear.almost"},
-        {"gear:equipped", review.bisGearAt60, "Get BiS gear at level 60"},
-    }) do
-        if earned[2] and not (JourneyAwards() or {})[earned[1]] then
-            JourneyAward(earned[1], journeyCoreAwards[earned[1]])
-            AnnounceJourneyMilestone(earned[1], earned[3], "INV_Chest_Chain_05")
-        end
-    end
-    return model
-end
-
-local gearObserver = CreateFrame("Frame", "ForeverCoachingJourneyGearObserver")
-local function RefreshJourneyGear()
-    ObserveSimGear()
-    if FC.RefreshJourneyGearProgress then FC:RefreshJourneyGearProgress() end
-end
-for _, event in ipairs({"PLAYER_LOGIN", "ADDON_LOADED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
-    "PLAYER_TALENT_UPDATE", "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED",
-    "TRAIT_CONFIG_UPDATED", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED"}) do
-    pcall(gearObserver.RegisterEvent, gearObserver, event)
-end
-gearObserver:SetScript("OnEvent", function(self, event, addon)
-    if event == "ADDON_LOADED" and addon ~= "SimGearForever" then return end
-    local api = _G.SimGearForeverAPI
-    if type(api) == "table" and api.journeyGearVersion == 1 and self.companion ~= api
-        and type(api.RegisterJourneyGearCallback) == "function" then
-        self.companion = api
-        pcall(api.RegisterJourneyGearCallback, RefreshJourneyGear)
-    end
-    if event == "PLAYER_LOGIN" and FC.MyLogs and FC.MyLogs.CheckJourneyRunHistory then
-        FC.MyLogs:CheckJourneyRunHistory()
-    end
-    RefreshJourneyGear()
-end)
 
 local journeyCompanion
 local function OpenSimGear(mode, item)
@@ -1307,7 +1263,7 @@ local function JourneyPointTotals(level, learned)
     for key, rarity in pairs(catalog) do
         local points = JourneyReward(key, rarity)
         total = total + points
-        if awards[key] then earned = earned + points end
+        if awards[key] or gear.manual and gear.manual[key] then earned = earned + points end
     end
     return earned, total
 end
@@ -1502,7 +1458,6 @@ local function BuildJourneyPage(parent)
         title:SetPoint("TOPLEFT", 43, -7)
         local detail = AddText(card, "", 11, TEXT)
         detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-        detail:SetPoint("RIGHT", card, "RIGHT", -144, 0)
         detail:SetJustifyH("LEFT")
         local reward = AddText(card, "", 11, TEXT)
         reward:SetPoint("BOTTOMRIGHT", -9, 8)
@@ -1522,7 +1477,7 @@ local function BuildJourneyPage(parent)
         return {card, title, detail, status, icon, reward, rarity, check, gear=gear}
     end
 
-    local function Goals(profession, evaluation)
+    local function Goals(profession)
         if category == "Next steps" then
             local coach = FC.EncounterCoach
             local context = coach and coach.GetCombatContext and coach:GetCombatContext()
@@ -1574,27 +1529,17 @@ local function BuildJourneyPage(parent)
         if category == "Gear" then
             local record = GearMilestones() or {}
             local awards = JourneyAwards() or {}
-            local function status(reached, evaluationState, needs60)
-                if reached then return "Reached" end
-                if needs60 and level < 60 then return "At level 60" end
-                local loaded = SimGearStatus()
-                if loaded ~= "Ready" then return loaded end
-                if evaluation.state == "pending" or evaluationState == "pending" then return "journey.gear.pending" end
-                return evaluationState == "ready" and "Upcoming" or "journey.gear.unavailable"
-            end
-            local bestStatus = status(awards["gear:equipped"], evaluation.bestState, true)
-            local almostStatus = status(awards["gear:almost"], evaluation.progress and evaluation.bestState, true)
-            local almostBody, values = "journey.gear.almost.body", nil
-            if evaluation.progress and not awards["gear:almost"] then
-                almostBody = "journey.gear.almost.progress"
-                values = { qualified=evaluation.progress.qualified, total=evaluation.progress.total,
-                    slots=#evaluation.progress.missing>0 and table.concat(evaluation.progress.missing, ", ")
-                        or {message="journey.gear.outfitRestrictions"} }
+            local function gearGoal(key, title, detail, minimumLevel)
+                local previouslyEarned = awards[key] ~= nil
+                local complete = previouslyEarned or record.manual and record.manual[key]
+                return {title, detail, nil, complete and "Reached" or "Upcoming",
+                    gearKey=key, minimumLevel=minimumLevel, previouslyEarned=previouslyEarned,
+                    rarity=journeyCoreAwards[key], points=JourneyReward(key, journeyCoreAwards[key])}
             end
             return {
-                {"Get BiS stats at some point in your journey", record.bisStatsLevel and ("Reached at level " .. record.bisStatsLevel .. ".") or "Reach 100% of SimGearForever's top stat-weighted picks for your enabled sources at your actual level.", nil, status(awards["gear:stats"], evaluation.currentState), rarity=journeyCoreAwards["gear:stats"], destination={tab="Gear", simGear="gear"}},
-                {"journey.gear.almost", almostBody, nil, almostStatus, detailValues=values, points=JourneyReward("gear:almost", "Epic"), rarity="Epic", destination={tab="Gear", simGear="best"}},
-                {"Get BiS gear at level 60", "At level 60, equip an outfit SimGearForever's Best at 60 considers its best known set.", nil, bestStatus, rarity=journeyCoreAwards["gear:equipped"], destination={tab="Gear", simGear="best"}},
+                gearGoal("gear:stats", "Get BiS stats at some point in your journey", "journey.gear.manual.stats", 1),
+                gearGoal("gear:almost", "journey.gear.almost", "journey.gear.manual.almost", 60),
+                gearGoal("gear:equipped", "Get BiS gear at level 60", "journey.gear.manual.bis", 60),
             }
         end
         if category == "Professions" then
@@ -1663,7 +1608,6 @@ local function BuildJourneyPage(parent)
 
     local groupHeaders = {}
     local function DrawGoals(resetScroll)
-        local gearEvaluation = category == "Gear" and ObserveSimGear()
         local professions = ReadProfessions()
         local earned, total = JourneyPointTotals(level, professions)
         local scale = math.max(2000, math.ceil((total + 250) / 500) * 500)
@@ -1733,7 +1677,7 @@ local function BuildJourneyPage(parent)
         end
         scroll:SetPoint("TOPLEFT", 10, showDungeonNotice and -91 or (active or isAdvisor) and -74 or -33)
         scroll:SetPoint("BOTTOMRIGHT", -24, 8)
-        local goals = Goals(active, gearEvaluation)
+        local goals = Goals(active)
         local isHidden = category == "Hidden Items"
         local hidden = advisor and advisor:HiddenRecommendations() or {}
         if not isHidden then
@@ -1775,6 +1719,7 @@ local function BuildJourneyPage(parent)
             row[1]:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -offset)
             local dungeon = recommendation and goal.destination.tab == "DungeonJournal"
             local artwork = dungeon or goal.hiddenDungeon
+            row[3]:SetWidth(width - 188 - (artwork and 96 or 43) - (goal.gearKey and 12 or 144))
             row[1]:SetHeight(dungeon and 86 or recommendation and 77 or 53)
             row.gear:SetShown(dungeon and goal.gearStatus ~= nil)
             row[1]:Show()
@@ -1816,6 +1761,42 @@ local function BuildJourneyPage(parent)
             row[4]:SetText(completed and "Complete" or status)
             row[2]:ClearAllPoints()
             row[2]:SetPoint("TOPLEFT", artwork and 96 or 43, -7)
+            row[4]:ClearAllPoints()
+            if goal.gearKey then
+                row[2]:SetPoint("TOPRIGHT", row[1], "TOPRIGHT", -144, -7)
+                row[3]:SetWordWrap(true)
+                row[1]:SetHeight(math.max(76, 43 + row[2]:GetStringHeight() + row[3]:GetStringHeight()))
+                if not row.gearCheck then
+                    row.gearCheck = CreateFrame("CheckButton", nil, row[1], "UICheckButtonTemplate")
+                    row.gearCheck:SetSize(22, 22)
+                    row.gearCheck:SetPoint("BOTTOMLEFT", 42, 4)
+                end
+                local checkbox = row.gearCheck
+                local eligible = level >= goal.minimumLevel
+                checkbox:SetChecked(completed)
+                checkbox:SetEnabled(eligible and not goal.previouslyEarned)
+                checkbox:Show()
+                checkbox:SetScript("OnClick", function(self)
+                    if eligible and not goal.previouslyEarned then
+                        local record = GearMilestones(true)
+                        if record then
+                            record.manual = record.manual or {}
+                            record.manual[goal.gearKey] = self:GetChecked() and true or nil
+                            if record.manual[goal.gearKey] then
+                                AnnounceJourneyMilestone(goal.gearKey, goal[1], "INV_Chest_Chain_05")
+                            end
+                        end
+                    end
+                    drawAdvisorPage(false)
+                end)
+                row[4]:SetPoint("LEFT", checkbox, "RIGHT", 3, 0)
+                row[4]:SetText(goal.previouslyEarned and "journey.gear.manual.earned"
+                    or not eligible and "journey.gear.manual.locked"
+                    or completed and "journey.gear.manual.completed" or "journey.gear.manual.mark")
+            else
+                if row.gearCheck then row.gearCheck:Hide() end
+                row[4]:SetPoint("RIGHT", row[6], "LEFT", -12, 0)
+            end
             row[5]:ClearAllPoints()
             if artwork then
                 row[5]:SetPoint("LEFT", 9, 0)
@@ -1827,7 +1808,7 @@ local function BuildJourneyPage(parent)
                 row[5]:SetTexture(goal[5] or categoryIcons[category])
             end
             row[5]:SetDesaturated(completed)
-            row[8]:SetShown(completed)
+            row[8]:SetShown(completed and not goal.gearKey)
             row[8]:SetVertexColor(.85,.85,.85)
             local color = completed and TEXT or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
@@ -1933,7 +1914,7 @@ local function BuildJourneyPage(parent)
             Theme:CopperSurface(row[1],completed and .19 or .66,52)
             row[1].copperSurface:SetDesaturated(completed)
             local hover = completed and {.52,.52,.52} or accent
-            local clickable = not isHidden and category ~= "Leveling" and (category ~= "Spell practice" or goal.destination ~= nil)
+            local clickable = not goal.gearKey and not isHidden and category ~= "Leveling" and (category ~= "Spell practice" or goal.destination ~= nil)
             row[1]:EnableMouse(clickable)
             row[1]:SetScript("OnClick", clickable and function() OpenJourneyGoal(category, goal) end or nil)
             row[1]:SetScript("OnEnter", clickable and function(button) button:SetBackdropBorderColor(hover[1], hover[2], hover[3], 1) end or nil)
@@ -1978,9 +1959,6 @@ local function BuildJourneyPage(parent)
     end
     function FC:RefreshJourneyScenarioProgress()
         if panel:IsVisible() and category == "Spell practice" then Refresh() end
-    end
-    function FC:RefreshJourneyGearProgress()
-        if panel:IsVisible() and category == "Gear" then Refresh() end
     end
     local pending = false
     local function RefreshAdvisor()

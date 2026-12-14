@@ -34,6 +34,11 @@ CreateFrame=function(...)
  frame.GetVerticalScroll=function(self)return self.scrollOffset or 0 end
  frame.GetVerticalScrollRange=function(self)return math.max(0,(self.child and self.child.height or 0)-(self.height or 0)) end
  frame.SetWordWrap=function(self,value)self.wrap=value end
+ if frame.frameType=='CheckButton' then
+  frame.SetChecked=function(self,value)self.checked=value end
+  frame.GetChecked=function(self)return self.checked end
+  frame.SetEnabled=function(self,value)self.enabled=value end
+ end
  frame.SetClipsChildren=function(self,value)self.clipped=value end
  frame.SetBackdropColor=function(self,...)self.color={...}end
  frame.SetVertexColor=function(self,...)self.vertex={...}end
@@ -832,58 +837,81 @@ for _,widget in ipairs(TestFrames) do
  if widget.text=='Get BiS gear at level 60' and widget:IsShown() then gearGoal=widget end
 end
 assert(gearGoal,'The Gear filter shows gear milestones')
-local gearObserver=ForeverCoachingJourneyGearObserver
 local oldAddOns,oldLevel,oldSimGear=C_AddOns,UnitLevel,SimGearForeverPanel
-C_AddOns={IsAddOnLoaded=function(name)return name=='SimGearForever' end}
-UnitLevel=function()return 40 end
-local oldGearAPI,oldLink,oldItemID,oldGearCoach=SimGearForeverAPI,GetInventoryItemLink,GetInventoryItemID,ForeverCoaching.EncounterCoach
-local oldAwards=ForeverCoachingDB.journeyAwards
-ForeverCoachingDB.journeyAwards=nil
-ForeverCoaching.EncounterCoach={GetCombatContext=function()
- return {class='PALADIN',spec='Holy',role='healer',identitySource='detected'}
-end}
-GetInventoryItemID=nil
-GetInventoryItemLink=function(_,slot)if slot~=17 then return 'item:'..slot end end
-local oldGearReviews=ForeverCoachingDB.journeyGearReviews
-ForeverCoachingDB.journeyGearReviews=nil
-local function equipmentChanged()gearObserver.scripts.OnEvent(gearObserver,'PLAYER_EQUIPMENT_CHANGED')end
-equipmentChanged()
-assert(not ForeverCoachingDB.journeyGearReviews,'No public companion data must award nothing')
-local isStats,isBest,eligible,valid,stale,callback=false,false,false,true,false,nil
-SimGearForeverAPI={journeyGearVersion=1,RegisterJourneyGearCallback=function(fn)callback=fn end,
- GetJourneyGearEvaluation=function(request)
-  local slots={}
-  for i=1,18 do if i~=4 then
-   slots[#slots+1]={slotID=i,applicable=i~=17,label=tostring(i),rank=i==11 and not eligible and 4 or 3,qualifies=i~=11 or eligible}
-  end end
-  if stale then request.equipped[1]='item:old' end
-  return {state='ready',context=request,current={state='ready',validOutfit=true,isBestKnownOutfit=isStats},
-    bestAt60={state='ready',validOutfit=valid,isBestKnownOutfit=isBest,slots=slots}}
- end}
-isStats=true
-stale=true
-equipmentChanged()
-assert(not ForeverCoachingDB.journeyGearReviews,'Stale outfit evidence must award nothing')
-stale=false
-callback()
-local gearRecord=ForeverCoachingDB.journeyGearReviews[UnitGUID('player')]
-assert(gearRecord.bisStatsLevel==40 and not gearRecord.almostAt60,'Current-level valid outfit uses the player level')
-UnitLevel=function()return 60 end
-equipmentChanged()
-local gearProgress=ForeverCoaching.JourneyGear:Evaluate().progress
-assert(gearProgress.qualified==15 and gearProgress.total==16 and gearProgress.missing[1]=='11')
-assert(not gearRecord.almostAt60 and not gearRecord.bisGearAt60)
-eligible=true;valid=false;callback()
-assert(not gearRecord.almostAt60,'An invalid outfit does not qualify even with ranked items')
-valid=true;callback()
-assert(gearRecord.almostAt60 and not gearRecord.bisGearAt60)
-isBest=true;callback()
-local earned=ForeverCoachingDB.journeyAwards[UnitGUID('player')]
-assert(gearRecord.bisGearAt60 and earned['gear:stats']=='Epic' and earned['gear:almost']=='Epic' and earned['gear:equipped']=='Legendary')
-SimGearForeverAPI=nil
-gearObserver.scripts.OnEvent(gearObserver,'PLAYER_LOGIN')
-assert(earned['gear:almost']=='Epic' and earned['gear:equipped']=='Legendary','Persisted awards survive reevaluation without SimGear')
-SimGearForeverAPI,GetInventoryItemLink,GetInventoryItemID,ForeverCoaching.EncounterCoach=oldGearAPI,oldLink,oldItemID,oldGearCoach
+local oldGearAPI,oldAwards,oldGearReviews=SimGearForeverAPI,ForeverCoachingDB.journeyAwards,ForeverCoachingDB.journeyGearReviews
+do
+ C_AddOns={IsAddOnLoaded=function() return false end}
+ SimGearForeverAPI={journeyGearVersion=1,GetJourneyGearEvaluation=function()error('Manual milestones must not query the companion')end}
+ ForeverCoachingDB.journeyAwards={}
+ ForeverCoachingDB.journeyGearReviews=nil
+ local function setLevel(value)
+  UnitLevel=function()return value end
+  journeyPanel.scripts.OnEvent(journeyPanel,'PLAYER_LEVEL_UP',value)
+ end
+ local function points() return tonumber(journeyPoints.text:match('^(%d+)')) end
+ local function checkbox(title)
+  for _,widget in ipairs(TestFrames) do
+   if widget.text==title and widget:IsShown() then
+    for _,child in ipairs(TestFrames) do
+     if child.frameType=='CheckButton' and child.parent==widget.parent and child:IsShown() then return child end
+    end
+   end
+  end
+ end
+ local function click(button, value)
+  button:SetChecked(value)
+  button.scripts.OnClick(button)
+ end
+ setLevel(40)
+ local stats=assert(checkbox('Get BiS stats at some point in your journey'))
+ local almost=assert(checkbox('Almost There'))
+ local best=assert(checkbox('Get BiS gear at level 60'))
+ assert(stats.enabled and not almost.enabled and not best.enabled)
+ local start=points()
+ click(almost,true)
+ click(best,true)
+ assert(points()==start and not almost:GetChecked() and not best:GetChecked())
+ click(stats,true)
+ click(stats,true)
+ assert(points()==start+100 and stats:GetChecked(),'Checking twice awards 100 points once')
+ local saved=ForeverCoachingDB.journeyGearReviews[journeyGuid].manual['gear:stats']
+ ForeverCoachingDB.journeyGearReviews={[journeyGuid]={manual={['gear:stats']=saved}}}
+ gearFilter.scripts.OnClick(gearFilter)
+ assert(stats:GetChecked() and points()==start+100,'Redraw reads restored SavedVariables')
+ local originalGUID=UnitGUID
+ UnitGUID=function() return 'gear-test-alt' end
+ gearFilter.scripts.OnClick(gearFilter)
+ assert(not stats:GetChecked(),'Another character does not inherit completion')
+ UnitGUID=originalGUID
+ gearFilter.scripts.OnClick(gearFilter)
+ assert(stats:GetChecked())
+ click(stats,false)
+ assert(points()==start and not stats:GetChecked())
+ setLevel(60)
+ start=points()
+ assert(almost.enabled and best.enabled)
+ click(almost,true)
+ assert(points()==start+150 and not best:GetChecked())
+ click(best,true)
+ assert(points()==start+350)
+ click(almost,false)
+ assert(points()==start+200 and best:GetChecked(),'Each level-60 checkbox reverses its own award')
+ click(best,false)
+ assert(points()==start)
+ ForeverCoachingDB.journeyGearReviews[journeyGuid]={bisStatsLevel=40,bisGearAt60=true}
+ gearFilter.scripts.OnClick(gearFilter)
+ assert(points()==start+450 and stats:GetChecked() and almost:GetChecked() and best:GetChecked())
+ assert(not stats.enabled and not almost.enabled and not best.enabled,'Previously earned milestones stay checked and locked')
+ click(best,false)
+ assert(points()==start+450 and best:GetChecked())
+ local historyCalls, myLogs=0,ForeverCoaching.MyLogs
+ ForeverCoaching.MyLogs={CheckJourneyRunHistory=function() historyCalls=historyCalls+1 end}
+ local milestones=ForeverCoachingJourneyMilestoneEvents
+ milestones.scripts.OnEvent(milestones,'PLAYER_LOGIN')
+ assert(historyCalls==1,'Imported run milestone checks still run at login')
+ ForeverCoaching.MyLogs=myLogs
+end
+SimGearForeverAPI=oldGearAPI
 ForeverCoachingDB.journeyAwards=oldAwards
 local oldTradeAPI,oldKnown=C_TradeSkillUI,IsSpellKnown
 local oldCoach=ForeverCoaching.EncounterCoach
