@@ -450,6 +450,11 @@ rows=lookup()
 assert(rows["dungeon:lower-blackrock-spire"].potentialItem.id==22321)
 C_Item.GetItemCount=function(item)return (item==272432 or item==22321) and 1 or 0 end
 assert(not lookup()["dungeon:lower-blackrock-spire"],"An owned trinket must retire an otherwise empty activity")
+C_Reputation.GetFactionDataByID=function(id)if id==729 then return {reaction=8} end end
+GetMoney=function()return 10000 end
+assert(lookup()["reputation:item:19325"].roadmapBody=="roadmap.av.save")
+GetMoney=function()return 2000000 end
+assert(lookup()["reputation:item:19325"].roadmapBody=="roadmap.av.buy")
 `);
 run(`
 local state=ForeverCoaching.ProgressionState
@@ -475,4 +480,26 @@ assert(state.Funding(nil,50,0,true)=="unknown")
 assert(state.Funding({amount=50},50,nil,true)=="unknown")
 assert(state.Funding({amount=50},50,0,false)=="not_applicable")
 assert(state.Funding(nil,50,1,true)=="complete")
+local owned, occupied = {}, {}
+local sample={
+ level=60,
+ owned=function(id)return owned[id] end,
+ slot=function(id)return occupied[id] end,
+ currency=function()return {amount=80,cap=100} end,
+}
+local first={id=101,slots={13,14},currency=1,cost=50,group="first"}
+local alternate={id=102,slots={13,14},currency=1,cost=60,group="first"}
+local second={id=103,slots={11,12},currency=1,cost=50}
+assert(state.EquipmentTarget(sample,first)=="ownership unavailable")
+owned[101],owned[102],owned[103]=0,0,0
+assert(state.EquipmentTarget(sample,first)=="slot unavailable")
+occupied[13],occupied[11]={empty=true},{empty=true}
+local budget=state.CurrencyBudget(sample,{first,first,alternate,second},1)
+assert(budget.required==100 and budget.remaining==20)
+assert(budget.entries[101].state=="purchase" and not budget.entries[102])
+assert(budget.entries[103].state=="earn" and budget.entries[103].remaining==20)
+occupied[13]={item=101}
+assert(state.EquipmentTarget(sample,first)=="equipped")
+occupied[13]={item=120}
+assert(state.EquipmentTarget(sample,first)=="replacement comparison unavailable")
 `);

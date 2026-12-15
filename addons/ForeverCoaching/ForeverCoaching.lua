@@ -1230,7 +1230,7 @@ local journeyCategories = {
     {"Gear", "INV_Chest_Chain_05"},
     {"Dungeon reviews", "INV_Misc_Spyglass_03", "Dungeon & Raid Reviews"},
 }
-function FC:GetNextStepsRoadmap(level, context, debugCandidate, debugState)
+function FC:GetNextStepsRoadmap(level, context, debugCandidate, debugState, debugEquipment)
     local advisor = self.CharacterAdvisor
     local _, _, _, key = QuizIdentity(context)
     local records = QuizRecords()
@@ -1256,7 +1256,8 @@ function FC:GetNextStepsRoadmap(level, context, debugCandidate, debugState)
     local guid = UnitGUID("player")
     local builds = ForeverCoachingDB and ForeverCoachingDB.activeTalentBuilds
     local stage, actions = advisor:BuildRoadmap(level, context, {
-        professions=ReadProfessions(true), practice=practice, full=true, debug=debugCandidate, debugState=debugState,
+        professions=ReadProfessions(true), practice=practice, full=true,
+        debug=debugCandidate, debugState=debugState, debugEquipment=debugEquipment,
         completedDungeons=FC.MyLogs and FC.MyLogs.GetCompletedDungeonKeys and FC.MyLogs:GetCompletedDungeonKeys(),
         needsBuild=context and context.class and guid and not (issecretvalue and issecretvalue(guid))
             and not (builds and builds[guid]),
@@ -1300,6 +1301,9 @@ SlashCmdList.FOREVERCOACHINGNEXTDEBUG = function()
         print(("FC evidence | readable slots %d/18 | Reals %s | Blackrock weekly %s%s | Legacy %s"):format(
             known,reals and reals.amount or "unavailable",weekly.state,
             weekly.ready and " (turn in)" or weekly.active and " (active)" or "",character.account.legacy))
+    end, function(item, source, result)
+        if #lines>=18 then omitted=omitted+1;return end
+        lines[#lines+1] = ("equipment %d (%s) | %s | %s"):format(item.id,item.name,source,result)
     end)
     for _, line in ipairs(lines) do print(line) end
     if omitted>0 then print("FC Next Steps | additional candidates: "..omitted) end

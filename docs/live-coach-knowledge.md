@@ -32,3 +32,13 @@ Sources for the promoted Reals price and vendor: [Wowhead Forever currency guide
 3. With the Blackrock weekly active, compare the unfinished boss documents listed in your quest log to the dungeon actions. Turning in the weekly should retire its remaining reason.
 4. Repeat with SimGearForever disabled. Check that unavailable gear information neither appears as confirmed zero upgrades nor triggers Journey Complete.
 5. Hide one dungeon and one profession card, reload, and confirm the preferences are still recoverable in Hidden Items. Compare Journey Points before and after.
+
+## Equipment-target foundation
+
+The full Next Steps roadmap resolves curated equipment targets before evaluating their acquisition activities. The initial targets are Heart of Wyrmthalak, Totem of the Maelstrom, Don Julio’s Band and The Unstoppable Force. Their existing dungeon, currency and faction-specific vendor routes consume the same ownership and slot evidence. An empty applicable slot can justify a target. A filled slot needs comparison evidence, so the curated evaluator does not recommend replacements or rank complete sets.
+
+The currency budget reserves expected costs in priority order, deduplicates items, and supports exclusive target groups. Only the relic is wired into the live Reals budget so far. Hidden relic goals do not create an earning recommendation. Reputation vendor goals stay active through the standing and funding requirements. Once standing is met, the gold shortfall uses the catalog price before discounts.
+
+SimGearForever 0.22.0 was inspected locally. Its private scoring, ownership, talent-specific weights and Best at 60 panel do not establish a public, versioned outfit-planning contract. The existing versioned dungeon evaluation remains usable on versions that publish it. Full replacement recommendations need a supported result including the character/spec/build identity, equipped and owned IDs, valid outfit alternatives, item comparisons and their provenance. The existing integration does not make these results available for every slot.
+
+Run `/fcnextdebug` out of combat to see the initial equipment target decisions and acquisition sources. Live gear, price and reputation values still need in-game verification. Optional crate spending and the gold-farming catalog are pending confirmed costs, loot, eligibility and suitable verified strategies.

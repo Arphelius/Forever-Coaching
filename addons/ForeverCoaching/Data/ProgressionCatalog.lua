@@ -64,7 +64,7 @@ FC.ProgressionCatalog = {
     },
     dungeonItems = {
         ["lower-blackrock-spire"] = {{id=22321, slotName="Trinket", equip="INVTYPE_TRINKET",
-            name="Heart of Wyrmthalak", source="Overlord Wyrmthalak", emptySlots={13,14},
+            name="Heart of Wyrmthalak", source="Overlord Wyrmthalak", slots={13,14}, level=56,
             specs={SHAMAN=true}, tree=2}},
         -- Armor type and level are checked against the live client before display.
         deadmines = {{id=5193, slot=15, slotName="Back", equip="INVTYPE_CLOAK",
@@ -126,7 +126,7 @@ FC.ProgressionCatalog.reals = {
         ["lower-blackrock-spire"]={2,"Overlord Wyrmthalak"},
         ["blackrock-depths"]={3,"Emperor Dagran Thaurissan"},
     }},
-    maelstrom=272432, maelstromCost=50,
+    maelstromTarget={id=272432,name="Totem of the Maelstrom",slots={18},level=60,currency=3469,cost=50},
 }
 FC.ProgressionCatalog.dungeonObjectives = {
     scholomance={
@@ -139,10 +139,10 @@ FC.ProgressionCatalog.dungeonObjectives = {
     },
 }
 FC.ProgressionCatalog.reputationGear = {
-    {class="SHAMAN",tree=2,id=19325,slots={11,12},name="Don Julio’s Band",cost=755555,level=60,
+    {class="SHAMAN",tree=2,id=19325,slots={11,12},name="Don Julio’s Band",cost=755555,level=60,standing=8,
         factions={Horde={729,"Frostwolf Clan","Jekyll Flandring in Alterac Mountains"},
             Alliance={730,"Stormpike Guard","Thanthaldis Snowgleam in Alterac Mountains"}}},
-    {class="SHAMAN",tree=2,id=19323,slots={16},name="The Unstoppable Force",cost=1564900,level=60,
+    {class="SHAMAN",tree=2,id=19323,slots={16},name="The Unstoppable Force",cost=1564900,level=60,standing=8,
         factions={Horde={729,"Frostwolf Clan","Jekyll Flandring in Alterac Mountains"},
             Alliance={730,"Stormpike Guard","Thanthaldis Snowgleam in Alterac Mountains"}}},
 }

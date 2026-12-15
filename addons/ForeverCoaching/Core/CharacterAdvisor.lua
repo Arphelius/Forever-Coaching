@@ -79,36 +79,32 @@ local function curatedDungeonItem(dungeon, level, context, character)
     local info = C_Item and C_Item.GetItemInfo or GetItemInfo
     local stats = C_Item and C_Item.GetItemStats or GetItemStats
     for _, item in ipairs(FC.ProgressionCatalog.dungeonItems[dungeon.key] or {}) do
-        if item.specs[context.class] and (not item.tree or item.tree==context.tree)
-            and (not item.emptySlots or character and character.owned(item.id)==0) then
-            local name, link, _, _, required, _, _, _, equip = read(info, item.id)
-            if not name and C_Item and C_Item.RequestLoadItemDataByID then
-                -- A follow-up item event will reevaluate this row.
-                Advisor.requestedProgressionItems = Advisor.requestedProgressionItems or {}
-                if not Advisor.requestedProgressionItems[item.id] then
-                    Advisor.requestedProgressionItems[item.id] = true
-                    read(C_Item.RequestLoadItemDataByID, item.id)
-                end
-            elseif type(required) == "number" and required <= level and equip == item.equip then
-                if item.emptySlots then
-                    for _, slotID in ipairs(item.emptySlots) do
-                        local slot = character.slot(slotID)
-                        if slot and slot.empty then return item end
+        if item.specs[context.class] and (not item.tree or item.tree==context.tree) then
+            local equipment = item.slots and character and character.equipment[item.id]
+            if not item.slots or equipment=="needed" then
+                local name, link, _, _, required, _, _, _, equip = read(info, item.id)
+                if not name and C_Item and C_Item.RequestLoadItemDataByID then
+                    -- A follow-up item event will reevaluate this row.
+                    Advisor.requestedProgressionItems = Advisor.requestedProgressionItems or {}
+                    if not Advisor.requestedProgressionItems[item.id] then
+                        Advisor.requestedProgressionItems[item.id] = true
+                        read(C_Item.RequestLoadItemDataByID, item.id)
                     end
-                else
-                local equipped = read(GetInventoryItemLink, "player", item.slot)
-                local candidate, current = read(stats, link), equipped and read(stats, equipped)
-                if type(candidate) == "table" and type(current) == "table"
-                    and read(GetInventoryItemID, "player", item.slot) ~= item.id then
-                    local gain, loss = false, false
-                    for _, stat in ipairs(item.stats) do
-                        gain = gain or (candidate[stat] or 0) > (current[stat] or 0)
+                elseif type(required) == "number" and required <= level and equip == item.equip then
+                    if item.slots then return item end
+                    local equipped = read(GetInventoryItemLink, "player", item.slot)
+                    local candidate, current = read(stats, link), equipped and read(stats, equipped)
+                    if type(candidate) == "table" and type(current) == "table"
+                        and read(GetInventoryItemID, "player", item.slot) ~= item.id then
+                        local gain, loss = false, false
+                        for _, stat in ipairs(item.stats) do
+                            gain = gain or (candidate[stat] or 0) > (current[stat] or 0)
+                        end
+                        for stat, amount in pairs(current) do
+                            if type(amount) == "number" and amount > (candidate[stat] or 0) then loss = true end
+                        end
+                        if gain and not loss then return item end
                     end
-                    for stat, amount in pairs(current) do
-                        if type(amount) == "number" and amount > (candidate[stat] or 0) then loss = true end
-                    end
-                    if gain and not loss then return item end
-                end
                 end
             end
         end
@@ -612,15 +608,14 @@ local function addEndgameObjectives(advisor, context, candidates, character)
     local target
     local balance, funding, remaining
     if enhancement(context) then
-        local relic = character.slot(18)
-        local owned = character.owned(data.maelstrom)
-        local needed = relic and relic.empty and owned==0
-        rememberGoal(advisor,"gear:maelstrom",needed,type(owned)=="number" and owned>0,"Totem of the Maelstrom")
-        if needed then
-            target = "Totem of the Maelstrom"
-            local currency = character.currency(data.currency)
-            balance = currency and currency.amount
-            funding, remaining = FC.ProgressionState.Funding(currency,data.maelstromCost,owned,true)
+        local relic = data.maelstromTarget
+        local equipment = character.equipment[relic.id]
+        rememberGoal(advisor,"gear:maelstrom",equipment=="needed",equipment=="owned" or equipment=="equipped",relic.name)
+        if equipment=="needed" and not hidden["gear:maelstrom"] then
+            target = relic.name
+            local budget = FC.ProgressionState.CurrencyBudget(character,{relic},data.currency)
+            local entry = budget.entries[relic.id]
+            balance, funding, remaining = budget.balance, entry.state, entry.remaining
         end
     end
     local byDungeon = {}
@@ -685,8 +680,8 @@ local function addEndgameObjectives(advisor, context, candidates, character)
             local row = catalogAction("roadmap.reals.totem",funding=="purchase" and "roadmap.goal.buy"
                 or funding=="earn" and "roadmap.goal.save" or "roadmap.reals.totem.body",
                 "gear:maelstrom","equipment",95,{balance=balance,remaining=remaining},
-                "https://www.wowhead.com/forever/item="..data.maelstrom)
-            if balance then row.progress=math.min(1,balance/data.maelstromCost) end
+                "https://www.wowhead.com/forever/item="..data.maelstromTarget.id)
+            if balance then row.progress=math.min(1,balance/data.maelstromTarget.cost) end
             candidates[#candidates+1] = row
         end
         local knownRing = character.owned(272071)
@@ -714,27 +709,24 @@ local function addEndgameObjectives(advisor, context, candidates, character)
     for _, item in ipairs(FC.ProgressionCatalog.reputationGear or {}) do
         if context and context.class==item.class and context.tree==item.tree and item.factions[faction] then
             local factionID, factionName, vendor = (unpack or table.unpack)(item.factions[faction])
-            local empty
-            for _, slot in ipairs(item.slots) do
-                local equipped = character.slot(slot)
-                if equipped and equipped.empty then empty = true; break end
-            end
-            local owned = character.owned(item.id)
+            local equipment = character.equipment[item.id]
             local goalID = "reputation:item:"..item.id
-            rememberGoal(advisor,goalID,empty and owned==0,type(owned)=="number" and owned>0,item.name)
-            local rep = empty and owned==0 and character.reputation(factionID)
+            rememberGoal(advisor,goalID,equipment=="needed",equipment=="owned" or equipment=="equipped",item.name)
+            local rep = equipment=="needed" and character.reputation(factionID)
             if rep then
                 local reaction, current, limit = rep.standing, rep.current, rep.high
                 if type(reaction)=="number" and reaction>=1 and reaction<=8 then
-                    local remaining = reaction==7 and type(current)=="number" and type(limit)=="number"
+                    local remaining = reaction==item.standing-1 and type(current)=="number" and type(limit)=="number"
                         and math.max(0,limit-current) or nil
                     local gold = character.gold
-                    local row = catalogAction("roadmap.av.item",reaction>=8 and "roadmap.av.buy"
-                        or remaining and "roadmap.av.progress" or "roadmap.av.earn",
+                    local priced = reaction>=item.standing and gold and gold<item.cost
+                    local shortfall = priced and string.format("%.2f",(item.cost-gold)/10000)
+                    local row = catalogAction("roadmap.av.item",priced and "roadmap.av.save"
+                        or reaction>=item.standing and "roadmap.av.buy" or remaining and "roadmap.av.progress" or "roadmap.av.earn",
                         goalID,"reputation",84,{item=item.name,faction=factionName,where=vendor,
-                            remaining=remaining,cost=string.format("%.2f",item.cost/10000)},
+                            remaining=remaining,cost=string.format("%.2f",item.cost/10000),shortfall=shortfall},
                         "https://www.wowhead.com/forever/item="..item.id)
-                    if reaction>=8 and type(gold)=="number" then
+                    if reaction>=item.standing and type(gold)=="number" then
                         row.progress=math.min(1,gold/item.cost)
                     end
                     candidates[#candidates+1]=row
@@ -744,6 +736,32 @@ local function addEndgameObjectives(advisor, context, candidates, character)
     end
 end
 
+local function equipmentGoals(character, context, debug)
+    local catalog = FC.ProgressionCatalog
+    local goals = {}
+    if not catalog or not context then return goals end
+    local function evaluate(item, source)
+        local result = FC.ProgressionState.EquipmentTarget(character,item)
+        goals[item.id] = result
+        if debug then debug(item,source,result) end
+    end
+    for dungeon, items in pairs(catalog.dungeonItems) do
+        for _, item in ipairs(items) do
+            if item.slots and item.specs[context.class] and (not item.tree or item.tree==context.tree) then
+                evaluate(item,dungeon)
+            end
+        end
+    end
+    if character.level>=60 and enhancement(context) then
+        evaluate(catalog.reals.maelstromTarget,"Pix Xizzix")
+    end
+    for _, item in ipairs(catalog.reputationGear or {}) do
+        local faction = item.factions[character.faction]
+        if faction and item.class==context.class and item.tree==context.tree then evaluate(item,faction[3]) end
+    end
+    return goals
+end
+
 function Advisor:BuildRoadmap(level, context, progression)
     if type(level) ~= "number" or level < 1 then return stages.early.key, {} end
     local stage = level >= 60 and stages.endgame or level >= 50 and stages.preRaid
@@ -751,6 +769,7 @@ function Advisor:BuildRoadmap(level, context, progression)
     progression = progression or {}
     local hidden = self:HiddenRecommendations() or {}
     local character = FC.ProgressionState.Capture(read,level,context)
+    if progression.full then character.equipment = equipmentGoals(character,context,progression.debugEquipment) end
     local candidates = self:GetActions(level, context, progression.full and character or nil)
     local function add(row) if row then candidates[#candidates+1] = row end end
     local systems = FC.ProgressionSystems

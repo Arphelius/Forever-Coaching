@@ -81,3 +81,45 @@ function State.Funding(currency, cost, owned, eligible)
     if currency.cap and currency.cap > 0 and currency.amount >= currency.cap then return "capped", cost - currency.amount end
     return "earn", cost - currency.amount
 end
+
+-- A curated empty-slot target cannot justify replacing an equipped item.
+function State.EquipmentTarget(character, target)
+    if target.level and character.level < target.level then return "level" end
+    local owned = character.owned(target.id)
+    if owned and owned > 0 then return "owned" end
+    for _, slotID in ipairs(target.slots) do
+        local slot = character.slot(slotID)
+        if slot and slot.item == target.id then return "equipped" end
+    end
+    if owned == nil then return "ownership unavailable" end
+    local readable = false
+    for _, slotID in ipairs(target.slots) do
+        local slot = character.slot(slotID)
+        if slot and slot.empty then return "needed" end
+        readable = readable or slot ~= nil
+    end
+    return readable and "replacement comparison unavailable" or "slot unavailable"
+end
+
+-- Targets must arrive in priority order. A target with alternative paths
+-- reserves currency only once, and mutually exclusive targets share a group.
+function State.CurrencyBudget(character, targets, currencyID)
+    local currency = character.currency(currencyID)
+    local budget = {balance = currency and currency.amount, required = 0, entries = {}}
+    local seen, groups = {}, {}
+    for _, target in ipairs(targets) do
+        if target.currency == currencyID and number(target.cost) and target.cost > 0
+            and not seen[target.id] and not (target.group and groups[target.group])
+            and State.EquipmentTarget(character, target) == "needed" then
+            seen[target.id] = true
+            if target.group then groups[target.group] = true end
+            local spendable = currency and math.max(0, currency.amount - budget.required)
+            local state, remaining = State.Funding(
+                spendable and {amount=spendable, cap=currency.cap}, target.cost, 0, true)
+            budget.entries[target.id] = {state=state, remaining=remaining}
+            budget.required = budget.required + target.cost
+        end
+    end
+    if budget.balance then budget.remaining = math.max(0, budget.required - budget.balance) end
+    return budget
+end
