@@ -624,6 +624,14 @@ local function addEndgameObjectives(advisor, context, candidates, character)
         end
     end
     local budget = FC.ProgressionState.CurrencyBudget(character,selected,data.currency)
+    if mode~="crates" then
+        budget.surplus = nil
+        budget.coverage = "equipment plan unavailable; curated targets are partial"
+        if mode=="both" then
+            candidates[#candidates+1]=catalogAction("roadmap.reals.incomplete.title","roadmap.reals.incomplete.body",
+                "equipment:reals-coverage","equipment",72,{balance=budget.balance or "?"},data.url)
+        end
+    end
     character.realsBudget,character.realsFocus = budget,mode
     local target,remaining
     for i,item in ipairs(targets) do
@@ -771,6 +779,21 @@ local function equipmentGoals(character, context, debug)
     local function evaluate(item, source)
         local result = FC.ProgressionState.EquipmentTarget(character,item)
         goals[item.id] = result
+        if result=="replacement comparison unavailable" then
+            local equipped, names = {}, {}
+            local itemInfo= C_Item and C_Item.GetItemInfo or GetItemInfo
+            for _, slotID in ipairs(item.slots) do
+                local slot = character.slot(slotID)
+                if slot and slot.item then
+                    equipped[#equipped+1]=slot.item
+                    names[#names+1]=read(itemInfo,slot.item) or tostring(slot.item)
+                end
+            end
+            local loaded = read(itemInfo,item.id)~=nil
+            character.gearReviews[#character.gearReviews+1]={item=item,source=source,equipped=names}
+            result=("curated guide found; client item cache %s; worn IDs %s; outfit comparison unavailable")
+                :format(loaded and "ready" or "missing",table.concat(equipped,","))
+        end
         if debug then debug(item,source,result) end
     end
     for dungeon, items in pairs(catalog.dungeonItems) do
@@ -803,11 +826,21 @@ function Advisor:BuildRoadmap(level, context, progression)
     progression = progression or {}
     local hidden = self:HiddenRecommendations() or {}
     local character = FC.ProgressionState.Capture(read,level,context)
-    if progression.full then character.equipment = equipmentGoals(character,context,progression.debugEquipment) end
+    if progression.full then
+        character.gearReviews = {}
+        character.equipment = equipmentGoals(character,context,progression.debugEquipment)
+    end
     local candidates = self:GetActions(level, context, progression.full and character or nil)
     local function add(row) if row then candidates[#candidates+1] = row end end
     local systems = FC.ProgressionSystems
     local focus = self:GetProgressionFocus()
+    for _, review in ipairs(character.gearReviews or {}) do
+        local item=review.item
+        local row=catalogAction(item.name,"roadmap.gear.guide_candidate","gear:review:"..item.id,"equipment",76,
+            {item=item.name,where=review.source,worn=table.concat(review.equipped,", ")},
+            "https://www.wowhead.com/forever/item="..item.id)
+        add(row)
+    end
     add(onyxiaAction(level, progression.full and character or nil, focus))
     if not progression.full then add(reputationAction(level, context, progression.professions)) end
     add(progression.practice)
@@ -817,7 +850,7 @@ function Advisor:BuildRoadmap(level, context, progression)
             local row=catalogAction(title, body, id, lane, score, values, url)
             row.progress=progress
             add(row)
-        end, character)
+        end, character, progression.full and self:RoadmapState(),hidden,progression.professions)
         if focus=="professions" then
             for _, row in ipairs(self:GetProfessionActions(level, context, progression.professions)) do
                 if not hidden[row.id] then
@@ -877,9 +910,15 @@ function Advisor:BuildRoadmap(level, context, progression)
         elseif category == "enchant" then
             row.roadmapLane, row.roadmapScore, row.roadmapBody = "equipment", stage.enchant, "roadmap.enchant.body"
             if row.enchantSuggestion then
-                row.roadmapBody = "roadmap.enchant.specific"
-                row.roadmapValues = {enchant=row.enchantSuggestion}
+                local arcanum=row.enchantSuggestion=="Arcanum of Rapidity"
+                row.roadmapBody = arcanum and "roadmap.enchant.rapidity" or "roadmap.enchant.specific"
+                row.roadmapValues = {enchant=row.enchantSuggestion,
+                    start=character.faction=="Horde" and "Sage Korolusk, Camp Mojache" or "Scholar Runethorn, Feathermoon Stronghold"}
+                if arcanum and character.quest(character.faction=="Horde" and 7481 or 7482).state=="complete" then
+                    row.roadmapBody="roadmap.enchant.rapidity.ready"
+                end
                 row.destination = {tab="Resources",roadmapSource={row[1],row.roadmapBody,
+                    arcanum and "https://www.wowhead.com/forever/quest=7483" or
                     "https://www.wowhead.com/forever/guide/classes/shaman/enhancement/enchants-consumables-pve-dps",row.roadmapValues}}
             end
         elseif category == "training" then
@@ -900,6 +939,7 @@ function Advisor:BuildRoadmap(level, context, progression)
     table.sort(candidates, function(a, b)
         local function priority(row)
             if row.dailyChecked then return -1 end
+            if progression.full and (row.id=="reputation:889" or row.id=="reputation:890") then return -3 end
             if row.optional and not (state and state.pins[row.id]) then return -2 end
             return (row.roadmapScore or 0) + (systems and systems.PriorityBonus(focus,row) or 0)
                 + (state and state.pins[row.id] and 1000 or 0)
@@ -911,6 +951,7 @@ function Advisor:BuildRoadmap(level, context, progression)
     local actions, included = {}, {}
     for _, row in ipairs(candidates) do
         local lane = row.roadmapLane or row.id
+        local cosmetic = progression.full and (row.id=="reputation:889" or row.id=="reputation:890")
         local dungeon = row.destination and row.destination.dungeon
         local cleared = dungeon and (progression.completedDungeons or {})[dungeon]
         local repeatWithoutOpportunity = lane=="dungeon" and cleared and (row.gearCount or 0) == 0 and not row.potentialItem
@@ -920,15 +961,15 @@ function Advisor:BuildRoadmap(level, context, progression)
         if progression.full and (row.roadmapLane=="legacy" or level==60 and row.roadmapLane=="riding"
             or level==60 and row.roadmapLane=="preparation"
             or row.id=="pvp:honor-cap"
-            or row.id:find("^raid:prepare:") or row.id:find("^reputation:89[09]$")) then
+            or row.id:find("^raid:prepare:") or cosmetic) then
             row.optional=true
         end
-        row.roadmapPrimaryEligible=not row.optional or state and state.pins[row.id]
+        row.roadmapPrimaryEligible=not cosmetic and (not row.optional or state and state.pins[row.id])
         local rejection = row.combined and "merged" or genericDungeon and "no verified benefit"
             or repeatWithoutOpportunity and "already cleared without active benefit" or hidden[row.id] and "hidden"
             or progression.full and row.id=="pvp:queue" and "no specific target"
             or progression.full and row.id=="legacy:track" and "challenge state unavailable"
-            or progression.full and row.id:find("^reputation:89[09]$") and focus~="completionist"
+            or cosmetic and focus~="completionist"
                 and not (state and state.pins[row.id]) and "collection goal not selected"
         if progression.debug then progression.debug(row, rejection) end
         if lane and not rejection

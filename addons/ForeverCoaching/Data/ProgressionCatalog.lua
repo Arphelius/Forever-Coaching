@@ -80,6 +80,12 @@ FC.ProgressionCatalog.onyxiaSteps = {
     },
 }
 FC.ProgressionCatalog.systems = {
+    goldRoutes = {
+        {id="tanaris-fishing",module=16,seed="craft_fishing",profession="Fishing",rank=300,level=45,
+            body="roadmap.gold.tanaris",url="https://wowgoldfarms.com/guides/forever/stonescale-eel-fishing-wow-forever/"},
+        {id="feralas-skinning",module=16,seed="skin",profession="Skinning",rank=250,level=60,weapon=true,
+            body="roadmap.gold.feralas",url="https://wowgoldfarms.com/guides/forever/feralas-yeti-thick-leather-wow-forever/"},
+    },
     legacy = "https://worldofwarcraft.blizzard.com/en-us/news/24307383",
     riding = {
         url=wowhead.."guide/unlocking-riding-skill-mounts",

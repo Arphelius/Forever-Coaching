@@ -29,7 +29,7 @@ function systems.PriorityBonus(focus,row)
     return preferences and preferences[row.roadmapLane] or 0
 end
 
-function systems.Collect(level, focus, read, add, character)
+function systems.Collect(level, focus, read, add, character, state, hidden, professions)
     local data = FC.ProgressionCatalog and FC.ProgressionCatalog.systems
     if not data then return end
     local faction, class = character.faction, character.class
@@ -41,9 +41,25 @@ function systems.Collect(level, focus, read, add, character)
         local gold = not classMount and character.gold
         local cost = level>=60 and data.riding.swiftGold or data.riding.basicGold
         local content = classMount and "roadmap.riding.class" or gold and "roadmap.riding.savings" or "roadmap.riding.body"
-        add("roadmap.riding.title",content,"riding:"..spell,"riding",86,
+        local goalID = "riding:"..spell
+        local remaining = gold and math.max(0,cost*10000-gold)
+        local accepted = state and state.pins[goalID] and not hidden[goalID]
+        if accepted and remaining and remaining>0 then
+            local skills = {}
+            for _, profession in ipairs(professions or {}) do skills[profession.name]=profession.rank end
+            for _, route in ipairs(data.goldRoutes or {}) do
+                local weapon = route.weapon and character.slot(16)
+                if level>=route.level and (skills[route.profession] or 0)>=route.rank
+                    and (not route.weapon or weapon and weapon.item) then
+                    add("roadmap.gold.riding",route.body,"gold:riding:"..route.id,"gold",83,
+                        {remaining=math.ceil(remaining/10000)},route.url)
+                end
+            end
+        end
+        if remaining and remaining>0 then content="roadmap.riding.shortfall" end
+        add("roadmap.riding.title",content,goalID,"riding",86,
             {where=trainer,level=level>=60 and 60 or 40,speed=level>=60 and 100 or 60,
-                gold=gold and math.floor(gold/10000),cost=cost},data.riding.url,
+                gold=gold and math.floor(gold/10000),cost=cost,remaining=remaining and math.ceil(remaining/10000)},data.riding.url,
             gold and math.min(1,gold/(cost*10000)))
     end
     if focus=="completionist" and level>=25 then

@@ -1313,8 +1313,9 @@ SlashCmdList.FOREVERCOACHINGNEXTDEBUG = function()
             weekly.ready and " (turn in)" or weekly.active and " (active)" or "",character.account.legacy))
         local budget = character.realsBudget
         if budget then
-            print(("FC Reals | %s | reserved %d | remaining %s | surplus %s"):format(
-                character.realsFocus,budget.required,budget.remaining or "unavailable",budget.surplus or "unavailable"))
+            print(("FC Reals | %s | known reserve %d | known-target shortfall %s | spendable %s%s"):format(
+                character.realsFocus,budget.required,budget.remaining or "unavailable",budget.surplus or "unverified",
+                budget.coverage and " | "..budget.coverage or ""))
         end
     end, function(item, source, result)
         if #lines>=18 then omitted=omitted+1;return end

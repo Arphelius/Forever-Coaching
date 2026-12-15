@@ -475,8 +475,28 @@ advisor:RealsFocus("both")
 C_Item.GetItemCount=function(id)if id==272437 then return 1 end return 0 end
 C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=55,maxQuantity=165} end
 rows=lookup()
-assert(rows["economy:undermine-crate"].roadmapValues.available==5)
+assert(not rows["economy:undermine-crate"] and rows["equipment:reals-coverage"])
 assert(not rows["gear:adaptive-assistant"])
+UnitRace=function() return "Orc","Orc" end
+IsPlayerSpell=function() return false end
+GetMoney=function() return 1700000 end
+advisor:ToggleRoadmapPin("riding:33391")
+advisor:SetProgressionFocus("completionist")
+local fishing,cosmetic
+C_Reputation.GetFactionDataByID=function(id)if id==889 then return {reaction=5} end end
+local _,roadmap=advisor:BuildRoadmap(60,{class="SHAMAN",tree=2},
+ {full=true,professions={{name="Fishing",rank=300},{name="Skinning",rank=250}}})
+for _,row in ipairs(roadmap) do
+ if row.id=="gold:riding:tanaris-fishing" then fishing=row end
+ if row.id=="reputation:889" then cosmetic=row end
+end
+assert(fishing and fishing.roadmapValues.remaining==830)
+assert(cosmetic and cosmetic.optional and not cosmetic.roadmapPrimaryEligible)
+C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=58,maxQuantity=165} end
+GetInventoryItemID=function(_,slot)return 1000+slot end
+rows=lookup()
+assert(rows["equipment:reals-coverage"] and not rows["economy:undermine-crate"])
+assert(rows["gear:review:22321"].roadmapValues.worn:find("1013",1,true))
 `);
 run(`
 local state=ForeverCoaching.ProgressionState
