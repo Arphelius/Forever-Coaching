@@ -125,3 +125,5 @@ coach.unknown	No verified next activity	Nu există o activitate următoare verif
 coach.no_professions	No profession recommendations available.	Nu există recomandări pentru profesii.
 coach.history.today	Completed today	Finalizate astăzi
 coach.no_history	Completed goals and manually checked dungeon rewards will appear here.	Aici vor apărea obiectivele finalizate și recompensele din temnițe marcate manual.
+roadmap.onyxia.step.turnin	Turn in this attunement step at {where} to progress toward the Drakefire Amulet.	Predă această etapă la {where} pentru a avansa către Drakefire Amulet.
+roadmap.onyxia.step.active	{objective} Turn in at {where} to progress toward the Drakefire Amulet.	{objective} Predă misiunea la {where} pentru a avansa către Drakefire Amulet.

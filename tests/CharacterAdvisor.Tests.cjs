@@ -433,6 +433,23 @@ assert(#achievements==1 and achievements[1].today and not achievements[1].manual
 assert(achievements[1].label=="Totem of the Maelstrom")
 lookup()
 assert(#advisor:RoadmapHistory()==1)
+C_QuestLog.GetLogIndexForQuestID=function(id)if id==4974 then return 1 end end
+C_QuestLog.IsComplete=function(id)return id==4974 end
+rows=lookup()
+assert(rows["raid:onyxia-attunement"][1]=="For The Horde!")
+assert(rows["raid:onyxia-attunement"][2]=="roadmap.onyxia.step.turnin")
+assert(not rows["raid:prepare:hyjal-summit"])
+C_QuestLog.GetLogIndexForQuestID=function()end
+C_Item.GetItemCount=function(item)return item==272432 and 1 or 0 end
+local originalInfo=C_Item.GetItemInfo
+C_Item.GetItemInfo=function(item)
+ if item==22321 then return "Heart of Wyrmthalak","item:22321",3,61,56,nil,nil,nil,"INVTYPE_TRINKET" end
+ if type(item)=="string" then return originalInfo(item) end
+end
+rows=lookup()
+assert(rows["dungeon:lower-blackrock-spire"].potentialItem.id==22321)
+C_Item.GetItemCount=function(item)return (item==272432 or item==22321) and 1 or 0 end
+assert(not lookup()["dungeon:lower-blackrock-spire"],"An owned trinket must retire an otherwise empty activity")
 `);
 run(`
 local state=ForeverCoaching.ProgressionState

@@ -74,12 +74,13 @@ local function dungeonGear(dungeon, journalName)
     return "Gear evaluation unavailable — SimGearForever returned no usable result for this dungeon."
 end
 
-local function curatedDungeonItem(dungeon, level, context)
+local function curatedDungeonItem(dungeon, level, context, character)
     if not context or not FC.ProgressionCatalog then return end
     local info = C_Item and C_Item.GetItemInfo or GetItemInfo
     local stats = C_Item and C_Item.GetItemStats or GetItemStats
     for _, item in ipairs(FC.ProgressionCatalog.dungeonItems[dungeon.key] or {}) do
-        if item.specs[context.class] then
+        if item.specs[context.class] and (not item.tree or item.tree==context.tree)
+            and (not item.emptySlots or character and character.owned(item.id)==0) then
             local name, link, _, _, required, _, _, _, equip = read(info, item.id)
             if not name and C_Item and C_Item.RequestLoadItemDataByID then
                 -- A follow-up item event will reevaluate this row.
@@ -89,6 +90,12 @@ local function curatedDungeonItem(dungeon, level, context)
                     read(C_Item.RequestLoadItemDataByID, item.id)
                 end
             elseif type(required) == "number" and required <= level and equip == item.equip then
+                if item.emptySlots then
+                    for _, slotID in ipairs(item.emptySlots) do
+                        local slot = character.slot(slotID)
+                        if slot and slot.empty then return item end
+                    end
+                else
                 local equipped = read(GetInventoryItemLink, "player", item.slot)
                 local candidate, current = read(stats, link), equipped and read(stats, equipped)
                 if type(candidate) == "table" and type(current) == "table"
@@ -102,12 +109,13 @@ local function curatedDungeonItem(dungeon, level, context)
                     end
                     if gain and not loss then return item end
                 end
+                end
             end
         end
     end
 end
 
-local function dungeonActions(level, rows, context)
+local function dungeonActions(level, rows, context, character)
     local journal = _G.ForeverDungeonJournal_NS
     local quests = C_QuestLog
     local candidates = {}
@@ -117,7 +125,7 @@ local function dungeonActions(level, rows, context)
         if range and level >= range[1] and level <= range[2] and not (entry and (entry.previewOnly or read(journal.IsDungeonLocked, name) == true)) then
             local active, unlocked, seen, firstActive, firstUnlocked = {}, {}, {}, nil, nil
             local questNames = {}
-            for _, quest in ipairs(quests and entry and entry.quests or {}) do
+            for _, quest in ipairs(not (character and level==60) and quests and entry and entry.quests or {}) do
                 local id = quest.id
                 if type(id) == "number" and id > 0 and not seen[id] and type(quest.name) == "string"
                     and (not tonumber(quest.requires) or level >= tonumber(quest.requires))
@@ -192,7 +200,7 @@ local function dungeonActions(level, rows, context)
                 row.art, row.artCoords = art, coords
                 row.gearStatus, row.gearCount, row.gearItems, row.gearReason = dungeonGear(dungeon, name)
                 if row.gearStatus ~= "No equipment upgrades found" and not row.gearCount then
-                    row.potentialItem = curatedDungeonItem(dungeon, level, context)
+                    row.potentialItem = curatedDungeonItem(dungeon, level, context, character)
                 end
                 candidates[#candidates+1] = row
             end
@@ -379,7 +387,7 @@ local function sortActions(rows)
     return rows
 end
 
-function Advisor:GetActions(level, context)
+function Advisor:GetActions(level, context, character)
     local rows = self:TrainingActions(context and context.class)
     if type(level) ~= "number" or level < 1 then return rows end
     enchantActions(level, rows, context)
@@ -401,7 +409,7 @@ function Advisor:GetActions(level, context)
         end
     end
 
-    dungeonActions(level, rows, context)
+    dungeonActions(level, rows, context, character)
     return sortActions(rows)
 end
 
@@ -413,7 +421,7 @@ local raidNames = {
 }
 raidNames["The Barrow Deeps"] = raidNames["Barrow Deeps"]
 
-local function onyxiaAction(level)
+local function onyxiaAction(level, character, focus)
     local faction = read(UnitFactionGroup, "player")
     local minimum, final
     if faction == "Alliance" then minimum, final = 48, 6502
@@ -432,10 +440,24 @@ local function onyxiaAction(level)
     row.detailValues = not completed and {level=minimum}
     row.roadmapScore, row.roadmapLane = level == 60 and 107 or 88, "access"
     row[5] = "Interface\\Icons\\INV_Misc_Head_Dragon_01"
+    if character and not completed then
+        for _, step in ipairs(FC.ProgressionCatalog and FC.ProgressionCatalog.onyxiaSteps[faction] or {}) do
+            local quest = character.quest(step[1])
+            if quest.active and quest.state=="incomplete" then
+                row[1] = step[2]
+                row[2] = quest.ready and "roadmap.onyxia.step.turnin" or "roadmap.onyxia.step.active"
+                row.detailValues = {where=step[3], objective=step[4]}
+                row.roadmapScore = quest.ready and 121 or 107
+                return row
+            end
+        end
+        if focus~="pve" then return end
+        row.optional = true
+    end
     return row
 end
 
-local function raidActions(hasKey, rows)
+local function raidActions(hasKey, rows, requireProgress)
     local count = read(GetNumSavedInstances)
     if type(count) ~= "number" then return end
     local progressed, completed = {}, {}
@@ -454,7 +476,8 @@ local function raidActions(hasKey, rows)
     end
     for order, name in ipairs({"Barrow Deeps", "Hyjal Summit", "Onyxia's Lair"}) do
         local data = raidNames[name]
-        if not completed[data.key] and (data.key ~= "onyxias-lair" or hasKey) then
+        if not completed[data.key] and (not requireProgress or progressed[data.key])
+            and (data.key ~= "onyxias-lair" or hasKey) then
             local lockout = progressed[data.key]
             local title = lockout and "roadmap.raid.continue" or "roadmap.raid.plan"
             local row = action(title, lockout and "roadmap.raid.saved" or "roadmap.raid.prepare", nil,
@@ -631,7 +654,8 @@ local function addEndgameObjectives(advisor, context, candidates, character)
                         row[2]=old[2]
                         row.hasActiveQuests,row.quest,row.gearStatus,row.gearCount,row.gearItems =
                             old.hasActiveQuests,old.quest,old.gearStatus,old.gearCount,old.gearItems
-                        row.questList=old.questList
+                        row.questList,row.potentialItem=old.questList,old.potentialItem
+                        if old.potentialItem then row.gearItems={old.potentialItem.name.." — "..old.potentialItem.source} end
                         old.combined=true
                     end
                 end
@@ -726,13 +750,13 @@ function Advisor:BuildRoadmap(level, context, progression)
         or level >= 20 and stages.middle or stages.early
     progression = progression or {}
     local hidden = self:HiddenRecommendations() or {}
-    local candidates = self:GetActions(level, context)
+    local character = FC.ProgressionState.Capture(read,level,context)
+    local candidates = self:GetActions(level, context, progression.full and character or nil)
     local function add(row) if row then candidates[#candidates+1] = row end end
     local systems = FC.ProgressionSystems
-    local character = FC.ProgressionState.Capture(read,level,context)
     local focus = self:GetProgressionFocus()
-    add(onyxiaAction(level))
-    add(reputationAction(level, context, progression.professions))
+    add(onyxiaAction(level, progression.full and character or nil, focus))
+    if not progression.full then add(reputationAction(level, context, progression.professions)) end
     add(progression.practice)
     addCatalogActions(level, context, candidates)
     if systems then
@@ -754,7 +778,9 @@ function Advisor:BuildRoadmap(level, context, progression)
     if level >= 60 then
         local count = C_Item and C_Item.GetItemCount or GetItemCount
         local keyCount = read(count, 16309, false, false, false)
-        raidActions(type(keyCount) == "number" and keyCount > 0, candidates)
+        if not progression.full or focus=="pve" then
+            raidActions(type(keyCount) == "number" and keyCount > 0, candidates, progression.full)
+        end
     end
     if stage == stages.early and progression.needsBuild then
         local row = action("roadmap.build.title", "roadmap.build.body", nil, {tab="Talents"})
@@ -817,6 +843,7 @@ function Advisor:BuildRoadmap(level, context, progression)
         addEndgameObjectives(self,context,candidates,character)
     end
     local state = progression.full and self:RoadmapState()
+    if progression.debugState then progression.debugState(character) end
     table.sort(candidates, function(a, b)
         local function priority(row)
             if row.dailyChecked then return -1 end
@@ -844,7 +871,14 @@ function Advisor:BuildRoadmap(level, context, progression)
             row.optional=true
         end
         row.roadmapPrimaryEligible=not row.optional or state and state.pins[row.id]
-        if lane and not row.combined and not genericDungeon and not repeatWithoutOpportunity and not hidden[row.id]
+        local rejection = row.combined and "merged" or genericDungeon and "no verified benefit"
+            or repeatWithoutOpportunity and "already cleared without active benefit" or hidden[row.id] and "hidden"
+            or progression.full and row.id=="pvp:queue" and "no specific target"
+            or progression.full and row.id=="legacy:track" and "challenge state unavailable"
+            or progression.full and row.id:find("^reputation:89[09]$") and focus~="completionist"
+                and not (state and state.pins[row.id]) and "collection goal not selected"
+        if progression.debug then progression.debug(row, rejection) end
+        if lane and not rejection
             and (not progression.full or row.id~="pvp:queue")
             and (progression.full or not included[lane]) then
             actions[#actions+1], included[lane] = row, true

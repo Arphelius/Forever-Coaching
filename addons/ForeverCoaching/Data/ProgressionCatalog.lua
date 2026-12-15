@@ -63,10 +63,20 @@ FC.ProgressionCatalog = {
             }},
     },
     dungeonItems = {
+        ["lower-blackrock-spire"] = {{id=22321, slotName="Trinket", equip="INVTYPE_TRINKET",
+            name="Heart of Wyrmthalak", source="Overlord Wyrmthalak", emptySlots={13,14},
+            specs={SHAMAN=true}, tree=2}},
         -- Armor type and level are checked against the live client before display.
         deadmines = {{id=5193, slot=15, slotName="Back", equip="INVTYPE_CLOAK",
             name="Cape of the Brotherhood", source="Edwin VanCleef",
             specs={ROGUE=true,HUNTER=true}, stats={"ITEM_MOD_AGILITY_SHORT","ITEM_MOD_STAMINA_SHORT"}}},
+    },
+}
+FC.ProgressionCatalog.onyxiaSteps = {
+    Horde = {
+        {4903, "Warlord's Command", "Warlord Goretooth, Kargath (Badlands)", "Defeat Omokk, Voone and Wyrmthalak in Lower Blackrock Spire and retrieve the Important Blackrock Documents."},
+        {4941, "Eitrigg's Wisdom", "Thrall, Valley of Wisdom (Orgrimmar)", "Speak with Eitrigg in the Valley of Wisdom, then report to Thrall."},
+        {4974, "For The Horde!", "Thrall, Valley of Wisdom (Orgrimmar)", "Defeat Rend Blackhand in Upper Blackrock Spire and retrieve his head."},
     },
 }
 FC.ProgressionCatalog.systems = {

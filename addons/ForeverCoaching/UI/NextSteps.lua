@@ -4,7 +4,7 @@ local window
 local tabs={{"overview","coach.overview"},{"professions","Professions"},
     {"completed","coach.completed"},{"hidden","journey.hidden.title"}}
 local sections={
-    {"roadmap.section.today",{daily=true,dungeon=true,outdoor=true,training=true,preparation=true}},
+    {"roadmap.section.today",{daily=true,outdoor=true,training=true,preparation=true}},
     {"roadmap.section.week",{weekly=true,raid=true,pvp=true}},
     {"roadmap.section.equipment",{equipment=true}},
     {"roadmap.section.quests",{questline=true,access=true,reputation=true}},

@@ -1230,7 +1230,7 @@ local journeyCategories = {
     {"Gear", "INV_Chest_Chain_05"},
     {"Dungeon reviews", "INV_Misc_Spyglass_03", "Dungeon & Raid Reviews"},
 }
-function FC:GetNextStepsRoadmap(level, context)
+function FC:GetNextStepsRoadmap(level, context, debugCandidate, debugState)
     local advisor = self.CharacterAdvisor
     local _, _, _, key = QuizIdentity(context)
     local records = QuizRecords()
@@ -1256,7 +1256,7 @@ function FC:GetNextStepsRoadmap(level, context)
     local guid = UnitGUID("player")
     local builds = ForeverCoachingDB and ForeverCoachingDB.activeTalentBuilds
     local stage, actions = advisor:BuildRoadmap(level, context, {
-        professions=ReadProfessions(true), practice=practice, full=true,
+        professions=ReadProfessions(true), practice=practice, full=true, debug=debugCandidate, debugState=debugState,
         completedDungeons=FC.MyLogs and FC.MyLogs.GetCompletedDungeonKeys and FC.MyLogs:GetCompletedDungeonKeys(),
         needsBuild=context and context.class and guid and not (issecretvalue and issecretvalue(guid))
             and not (builds and builds[guid]),
@@ -1265,6 +1265,44 @@ function FC:GetNextStepsRoadmap(level, context)
         almostGear=awards["gear:almost"] or gear.manual and gear.manual["gear:almost"],
     })
     return actions, stage
+end
+
+SLASH_FOREVERCOACHINGNEXTDEBUG1 = "/fcnextdebug"
+SlashCmdList.FOREVERCOACHINGNEXTDEBUG = function()
+    if InCombatLockdown and InCombatLockdown() then return end
+    local level = UnitLevel("player") or 1
+    local coach = FC.EncounterCoach
+    local context = coach and coach.GetCombatContext and coach:GetCombatContext()
+    local advisor = FC.CharacterAdvisor
+    local gear = _G.SimGearForeverAPI
+    print(("FC Next Steps | level %d | spec %s | focus %s | dungeon gear API %s | journal %s"):format(
+        level, context and context.spec or "unknown", advisor:GetProgressionFocus(),
+        type(gear)=="table" and gear.dungeonEvaluationVersion==1 and type(gear.GetDungeonEvaluation)=="function" and "ready" or "unavailable",
+        _G.ForeverDungeonJournal_NS and "present" or "unavailable"))
+    local lines, omitted = {}, 0
+    local systems = FC.ProgressionSystems
+    FC:GetNextStepsRoadmap(level, context, function(row, rejection)
+        if #lines>=18 then omitted=omitted+1;return end
+        local item = row.potentialItem and row.potentialItem.name or row.gearItems and row.gearItems[1]
+        local values = row.roadmapValues or row.detailValues or {}
+        lines[#lines+1] = ("%s | %s | base %d + focus %d%s%s%s"):format(row.id,
+            rejection or (row.optional and "optional" or "selected"),row.roadmapScore or 0,
+            systems and systems.PriorityBonus(advisor:GetProgressionFocus(),row) or 0,
+            item and " | item "..item or row.gearStatus and " | "..row.gearStatus or "",
+            row.questCount and " | relevant quests "..row.questCount or "",
+            values.remaining and " | remaining "..values.remaining or "")
+    end, function(character)
+        local known = 0
+        for slot=1,18 do if character.slot(slot) then known=known+1 end end
+        local catalog = FC.ProgressionCatalog and FC.ProgressionCatalog.reals
+        local reals = catalog and character.currency(catalog.currency)
+        local weekly = catalog and character.quest(catalog.weekly.id) or {state="unknown"}
+        print(("FC evidence | readable slots %d/18 | Reals %s | Blackrock weekly %s%s | Legacy %s"):format(
+            known,reals and reals.amount or "unavailable",weekly.state,
+            weekly.ready and " (turn in)" or weekly.active and " (active)" or "",character.account.legacy))
+    end)
+    for _, line in ipairs(lines) do print(line) end
+    if omitted>0 then print("FC Next Steps | additional candidates: "..omitted) end
 end
 
 

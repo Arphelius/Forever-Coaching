@@ -705,6 +705,8 @@ do
  assert(launch:IsVisible() and SLASH_FOREVERCOACHINGNEXT1=='/fcnext')
  SlashCmdList.FOREVERCOACHINGNEXT()
  assert(coach:IsShown() and not ForeverCoachingFrame:IsShown(),'The slash command opens the same standalone coach')
+ assert(SLASH_FOREVERCOACHINGNEXTDEBUG1=='/fcnextdebug')
+ SlashCmdList.FOREVERCOACHINGNEXTDEBUG()
  launch.scripts.OnClick(launch)
  assert(hasText('Test wing',coach) and hasText('Test reward',coach) and hasText('Test quest',coach))
  local action=assert(button('View Dungeon',coach))
