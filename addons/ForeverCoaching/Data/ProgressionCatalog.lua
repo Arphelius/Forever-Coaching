@@ -127,6 +127,8 @@ FC.ProgressionCatalog.reals = {
         ["blackrock-depths"]={3,"Emperor Dagran Thaurissan"},
     }},
     maelstromTarget={id=272432,name="Totem of the Maelstrom",slots={18},level=60,currency=3469,cost=50},
+    adaptiveTarget={id=272437,name="Adaptive Combat Assistant",slots={13,14},level=60,currency=3469,cost=125},
+    crate={cost=5, url="https://wowfwiki.com/wiki/Pix_Xizzix"},
 }
 FC.ProgressionCatalog.dungeonObjectives = {
     scholomance={
@@ -140,6 +142,7 @@ FC.ProgressionCatalog.dungeonObjectives = {
 }
 FC.ProgressionCatalog.reputationGear = {
     {class="SHAMAN",tree=2,id=19325,slots={11,12},name="Don Julio’s Band",cost=755555,level=60,standing=8,
+        conflicts={[21563]=true},
         factions={Horde={729,"Frostwolf Clan","Jekyll Flandring in Alterac Mountains"},
             Alliance={730,"Stormpike Guard","Thanthaldis Snowgleam in Alterac Mountains"}}},
     {class="SHAMAN",tree=2,id=19323,slots={16},name="The Unstoppable Force",cost=1564900,level=60,standing=8,

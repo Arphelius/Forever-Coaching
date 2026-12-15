@@ -594,6 +594,13 @@ function Advisor:RoadmapHistory()
     return entries
 end
 
+function Advisor:RealsFocus(value)
+    if value and value~="gear" and value~="crates" and value~="both" then return end
+    local state = self:RoadmapState(value~=nil)
+    if value and state then state.realsFocus=value end
+    return state and state.realsFocus or "gear"
+end
+
 local function addEndgameObjectives(advisor, context, candidates, character)
     local data = FC.ProgressionCatalog and FC.ProgressionCatalog.reals
     if not data then return end
@@ -605,17 +612,46 @@ local function addEndgameObjectives(advisor, context, candidates, character)
     local weeklyActive = weeklyQuest.active and weeklyQuest.state=="incomplete"
     local weeklyReady = weeklyActive and weeklyQuest.ready
     local objectives = weeklyActive and not weeklyReady and weeklyQuest.objectives
-    local target
-    local balance, funding, remaining
+    local mode = advisor:RealsFocus()
+    local selected, targets = {}, {data.maelstromTarget,data.adaptiveTarget}
     if enhancement(context) then
-        local relic = data.maelstromTarget
-        local equipment = character.equipment[relic.id]
-        rememberGoal(advisor,"gear:maelstrom",equipment=="needed",equipment=="owned" or equipment=="equipped",relic.name)
-        if equipment=="needed" and not hidden["gear:maelstrom"] then
-            target = relic.name
-            local budget = FC.ProgressionState.CurrencyBudget(character,{relic},data.currency)
-            local entry = budget.entries[relic.id]
-            balance, funding, remaining = budget.balance, entry.state, entry.remaining
+        for i,item in ipairs(targets) do
+            local id = i==1 and "gear:maelstrom" or "gear:adaptive-assistant"
+            local equipment = character.equipment[item.id]
+            local needed = equipment=="needed"
+            rememberGoal(advisor,id,needed,equipment=="owned" or equipment=="equipped",item.name)
+            if needed and mode~="crates" and not hidden[id] then selected[#selected+1]=item end
+        end
+    end
+    local budget = FC.ProgressionState.CurrencyBudget(character,selected,data.currency)
+    character.realsBudget,character.realsFocus = budget,mode
+    local target,remaining
+    for i,item in ipairs(targets) do
+        local entry = budget.entries[item.id]
+        if entry then
+            local id = i==1 and "gear:maelstrom" or "gear:adaptive-assistant"
+            local body = entry.state=="purchase" and "roadmap.reals.purchase"
+                or entry.state=="earn" and "roadmap.reals.budget" or "roadmap.reals.vendor"
+            if i==1 and #selected==1 then
+                body=entry.state=="purchase" and "roadmap.goal.buy" or entry.state=="earn" and "roadmap.goal.save"
+                    or "roadmap.reals.totem.body"
+            end
+            local row = catalogAction(i==1 and "roadmap.reals.totem" or item.name,body,id,"equipment",
+                entry.state=="purchase" and 110-i or 95-i,
+                {target=item.name,cost=item.cost,balance=budget.balance,total=budget.required,
+                    remaining=i==1 and #selected==1 and entry.remaining or budget.remaining},
+                "https://www.wowhead.com/forever/item="..item.id)
+            if #selected==1 and budget.balance then row.progress=math.min(1,budget.balance/item.cost) end
+            candidates[#candidates+1]=row
+            if entry.state=="earn" and not target then target,remaining=item.name,budget.remaining end
+        end
+    end
+    if mode~="gear" and not hidden["economy:undermine-crate"] and budget.surplus and not target then
+        if budget.surplus>=data.crate.cost then
+            candidates[#candidates+1]=catalogAction("roadmap.crate.title","roadmap.crate.purchase",
+                "economy:undermine-crate","equipment",51,{available=budget.surplus,cost=data.crate.cost},data.crate.url)
+        elseif budget.remaining==0 then
+            target,remaining="Damaged Undermine Supply Crate",data.crate.cost-budget.surplus
         end
     end
     local byDungeon = {}
@@ -632,19 +668,24 @@ local function addEndgameObjectives(advisor, context, candidates, character)
             local progress = objectives[objective[1]]
             if progress then return progress.finished==false end
         end)
-        if funding=="earn" and sources[dungeon.key] then
+        local old = byDungeon[dungeon.key]
+        if stillNeeded and old then
+            old.roadmapLane = "weekly"
+            old.roadmapScore = math.max(old.roadmapScore or 0,104)
+            old.hint = weekly.name .. " — " .. objective[2]
+        end
+        if target and sources[dungeon.key] and byDungeon[dungeon.key] then
             local id = "daily-reals:"..dungeon.key
-            local old = byDungeon[dungeon.key]
             local claimed = now and state and state.daily[id] and state.daily[id]>now
             local row = catalogAction(dungeon.name, claimed and "roadmap.reals.checked"
-                or "roadmap.goal.reals", id,"daily",57,
+                or #selected>1 and "roadmap.reals.combined.run" or "roadmap.goal.reals", id,"daily",57,
                 {target=target,remaining=remaining},data.url)
             row.dailyReward, row.dailyChecked = now~=nil, claimed
             if old then
                 row.art, row.artCoords = old.art, old.artCoords
                 row.destination, row.button = old.destination, old.button
                 if not claimed and not hidden[id] then
-                    if (old.questCount or 0)>0 or (old.gearCount or 0)>0 or old.potentialItem then
+                    if stillNeeded or (old.questCount or 0)>0 or (old.gearCount or 0)>0 or old.potentialItem then
                         row.roadmapScore=math.max(row.roadmapScore,old.roadmapScore or 0)+8
                         row[2]=old[2]
                         row.hasActiveQuests,row.quest,row.gearStatus,row.gearCount,row.gearItems =
@@ -656,16 +697,11 @@ local function addEndgameObjectives(advisor, context, candidates, character)
                 end
             end
             if not claimed and stillNeeded then
-                row.roadmapBody="roadmap.goal.reals.weekly"
+                row.roadmapBody=#selected>1 and "roadmap.reals.combined.weekly" or "roadmap.goal.reals.weekly"
                 row.roadmapValues.boss=objective[2]
                 row.roadmapScore=row.roadmapScore+25
             end
             candidates[#candidates+1] = row
-        elseif stillNeeded and byDungeon[dungeon.key] then
-            local row = byDungeon[dungeon.key]
-            row.roadmapLane = "weekly"
-            row.roadmapScore = math.max(row.roadmapScore or 0, 104)
-            row.hint = weekly.name .. " — " .. objective[2]
         end
     end
     local weeklyID="weekly:"..weekly.id
@@ -676,14 +712,6 @@ local function addEndgameObjectives(advisor, context, candidates, character)
             "https://www.wowhead.com/forever/quest="..weekly.id)
     end
     if enhancement(context) and type(GetInventoryItemID)=="function" then
-        if target then
-            local row = catalogAction("roadmap.reals.totem",funding=="purchase" and "roadmap.goal.buy"
-                or funding=="earn" and "roadmap.goal.save" or "roadmap.reals.totem.body",
-                "gear:maelstrom","equipment",95,{balance=balance,remaining=remaining},
-                "https://www.wowhead.com/forever/item="..data.maelstromTarget.id)
-            if balance then row.progress=math.min(1,balance/data.maelstromTarget.cost) end
-            candidates[#candidates+1] = row
-        end
         local knownRing = character.owned(272071)
         local left, right = character.slot(11), character.slot(12)
         local empty = left and left.empty or right and right.empty
@@ -754,6 +782,12 @@ local function equipmentGoals(character, context, debug)
     end
     if character.level>=60 and enhancement(context) then
         evaluate(catalog.reals.maelstromTarget,"Pix Xizzix")
+        local first,second=character.slot(13),character.slot(14)
+        if first and second and (first.empty and second.empty or first.item==22321 or second.item==22321) then
+            evaluate(catalog.reals.adaptiveTarget,"Pix Xizzix")
+        elseif debug then
+            debug(catalog.reals.adaptiveTarget,"Pix Xizzix","trinket alternative requires a separate available slot")
+        end
     end
     for _, item in ipairs(catalog.reputationGear or {}) do
         local faction = item.factions[character.faction]

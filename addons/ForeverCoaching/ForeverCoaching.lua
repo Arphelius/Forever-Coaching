@@ -1268,6 +1268,16 @@ function FC:GetNextStepsRoadmap(level, context, debugCandidate, debugState, debu
     return actions, stage
 end
 
+SLASH_FOREVERCOACHINGREALS1 = "/fcnextreals"
+SlashCmdList.FOREVERCOACHINGREALS = function(message)
+    local advisor = FC.CharacterAdvisor
+    local mode = (message or ""):match("^%s*(%a+)%s*$")
+    if mode and advisor:RealsFocus(mode:lower()) then
+        if FC.NextStepsWindow then FC.NextStepsWindow.Refresh(false) end
+    end
+    print(FC.Localization:Message("roadmap.reals.preference",{mode=advisor:RealsFocus()}))
+end
+
 SLASH_FOREVERCOACHINGNEXTDEBUG1 = "/fcnextdebug"
 SlashCmdList.FOREVERCOACHINGNEXTDEBUG = function()
     if InCombatLockdown and InCombatLockdown() then return end
@@ -1301,6 +1311,11 @@ SlashCmdList.FOREVERCOACHINGNEXTDEBUG = function()
         print(("FC evidence | readable slots %d/18 | Reals %s | Blackrock weekly %s%s | Legacy %s"):format(
             known,reals and reals.amount or "unavailable",weekly.state,
             weekly.ready and " (turn in)" or weekly.active and " (active)" or "",character.account.legacy))
+        local budget = character.realsBudget
+        if budget then
+            print(("FC Reals | %s | reserved %d | remaining %s | surplus %s"):format(
+                character.realsFocus,budget.required,budget.remaining or "unavailable",budget.surplus or "unavailable"))
+        end
     end, function(item, source, result)
         if #lines>=18 then omitted=omitted+1;return end
         lines[#lines+1] = ("equipment %d (%s) | %s | %s"):format(item.id,item.name,source,result)

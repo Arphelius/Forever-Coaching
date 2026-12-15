@@ -92,6 +92,13 @@ function State.EquipmentTarget(character, target)
         if slot and slot.item == target.id then return "equipped" end
     end
     if owned == nil then return "ownership unavailable" end
+    if target.conflicts then
+        for _, slotID in ipairs(target.slots) do
+            local slot = character.slot(slotID)
+            if not slot then return "conflicting slot unavailable" end
+            if slot.item and target.conflicts[slot.item] then return "unique-equipped conflict" end
+        end
+    end
     local readable = false
     for _, slotID in ipairs(target.slots) do
         local slot = character.slot(slotID)
@@ -121,5 +128,6 @@ function State.CurrencyBudget(character, targets, currencyID)
         end
     end
     if budget.balance then budget.remaining = math.max(0, budget.required - budget.balance) end
+    budget.surplus = budget.balance and math.max(0,budget.balance-budget.required)
     return budget
 end

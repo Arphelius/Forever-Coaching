@@ -379,7 +379,7 @@ end}
 C_QuestLog={IsQuestFlaggedCompleted=function()return false end,IsComplete=function(id)return id==96075 end,
  GetLogIndexForQuestID=function(id)if id==96075 then return 1 end end}
 C_Item.GetItemCount=function() return 0 end
-GetInventoryItemID=function(_,slot)if slot==11 then return 123 end end
+GetInventoryItemID=function(_,slot)if slot==11 or slot==13 then return 123 end end
 GetInventoryItemLink=function(_,slot)
  if slot==1 then return "|Hitem:101:0:0:|h[Test helm]|h" end
  if slot==7 then return "|Hitem:102:0:0:|h[Test legs]|h" end
@@ -455,6 +455,28 @@ GetMoney=function()return 10000 end
 assert(lookup()["reputation:item:19325"].roadmapBody=="roadmap.av.save")
 GetMoney=function()return 2000000 end
 assert(lookup()["reputation:item:19325"].roadmapBody=="roadmap.av.buy")
+GetInventoryItemID=function(_,slot)if slot==11 then return 123 end end
+C_Item.GetItemCount=function()return 0 end
+C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=54,maxQuantity=165} end
+rows=lookup()
+assert(rows["gear:maelstrom"].roadmapBody=="roadmap.reals.purchase")
+assert(rows["gear:adaptive-assistant"].roadmapValues.total==175)
+assert(rows["daily-reals:scholomance"].roadmapValues.remaining==121)
+assert(advisor:RealsFocus("both")=="both" and not lookup()["economy:undermine-crate"])
+assert(advisor:RealsFocus("crates")=="crates")
+rows=lookup()
+assert(rows["economy:undermine-crate"].roadmapValues.available==54 and not rows["gear:maelstrom"])
+assert(not rows["daily-reals:scholomance"])
+C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=4,maxQuantity=165} end
+rows=lookup()
+assert(rows["daily-reals:scholomance"].roadmapValues.remaining==1)
+assert(advisor:RealsFocus()=="crates")
+advisor:RealsFocus("both")
+C_Item.GetItemCount=function(id)if id==272437 then return 1 end return 0 end
+C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=55,maxQuantity=165} end
+rows=lookup()
+assert(rows["economy:undermine-crate"].roadmapValues.available==5)
+assert(not rows["gear:adaptive-assistant"])
 `);
 run(`
 local state=ForeverCoaching.ProgressionState
