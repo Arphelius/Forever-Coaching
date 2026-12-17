@@ -120,7 +120,7 @@ local function dungeonActions(level, rows, context, character)
         local range = FC.DungeonLevels[dungeon.key]
         if range and level >= range[1] and level <= range[2] and not (entry and (entry.previewOnly or read(journal.IsDungeonLocked, name) == true)) then
             local active, unlocked, seen, firstActive, firstUnlocked = {}, {}, {}, nil, nil
-            local questNames = {}
+            local questNames, preparation = {}, {}
             for _, quest in ipairs(not (character and level==60) and quests and entry and entry.quests or {}) do
                 local id = quest.id
                 if type(id) == "number" and id > 0 and not seen[id] and type(quest.name) == "string"
@@ -143,6 +143,10 @@ local function dungeonActions(level, rows, context, character)
                         local list = inLog and active or unlocked
                         list[#list+1] = #rewards > 0 and (title .. " — " .. table.concat(rewards, ", ")) or title
                         if inLog then firstActive = firstActive or id else firstUnlocked = firstUnlocked or id end
+                        if not inLog and not quest.startsInDungeon and not quest.startItem
+                            and read(journal.StartsInsideDungeon,quest.pickup)~=true then
+                            preparation[#preparation+1]={quest=title,pickup=type(quest.pickup)=="string" and quest.pickup or nil}
+                        end
                     end
                 end
             end
@@ -183,6 +187,7 @@ local function dungeonActions(level, rows, context, character)
                 row.quest = journal and journal.OpenQuestPage and (firstActive or firstUnlocked)
                 row.questName = questNames[firstActive or firstUnlocked]
                 row.questCount = questCount
+                row.preparation = preparation
                 row.questList = {}
                 for _, title in ipairs(active) do row.questList[#row.questList+1]=title end
                 for _, title in ipairs(unlocked) do row.questList[#row.questList+1]=title end
@@ -444,6 +449,7 @@ local function onyxiaAction(level, character, focus)
                 row[2] = quest.ready and "roadmap.onyxia.step.turnin" or "roadmap.onyxia.step.active"
                 row.detailValues = {where=step[3], objective=step[4]}
                 row.roadmapScore = quest.ready and 121 or 107
+                if not quest.ready then row.activityDungeon=step.dungeon end
                 return row
             end
         end
@@ -699,6 +705,7 @@ local function addEndgameObjectives(advisor, context, candidates, character)
                         row.hasActiveQuests,row.quest,row.gearStatus,row.gearCount,row.gearItems =
                             old.hasActiveQuests,old.quest,old.gearStatus,old.gearCount,old.gearItems
                         row.questList,row.potentialItem=old.questList,old.potentialItem
+                        row.preparation,row.activityReasons=old.preparation,old.activityReasons
                         if old.potentialItem then row.gearItems={old.potentialItem.name.." — "..old.potentialItem.source} end
                         old.combined=true
                     end
@@ -742,6 +749,7 @@ local function addEndgameObjectives(advisor, context, candidates, character)
         end
     end
     local faction = character.faction
+    local reputationRuns = {}
     for _, item in ipairs(FC.ProgressionCatalog.reputationGear or {}) do
         if context and context.class==item.class and context.tree==item.tree and item.factions[faction] then
             local factionID, factionName, vendor = (unpack or table.unpack)(item.factions[faction])
@@ -764,6 +772,17 @@ local function addEndgameObjectives(advisor, context, candidates, character)
                         "https://www.wowhead.com/forever/item="..item.id)
                     if reaction>=item.standing and type(gold)=="number" then
                         row.progress=math.min(1,gold/item.cost)
+                    end
+                    if reaction<item.standing and not hidden[goalID] then
+                        local key=factionID..":"..item.standing
+                        local run=reputationRuns[key]
+                        if run then
+                            run.activityReasons=run.activityReasons or {}
+                            run.activityReasons[#run.activityReasons+1]={key=row.roadmapBody,values=row.roadmapValues}
+                            row.combined=true
+                        else
+                            reputationRuns[key]=row
+                        end
                     end
                     candidates[#candidates+1]=row
                 end
@@ -841,7 +860,19 @@ function Advisor:BuildRoadmap(level, context, progression)
             "https://www.wowhead.com/forever/item="..item.id)
         add(row)
     end
-    add(onyxiaAction(level, progression.full and character or nil, focus))
+    local attunement=onyxiaAction(level, progression.full and character or nil, focus)
+    if attunement and attunement.activityDungeon and not hidden[attunement.id] then
+        for _, row in ipairs(candidates) do
+            if row.destination and row.destination.dungeon==attunement.activityDungeon and not hidden[row.id] then
+                row.activityReasons={{key=attunement[2], values=attunement.detailValues}}
+                row.questCount=(row.questCount or 0)+1
+                row.questName=row.questName or attunement[1]
+                attunement.combined=true
+                break
+            end
+        end
+    end
+    add(attunement)
     if not progression.full then add(reputationAction(level, context, progression.professions)) end
     add(progression.practice)
     addCatalogActions(level, context, candidates)
@@ -888,6 +919,7 @@ function Advisor:BuildRoadmap(level, context, progression)
             row.roadmapLane = "dungeon"
             row.roadmapScore = math.max(stage.dungeon, quest > 0 and stage.quest or 0, count > 0 and stage.gear or 0)
                 + math.min(quest, 5) + math.min(count, 5)
+            if row.activityReasons then row.roadmapScore=math.max(row.roadmapScore,attunement.roadmapScore) end
             if row.potentialItem and row.levelRange then
                 local item = row.potentialItem
                 row.roadmapScore = math.max(row.roadmapScore, stage.gear - 6) + math.min(quest, 5)

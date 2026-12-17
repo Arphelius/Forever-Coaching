@@ -1302,6 +1302,14 @@ SlashCmdList.FOREVERCOACHINGNEXTDEBUG = function()
             item and " | item "..item or row.gearStatus and " | "..row.gearStatus or "",
             row.questCount and " | relevant quests "..row.questCount or "",
             values.remaining and " | remaining "..values.remaining or "")
+        for _, objective in ipairs(row.activityReasons or {}) do
+            if #lines>=18 then omitted=omitted+1
+            else lines[#lines+1]="  "..FC.Localization:Message(objective.key,objective.values) end
+        end
+        for _, step in ipairs(row.preparation or {}) do
+            if #lines>=18 then omitted=omitted+1
+            else lines[#lines+1]="  "..FC.Localization:Message(step.pickup and "roadmap.activity.pickup.at" or "roadmap.activity.pickup",step) end
+        end
     end, function(character)
         local known = 0
         for slot=1,18 do if character.slot(slot) then known=known+1 end end

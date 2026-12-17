@@ -52,3 +52,16 @@ Module 16 informs the opt-in crate path. Use `/fcnextreals gear`, `/fcnextreals 
 The proposed additional outfit API is a versioned `GetEquipmentPlan(request)` with a readiness state, per-slot coverage, mutually exclusive valid outfit configurations, evaluated item comparisons, and typed source IDs for acquisition paths. The returned comparisons need to account for item-instance identity, talents, set bonuses, slot restrictions and current phase. A companion invalidation event or callback must signal changes to owned items, the active build, equipped items or catalog readiness. Existing versioned dungeon evaluation remains independently supported. No private companion tables are read by this implementation.
 
 Open gaps include phase BiS for every spec, equipped replacement comparisons, crafted-material and market strategies, reputation reward coverage outside the curated examples, and certification of Journey Complete. The research-only parts of Modules 15–17 remain unpromoted.
+
+## Activity planning coverage
+
+Active, unfinished Horde Onyxia dungeon steps use the existing attunement records and join the matching Blackrock Spire wing. A step ready for turn-in becomes its own action. Journal quests with confirmed pickup eligibility can add a preparation line with the journal's pickup location. Starts inside the instance and item-start quests stay in their quest guidance. Daily Reals can share the card without owning the attunement or preparation data. Alterac Valley equipment with a shared faction and standing target uses one earning activity and continues to evaluate ownership for each reward separately.
+
+Module 16 contains 38 research entries. The crate, skinning, and fishing entries have scoped runtime routes. The other entries need the following evidence before they can become personalized actions:
+
+- Quest rewards, low-level humanoids, herbalism, mining, thorium and endgame herbs need confirmed character eligibility, exact targets and safe access for the recommended route.
+- Devilsaur, satyr, troll, creator troll test, Maraudon, Burning Steppes, Mount Hyjal, Silithus, Winterfall Firewater, The Beast, Death Lotus, Hyjal herbs, Living Essence and Darkmoon cards need source, route, access or readiness evidence for the intended character.
+- Waylaid Crates, craftsman writs and Pristine Scale need verified turn-in or purchase requirements and rewards.
+- Alchemy, Blacksmithing, Leatherworking, Tailoring, Enchanting, Engineering, Cooking, First Aid, Arcanite, Legionite, Mooncloth and Salt Shaker need recipe ownership, actual input costs and reliable sale evidence before ranking a profitable craft.
+
+Raid, Legacy, battleground, profession and outdoor goals still use their existing providers and eligibility rules. Full prerequisite graphs, profession and Legacy goals attached to dungeon wings, and public SimGearForever equipment recommendations remain incomplete.

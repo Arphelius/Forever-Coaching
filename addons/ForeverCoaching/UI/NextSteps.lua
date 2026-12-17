@@ -210,6 +210,18 @@ local function createWindow()
         if goal.hint then body=body.."\n"..FC:Text(goal.hint) end
         if goal.questList and #goal.questList>0 then body=body.."\n"..table.concat(goal.questList,"\n") end
         if goal.gearItems and #goal.gearItems>0 then body=body.."\n"..table.concat(goal.gearItems,", ") end
+        if FC.Localization then
+            for _, objective in ipairs(goal.activityReasons or {}) do
+                body=body.."\n"..FC.Localization:Message(objective.key,objective.values)
+            end
+            if goal.preparation and #goal.preparation>0 then
+                body=body.."\n\n"..FC:Text("roadmap.activity.prepare")
+                for _, step in ipairs(goal.preparation) do
+                    body=body.."\n"..FC.Localization:Message(step.pickup and "roadmap.activity.pickup.at"
+                        or "roadmap.activity.pickup",step)
+                end
+            end
+        end
         row.detail:SetText(body)
         top=math.max(top+row.detail:GetStringHeight()+10, imageHeight+20)
         row.bar:SetShown(goal.progress~=nil)

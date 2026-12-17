@@ -74,9 +74,9 @@ FC.ProgressionCatalog = {
 }
 FC.ProgressionCatalog.onyxiaSteps = {
     Horde = {
-        {4903, "Warlord's Command", "Warlord Goretooth, Kargath (Badlands)", "Defeat Omokk, Voone and Wyrmthalak in Lower Blackrock Spire and retrieve the Important Blackrock Documents."},
+        {4903, "Warlord's Command", "Warlord Goretooth, Kargath (Badlands)", "Defeat Omokk, Voone and Wyrmthalak in Lower Blackrock Spire and retrieve the Important Blackrock Documents.", dungeon="lower-blackrock-spire"},
         {4941, "Eitrigg's Wisdom", "Thrall, Valley of Wisdom (Orgrimmar)", "Speak with Eitrigg in the Valley of Wisdom, then report to Thrall."},
-        {4974, "For The Horde!", "Thrall, Valley of Wisdom (Orgrimmar)", "Defeat Rend Blackhand in Upper Blackrock Spire and retrieve his head."},
+        {4974, "For The Horde!", "Thrall, Valley of Wisdom (Orgrimmar)", "Defeat Rend Blackhand in Upper Blackrock Spire and retrieve his head.", dungeon="upper-blackrock-spire"},
     },
 }
 FC.ProgressionCatalog.systems = {

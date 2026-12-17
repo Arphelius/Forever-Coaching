@@ -497,6 +497,25 @@ GetInventoryItemID=function(_,slot)return 1000+slot end
 rows=lookup()
 assert(rows["equipment:reals-coverage"] and not rows["economy:undermine-crate"])
 assert(rows["gear:review:22321"].roadmapValues.worn:find("1013",1,true))
+C_QuestLog.GetLogIndexForQuestID=function(id) if id==4974 then return 1 end end
+C_QuestLog.IsComplete=function() return false end
+rows=lookup()
+assert(rows["dungeon:upper-blackrock-spire"].activityReasons[1].values.where:find("Thrall",1,true))
+assert(not rows["raid:onyxia-attunement"],"An active dungeon step belongs on its wing's activity card")
+C_QuestLog.IsComplete=function(id) return id==4974 end
+rows=lookup()
+assert(rows["raid:onyxia-attunement"][2]=="roadmap.onyxia.step.turnin")
+assert(not rows["dungeon:upper-blackrock-spire"],"Ready to turn in no longer requires a dungeon run")
+GetInventoryItemID=function() end
+C_Reputation.GetFactionDataByID=function(id)
+ if id==729 then return {reaction=7,currentStanding=31000,nextReactionThreshold=42000} end
+end
+rows=lookup()
+assert(rows["reputation:item:19325"].activityReasons[1].values.item=="The Unstoppable Force")
+assert(not rows["reputation:item:19323"])
+C_Item.GetItemCount=function(id) return id==19325 and 1 or 0 end
+rows=lookup()
+assert(not rows["reputation:item:19325"] and rows["reputation:item:19323"])
 `);
 run(`
 local state=ForeverCoaching.ProgressionState
