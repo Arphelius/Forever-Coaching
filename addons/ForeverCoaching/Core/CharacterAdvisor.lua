@@ -711,7 +711,7 @@ local function addEndgameObjectives(advisor, context, candidates, character)
                     end
                 end
             end
-            if not claimed and stillNeeded then
+            if stillNeeded and not claimed and not hidden[id] then
                 row.roadmapBody=#selected>1 and "roadmap.reals.combined.weekly" or "roadmap.goal.reals.weekly"
                 row.roadmapValues.boss=objective[2]
                 row.roadmapScore=row.roadmapScore+25
