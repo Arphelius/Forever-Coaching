@@ -964,6 +964,28 @@ local function printSummary(filter)
     for _, reason in ipairs(labels) do print(string.format("  %d | %s", reasons[reason], reason)) end
 end
 
+-- Group retained encounter events independently of meter session scope.
+local function addBossAttempt(report, groups, attempt, outcome)
+    local key = (attempt.id and "id:"..attempt.id or "name:"..(attempt.name or "?"))
+        ..":"..tostring(attempt.difficulty or "?")
+    local boss = groups[key]
+    if not boss then
+        boss = {id=attempt.id, name=attempt.name or "Unknown boss", difficulty=attempt.difficulty,
+            pulls=0, kills=0, wipes=0, unknown=0}
+        groups[key] = boss
+        report.bosses[#report.bosses+1] = boss
+    end
+    boss.pulls = boss.pulls + 1
+    boss[outcome] = boss[outcome] + 1
+    if not attempt.start or not attempt.finish or attempt.finish <= attempt.start then return end
+    local seconds = attempt.finish - attempt.start
+    if outcome == "kills" then
+        boss.fastestKill = math.min(boss.fastestKill or seconds, seconds)
+    elseif outcome == "wipes" then
+        boss.longestWipe = math.max(boss.longestWipe or seconds, seconds)
+    end
+end
+
 function Engine:GetRaidSummary(guid, filter)
     if not guid then return end
     filter = filter or ""
@@ -989,7 +1011,8 @@ function Engine:GetRaidSummary(guid, filter)
         end
     end
     if not name then return end
-    local report = {name=name,visits={},attempts={},sessions=0,readable=0,damage=0,healing=0,mixed=0,crossContext=0,
+    local groups = {}
+    local report = {name=name,visits={},attempts={},bosses={},sessions=0,readable=0,damage=0,healing=0,mixed=0,crossContext=0,
         unknownScope=0,unassociated=0,settled=0,evolving=0,clockDifferences=0,earlierReads=0,
         missingDamage={},kills=0,wipes=0,unknown=0,bossOnly=0,legacyVisits=false}
     local function sameRaid(location)
@@ -1008,6 +1031,7 @@ function Engine:GetRaidSummary(guid, filter)
             report.legacyVisits=report.legacyVisits or not encounter.visitID
             local outcome = encounter.outcome=="success" and "kills" or encounter.outcome=="wipe" and "wipes" or "unknown"
             report[outcome]=report[outcome]+1
+            addBossAttempt(report, groups, encounter, outcome)
         end
     end
     for _, session in ipairs(db.sessions) do
@@ -1049,6 +1073,12 @@ local function printRaidSummary(filter)
     end
     if report.legacyVisits then print("Older attempts without visit IDs are listed under this raid instance.") end
     print(("Attempts %d | kills %d | wipes %d | unknown %d"):format(#report.attempts,report.kills,report.wipes,report.unknown))
+    for _, boss in ipairs(report.bosses) do
+        local kill = boss.fastestKill and (" | fastest kill %.1fs"):format(boss.fastestKill) or ""
+        local wipe = boss.longestWipe and (" | longest wipe %.1fs"):format(boss.longestWipe) or ""
+        print(("%s (difficulty %s) | pulls %d | kills %d | wipes %d | unknown %d%s%s")
+            :format(boss.name, tostring(boss.difficulty or "?"), boss.pulls, boss.kills, boss.wipes, boss.unknown, kill, wipe))
+    end
     for index=math.min(20,#report.attempts),1,-1 do
         local attempt=report.attempts[index]
         local seconds=attempt.start and attempt.finish and (" | %.3fs"):format(attempt.finish-attempt.start) or ""
