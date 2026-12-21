@@ -405,6 +405,18 @@ C_QuestLog.GetQuestObjectives=function() return {{finished=true},{finished=false
 rows=lookup()
 assert(rows["daily-reals:lower-blackrock-spire"].roadmapValues.boss=="Overlord Wyrmthalak")
 assert(not rows["daily-reals:upper-blackrock-spire"].roadmapValues.boss)
+local dailyID="daily-reals:lower-blackrock-spire"
+advisor:HideRecommendation(rows[dailyID])
+rows=lookup()
+assert(not rows[dailyID] and rows["dungeon:lower-blackrock-spire"].roadmapLane=="weekly",
+ "Hiding the daily card must preserve a separate weekly objective")
+advisor:RestoreRecommendation(dailyID)
+advisor:ToggleDailyReward(dailyID)
+rows=lookup()
+local weeklyDungeon=rows["dungeon:lower-blackrock-spire"]
+assert(rows["daily-reals:lower-blackrock-spire"].dailyChecked)
+assert(weeklyDungeon and weeklyDungeon.roadmapLane=="weekly" and weeklyDungeon.hint:find("Overlord Wyrmthalak",1,true),
+ "Claiming daily Reals must keep the unfinished weekly boss document actionable")
 advisor:ToggleRoadmapPin("enchant:7:102")
 local _,first=lookup()
 assert(first.id=="enchant:7:102")
@@ -414,6 +426,9 @@ assert(rows["daily-reals:scholomance"].dailyChecked)
 now,reset=120121,206520
 rows=lookup()
 assert(not rows["daily-reals:scholomance"].dailyChecked)
+assert(rows[dailyID].roadmapValues.boss=="Overlord Wyrmthalak")
+local duplicate=rows["dungeon:lower-blackrock-spire"]
+assert(not duplicate or duplicate.roadmapLane~="weekly","After reset only one card should carry the weekly objective")
 C_CurrencyInfo.GetCurrencyInfo=function()return {quantity=50} end
 rows=lookup()
 assert(not rows["daily-reals:scholomance"])
