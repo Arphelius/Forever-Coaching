@@ -345,3 +345,30 @@ print=function(message) output[#output+1]=message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary raid barrow")
 assert(table.concat(output,"\n"):find("verified boss-only 0",1,true))
 print=originalPrint
+
+do
+    local boss=raidHistory.bosses[1]
+    assert(#raidHistory.bosses==1 and boss.pulls==2 and boss.kills==1 and boss.wipes==1)
+    assert(math.abs(boss.fastestKill-259.725)<.001 and not boss.longestWipe)
+    assert(table.concat(output,"\n"):find("fastest kill 259.7s",1,true))
+    local firstVisit=engine:GetRaidSummary(guid,tostring(oldVisit))
+    assert(firstVisit.bosses[1].pulls==1 and firstVisit.bosses[1].wipes==0)
+    local saved=db.encounters
+    db.encounters={}
+    local function add(id,difficulty,outcome,seconds)
+        table.insert(db.encounters,{guid=guid,instance=chillhowl.instance,id=id,difficulty=difficulty,
+            name="Boss",outcome=outcome,start=0,finish=seconds})
+    end
+    add(1,243,"success",60)
+    add(1,243,"success",45)
+    add(1,243,"wipe",15)
+    add(1,243,"wipe",38)
+    add(1,243,"unknown",120)
+    add(1,244,"success",10)
+    add(2,243,"wipe",nil)
+    local bosses=engine:GetRaidSummary(guid,"barrow").bosses
+    assert(#bosses==3 and bosses[1].fastestKill==45 and bosses[1].longestWipe==38)
+    assert(bosses[1].pulls==5 and bosses[1].unknown==1 and bosses[2].fastestKill==10)
+    assert(bosses[3].wipes==1 and not bosses[3].longestWipe)
+    db.encounters=saved
+end
