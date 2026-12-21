@@ -372,3 +372,38 @@ do
     assert(bosses[3].wipes==1 and not bosses[3].longestWipe)
     db.encounters=saved
 end
+
+-- Cast review is per personal period. Never merge pre-pull or party observations.
+do
+    assert(not engine:GetCastReview({}))
+    assert(not engine:GetCastReview(first).gap)
+    start()
+    recorder:Record("cast_succeeded",{unit="player",spellID=999,recordedBeforeCombat=true})
+    recorder:Record("cast_succeeded",{unit="player",spellID=8042})
+    advance(1)
+    recorder:Record("movement_start",{unit="player"})
+    recorder:Record("cast_succeeded",{unit="party1",spellID=999})
+    recorder:Record("cast_interrupted",{unit="player"})
+    advance(6)
+    recorder:Record("cast_succeeded",{unit="player",spellID=403})
+    advance(2)
+    recorder:Record("cast_succeeded",{unit="player",spellID=8042})
+    local pull=finish(1)
+    local review=engine:GetCastReview(pull)
+    assert(review.count==3 and #review.spells==2 and review.spells[1].id==8042 and review.spells[1].count==2)
+    assert(review.gap.seconds==7 and review.gap.last.sincePrevious=="movement change, interrupted cast")
+    assert(not pull.observations.casts.value[3].sincePrevious)
+    output={}
+    print=function(message) output[#output+1]=message end
+    SlashCmdList.FOREVERCOACHINGNATIVE("casts")
+    assert(table.concat(output,"\n"):find("Longest interval 7.0s",1,true))
+    pull.observations.truncated=true
+    SlashCmdList.FOREVERCOACHINGNATIVE("casts "..pull.id)
+    assert(table.concat(output,"\n"):find("recorder limit reached",1,true))
+    local actual=guid
+    guid="Another character"
+    SlashCmdList.FOREVERCOACHINGNATIVE("casts "..pull.id)
+    assert(output[#output]:find("No matching personal combat period",1,true))
+    guid=actual
+    print=originalPrint
+end
