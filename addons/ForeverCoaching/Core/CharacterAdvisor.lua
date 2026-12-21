@@ -636,13 +636,15 @@ local function addEndgameObjectives(advisor, context, candidates, character)
                     end
                 end
             end
-            if not claimed and stillNeeded then
+            if stillNeeded and not claimed and not hidden[id] then
                 row.roadmapBody="roadmap.goal.reals.weekly"
                 row.roadmapValues.boss=objective[2]
                 row.roadmapScore=row.roadmapScore+25
+                stillNeeded = false -- The visible daily card already covers the weekly boss.
             end
             candidates[#candidates+1] = row
-        elseif stillNeeded and byDungeon[dungeon.key] then
+        end
+        if stillNeeded and byDungeon[dungeon.key] then
             local row = byDungeon[dungeon.key]
             row.roadmapLane = "weekly"
             row.roadmapScore = math.max(row.roadmapScore or 0, 104)
