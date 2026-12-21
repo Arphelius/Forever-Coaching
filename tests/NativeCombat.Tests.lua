@@ -268,7 +268,7 @@ assert(session(163)==s163 and s163.metrics.damage.value==500)
 local output, originalPrint = {}, print
 print = function(message) output[#output+1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon")
-assert(output[1]:find("1.2-dev-sessions.2",1,true))
+assert(output[1]:find("1.2-dev-coach.1",1,true))
 assert(output[2]:find("Meter sessions retained",1,true))
 assert(output[3]:find("Personal combat periods",1,true))
 assert(output[4]:find("Verified links",1,true))
@@ -406,4 +406,50 @@ do
     assert(output[#output]:find("No matching personal combat period",1,true))
     guid=actual
     print=originalPrint
+end
+
+do
+    local savedAPI = C_UnitAuras
+    local visible = 2
+    C_UnitAuras = {GetAuraDataByIndex=function(unit,index,filter)
+        if unit=="player" and filter=="HELPFUL" and index<=visible then
+            return {spellId=123,name="Test",auraInstanceID=index}
+        end
+    end}
+    start()
+    recorder:Auras("player")
+    recorder:Record("cast_succeeded",{unit="player",spellID=403})
+    recorder:Record("ability_state",{unit="player",spellID=403,cooldownDuration=12})
+    recorder:Record("resource",{unit="player",powerType=3,power=20,maxPower=100})
+    advance(2)
+    visible=1
+    recorder:Auras("player")
+    recorder:Record("resource",{unit="player",powerType=3,power=100,maxPower=100})
+    advance(3)
+    visible=0
+    recorder:Auras("player")
+    visible=1
+    recorder:Auras("player")
+    local pull=finish(1)
+    C_UnitAuras=savedAPI
+    assert(#pull.observations.buffs.value==1)
+    local function coach()
+        local lines={}
+        print=function(s) lines[#lines+1]=s end
+        SlashCmdList.FOREVERCOACHINGNATIVE("coach "..pull.id)
+        print=originalPrint
+        return table.concat(lines,"\n")
+    end
+    local report=coach()
+    assert(report:find("x1 | sampled duration 12.0s | first 0.0s",1,true),report)
+    assert(report:find("5.0s across closed",1,true),report)
+    assert(report:find("20.0% to 100.0%. Full at 2.0s",1,true),report)
+    local actual=guid
+    guid="Someone else"
+    assert(coach():find("No matching personal",1,true))
+    guid=actual
+    pull.observations={truncated=true,resources={value={{power=0,maximum=0,powerType=0}}}}
+    report=coach()
+    assert(report:find("recorder limit reached") and report:find("Buff uptime unavailable")
+        and report:find("Resource samples unavailable") and not report:find("sampled duration"))
 end

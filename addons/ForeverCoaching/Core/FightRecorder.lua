@@ -81,7 +81,9 @@ function R:Auras(unit)
  local observed={};local readable=true
  for _,filter in ipairs({'HELPFUL','HARMFUL'}) do
   for index=1,40 do
-   local aura=read(C_UnitAuras.GetAuraDataByIndex,unit,index,filter);if not aura then break end
+   local ok,aura=pcall(C_UnitAuras.GetAuraDataByIndex,unit,index,filter)
+   if not ok or (issecretvalue and issecretvalue(aura)) then self.active.missing.auras=true;return end
+   if not aura then break end
    local id=read(function()return aura.spellId end);local instance=read(function()return aura.auraInstanceID end)
    local name=read(function()return aura.name end);local stacks=read(function()return aura.applications end)
    if type(id)=='number' and type(name)=='string' then
@@ -92,7 +94,7 @@ function R:Auras(unit)
  if not readable then return end
  local previous=self.auras[guid]
  for key,aura in pairs(observed) do if not previous or not previous[key] or previous[key].stacks~=aura.stacks then self:Record(previous and previous[key] and 'aura_stacks' or 'aura_present',{unit=unit,unitGUID=guid,unitName=read(UnitName,unit),spellID=aura.spellID,spellName=aura.spellName,stacks=aura.stacks,helpful=aura.helpful}) end end
- if previous then for key,aura in pairs(previous) do if not observed[key] then self:Record('aura_no_longer_visible',{unit=unit,unitGUID=guid,unitName=read(UnitName,unit),spellID=aura.spellID,spellName=aura.spellName}) end end end
+ if previous then for key,aura in pairs(previous) do if not observed[key] then self:Record('aura_no_longer_visible',{unit=unit,unitGUID=guid,unitName=read(UnitName,unit),spellID=aura.spellID,spellName=aura.spellName,helpful=aura.helpful}) end end end
  self.auras[guid]=observed
 end
 function R:Sample()

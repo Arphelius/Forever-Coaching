@@ -1,6 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-sessions.2"
+local recorderBuild = "1.2-dev-coach.1"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine
@@ -566,6 +566,7 @@ end
 
 local function observations(fight, limit)
     local casts, resources, cooldowns = {}, {}, {}
+    local buffs, visible = {}, {}
     local deaths, truncated = 0, fight.truncated
     local movement, interrupted, died
     for _, event in ipairs(fight.events) do
@@ -588,6 +589,23 @@ local function observations(fight, limit)
                     entry.sincePrevious = table.concat(markers, ", ")
                 end
                 movement, interrupted, died = nil, nil, nil
+            elseif event.helpful and event.spellID and event.spellID > 0 and
+                (event.kind == "aura_present" or event.kind == "aura_no_longer_visible") then
+                -- Count overlapping instances once. Only retain closed visibility windows.
+                local id = event.spellID
+                local state = visible[id]
+                if event.kind == "aura_present" then
+                    if not state then state = {count=0, start=event.time}; visible[id]=state end
+                    state.count = state.count + 1
+                elseif state then
+                    state.count = state.count - 1
+                    if state.count == 0 then
+                        visible[id] = nil
+                        if event.time > state.start then
+                            list, entry = buffs, {spellID=id, time=state.start, finish=event.time}
+                        end
+                    end
+                end
             elseif event.kind == "resource" and event.power then
                 list, entry = resources, { time = event.time, power = event.power, maximum = event.maxPower, powerType = event.powerType }
             elseif event.kind == "ability_state" and event.spellID and event.cooldownDuration then
@@ -604,6 +622,7 @@ local function observations(fight, limit)
     end
     return {
         casts = observed(casts), resources = observed(resources), cooldowns = observed(cooldowns),
+        buffs = observed(buffs),
         truncated = truncated or nil,
     }, deaths
 end
@@ -1154,11 +1173,12 @@ function Engine:GetCastReview(record)
         if id and id > 0 and at and at >= 0 then
             local spell = byID[id]
             if not spell then
-                spell = {id=id, count=0}
+                spell = {id=id, count=0, first=at}
                 byID[id] = spell
                 report.spells[#report.spells+1] = spell
             end
             spell.count = spell.count + 1
+            spell.last = at
             report.count = report.count + 1
             if previous and at > previous.time and (not report.gap or at-previous.time > report.gap.seconds) then
                 report.gap = {first=previous, last=cast, seconds=at-previous.time}
@@ -1180,11 +1200,69 @@ local function castLabel(id)
     return name or ("Spell #"..id)
 end
 
-local function printCastReview(id)
+local function printCoaching(record, review)
+    local samples = record.observations or {}
+    local spells, seen, windows, resources = {}, {}, {}, {}
+    for _, spell in ipairs(review and review.spells or {}) do spells[spell.id] = spell end
+    local shown = 0
+    for _, cd in ipairs(samples.cooldowns and samples.cooldowns.value or {}) do
+        local id = cd.spellID
+        local spell = spells[id]
+        if spell and not seen[id] and cd.duration and cd.duration > 1.5 then
+            seen[id] = true
+            local timing = ("first %.1fs"):format(spell.first)
+            if spell.count > 1 then timing = timing .. (", last %.1fs"):format(spell.last) end
+            print(("Cooldown | %s x%d | sampled duration %.1fs | %s. Compare with burst windows.")
+                :format(castLabel(id), spell.count, cd.duration, timing))
+            shown = shown + 1
+            if shown == 3 then break end
+        end
+    end
+    if shown == 0 then print("No successful casts matched a readable cooldown over 1.5s.") end
+    local longest
+    for _, window in ipairs(samples.buffs and samples.buffs.value or {}) do
+        local id = window.spellID
+        windows[id] = (windows[id] or 0) + window.finish - window.time
+        if not longest or windows[id] > windows[longest] then longest = id end
+    end
+    if longest then
+        print(("Buff | %s | %.1fs across closed visibility intervals. Check overlap with your key casts.")
+            :format(castLabel(longest), windows[longest]))
+    else
+        print("Buff uptime unavailable | no closed visibility intervals.")
+    end
+    for _, sample in ipairs(samples.resources and samples.resources.value or {}) do
+        local id, power, maximum = sample.powerType, sample.power, sample.maximum
+        if type(id) == "number" and id >= 0 and type(maximum) == "number" and maximum > 0
+            and type(power) == "number" and power >= 0 and power <= maximum then
+            local pct = 100.0 * power / maximum
+            local range = resources[id] or {low=pct, high=pct, count=0}
+            resources[id] = range
+            range.low, range.high = math.min(range.low,pct), math.max(range.high,pct)
+            range.count = range.count + 1
+            if power == maximum then range.full = sample.time end
+        end
+    end
+    if not next(resources) then print("Resource samples unavailable.") end
+    for id, range in pairs(resources) do
+        local label = ({[0]="Mana","Rage","Focus","Energy"})[id] or ("Power "..id)
+        local prompt = range.full and (" Full at %.1fs. Check whether pooling was intentional."):format(range.full) or ""
+        print(("%s | %d samples | %.1f%% to %.1f%%.%s"):format(label, range.count, range.low, range.high, prompt))
+    end
+    print("Partial observations only. Missed uses, continuous uptime and resource waste are unverified.")
+end
+
+local function printCastReview(id, coach)
     local guid = safe(call(UnitGUID, "player"), "string")
     for _, record in ipairs(storage().records) do
         if guid and record.guid == guid and (not id or record.id == id) then
             local review = Engine:GetCastReview(record)
+            if coach then
+                print(("FC | Personal period #%d%s"):format(record.id,
+                    record.observations and record.observations.truncated and " (recorder limit reached)" or ""))
+                printCoaching(record, review)
+                return
+            end
             if not review then print("FC | No readable successful casts for this period."); return end
             print(("FC | Personal period #%d | %d observed successes | partial%s")
                 :format(record.id, review.count, review.truncated and " (recorder limit reached)" or ""))
@@ -1224,6 +1302,8 @@ SlashCmdList.FOREVERCOACHINGNATIVERAID = function(command) printRaidSummary(comm
 
 SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
     command = commandText(command)
+    local coachID = command:match("^coach (%d+)$")
+    if command == "coach" or coachID then printCastReview(tonumber(coachID), true); return end
     if command == "casts" then printCastReview(); return end
     local periodID = command:match("^casts (%d+)$")
     if periodID then printCastReview(tonumber(periodID)); return end
@@ -1238,7 +1318,7 @@ SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
     local filter = command:match("^summary dungeon%s+(.+)$")
     if filter then printSummary(filter); return end
     if command ~= "" then
-        print("FC native [" .. recorderBuild .. "] | Use /fcnative casts [period ID], /fcnative summary, /fcnativedungeon, /fcnativeraid [name or visit ID], or /fcnative session [ID].")
+        print("FC native [" .. recorderBuild .. "] | Use /fcnative coach [period ID], /fcnative casts [period ID], /fcnative summary, /fcnativedungeon, /fcnativeraid [name or visit ID], or /fcnative session [ID].")
         return
     end
     print("ForeverCoaching native combat [" .. recorderBuild .. "] | session event: " .. tostring(registered.DAMAGE_METER_COMBAT_SESSION_UPDATED)
@@ -1248,6 +1328,7 @@ SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
     print(string.format("Personal combat period %d | %s | %s | %.1fs", record.id, record.scope,
         record.instance.name or "unknown location", record.finish - record.start))
     print("Cast breakdown: /fcnative casts " .. record.id)
+    print("Personal coaching: /fcnative coach " .. record.id)
     for _, encounter in ipairs(storage().encounters) do
         for _, key in ipairs(record.encounterKeys or {}) do
             if key == encounter.key then
