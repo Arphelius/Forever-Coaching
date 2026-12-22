@@ -105,6 +105,7 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
     if not castTimeline or kind~='cast' then
      report.events[#report.events+1]={at=offset+event.at,last=event['end'] and offset+event['end'],kind=kind,
      sequence=#report.events+1,name=public and event.name or clean(event.name),spellID=event.spellID,count=event.count,
+     partIndex=index,incoming=event.incoming,killingBlow=event.killingBlow,health=event.health,
      target=event.target and (public and event.target or clean(event.target)),effect=event.effect and clean(event.effect)}
     end
     if event.spellID and kind=='cast' then known[event.spellID]=true end
@@ -367,6 +368,62 @@ local function newCastTimeline(parent,individual)
  return frame
 end
 
+local function deathDetails(document,report,death)
+ local health=death.health
+ if health then
+  local value=tostring(health.value)..(health.maximum and ' / '..health.maximum or '')
+  document:Line(('Last health sample  %s  (%.1fs before death)'):format(value,health.ago))
+ end
+ for i,hit in ipairs(death.incoming or {}) do
+  local lethal=death.killingBlow and i==#death.incoming
+  local source=hit.source and (' from '..clean(hit.source)) or ''
+  local label=lethal and 'Killing blow' or ('%.1fs before death'):format(hit.ago)
+  document:Line(label..'  '..spellIcon(hit.spellID)..clean(hit.name)..source,false,lethal and 'caution' or 'muted')
+ end
+ if not death.killingBlow then
+  document:Line('The recording does not identify a killing blow.',false,'muted')
+ end
+ -- Only successful, individually timed defensive casts from the same pull.
+ -- The cast does not establish who benefited or how long the effect lasted.
+ local class=select(2,UnitClass('player'))
+ local defensive={}
+ for _,lesson in ipairs(FC.AbilityLessons and FC.AbilityLessons[class] or {}) do
+  if lesson.kind=='defensive' then
+   for _,id in ipairs(lesson.ids) do defensive[id]=true end
+  end
+ end
+ local recent={}
+ for _,event in ipairs(report.events) do
+  if event==death then break end
+  if event.pull==death.pull and event.partIndex==death.partIndex then
+   if event.kind=='death' then recent={}
+   elseif event.kind=='cast' and defensive[event.spellID] and (event.count or 1)==1 and death.at-event.at<=10 then
+    recent[#recent+1]=spellIcon(event.spellID)..event.name..(' (%.1fs before death)'):format(death.at-event.at)
+   end
+  end
+ end
+ if #recent>0 then document:Line('Defensive casts  '..table.concat(recent,'  /  ')) end
+end
+
+local function emptySection(report,kind)
+ local names={deaths='deaths',dispels='dispels',interrupts='interrupts',damage='damage',healing='healing',damageTaken='incoming damage'}
+ if kind=='cast' then
+  if report.native and report.hasTimeline then return 'No casts were recorded in the available portion.' end
+  if report.native or report.partial then return 'Cast details are missing from this recording.' end
+  return 'No casts were recorded in this selection.'
+ end
+ local label=names[kind]
+ if report[kind]==nil then
+  if report.native and report.sessionCount==0 then return 'The game did not provide a separate total for this selection.' end
+  return 'The recording does not include a total for '..label..'.'
+ end
+ if report[kind]==0 then
+  local partial=report.partial or report.native
+  return 'No '..label..' recorded'..(partial and ' in the available portion.' or ' in this selection.')
+ end
+ return 'Only the total was recorded. Individual details are unavailable.'
+end
+
 function FC:NewReportControls(document,refresh,individualSections,myLogs)
  local theme=self.ClassicTheme
  local control={metric='damage'}
@@ -446,13 +503,15 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
    if #entries>0 then
     local heading=kind=='dispels' and (report.unknownDispel and 'Effects reported by the meter' or 'Effects removed') or 'By ability'
     document:Meter(heading,entries)
+   elseif myLogs then document:Line(emptySection(report,kind),false,'muted')
    elseif kind=='damageTaken' and total==0 then document:Line('No incoming damage was recorded in this selection.',false,'muted')
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
  end
  local function drawEvents(self,report,events,kind,label,observed)
   document:ReportHeading(label..(kind~='cast' and (' / '..short(observed or report[kind])) or ''))
   if #events==0 then
-   if not report.native and kind~='cast' and report[kind]==0 then
+   if myLogs then document:Line(emptySection(report,kind),false,'muted')
+   elseif not report.native and kind~='cast' and report[kind]==0 then
     local empty={deaths='The player survived this selection.',dispels='No dispels were recorded in this selection.',interrupts='No interrupts were recorded in this selection.'}
     document:Line(empty[kind],false,'muted')
    else
@@ -473,6 +532,7 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
     local suffix=event.count and event.count>1 and ('  ×'..event.count..' through '..string.format('%.1fs',event.last)) or ''
     document:Line(string.format('%02d:%06.3f  ',math.floor(event.at/60),event.at%60)..leading..event.name..suffix..
      (event.target and event.target~='' and ('  →  '..event.target) or '')..(event.effect and ('  /  '..event.effect) or ''))
+    if myLogs and kind=='deaths' then deathDetails(document,report,event) end
    end
   end
  end

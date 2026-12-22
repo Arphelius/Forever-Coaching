@@ -68,7 +68,16 @@ function logParser(){
   const current=boss||trash;if(!current)return;
   const elapsed=(at-current.start)/1000;
   if(type==='UNIT_DIED'&&identities.has(p[5])){
-   const stats=actor(current,p[5]);stats.deaths++;stats.events.push({kind:'death',at:elapsed,name:'Death'});
+   const stats=actor(current,p[5]);
+   const death={kind:'death',at:elapsed,name:'Death'};
+   const hits=(stats.incoming||[]).filter(hit=>hit.at<=at&&at-hit.at<=10000);
+   if(hits.length){
+    death.incoming=hits.map(hit=>({name:hit.name,source:hit.source,spellID:hit.spellID,ago:(at-hit.at)/1000}));
+    // Do not call the last hit lethal just because it preceded UNIT_DIED.
+    const lastHit=hits[hits.length-1];
+    if(lastHit.overkill>0&&at-lastHit.at<=1000&&hits.filter(hit=>hit.overkill>0).length===1)death.killingBlow=true;
+   }
+   stats.incoming=[];stats.deaths++;stats.events.push(death);
   }
   if(damage){
    const source=identities.has(p[1]),target=identities.has(p[5]);
@@ -81,6 +90,11 @@ function logParser(){
    const name=swing?'Melee':environment?p[9]:p[10];
    if(target){
     const stats=actor(current,p[5]);stats.damageTaken+=effective;
+    if(effective>0&&name){
+     const incoming=stats.incoming||(stats.incoming=[]);
+     incoming.push({at,name,spellID:id,source:!environment&&p[2]&&p[2]!=='nil'?p[2]:undefined,overkill});
+     if(incoming.length>3)incoming.shift();
+    }
     addAmount(stats.damageTakenBySpell,Number.isSafeInteger(id)&&id>0?id:undefined,name||'Unknown source',effective);
    }
    if(source&&!environment){

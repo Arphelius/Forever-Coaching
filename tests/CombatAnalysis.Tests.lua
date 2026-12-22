@@ -38,6 +38,11 @@ click("Meter sessions")
 click("Overall")
 FC.WarcraftLogs={GetLogging=function() return false end}
 visit.enteredAt=100
+local oldDate=date
+date=function(format,seconds)
+ if seconds==100 then return format=='%d %b' and '22 Dec' or '2026-12-22 21:23:02' end
+ return '21 Dec'
+end
 visit.periods[2].diagnostic={start=0,finish=20}
 visit.periods[2].timeline={{0,42},{1,42},{2,0,"movement_start"},{3,42,"cast_interrupted"},{4,42},{5,0,"death"},{19,42}}
 local db=ForeverCoachingDB.nativeCombat
@@ -50,6 +55,17 @@ FC.PersonalCombatLog.runs[2]=FC.PersonalCombatLog.runs[1]
 click("My Logs")
 local view=FC.myLogsView
 assert(view.model.ready and view.model.fight.native and #view.model.fights==3)
+assert(view.fightPicker:GetText()=="Test dungeon — 22 Dec")
+assert(view.fightPicker.pickerTooltip[2]=="Native recording #51")
+assert(view.fightPicker.pickerTooltip[3]=="2026-12-22 21:23:02")
+view.fightPicker:GetScript("OnClick")()
+local foundRow=false
+for _,widget in ipairs(TestFrames) do
+ if widget~=view.fightPicker and widget.pickerTooltip and widget.pickerTooltip[2]=="Native recording #51" then foundRow=true end
+end
+assert(foundRow)
+view.fightPicker:GetScript("OnClick")()
+date=oldDate
 assert(view.analysis.damage==450 and view.analysis.duration==nil and #view.options==7)
 assert(view.analysis.spells.damage[1].amount==200)
 local run=view.model.fight
@@ -194,3 +210,24 @@ local multiple=read()
 draw(multiple,"damage")
 assert(multiple.rates.damage.high==50 and multiple.rates.damage.low==30 and not shown("DPS (session)"))
 GetSpellInfo=oldSpell
+local _,class=UnitClass("player")
+FC.AbilityLessons={[class]={{kind="defensive",ids={42}}}}
+visit.periods[2].timeline[6].health={value=152,maximum=1100,ago=0.5}
+local health=FC:BuildReportAnalysis(run,"period:2")
+draw(health,"deaths")
+assert(shown("Last health sample  152 / 1100") and shown("Defensive casts") and shown("does not identify a killing blow"))
+imported.segments[1].events[3]={at=5,name="Death",kind="death",killingBlow=true,
+ incoming={{ago=1,name="Arcane Bolt",source="Mage"},{ago=0,name="Cleave",source="Guard"}}}
+draw(FC:BuildReportAnalysis(imported,"overall",false),"deaths")
+assert(shown("Cleave from Guard") and shown("Killing blow") and shown("Arcane Bolt from Mage"))
+draw(a,"interrupts")
+assert(shown("does not include a total for interrupts"))
+a.interrupts=0;a.coverage.interrupts=1
+draw(a,"interrupts")
+assert(shown("No interrupts recorded in the available portion"))
+a.events={}
+draw(a,"cast")
+assert(shown("No casts were recorded in the available portion"))
+a.hasTimeline=nil
+draw(a,"cast")
+assert(shown("Cast details are missing"))

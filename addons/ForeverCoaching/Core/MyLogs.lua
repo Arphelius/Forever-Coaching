@@ -566,7 +566,7 @@ function M:GetSectionReview(model,analysis,reference,referenceRun,scope,keys,sec
    review.next=plain(largest.name)..' accounted for '..amount(largest.amount)..' damage. Check the encounter mechanic and decide whether positioning, mitigation, or a defensive applies.'
   end
  elseif section=='deaths' then
-  if value==0 then review.good='You survived this selection.'
+  if value==0 then review.summary='No deaths were recorded in this selection.'
   else
    local death=eventDetail(analysis,'death')
    review.summary=string.format('%d %s recorded.',value,value==1 and 'death' or 'deaths')
@@ -863,7 +863,7 @@ function M:NativeAnalysis(run,scope)
  local deaths,previousEnd,pull={},nil,nil
  local origin=period and period.diagnostic.start or encounter and encounter.start
  local counts,names={},{}
- local function add(at,id,kind,context,target)
+ local function add(at,id,kind,context,target,health)
   kind=kind or 'cast'
   if id and id<=0 then id=nil end
   if id and not names[id] then names[id]=nativeSpell(id) end
@@ -876,7 +876,7 @@ function M:NativeAnalysis(run,scope)
    report.recordedDeaths=(report.recordedDeaths or 0)+1
   end
   report.events[#report.events+1]={at=at,kind=kind,name=name,spellID=id,context=context,target=target and plain(target),
-   sequence=#report.events+1,pull=pull}
+   sequence=#report.events+1,pull=pull,health=health}
  end
  for _,p in ipairs(data.periods) do
   local selected=scope=='overall' or scope=='trash' and p.trash or period==p
@@ -890,20 +890,21 @@ function M:NativeAnalysis(run,scope)
    if previousEnd and start and start>=previousEnd then pull.gap=start-previousEnd end
    if not origin and not encounter then origin=start end
    if origin and start then pull.start=math.max(0,start-origin) end
-   local function timed(at,id,kind,context,target)
+   local function timed(at,id,kind,context,target,health)
     if not finite(at) or at<0 or not start or not origin then return end
     local absolute=start+at
     if p.diagnostic.finish and absolute>p.diagnostic.finish then return end
     if encounter and (not encounter.finish or absolute<encounter.start or absolute>=encounter.finish) then return end
-    if absolute>=origin then add(absolute-origin,id,kind,context,target) end
+    if absolute>=origin then add(absolute-origin,id,kind,context,target,health) end
    end
    local samples=p.record and p.record.observations
    local casts=samples and samples.casts and samples.casts.value
    local quick=run.quickParts[p.row.id]
    if start and origin and (p.row.timeline or casts or quick and quick.events) then
     local before=#report.events
+    if p.row.timeline and (not encounter or encounter.finish) then report.hasTimeline=true end
     if p.row.timeline then
-     for _,e in ipairs(p.row.timeline) do timed(e[1],e[2],e[3],nil,e[4]) end
+     for _,e in ipairs(p.row.timeline) do timed(e[1],e[2],e[3],nil,e[4],e.health) end
      if p.row.timelineLimited and p.row.usage and not encounter then
       local retained={}
       for i=before+1,#report.events do
@@ -953,6 +954,33 @@ function M:NativeAnalysis(run,scope)
  return report
 end
 
+local months={'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'}
+local function recordingOption(fight,zone)
+ local stamp,shortDate
+ -- The helper encodes wall time as UTC milliseconds. Use its local text
+ -- directly so the player does not see a second time-zone conversion.
+ if fight.startedLocal then
+  local month,day=fight.startedLocal:match('^%d%d%d%d%-(%d%d)%-(%d%d)')
+  if month and months[tonumber(month)] then
+   shortDate=tonumber(day)..' '..months[tonumber(month)]
+   stamp=fight.startedLocal:gsub('T',' ')
+  end
+ elseif date and finite(fight.started) and fight.started>0 then
+  local seconds=math.floor(fight.started/1000)
+  shortDate=date('%d %b',seconds):gsub('^0','')
+  stamp=date('%Y-%m-%d %H:%M:%S',seconds)
+ end
+ if stamp and finite(fight.started) and fight.started%1000~=0 then
+  stamp=stamp..('.%03d'):format(fight.started%1000)
+ end
+ local source=fight.native and 'Native recording' or fight.quickReview and 'In-game review'
+  or fight.reportRole and 'Imported report' or 'Imported combat log'
+ local id=fight.native and fight.visit.id or fight.id
+ local label=plain(zone or fight.name or 'Recording')
+ return {value=fight.id,label=label..(shortDate and ' — '..shortDate or ''),
+  tooltip={label,source..' #'..plain(id),stamp or 'Start time unavailable'}}
+end
+
 function M:GetModel(onIndexReady)
  local saved,guid=state();local _,class=UnitClass('player');local model={fights={},specs={},ready=false}
  local available=availableRuns(saved,guid,true)
@@ -960,10 +988,7 @@ function M:GetModel(onIndexReady)
  for _,fight in ipairs(available)do
   local dungeon=fight.native and fight.zoneName or fight.raid and fight.raid.name or fight.dungeonKey
   for _,d in ipairs(FC.SupportedDungeons or {})do if d.key==dungeon then dungeon=d.name;break end end
-  local runLabel=fight.native and ('Native #'..fight.visit.id..(date and fight.visit.enteredAt and date(' / %d %b %H:%M',fight.visit.enteredAt) or ''))
-   or fight.quickReview and 'In-game review' or fight.reportRole and ('Imported fight '..(fight.id:match(':(%d+):') or ''))
-   or ('Imported run '..fight.id:gsub('^run%-',''))
-  model.fights[#model.fights+1]={value=fight.id,label=plain(dungeon)..' / '..runLabel}
+  model.fights[#model.fights+1]=recordingOption(fight,dungeon)
   if not selected and (saved.dungeonReview and matchesVisit(fight,saved.dungeonReview)
    or fight.id==saved.fight or fight.native and fight.aliases[saved.fight])then selected=fight end
  end
@@ -1053,7 +1078,7 @@ function M:GetModel(onIndexReady)
  journeyCompare(model,saved,selected,available,live,chosen)
  model.outputHeading=healing and 'Dungeon healing and HPS' or 'Dungeon damage and DPS'
  if not selected.quickReview then
-  model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..tostring(selected.deaths or 0)..' deaths'
+  model.yourOutput=amount(yourTotal)..(healing and ' healing - ' or ' dmg - ')..string.format('%.0f %s',yourTotal/selected.duration,healing and 'HPS' or 'DPS')..' / '..string.format('%.1fs',selected.duration)..' / '..(finite(selected.deaths) and tostring(selected.deaths)..' deaths' or 'Death count unavailable')
  end
  if not chosen then
   model.missing='No overall dungeon reference matches this spec, role, dungeon and difficulty in the current catalog.'

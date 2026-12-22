@@ -283,7 +283,7 @@ assert(session(163)==s163 and s163.metrics.damage.value==500)
 local output, originalPrint = {}, print
 print = function(message) output[#output+1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon")
-assert(output[1]:find("1.2-dev-coach.4",1,true))
+assert(output[1]:find("1.2-dev-coach.5",1,true))
 assert(output[2]:find("Meter sessions retained",1,true))
 assert(output[3]:find("Personal combat periods",1,true))
 assert(output[4]:find("Verified links",1,true))
@@ -502,4 +502,20 @@ do
     assert(raw.apiStatus.powerType=="unavailable" and not raw.resources.value[1].powerType)
     assert(raw.resources.value[1].power==71)
     UnitPowerType,UnitPower,UnitPowerMax,C_UnitAuras=prevType,prevPower,prevMax,prevAuras
+end
+do
+    start()
+    recorder:Record("health",{unit="player",health=171,maxHealth=2200})
+    advance(1)
+    recorder:Record("health",{unit="player",health=0,maxHealth=2200})
+    recorder:Record("death",{unit="player"})
+    finish(1)
+    local death=engine.lastVisitPeriod.timeline[1]
+    assert(death[3]=="death" and death.health.value==171 and death.health.ago==1)
+    start()
+    recorder:Record("health",{unit="player",health=500})
+    advance(11)
+    recorder:Record("death",{unit="player"})
+    finish(1)
+    assert(not engine.lastVisitPeriod.timeline[1].health)
 end

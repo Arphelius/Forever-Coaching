@@ -343,7 +343,7 @@ local pages = {
     Analysis = {heading="Combat Analysis",description="",cards={}},
     MyLogs = {
         heading = "My Logs",
-        description = "Review whole-dungeon damage or healing and find a goal for your next run.",
+        description = "Review your dungeon and raid performance, explore your ability usage and discover opportunities to improve.",
         cards = {},
     },
     Rotation = {

@@ -141,6 +141,22 @@ function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs,fitLabels)
   local maximum=math.max(0,(list:GetHeight() or 0)-(self:GetHeight() or 0))
   self:SetVerticalScroll(math.max(0,math.min(maximum,(self:GetVerticalScroll() or 0)-delta*ROW_H*3)))
  end)
+ local function tooltip(widget,entry)
+  widget.pickerTooltip=entry and entry.tooltip
+  if not widget.pickerTooltip or widget.hasPickerTooltip then return end
+  widget.hasPickerTooltip=true
+  widget:HookScript('OnEnter',function(self)
+   local lines=self.pickerTooltip
+   if not lines or not GameTooltip then return end
+   GameTooltip:SetOwner(self,'ANCHOR_RIGHT')
+   GameTooltip:SetText(lines[1])
+   for i=2,#lines do GameTooltip:AddLine(lines[i]) end
+   GameTooltip:Show()
+  end)
+  widget:HookScript('OnLeave',function(self)
+   if self.pickerTooltip and GameTooltip then GameTooltip:Hide() end
+  end)
+ end
  local rows={};local entries={};local current
  function button:SetOptions(options,selected,placeholder)
   entries=options or {};current=selected;local caption=placeholder or 'Select';local chosen
@@ -156,6 +172,7 @@ function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs,fitLabels)
   end
   for _,entry in ipairs(entries) do if entry.value==selected then caption=entry.label;chosen=entry end end
   self:SetText(caption)
+  tooltip(self,chosen)
   local withIcon=setIcon(fieldIcon,chosen)
   fieldIcon:SetShown(withIcon);placeFieldLabel(withIcon)
   if fitLabels then
@@ -200,6 +217,7 @@ function FC:GuidePicker(parent,x,y,width,choose,referenceSpecs,fitLabels)
    end
    row:ClearAllPoints();row:SetPoint('TOPLEFT',0,-top);row:SetWidth(inner);row:SetHeight(h)
    local value=entry.value;row:SetText(entry.label)
+   tooltip(row,entry)
    local withIcon=setIcon(row.icon,entry)
    row.icon:SetShown(withIcon)
    local label=row:GetFontString()

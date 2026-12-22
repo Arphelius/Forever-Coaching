@@ -1,6 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-coach.4"
+local recorderBuild = "1.2-dev-coach.5"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine
@@ -786,13 +786,21 @@ end
 -- Keep a bounded, ordered strip even after the 40 detailed records rotate out.
 -- A nil kind denotes a successful cast. Markers keep their own event times.
 local function strip(fight)
-    local events={}
+    local events,lastHealth={}
     for _,e in ipairs(fight.events) do
         if e.unit=="player" and not e.recordedBeforeCombat and e.time and e.time>=0 then
+            if e.kind=="health" and type(e.health)=="number" and e.health>0 then lastHealth=e end
             local cast=e.kind=="cast_succeeded" and e.spellID and e.spellID>0
             if cast or e.kind=="movement_start" or e.kind=="movement_stop" or e.kind=="death" or e.kind=="cast_interrupted" then
                 if #events>=Engine.observationLimit then return events,true end
                 if cast then events[#events+1]={e.time,e.spellID,nil,e.targetName}
+                elseif e.kind=="death" then
+                    local row={e.time,0,e.kind}
+                    if lastHealth and lastHealth.time<=e.time and e.time-lastHealth.time<=10 then
+                        row.health={value=lastHealth.health,maximum=lastHealth.maxHealth,ago=e.time-lastHealth.time}
+                    end
+                    events[#events+1]=row
+                    lastHealth=nil
                 else events[#events+1]={e.time,e.spellID or 0,e.kind} end
             end
         end

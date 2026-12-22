@@ -30,6 +30,29 @@ function sample(advanced){
  line(14,event('SPELL_DAMAGE',guid,'0x511',[403,'"Lightning Bolt"',8,...fields]));
  line(20,'ZONE_CHANGE,0,"Wetlands",0');return parser.finish();
 }
+// Death context must stay with its victim and stop at each death.
+for(const advanced of [false,true]){
+ const parser=logParser(),line=(time,body)=>parser.consume('11/8/2026 15:00:'+time+'.0000  '+body);
+ line('00','COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,'+Number(advanced));
+ line('01','ZONE_CHANGE,48,"Blackfathom Deeps",1');
+ line('02','ENCOUNTER_START,99,"Fixture boss",1,5,48');
+ const victim=body=>body.replace(enemy+',"Enemy",0x10a48',guid+',"Fixture",0x511');
+ const hit=(name,overkill)=>victim(event('SPELL_DAMAGE',enemy,'0x10a48',[403,name,8,...(advanced?Array(19).fill(0):[]),120,120,overkill,1])).replace('"Fixture"','"Hostile mage"');
+ line('03',hit('Old',-1));
+ line('15',hit('Bolt',-1));
+ line('16',hit('Blast',10));
+ line('16',victim(event('UNIT_DIED',enemy,'0x10a48')));
+ line('20',hit('Bolt',-1));
+ line('21',victim(event('UNIT_DIED',enemy,'0x10a48')));
+ line('23','ENCOUNTER_END,99,"Fixture boss",1,5,1,21000');
+ line('25','ZONE_CHANGE,0,"Wetlands",0');
+ const [first,second]=parser.finish().runs[0].segments[0].events;
+ assert.deepEqual(first.incoming.map(h=>h.name),['Bolt','Blast']);
+ assert.equal(first.incoming[1].source,'Hostile mage');
+ assert.equal(first.killingBlow,true);
+ assert.equal(second.incoming.length,1);
+ assert.equal(second.killingBlow,undefined);
+}
 for(const advanced of [false,true]){
  const data=sample(advanced);assert.equal(data.malformedDamageEvents,0);assert.equal(data.fights.length,2,'One combined trash entry and one boss');
  assert(data.fights.every(v=>v.guid===guid),'Never import other group members');
