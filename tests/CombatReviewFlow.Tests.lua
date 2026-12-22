@@ -139,77 +139,61 @@ assert(tutorialStartup.events.PLAYER_REGEN_ENABLED and not ForeverCoachingSetupT
 locked=false
 tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_REGEN_ENABLED')
 local tutorial=ForeverCoachingSetupTutorial
+FC.Text=FC.Text or function(_,message) return message end
 assert(tutorial:IsShown() and not logged and not tutorialStartup.events.PLAYER_LOGIN)
-assert(ForeverCoachingDB.setupTutorialRevision==1,'Players who saw the old tutorial see the updated popup once')
-assert(not ForeverCoachingFrame:IsShown(),'The startup tutorial keeps the dashboard closed')
-ForeverCoachingFrame:Hide()
-assert(tutorial.parent==UIParent and tutorial:IsShown(),'Closing the dashboard leaves the separate tutorial open')
-local archonLink,dragHandle
-for _,candidate in ipairs(TestFrames)do
-    if candidate.parent==tutorial and candidate.frameType=='EditBox' and candidate.text=='https://www.archon.gg/download' then archonLink=candidate end
-    if candidate.parent==tutorial and candidate.scripts.OnDragStart then dragHandle=candidate end
-end
-assert(archonLink and archonLink:IsShown() and dragHandle,'Archon setup is visible first and the tutorial has its own drag handle')
+assert(not ForeverCoachingDB.setupTutorialRevision,'Opening a tour must not mark it complete')
+assert(not ForeverCoachingFrame:IsShown(),'The introduction keeps the dashboard closed')
 local function tutorialButton(label)
     for _,candidate in ipairs(TestFrames)do
         if candidate.parent==tutorial and candidate.frameType=='Button' and candidate.text==label and candidate:IsShown() then return candidate end
     end
     error('Missing tutorial button '..label)
 end
-tutorialButton('Start logging manually').scripts.OnClick()
-assert(logged,'Logging is enabled only by the explicit setup action')
-tutorialButton('Next').scripts.OnClick()
-assert(archonLink:IsShown() and archonLink.text=='Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd','Helper setup shows the packaged watcher path')
-local watcherInstructions=false
-for _,candidate in ipairs(TestFrames)do
-    if candidate.parent==tutorial and candidate.text and candidate.text:find('WoW Forever > Interface > AddOns > ForeverCoaching > Helpers',1,true) and candidate.text:find('Watch-MyLogs.cmd',1,true) then watcherInstructions=true end
+local function stepNext() tutorialButton('Next').scripts.OnClick() end
+for i=1,7 do stepNext() end
+local function visibleField(value)
+    for _,widget in ipairs(TestFrames) do
+        if widget.parent==tutorial and widget.frameType=='EditBox' and widget:IsShown() and widget.text==value then return true end
+    end
 end
-assert(watcherInstructions,'Helper setup explains where to open the watcher')
-tutorialButton('Next').scripts.OnClick()
-assert(not archonLink:IsShown(),'Hide the setup field on the build step')
+assert(visibleField('https://www.archon.gg/download') and not logged)
+tutorialButton('Start logging manually').scripts.OnClick()
+assert(logged,'Only the explicit action enables logging')
+stepNext()
+assert(visibleField([[Interface\AddOns\ForeverCoaching\Helpers\Watch-MyLogs.cmd]]))
 tutorialButton('Back').scripts.OnClick()
-tutorialButton('Next').scripts.OnClick()
-tutorialButton('Next').scripts.OnClick()
+assert(visibleField('https://www.archon.gg/download'))
+for i=1,5 do stepNext() end
 tutorialButton('Done').scripts.OnClick()
-assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
+assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen and ForeverCoachingDB.setupTutorialRevision==2)
 tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_LOGIN')
 assert(not tutorial:IsShown(),'Completed setup stays closed on later logins')
 ForeverCoachingDB.setupTutorialSeen=nil
 ForeverCoachingDB.setupTutorialRevision=nil
 tutorialStartup.scripts.OnEvent(tutorialStartup,'PLAYER_LOGIN')
-assert(tutorial:IsShown() and ForeverCoachingDB.setupTutorialRevision==1,'A fresh install shows setup immediately')
+assert(tutorial:IsShown() and not ForeverCoachingDB.setupTutorialRevision,'Fresh setup is pending until dismissed')
 tutorial:Hide()
 FC:OpenSetupTutorial()
 assert(tutorial:IsShown(),'The first-login tutorial can open independently')
 tutorialButton('Skip tutorial').scripts.OnClick()
 assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen)
-local openedLogs=false
-FC.OpenMyLogs=function() openedLogs=true end
-FC:OpenSetupTutorial()
-tutorialButton('Next').scripts.OnClick()
-tutorialButton('Next').scripts.OnClick()
-tutorialButton('Next').scripts.OnClick()
-local reviewInstructions=false
-for _,candidate in ipairs(TestFrames)do
-    if candidate.parent==tutorial and candidate.text and candidate.text:find('Dungeon review prepared',1,true) and candidate.text:find('Import logs',1,true) then reviewInstructions=true end
-end
-assert(reviewInstructions,'The tutorial explains when to load the prepared review')
-tutorialButton('Open My Logs').scripts.OnClick()
-assert(openedLogs and not tutorial:IsShown(),'The setup shortcut opens My Logs')
+assert(ForeverCoachingDB.setupTutorialRevision==2,'Skipping acknowledges the current guided tour')
 local tutorialTab
 for _,candidate in ipairs(TestFrames)do
     if candidate.navigationIndex and candidate.text=='Tutorial' then tutorialTab=candidate end
 end
 assert(tutorialTab,'Tutorial has its own dashboard tab')
-local function archonVisible()
-    for _,candidate in ipairs(TestFrames)do
-        if candidate.text=='https://www.archon.gg/download' and candidate:IsShown() then return true end
+local function replayButton()
+    for _,widget in ipairs(TestFrames) do
+        if widget.text=='Start guided tutorial' and widget:IsShown() and widget.scripts.OnClick then return widget end
     end
-    return false
 end
 SlashCmdList.FOREVERCOACHINGTUTORIAL()
-assert(archonVisible() and not tutorial:IsShown(),'The slash command opens the tutorial tab')
+assert(replayButton() and not tutorial:IsShown())
 resourcesButton.scripts.OnClick(resourcesButton)
-assert(not archonVisible(),'Resources does not show the tutorial')
+assert(not replayButton())
 tutorialTab.scripts.OnClick(tutorialTab)
-assert(archonVisible() and not tutorial:IsShown(),'Clicking Tutorial opens the embedded setup')
+local replay=assert(replayButton())
+replay.scripts.OnClick()
+assert(tutorial:IsShown())
+tutorialButton('Skip tutorial').scripts.OnClick()

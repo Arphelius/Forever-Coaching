@@ -1,6 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-coach.1"
+local recorderBuild = "1.2-dev-coach.2"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine
@@ -239,10 +239,17 @@ local function breakdown(id, meterType, guid, limit)
     return field(incomplete and "partial" or "recorded", entries, "meter")
 end
 
-local function merge(fields, key, sample, duration)
+local function merge(fields, key, sample, duration, archive)
     local previous = fields[key]
     if sample.value ~= nil then sample.meterDuration = duration end
-    if sample.meterDuration and previous.meterDuration and sample.meterDuration < previous.meterDuration then return end
+    -- A finalized clock can shrink. Accept a shorter readable sample only
+    -- when the independent archive agrees. Never relabel an older amount.
+    if previous.meterDuration then
+        if not sample.meterDuration then return end
+        if duration < previous.meterDuration and duration ~= archive then return end
+        if previous.meterDuration == archive and duration ~= archive then return end
+        sample.previousDuration = duration ~= previous.meterDuration and previous.meterDuration or previous.previousDuration
+    end
     if sample.status == "recorded" or previous.status == "unavailable" then
         fields[key] = sample
     elseif sample.status == "partial" and previous.status == "partial" then
@@ -288,14 +295,14 @@ function Engine:ReadMeter(record)
                 identified, readState = false, "local player identity conflicts with recorder"
             end
             if row and identified then
-                local sampledDuration = sourceDuration or duration
-                merge(record.metrics, key, metric(row.totalAmount, "meter"), sampledDuration)
+                local sampledDuration = sourceDuration -- Archive time is a different clock.
+                merge(record.metrics, key, metric(row.totalAmount, "meter"), sampledDuration, duration)
                 local total, totalState = safe(row.totalAmount, "number")
                 readState = total and total < 0 and "total invalid" or ("total " .. totalState)
                 local rate = key == "damage" and "dps" or key == "healing" and "hps"
-                if rate then merge(record.metrics, rate, metric(row.amountPerSecond, "meter"), sampledDuration) end
+                if rate then merge(record.metrics, rate, metric(row.amountPerSecond, "meter"), sampledDuration, duration) end
                 if key ~= "deaths" then
-                    merge(record.breakdowns, key, breakdown(record.meterID, meterType, guid or record.guid, self.breakdownLimit), sampledDuration)
+                    merge(record.breakdowns, key, breakdown(record.meterID, meterType, guid or record.guid, self.breakdownLimit), sampledDuration, duration)
                 end
                 break
             end
@@ -566,7 +573,7 @@ end
 
 local function observations(fight, limit)
     local casts, resources, cooldowns = {}, {}, {}
-    local buffs, visible = {}, {}
+    local buffs, visible, sightings = {}, {}, {}
     local deaths, truncated = 0, fight.truncated
     local movement, interrupted, died
     for _, event in ipairs(fight.events) do
@@ -595,6 +602,8 @@ local function observations(fight, limit)
                 local id = event.spellID
                 local state = visible[id]
                 if event.kind == "aura_present" then
+                    if #sightings<limit then sightings[#sightings+1]={spellID=id,time=event.time}
+                    else truncated=true end
                     if not state then state = {count=0, start=event.time}; visible[id]=state end
                     state.count = state.count + 1
                 elseif state then
@@ -622,9 +631,147 @@ local function observations(fight, limit)
     end
     return {
         casts = observed(casts), resources = observed(resources), cooldowns = observed(cooldowns),
-        buffs = observed(buffs),
+        buffs = observed(buffs), buffSightings=sightings, apiStatus=fight.apiStatus,
         truncated = truncated or nil,
     }, deaths
+end
+
+-- Compact counts survive eviction of the detailed timeline. A cooldown state is
+-- never counted as a cast, and a shared meter session never belongs to a pull.
+local function usage(samples)
+    if not samples then return end
+    local counts, cooldowns = {}, {}
+    for _, cast in ipairs(samples.casts and samples.casts.value or {}) do
+        if cast.spellID and cast.spellID > 0 then counts[cast.spellID]=(counts[cast.spellID] or 0)+1 end
+    end
+    for _, cd in ipairs(samples.cooldowns and samples.cooldowns.value or {}) do
+        if counts[cd.spellID] and cd.duration and cd.duration>1.5 then cooldowns[cd.spellID]=true end
+    end
+    return {counts=counts, cooldowns=cooldowns, truncated=samples.truncated,
+        buffs=samples.buffSightings and #samples.buffSightings>0 or samples.buffs and samples.buffs.value and true or nil,
+        power=samples.resources and samples.resources.value and true or nil}
+end
+
+local function bucket(name)
+    return {name=name, periods=0, detailed=0, casts=0, counts={}, cooldowns={}, buffs=0, power=0, limited=0}
+end
+
+local function include(group, data)
+    group.periods=group.periods+1
+    if not data then return end
+    group.detailed=group.detailed+1
+    if data.truncated then group.limited=group.limited+1 end
+    if data.buffs then group.buffs=group.buffs+1 end
+    if data.power then group.power=group.power+1 end
+    for id,n in pairs(data.counts) do
+        group.counts[id]=(group.counts[id] or 0)+n
+        group.casts=group.casts+n
+        if data.cooldowns[id] then group.cooldowns[id]=(group.cooldowns[id] or 0)+n end
+    end
+end
+
+function Engine:GetDungeonAnalysis(guid, visitID)
+    if not guid then return end
+    local db, visit=storage()
+    for _, candidate in ipairs(db.visits or {}) do
+        if candidate.guid==guid and (not visitID or candidate.id==visitID) then visit=candidate; break end
+    end
+    if not visit then return end
+    local report={visit=visit, overall=bucket("Overall"), trash=bucket("Combined trash"),
+        bosses={}, periods={}, sessions={}, readable=0, evolving=0, excluded=0, differences=0,
+        unknownClocks=0, shared=0, breakdowns=0, abilities={}, healingReads=0, takenReads=0, stale=0}
+    local bosses, records, seen, byPeriod={}, {}, {}, {}
+    for _,record in ipairs(db.records) do
+        if record.guid==guid and record.meterContext and record.meterContext.visitID==visit.id then
+            records[record.id]=record
+        end
+    end
+    for _,enc in ipairs(db.encounters) do
+        if enc.guid==guid and enc.visitID==visit.id and enc.key then
+            local b=bucket(enc.name or "Unknown boss")
+            b.encounter=enc
+            bosses[enc.key]=b
+            report.bosses[#report.bosses+1]=b
+        end
+    end
+    for _,row in ipairs(visit.periods) do
+        local diag=row.diagnostic or {}
+        local id=row.id or diag.recordID
+        local record=records[id]
+        local data=row.usage or usage(record and record.observations)
+        local period=bucket("#"..tostring(id or "?"))
+        period.record,period.diagnostic=record,diag
+        if id then byPeriod[id]=period end
+        report.periods[#report.periods+1]=period
+        include(report.overall,data)
+        include(period,data)
+        local keys=row.encounterKeys
+        if keys and #keys==0 and not row.encounter then
+            include(report.trash,data)
+            period.scope="No encounter link"
+        elseif keys and #keys==1 and bosses[keys[1]] then
+            local boss=bosses[keys[1]]
+            include(boss,data)
+            period.scope=boss.name
+        else
+            period.scope="Mixed or unknown"
+        end
+    end
+    for _,session in ipairs(db.sessions) do
+        if session.guid==guid and session.visitID==visit.id then
+            local key=session.epoch and session.meterID and sessionKey(session.epoch,session.meterID) or session.key
+            if not key or seen[key] or session.scope=="cross-context" then
+                report.excluded=report.excluded+1
+            else
+                seen[key]=true
+                report.sessions[#report.sessions+1]=session
+                if (session.periodCount or 0)>1 then report.shared=report.shared+1 end
+                local onlyTrash=session.scope=="unclassified" and not session.linksTruncated and next(session.periodLinks or {})
+                for id in pairs(session.periodLinks or {}) do
+                    local p=byPeriod[id]
+                    if p then p.links=(p.links or 0)+1 end
+                    if not p or p.scope~="No encounter link" then onlyTrash=false end
+                end
+                for id in pairs(session.encounterLinks or {}) do
+                    local b=bosses[id]
+                    if b then b.links=(b.links or 0)+1 end
+                end
+                if session.phase~="settled" then report.evolving=report.evolving+1 end
+                if covers(session,"healing") then
+                    report.healingReads=report.healingReads+1
+                    report.healing=(report.healing or 0)+session.metrics.healing.value
+                end
+                if covers(session,"damageTaken") then
+                    report.takenReads=report.takenReads+1
+                    report.taken=(report.taken or 0)+session.metrics.damageTaken.value
+                end
+                if covers(session,"damage") then
+                    local damage=session.metrics.damage
+                    local archive=session.metrics.meterDuration.value
+                    report.readable=report.readable+1
+                    local last=session.readDiagnostics and session.readDiagnostics.damage
+                    if last and (last.state~="total readable" or last.sourceDuration~=damage.meterDuration) then
+                        report.stale=report.stale+1
+                    end
+                    report.damage=(report.damage or 0)+damage.value
+                    if onlyTrash then
+                        report.trash.damage=(report.trash.damage or 0)+damage.value
+                        report.trash.links=(report.trash.links or 0)+1
+                    end
+                    if not archive or not damage.meterDuration then report.unknownClocks=report.unknownClocks+1
+                    elseif archive~=damage.meterDuration then report.differences=report.differences+1 end
+                    local spells=session.breakdowns.damage
+                    if spells and spells.value and #spells.value>0 then
+                        report.breakdowns=report.breakdowns+1
+                        for _,spell in ipairs(spells.value) do
+                            report.abilities[spell.spellID]=(report.abilities[spell.spellID] or 0)+spell.amount
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return report
 end
 
 function Engine:Finish(fight)
@@ -654,7 +801,7 @@ function Engine:Finish(fight)
     record.meterContext = period
     if active.visit then
         local row = {id=period.id, guid=period.guid, epoch=period.epoch, instanceID=period.instanceID,
-            visitID=period.visitID, encounterKeys=period.encounterKeys, diagnostic={
+            visitID=period.visitID, encounterKeys=period.encounterKeys, usage=usage(samples), diagnostic={
                 recordID=record.id, recordedAt=record.recordedAt, start=record.start, finish=record.finish,
                 archiveState=self.lastArchiveState, events=active.meterEvents, eventsTruncated=active.meterEventsTruncated,
             }}
@@ -959,7 +1106,8 @@ local function printSummary(filter)
             captured = captured + 1
             if covers(session, "damage") then
                 damage = damage + 1
-                if session.metrics.damage.meterDuration ~= session.metrics.meterDuration.value then
+                if session.metrics.damage.meterDuration and session.metrics.meterDuration.value
+                    and session.metrics.damage.meterDuration ~= session.metrics.meterDuration.value then
                     differentClock = differentClock + 1
                 end
             else
@@ -1137,9 +1285,16 @@ local function printMeterSession(id)
             for _, key in ipairs({"meterDuration", "damage", "dps", "healing", "hps", "damageTaken", "interrupts", "dispels", "deaths"}) do
                 local sample = session.metrics[key]
                 local differs = sample.meterDuration and sample.meterDuration ~= session.metrics.meterDuration.value
-                print(key .. " | " .. sample.status .. (sample.value ~= nil and (" | " .. tostring(sample.value)) or "")
-                    .. (differs and (" | snapshot " .. sample.meterDuration .. "s; archive "
-                        .. tostring(session.metrics.meterDuration.value) .. "s") or ""))
+                local rate=key=="dps" or key=="hps"
+                local total=rate and session.metrics[key=="dps" and "damage" or "healing"]
+                if rate and (differs or not sample.meterDuration or session.phase~="settled"
+                    or total.meterDuration~=sample.meterDuration) then
+                    print(key.." | withheld (clock or settlement unverified)")
+                else
+                    print(key .. " | " .. sample.status .. (sample.value ~= nil and (" | " .. tostring(sample.value)) or "")
+                        .. (differs and (" | snapshot " .. sample.meterDuration .. "s; archive "
+                            .. tostring(session.metrics.meterDuration.value) .. "s") or ""))
+                end
             end
             print("Latest damage read: " .. (session.damageRead or "unavailable"))
             local diagnostics=session.readDiagnostics and session.readDiagnostics.damage
@@ -1200,9 +1355,10 @@ local function castLabel(id)
     return name or ("Spell #"..id)
 end
 
-local function printCoaching(record, review)
+local function printCoaching(record, review, print)
     local samples = record.observations or {}
     local spells, seen, windows, resources = {}, {}, {}, {}
+    local untyped,missingMaximum=0,0
     for _, spell in ipairs(review and review.spells or {}) do spells[spell.id] = spell end
     local shown = 0
     for _, cd in ipairs(samples.cooldowns and samples.cooldowns.value or {}) do
@@ -1212,7 +1368,7 @@ local function printCoaching(record, review)
             seen[id] = true
             local timing = ("first %.1fs"):format(spell.first)
             if spell.count > 1 then timing = timing .. (", last %.1fs"):format(spell.last) end
-            print(("Cooldown | %s x%d | sampled duration %.1fs | %s. Compare with burst windows.")
+            print(("Cooldown | %s x%d | sampled duration %.1fs | %s")
                 :format(castLabel(id), spell.count, cd.duration, timing))
             shown = shown + 1
             if shown == 3 then break end
@@ -1226,13 +1382,26 @@ local function printCoaching(record, review)
         if not longest or windows[id] > windows[longest] then longest = id end
     end
     if longest then
-        print(("Buff | %s | %.1fs across closed visibility intervals. Check overlap with your key casts.")
+        local overlap=0
+        for _, cast in ipairs(samples.casts and samples.casts.value or {}) do
+            for _, window in ipairs(samples.buffs.value) do
+                if window.spellID==longest and cast.time>=window.time and cast.time<window.finish then
+                    overlap=overlap+1; break
+                end
+            end
+        end
+        print(("Buff | %s | %.1fs across closed visibility intervals | "..overlap.." casts in those intervals")
             :format(castLabel(longest), windows[longest]))
     else
-        print("Buff uptime unavailable | no closed visibility intervals.")
+        local first=samples.buffSightings and samples.buffSightings[1]
+        if first then print(("%d buff sightings | %s at %.1fs | no closed interval"):format(
+            #samples.buffSightings,castLabel(first.spellID),first.time))
+        else print("Buff uptime unavailable | no closed visibility intervals.") end
     end
     for _, sample in ipairs(samples.resources and samples.resources.value or {}) do
         local id, power, maximum = sample.powerType, sample.power, sample.maximum
+        if type(id)~="number" then untyped=untyped+1
+        elseif type(maximum)~="number" or maximum<=0 then missingMaximum=missingMaximum+1 end
         if type(id) == "number" and id >= 0 and type(maximum) == "number" and maximum > 0
             and type(power) == "number" and power >= 0 and power <= maximum then
             local pct = 100.0 * power / maximum
@@ -1243,13 +1412,124 @@ local function printCoaching(record, review)
             if power == maximum then range.full = sample.time end
         end
     end
-    if not next(resources) then print("Resource samples unavailable.") end
+    if not next(resources) then print("Resource samples unavailable for percentage analysis.") end
+    if untyped+missingMaximum>0 then
+        print(("Raw readings | unknown type %d | missing or invalid maximum %d"):format(untyped,missingMaximum))
+    end
     for id, range in pairs(resources) do
         local label = ({[0]="Mana","Rage","Focus","Energy"})[id] or ("Power "..id)
-        local prompt = range.full and (" Full at %.1fs. Check whether pooling was intentional."):format(range.full) or ""
+        local prompt = range.full and (" Full at %.1fs."):format(range.full) or ""
+        if range.full then
+            for _,cast in ipairs(samples.casts and samples.casts.value or {}) do
+                if cast.time>range.full then
+                    prompt=prompt..(" Next observed cast: %s after %.1fs."):format(castLabel(cast.spellID),cast.time-range.full)
+                    break
+                end
+            end
+        end
         print(("%s | %d samples | %.1f%% to %.1f%%.%s"):format(label, range.count, range.low, range.high, prompt))
     end
-    print("Partial observations only. Missed uses, continuous uptime and resource waste are unverified.")
+    local api=samples.apiStatus
+    if api then
+        print(("API | type %s | power %s | max %s | helpful %s | buff ID %s%s"):format(
+            api.powerType or "not sampled", api.power or "not sampled", api.maximum or "not sampled",
+            api.HELPFUL or "not sampled",api.buffID or "not sampled",api.incomplete and " | incomplete scan" or ""))
+    else print("API diagnostics not recorded.") end
+    local gap=review and review.gap
+    if gap and gap.last.sincePrevious then
+        print(("%.1fs between %s and %s | %s"):format(gap.seconds,castLabel(gap.first.spellID),
+            castLabel(gap.last.spellID),gap.last.sincePrevious))
+    end
+end
+
+local function translated(label)
+    return FC.Text and FC:Text(label) or label
+end
+
+local function ranking(values)
+    local ids,labels={},{}
+    for id in pairs(values) do ids[#ids+1]=id end
+    table.sort(ids,function(a,b)
+        if values[a]==values[b] then return a<b end
+        return values[a]>values[b]
+    end)
+    for i=1,math.min(4,#ids) do
+        local id=ids[i]
+        labels[i]=castLabel(id).." "..values[id]
+    end
+    return #labels>0 and table.concat(labels,"   /   ") or translated("No samples")
+end
+
+function Engine:AnalysisLines(report,scope,index)
+    local lines={}
+    local function add(label,...)
+        lines[#lines+1]=translated(label):format(...)
+    end
+    local group=report[scope]
+    if scope=="sessions" then
+        local session=group[index]
+        if not session then return {translated("No retained sessions")} end
+        local damage=session.metrics.damage
+        add("Meter %s  |  %s  |  %s",session.key,session.phase,session.scope)
+        add("Archive %ss  |  Damage snapshot %ss",tostring(session.metrics.meterDuration.value or "?"),
+            tostring(damage.meterDuration or "?"))
+        local last=session.readDiagnostics and session.readDiagnostics.damage
+        add("Latest source %ss  |  Previous snapshot %ss",tostring(last and last.sourceDuration or "?"),
+            tostring(damage.previousDuration or "?"))
+        add("Personal damage %s  |  Linked periods %d",tostring(damage.value or "?"),session.periodCount or 0)
+        local ids={}
+        for id in pairs(session.periodLinks or {}) do ids[#ids+1]="#"..id end
+        table.sort(ids)
+        if #ids>0 then add("Update links only  |  %s",table.concat(ids,", ")) end
+        local totals={}
+        local breakdown=session.breakdowns.damage
+        for _,spell in ipairs(breakdown and breakdown.value or {}) do
+            totals[spell.spellID]=(totals[spell.spellID] or 0)+spell.amount
+        end
+        add("Ability damage (%s)  |  %s",breakdown and breakdown.status or "?",ranking(totals))
+        add("Rates are omitted. Archive and snapshot clocks are independent.")
+        return lines
+    elseif scope=="overall" then
+        add("Retained personal damage %s  |  %d/%d sessions readable",tostring(report.damage or "?"),report.readable,#report.sessions)
+        add("%d evolving  |  %d shared  |  %d excluded  |  %d bosses",report.evolving,report.shared,report.excluded,#report.bosses)
+        add("Healing %s (%d sessions)  |  Damage taken %s (%d sessions)",tostring(report.healing or "?"),
+            report.healingReads,tostring(report.taken or "?"),report.takenReads)
+        add("Clock differences %d  |  Unknown %d  |  Earlier reads %d  |  No combined DPS",
+            report.differences,report.unknownClocks,report.stale)
+        add("Ability damage (%d breakdowns)  |  %s",report.breakdowns,ranking(report.abilities))
+    elseif scope=="trash" then
+        add("Periods without encounter links. Unmarked bosses may be included.")
+        add("Damage %s across %d linked non-boss meter candidates",tostring(group.damage or "?"),group.links or 0)
+    else
+        group=group[index]
+        if not group then return {translated("No retained entries")} end
+        local timing=group.encounter or group.diagnostic
+        local seconds=timing.start and timing.finish and timing.finish>timing.start and ("%.1fs"):format(timing.finish-timing.start)
+        add("%s  |  %s  |  %s",group.name,timing.outcome or group.scope or "?",seconds or "?")
+        add("%d meter links. Damage is not assigned to this window.",group.links or 0)
+        if group.encounter then add("Casts cover linked personal periods, including possible time outside the boss fight.") end
+    end
+    add("Periods %d  |  Usage retained %d  |  Recorder limits %d",group.periods,group.detailed,group.limited)
+    add("Periods with buff evidence %d  |  Resource evidence %d",group.buffs,group.power)
+    if group.detailed==0 then
+        add("Cast and cooldown observations unavailable for this selection.")
+        return lines
+    end
+    add("Observed casts (%d)  |  %s",group.casts,ranking(group.counts))
+    add("Casts with cooldown samples  |  %s",ranking(group.cooldowns))
+    if group.record then
+        printCoaching(group.record,self:GetCastReview(group.record),function(line) lines[#lines+1]=line end)
+    end
+    return lines
+end
+
+function Engine:DungeonVisits()
+    local guid=safe(call(UnitGUID,"player"),"string")
+    local visits={}
+    for _,v in ipairs(storage().visits or {}) do
+        if guid and v.guid==guid then visits[#visits+1]=v end
+    end
+    return visits
 end
 
 local function printCastReview(id, coach)
@@ -1260,7 +1540,7 @@ local function printCastReview(id, coach)
             if coach then
                 print(("FC | Personal period #%d%s"):format(record.id,
                     record.observations and record.observations.truncated and " (recorder limit reached)" or ""))
-                printCoaching(record, review)
+                printCoaching(record, review, print)
                 return
             end
             if not review then print("FC | No readable successful casts for this period."); return end
@@ -1275,7 +1555,7 @@ local function printCastReview(id, coach)
                 print(("Longest interval %.1fs | %.1fs %s to %.1fs %s"):format(gap.seconds,
                     gap.first.time,castLabel(gap.first.spellID),gap.last.time,castLabel(gap.last.spellID)))
                 if gap.last.sincePrevious then print("Observed between casts: "..gap.last.sincePrevious) end
-                print("Check movement, channels and target availability before treating this interval as lost time.")
+                -- The interval alone does not establish inactivity.
             end
             return
         end

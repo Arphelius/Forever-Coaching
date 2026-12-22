@@ -298,14 +298,14 @@ end
 local currentPage
 
 -- Heading and its description on one line; the description is cut with "..." when long.
-local function AddSection(parent, heading, description)
+local function AddSection(parent, heading, description, reserve)
     local theme=Theme:ForFrame(parent)
     local headingText = AddText(parent, heading, 14, theme:Palette({1,.72,.20},GOLD))
     headingText:SetPoint("TOPLEFT", parent, "TOPLEFT", M.pagePadding, M.pageTop)
 
     local desc = AddText(parent, description, 11, theme.MUTED)
     desc:SetPoint("LEFT", headingText, "RIGHT", 12, 0)
-    desc:SetPoint("RIGHT", parent, "RIGHT", -M.pagePadding, 0)
+    desc:SetPoint("RIGHT", parent, "RIGHT", -M.pagePadding-(reserve or 0), 0)
     desc:SetWordWrap(false)
     desc:SetJustifyH("LEFT")
 
@@ -340,6 +340,7 @@ local pages = {
         description = "Browse milestones for your character.",
         cards = {},
     },
+    Analysis = {heading="Combat Analysis",description="",cards={}},
     MyLogs = {
         heading = "My Logs",
         description = "Review whole-dungeon damage or healing and find a goal for your next run.",
@@ -1964,6 +1965,54 @@ function FC:RefreshCombatReview()
     if view and view.parent:IsShown() then view.refresh() end
 end
 
+function FC:BuildCombatAnalysis(parent)
+    local engine=self.NativeCombat
+    local visits=engine:DungeonVisits()
+    local visitIndex,scope,index,report=1,"overall",1
+    local function button(label,x,y,width,click)
+        local b=NewButton(parent,label,width)
+        b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+        b:SetScript("OnClick",click)
+        return b
+    end
+    button("My Logs",M.pagePadding,-36,94,function() ShowTab("MyLogs") end)
+    local title=AddText(parent,"",14,GOLD)
+    title:SetPoint("TOPLEFT",parent,"TOPLEFT",M.pagePadding,-108)
+    if #visits==0 then title:SetText("No saved dungeon visits for this character.");return end
+    local document=Theme:Document(parent,-134,"report")
+    local labels={overall="Overall",trash="Combined trash",bosses="Bosses",periods="Combat periods",sessions="Meter sessions"}
+    local prev,nextEntry
+    local function draw(offset)
+        local visit=visits[visitIndex]
+        if not report then report=engine:GetDungeonAnalysis(visit.guid,visit.id) end
+        local n=#report[scope]
+        index=n>0 and (index-1+(offset or 0))%n+1 or 1
+        prev:SetShown(n>1);nextEntry:SetShown(n>1)
+        local label=FC.Text and FC:Text(labels[scope]) or labels[scope]
+        title:SetText(("%s #%d%s   /   %s%s"):format(visit.name or "?",visit.id,visit.truncated and " (partial)" or "",
+            label,n>0 and ("   %d/%d"):format(index,n) or ""))
+        document:Reset()
+        for i,line in ipairs(engine:AnalysisLines(report,scope,index)) do
+            document:Line(line,i==1)
+        end
+        document:Finish()
+    end
+    button("Change visit",120,-36,130,function()
+        visitIndex=visitIndex%#visits+1
+        report=nil;index=1;draw()
+    end):SetShown(#visits>1)
+    prev=button("Previous",350,-36,95,function() draw(-1) end)
+    nextEntry=button("Next",455,-36,85,function() draw(1) end)
+    local x=M.pagePadding
+    for _,key in ipairs({"overall","trash","bosses","periods","sessions"}) do
+        local b=button(labels[key],x,-70,104,function()
+            scope=key;index=key=="periods" and #report.periods or 1;draw()
+        end)
+        x=x+b:GetWidth()+8
+    end
+    draw()
+end
+
 ShowTab = function(tabName, destination)
     if guidedTab and tabName~=guidedTab then return end
     local pageData = pages[tabName]
@@ -1999,7 +2048,9 @@ ShowTab = function(tabName, destination)
     currentPage:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
 
     -- Talent Builds lays out its own title row; the tab names the page.
-    if tabName ~= "Talents" and tabName ~= "Tutorial" then AddSection(currentPage, pageData.heading, pageData.description) end
+    if tabName ~= "Talents" and tabName ~= "Tutorial" then
+        AddSection(currentPage, pageData.heading, pageData.description,tabName=="MyLogs" and FC.NativeCombat and 156 or 0)
+    end
 
     for _, cardData in ipairs((tabName=="Scenarios" or tabName=="Learn") and {} or pageData.cards) do
         AddCard(
@@ -2019,7 +2070,15 @@ ShowTab = function(tabName, destination)
     end
     if tabName=="Gear" and FC.BuildGearGuidePage then FC:BuildGearGuidePage(currentPage) end
     if tabName=="Professions" and FC.BuildProfessionGuidePage then FC:BuildProfessionGuidePage(currentPage) end
-    if tabName=="MyLogs" and FC.BuildMyLogsPage then FC:BuildMyLogsPage(currentPage) end
+    if tabName=="Analysis" then FC:BuildCombatAnalysis(currentPage) end
+    if tabName=="MyLogs" and FC.BuildMyLogsPage then
+        FC:BuildMyLogsPage(currentPage)
+        if FC.NativeCombat then
+            local analysis=NewButton(currentPage,"Combat Analysis",136)
+            analysis:SetPoint("TOPRIGHT",currentPage,"TOPRIGHT",-M.pagePadding,-5)
+            analysis:SetScript("OnClick",function() ShowTab("Analysis") end)
+        end
+    end
     if tabName=="Tutorial" and FC.BuildSetupTutorialPage then FC:BuildSetupTutorialPage(currentPage) end
     if tabName=="Journey" then BuildJourneyPage(currentPage) end
 
@@ -2382,6 +2441,11 @@ function FC:OpenCombatReview()
     UpdateCharacterInfo()
     if FC.CombatReview then FC.CombatReview:MarkLatestViewed() end
     frame:Show()
+end
+
+SLASH_FOREVERCOACHINGANALYSIS1="/fcanalysis"
+SlashCmdList.FOREVERCOACHINGANALYSIS=function()
+    if FC.NativeCombat then ShowTab("Analysis");frame:Show() end
 end
 
 function FC:OpenMyLogs(visit,notice)

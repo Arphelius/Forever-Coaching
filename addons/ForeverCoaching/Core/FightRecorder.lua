@@ -57,52 +57,114 @@ function R:Begin()
  if FC.ScenarioTracker then FC.ScenarioTracker:Begin();FC.ScenarioTracker:Sample() end
  self:Record('combat_start',{message='Combat recording started.'});self:Sample()
 end
+-- Read just the requested return. Optional secret returns must not hide a public first value.
+local function probe(fight,key,fn,...)
+ local status=fight.apiStatus or {};fight.apiStatus=status
+ local ok,value
+ if fn then ok,value=pcall(fn,...) end
+ local state=not fn and 'unavailable' or not ok and 'failed'
+  or (issecretvalue and issecretvalue(value)) and 'restricted'
+  or value==nil and 'missing' or 'readable'
+ if status[key]~='restricted' then status[key]=state end
+ if state=='readable' then return value end
+end
 function R:Snapshot(unit)
  if not self.active then return end
- local guid=read(UnitGUID,unit);if not guid then self.active.missing.identity=true;return end
+ local guid=read(UnitGUID,unit)
+ if not guid and unit~='player' then self.active.missing.identity=true;return end
+ local stateKey=unit=='player' and 'player' or guid
  local name=read(UnitName,unit) or unit
  local health,maxHealth=read(UnitHealth,unit),read(UnitHealthMax,unit)
- local powerType=read(UnitPowerType,unit);local power,maxPower
- if type(powerType)=='number' then power,maxPower=read(UnitPower,unit,powerType),read(UnitPowerMax,unit,powerType)
- elseif unit=='player' then powerType=0;power,maxPower=read(UnitPower,unit,0),read(UnitPowerMax,unit,0) end
+ local powerType,power,maxPower
+ if unit=='player' then
+  powerType=probe(self.active,'powerType',UnitPowerType,unit)
+  if type(powerType)=='number' and powerType>=0 then
+   power=probe(self.active,'power',UnitPower,unit,powerType)
+   maxPower=probe(self.active,'maximum',UnitPowerMax,unit,powerType)
+  else
+   -- The default resource may still be public. Never label it as mana.
+   powerType=nil
+   power=probe(self.active,'power',UnitPower,unit)
+   maxPower=probe(self.active,'maximum',UnitPowerMax,unit)
+  end
+ else
+  powerType=read(UnitPowerType,unit)
+  if type(powerType)=='number' then power,maxPower=read(UnitPower,unit,powerType),read(UnitPowerMax,unit,powerType) end
+ end
  local dead=read(UnitIsDeadOrGhost,unit)
  local speed=unit=='player' and read(GetUnitSpeed,unit) or nil
- local previous=self.states[guid] or {}
+ local previous=self.states[stateKey] or {}
  if type(health)=='number' and health~=previous.health then self:Record('health',{unit=unit,unitGUID=guid,unitName=name,health=health,maxHealth=maxHealth,change=previous.health and health-previous.health or nil}) elseif health==nil then self.active.missing.health=true end
- if type(power)=='number' and (power~=previous.power or powerType~=previous.powerType) then self:Record('resource',{unit=unit,unitGUID=guid,unitName=name,power=power,maxPower=maxPower,powerType=powerType}) elseif power==nil then self.active.missing.resources=true end
+ if type(power)=='number' and (power~=previous.power or maxPower~=previous.maxPower or powerType~=previous.powerType) then self:Record('resource',{unit=unit,unitGUID=guid,unitName=name,power=power,maxPower=maxPower,powerType=powerType}) elseif power==nil then self.active.missing.resources=true end
  if type(dead)=='boolean' and dead~=previous.dead then self:Record(dead and 'death' or 'alive',{unit=unit,unitGUID=guid,unitName=name}) end
  if type(speed)=='number' and (previous.speed==nil or (speed>0)~=(previous.speed>0)) then self:Record(speed>0 and 'movement_start' or 'movement_stop',{unit='player',unitGUID=guid,unitName=name,speed=speed}) elseif unit=='player' and speed==nil then self.active.missing.movement=true end
- self.states[guid]={health=health,power=power,powerType=powerType,dead=dead,speed=speed}
+ self.states[stateKey]={health=health,power=power,maxPower=maxPower,powerType=powerType,dead=dead,speed=speed}
 end
 function R:Auras(unit)
  if not self.active then return end
- local guid=read(UnitGUID,unit);if not guid then return end
- if not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then self.active.missing.auras=true;return end
- local observed={};local readable=true
+ local guid=read(UnitGUID,unit)
+ if not guid and unit~='player' then return end
+ local stateKey=unit=='player' and 'player' or guid
+ local api=C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+ local observed,incomplete={},{}
  for _,filter in ipairs({'HELPFUL','HARMFUL'}) do
   for index=1,40 do
-   local ok,aura=pcall(C_UnitAuras.GetAuraDataByIndex,unit,index,filter)
-   if not ok or (issecretvalue and issecretvalue(aura)) then self.active.missing.auras=true;return end
+   local aura
+   if unit=='player' then
+    aura=probe(self.active,filter,api,unit,index,filter)
+    if not aura then
+     if self.active.apiStatus[filter]=='missing' then
+      self.active.apiStatus[filter]=index==1 and 'empty' or 'readable'
+     else incomplete[filter]=true end
+    end
+   else
+    local ok,result=false,nil
+    if api then ok,result=pcall(api,unit,index,filter) end
+    if not ok or (issecretvalue and issecretvalue(result)) then self.active.missing.auras=true;return end
+    aura=result
+   end
    if not aura then break end
-   local id=read(function()return aura.spellId end);local instance=read(function()return aura.auraInstanceID end)
+   if index==40 then incomplete[filter]=true end
+   local id
+   if unit=='player' and filter=='HELPFUL' then id=probe(self.active,'buffID',function()return aura.spellId end)
+   else id=read(function()return aura.spellId end) end
+   local instance=read(function()return aura.auraInstanceID end)
    local name=read(function()return aura.name end);local stacks=read(function()return aura.applications end)
-   if type(id)=='number' and type(name)=='string' then
+   if type(id)=='number' and id>0 then
     local key=filter..':'..tostring(instance or id);observed[key]={spellID=id,spellName=name,stacks=stacks,helpful=filter=='HELPFUL'}
-   else readable=false;self.active.missing.auras=true end
+   else incomplete[filter]=true end
   end
  end
- if not readable then return end
- local previous=self.auras[guid]
+ if next(incomplete) then
+  self.active.missing.auras=true
+  if unit=='player' then self.active.apiStatus.incomplete=true end
+ end
+ local previous=self.auras[stateKey]
  for key,aura in pairs(observed) do if not previous or not previous[key] or previous[key].stacks~=aura.stacks then self:Record(previous and previous[key] and 'aura_stacks' or 'aura_present',{unit=unit,unitGUID=guid,unitName=read(UnitName,unit),spellID=aura.spellID,spellName=aura.spellName,stacks=aura.stacks,helpful=aura.helpful}) end end
- if previous then for key,aura in pairs(previous) do if not observed[key] then self:Record('aura_no_longer_visible',{unit=unit,unitGUID=guid,unitName=read(UnitName,unit),spellID=aura.spellID,spellName=aura.spellName,helpful=aura.helpful}) end end end
- self.auras[guid]=observed
+ for key,aura in pairs(previous or {}) do
+  if not observed[key] then
+   if incomplete[aura.helpful and 'HELPFUL' or 'HARMFUL'] then observed[key]=aura
+   else self:Record('aura_no_longer_visible',{unit=unit,unitGUID=guid,unitName=read(UnitName,unit),spellID=aura.spellID,spellName=aura.spellName,helpful=aura.helpful}) end
+  end
+ end
+ self.auras[stateKey]=observed
 end
 function R:Sample()
  if not self.active then return end
  local units={'player','target','focus','pet','party1','party2','party3','party4'}
  for i=1,40 do if read(UnitExists,'raid'..i)==true then units[#units+1]='raid'..i end end
  local seen={}
- for _,unit in ipairs(units) do local guid=read(UnitGUID,unit);if guid and not seen[guid] then seen[guid]=true;self:Snapshot(unit);if not self.auras[guid] then local ok=pcall(self.Auras,self,unit);if not ok then self.active.missing.auras=true end end end end
+ for _,unit in ipairs(units) do
+  local guid=read(UnitGUID,unit)
+  if unit=='player' or (guid and not seen[guid]) then
+   if guid then seen[guid]=true end
+   self:Snapshot(unit)
+   if unit=='player' or not self.auras[guid] then
+    local ok=pcall(self.Auras,self,unit)
+    if not ok then self.active.missing.auras=true end
+   end
+  end
+ end
  local target=read(UnitGUID,'target')
  if target~=self.target then self:Record('target_changed',{unit='player',targetGUID=target,targetName=read(UnitName,'target')});self.target=target;local ok=pcall(self.Auras,self,'target');if not ok then self.active.missing.auras=true end end
  for _,lesson in ipairs(FC.EncounterCoach and FC.EncounterCoach.lessons or {}) do

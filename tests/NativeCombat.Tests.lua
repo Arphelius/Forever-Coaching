@@ -139,6 +139,21 @@ sources[134][2]=player(17,0)
 advance(2)
 assert(s134.metrics.healing.status=="recorded" and s134.metrics.healing.value==0)
 
+-- A shorter, archive-aligned read supersedes a transient long sample.
+sources[134][0]=player(15,1590)
+engine:ReadMeter(s134)
+assert(s134.metrics.damage.value==1700,"A shorter unrelated clock cannot replace the aligned sample")
+s134.metrics.meterDuration.value=15
+engine:ReadMeter(s134)
+assert(s134.metrics.damage.value==1590 and s134.metrics.damage.previousDuration==17)
+assert(s134.metrics.dps.meterDuration==15 and s134.breakdowns.damage.meterDuration==15)
+sources[134][0]=player(15,secret)
+engine:ReadMeter(s134)
+assert(s134.metrics.damage.value==1590)
+s134.metrics.meterDuration.value=17
+sources[134][0]=player(17,1700,secret)
+engine:ReadMeter(s134)
+
 -- #330: the period observed 134. A delayed transient 2s ID 135 is
 -- a separate session, and waiting for its personal row cannot relabel it.
 start()
@@ -268,7 +283,7 @@ assert(session(163)==s163 and s163.metrics.damage.value==500)
 local output, originalPrint = {}, print
 print = function(message) output[#output+1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon")
-assert(output[1]:find("1.2-dev-coach.1",1,true))
+assert(output[1]:find("1.2-dev-coach.2",1,true))
 assert(output[2]:find("Meter sessions retained",1,true))
 assert(output[3]:find("Personal combat periods",1,true))
 assert(output[4]:find("Verified links",1,true))
@@ -452,4 +467,34 @@ do
     report=coach()
     assert(report:find("recorder limit reached") and report:find("Buff uptime unavailable")
         and report:find("Resource samples unavailable") and not report:find("sampled duration"))
+end
+
+do
+    local prevType,prevPower,prevMax,prevAuras=UnitPowerType,UnitPower,UnitPowerMax,C_UnitAuras
+    UnitPowerType=function() return 3,secret end
+    UnitPower=function() return secret end
+    UnitPowerMax=function() return 100 end
+    C_UnitAuras={GetAuraDataByIndex=function(_,index,filter)
+        if filter=="HARMFUL" then return secret end
+        if index==1 then return {spellId=123,name=secret} end
+    end}
+    start()
+    local a=finish(1).observations
+    assert(a.apiStatus.power=="restricted" and not a.resources.value)
+    assert(#a.buffSightings==1 and not a.buffs.value and a.apiStatus.HARMFUL=="restricted")
+    UnitPower=function() return 0 end
+    C_UnitAuras=nil
+    start()
+    local b=finish(1).observations
+    assert(b.apiStatus.HELPFUL=="unavailable" and b.resources.value[1].power==0)
+    UnitPower=function() return nil end
+    start()
+    assert(finish(1).observations.apiStatus.power=="missing")
+    UnitPowerType=nil
+    UnitPower=function(_,powerType) assert(powerType==nil);return 71 end
+    start()
+    local raw=finish(1).observations
+    assert(raw.apiStatus.powerType=="unavailable" and not raw.resources.value[1].powerType)
+    assert(raw.resources.value[1].power==71)
+    UnitPowerType,UnitPower,UnitPowerMax,C_UnitAuras=prevType,prevPower,prevMax,prevAuras
 end
