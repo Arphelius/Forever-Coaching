@@ -283,7 +283,7 @@ assert(session(163)==s163 and s163.metrics.damage.value==500)
 local output, originalPrint = {}, print
 print = function(message) output[#output+1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon")
-assert(output[1]:find("1.2-dev-coach.3",1,true))
+assert(output[1]:find("1.2-dev-coach.4",1,true))
 assert(output[2]:find("Meter sessions retained",1,true))
 assert(output[3]:find("Personal combat periods",1,true))
 assert(output[4]:find("Verified links",1,true))

@@ -212,7 +212,7 @@ local function sequence(report,grouped)
     timed=true
     rows[#rows+1]=e
    end
-  elseif e.marker and e.at then rows[#rows+1]=e end
+  end
  end
  for _,e in ipairs(report.castCounts or {}) do
   if e.count and (report.native or not groups[e.spellID or e.name]) then count(e,e.count) end
@@ -260,9 +260,9 @@ local function newCastTimeline(parent,individual)
    local timedInRow=math.max(0,math.min(columns,timedCount-offset))
    local boundaryInRow=boundary-offset
    rail:ClearAllPoints();rail:SetPoint('TOPLEFT',self,'TOPLEFT',spacing/2,-52-(row-1)*rowHeight)
-   rail:SetWidth(math.max(1,(timedInRow-1)*spacing));rail:SetShown(timedInRow>1)
+   rail:SetWidth(math.max(1,(timedInRow-1)*spacing));rail:SetShown(timedInRow>1 and not self.events[self.first].pull)
    divider:ClearAllPoints();divider:SetPoint('TOP',self,'TOPLEFT',boundaryInRow*spacing,-27-(row-1)*rowHeight)
-   divider:SetShown(boundaryInRow>0 and boundaryInRow<timedInRow)
+   divider:SetShown(boundaryInRow>0 and boundaryInRow<timedInRow and not self.events[self.first].pull)
   end
   local phaseRight={}
   for i=1,count do
@@ -278,6 +278,9 @@ local function newCastTimeline(parent,individual)
     if marker.name.SetMaxLines then marker.name:SetMaxLines(2) end
     if individual then
      marker:EnableMouse(true)
+     marker.link=marker:CreateTexture(nil,'BACKGROUND')
+     marker.link:SetSize(spacing,4);marker.link:SetPoint('TOPRIGHT',marker,'TOP',0,-50)
+     marker.link:SetColorTexture(accent[1],accent[2],accent[3],.65)
      marker:SetScript('OnMouseDown',function(_,button) self:GetScript('OnMouseDown')(self,button) end)
      marker:SetScript('OnMouseUp',function() self:SetScript('OnUpdate',nil) end)
      marker:SetScript('OnEnter',function(widget)
@@ -288,6 +291,10 @@ local function newCastTimeline(parent,individual)
       if e.spellID then GameTooltip:AddLine('Spell #'..e.spellID) end
       if e.untimed then GameTooltip:AddLine('Recorded casts: '..tostring(e.count or '?'))
       else GameTooltip:AddLine(('Time: %.3fs'):format(e.at-(self.origin or 0))) end
+      if e.pull and e.pull.id then
+       GameTooltip:AddLine('Combat #'..e.pull.id)
+       if e.pull.gap then GameTooltip:AddLine(('Out of combat before pull: %.1fs'):format(e.pull.gap)) end
+      end
       if e.target then GameTooltip:AddLine(e.target) end
       if e.context then GameTooltip:AddLine('Since previous cast: '..e.context) end
       GameTooltip:Show()
@@ -302,14 +309,20 @@ local function newCastTimeline(parent,individual)
    local column=(i-1)%columns
    local row=math.floor((i-1)/columns)
    marker:SetPoint('TOPLEFT',self,'TOPLEFT',column*spacing,-row*rowHeight)
-   local symbol=event.kind=='death' and 'Interface\\Icons\\Ability_Rogue_FeignDeath'
-    or event.kind=='movement_start' and 'Interface\\Icons\\Ability_Rogue_Sprint'
-    or event.kind=='movement_stop' and 'Interface\\Icons\\INV_Boots_05'
-    or event.kind=='cast_interrupted' and 'Interface\\Icons\\Ability_Interrupt'
-   marker.icon:SetTexture(symbol or spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
-   local atStart=index<=self.openerEnd
-   local startsPhase=i==1 or index==self.openerEnd+1 or index==self.timedEnd+1
+   marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
+   local previous=self.events[index-1]
+   local newPull=event.pull and previous and previous.pull~=event.pull
+   if marker.link then marker.link:SetShown(event.pull~=nil and column>0 and not newPull) end
+   local function opener(e)
+    if e.pull and e.pull.start then return e.at<e.pull.start+3 end
+    return not e.untimed and e.at<self.origin+3
+   end
+   local atStart=opener(event)
+   local startsPhase=i==1 or newPull or previous and opener(previous)~=atStart or index==self.timedEnd+1
    local phase=startsPhase and (event.untimed and (self.grouped and 'Grouped casts' or 'Order unknown') or atStart and 'Start of fight' or 'During the fight') or ''
+   if newPull then
+    phase=event.pull.gap and ('New pull  +%.1fs'):format(event.pull.gap) or 'New pull'
+   end
    marker.phase:SetText(phase)
    if phase~='' then
     local width=marker.phase.GetStringWidth and marker.phase:GetStringWidth() or #phase*7
@@ -374,18 +387,65 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
   control.grouped=index==2;timeline.first=1;refresh()
  end)
  control.castMode=mode
- function control:Hide()tabs:Hide();timeline:Hide();if mode then mode:Hide() end end
+ local info=myLogs and CreateFrame('Button',nil,document.content)
+ control.info=info
+ local function leave() if GameTooltip then GameTooltip:Hide() end end
+ local function showInfo(report,section)
+  local caption=document:Line('Native recording  /  Partial coverage  (i)',false,'muted')
+  info:ClearAllPoints();info:SetAllPoints(caption);info:Show()
+  info:SetScript('OnLeave',leave)
+  info:SetScript('OnEnter',function(widget)
+   GameTooltip:SetOwner(widget,'ANCHOR_RIGHT')
+   GameTooltip:SetText('Recording details')
+   GameTooltip:AddLine(report.note,1,1,1,true)
+   if section=='cast' then
+    GameTooltip:AddLine(('Timed casts in %d of %d pulls.'):format(report.timed,report.periods))
+    if report.limited then GameTooltip:AddLine('Some events were not retained.') end
+    if #report.castCounts>0 then GameTooltip:AddLine('Untimed counts appear in Grouped.') end
+   elseif report.sessionCount>0 then
+    GameTooltip:AddLine(('Recorded in %d of %d meter sessions.'):format(report.coverage[section] or 0,report.sessionCount))
+    local rates=report.rates[section]
+    if rates and report.sessionCount>1 then
+     GameTooltip:AddLine(('%s range across %d separate sessions: %.1f to %.1f'):format(
+      section=='damage' and 'DPS' or 'HPS',rates.count,rates.low,rates.high))
+    end
+    if section=='damage' or section=='healing' then
+     GameTooltip:AddLine('Rates require matching durations. Session boundaries may overlap, so rates are never combined.',1,1,1,true)
+    end
+   end
+   GameTooltip:Show()
+  end)
+ end
+ function control:Hide()
+  tabs:Hide();timeline:Hide()
+  if mode then mode:Hide();info:Hide() end
+ end
  local function drawBreakdown(report,kind,label,rate)
    local total=report[kind]
    local perSecond=not report.native and total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
+   if report.native and rate and report.sessionCount==1 and report.rates[kind] then
+    perSecond=(' / %.1f %s (session)'):format(report.rates[kind].low,rate)
+   end
    document:ReportHeading(label..' / '..short(total)..perSecond)
    local entries={}
    for _,spell in ipairs(report.spells[kind] or {}) do
     local share=total and total>0 and 100*spell.amount/total or 0
     local value=short(spell.amount)..(total and total>0 and string.format('  /  %.1f%%',share) or '')
-    entries[#entries+1]={name=spellIcon(spell.spellID)..spell.name,value=value,share=share}
+    local entry={name=spellIcon(spell.spellID)..spell.name,value=value,share=share}
+    if spell.ids then
+     entry.onEnter=function(bar)
+      GameTooltip:SetOwner(bar,'ANCHOR_RIGHT')
+      GameTooltip:SetText(spell.name)
+      GameTooltip:AddLine('Spell IDs: '..table.concat(spell.ids,', '))
+      GameTooltip:Show()
+     end
+     entry.onLeave=leave
+    end
+    entries[#entries+1]=entry
    end
-   if #entries>0 then document:Meter('By ability',entries)
+   if #entries>0 then
+    local heading=kind=='dispels' and (report.unknownDispel and 'Effects reported by the meter' or 'Effects removed') or 'By ability'
+    document:Meter(heading,entries)
    elseif kind=='damageTaken' and total==0 then document:Line('No incoming damage was recorded in this selection.',false,'muted')
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
  end
@@ -424,8 +484,9 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
   document:AddWidget(tabs,26)
   timeline:Hide()
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
-  if report.native and section~='cast' and report.sessionCount>0 then
-   document:Line(('Recorded in %d of %d meter sessions.'):format(report.coverage[section] or 0,report.sessionCount),false,'muted')
+  if info then
+   info:Hide()
+   if report.native then showInfo(report,section) end
   end
   if mode and section=='cast' then
    local rows,timed=sequence(report,self.grouped)
@@ -433,11 +494,7 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
    if timed then
     mode:Show();mode:Select(self.grouped and 2 or 1);document:AddWidget(mode,26)
    end
-   if report.native then
-    document:Line(('Timing available for %d of %d pulls.'):format(report.timed,report.periods)
-     ..(report.limited and ' Some events were not retained.' or '')
-     ..(#report.castCounts>0 and ' Untimed counts appear in Grouped.' or ''),false,'muted')
-   elseif report.partial then document:Line('Some events may be missing.',false,'muted') end
+   if not report.native and report.partial then document:Line('Some events may be missing.',false,'muted') end
    drawEvents(self,report,rows,'cast','Cast sequence')
    if #rows>0 and timeline.maxFirst>1 then document:Line('Drag the sequence left to see later casts.',false,'muted') end
    return
@@ -449,7 +506,10 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
   if detail then
    local selected={}
    for _,event in ipairs(report.events) do if event.kind==detail[1] then selected[#selected+1]=event end end
-   if report.native and section=='deaths' and #selected>0 and not report.deaths then
+   if report.native and section=='deaths' and #selected>0 then
+    if report.deathConflict then
+     document:Line(('Death events: %d  /  Meter total: %d. These counts disagree.'):format(#selected,report.meterDeaths),false,'caution')
+    end
     drawEvents(self,report,selected,section,'Recorded deaths',#selected)
    elseif report.native and #(report.spells[section] or {})>0 then
     drawBreakdown(report,section,detail[2])

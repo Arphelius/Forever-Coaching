@@ -58,7 +58,7 @@ for _,field in ipairs({"healing","damageTaken","interrupts","dispels","deaths"})
  if field~="deaths" then session.breakdowns[field]={meterDuration=23,value={{spellID=55,amount=1}}} end
 end
 local full=FC:BuildReportAnalysis(run,"overall")
-assert(full.healing==2 and full.damageTaken==2 and full.deaths==2 and full.dispels==2 and full.interrupts==2)
+assert(full.healing==2 and full.damageTaken==2 and full.deaths==1 and full.meterDeaths==2 and full.deathConflict and full.dispels==2 and full.interrupts==2)
 assert(full.spells.healing[1].amount==1 and full.spells.interrupts[1].spellID==55)
 assert(not FC:BuildReportAnalysis(run,"trash").healing,"A mixed session must not leak into trash")
 local boss=FC:BuildReportAnalysis(run,"nativeBoss:1")
@@ -73,7 +73,8 @@ end
 for i=1,7 do press(controls.sectionPicker,i) end
 press(controls.sectionPicker,3)
 local timeline=controls.timeline
-assert(#timeline.events==7 and timeline.events[2].spellID==42 and timeline.events[3].marker)
+assert(#timeline.events==4 and timeline.events[2].spellID==42 and timeline.events[3].at==4)
+for _,e in ipairs(timeline.events) do assert(e.kind=="cast") end
 local tooltip={}
 GameTooltip={SetOwner=function() end,SetText=function(_,t) tooltip[1]=t end,
  AddLine=function(_,line) tooltip[#tooltip+1]=line end,Show=function()end,Hide=function()end}
@@ -90,7 +91,7 @@ assert(hovered)
 press(controls.castMode,2)
 assert(#timeline.events==1 and timeline.events[1].count==7 and timeline.events[1].untimed)
 press(controls.castMode,1)
-assert(#timeline.events==7)
+assert(#timeline.events==4)
 FC.MyLogs:SetFight("native:52")
 assert(view.model.fight.visit.kind=="raid" and #timeline.events==1 and timeline.events[1].untimed)
 assert(timeline.events[1].count==3)
@@ -121,3 +122,75 @@ view.document:Reset()
 controls:Draw(report,"Overall")
 assert(#timeline.events==2 and timeline.events[1].at==2 and timeline.events[2].at==4)
 assert(report.damage==123,"A passive contribution must not create another cast")
+
+-- Blackrock Spire #24. Synthetic reproduction of the observed timestamps,
+-- removed effects, incoming variants and a zero meter death total.
+local function metric(n,seconds) return {status="recorded",value=n,meterDuration=seconds or 10} end
+local spireSession={phase="settled",metrics={meterDuration={value=10},deaths=metric(0),dispels=metric(7),
+ damage=metric(300),healing=metric(150),damageTaken=metric(100)},breakdowns={
+ dispels=metric({{spellID=6742,amount=5},{spellID=13585,amount=1},{spellID=15981,amount=1}}),
+ damageTaken=metric({{spellID=13748,amount=31},{spellID=15979,amount=20},{spellID=15496,amount=23},
+ {spellID=15754,amount=15},{spellID=999,amount=11}})}}
+local spire={data={visit={instanceID=229},bosses={},sessions={spireSession},periods={
+ {diagnostic={start=0,finish=2100},row={id=11,timeline={{0,42},{1,0,"movement_start"},{2,0,"movement_start"},
+ {3,0,"movement_stop"},{6,42},{2094,0,"death"},{2094,0,"death"}}}},
+ {diagnostic={start=2600,finish=2640},row={id=12,timeline={{0,42},{32,0,"death"}}}}
+}},quickParts={}}
+local oldSpell=GetSpellInfo
+GetSpellInfo=function(id) return ({[13748]="Arcane Bolt",[15979]="Arcane Bolt",[999]="Arcane Bolt",
+ [15496]="Cleave",[15754]="Cleave",[6742]="Bloodlust",[13585]="Lightning Shield",[15981]="Rejuvenation"})[id] end
+local function read() return FC.MyLogs:NativeAnalysis(spire,"overall") end
+local function draw(a,section)
+ view.document:Reset()
+ controls:Hide()
+ controls.section=section
+ controls.metric=section
+ controls:Draw(a,"Overall")
+ view.document:Finish()
+end
+local function shown(text)
+ for _,widget in ipairs(TestFrames) do
+  if widget:IsShown() and type(widget.text)=="string" and widget.text:find(text,1,true) then return true end
+ end
+end
+local a=read()
+assert(a.deaths==2 and a.meterDeaths==0 and a.deathConflict)
+draw(a,"deaths")
+assert(shown("Recorded deaths / 2") and shown("Meter total: 0") and shown("34:54") and shown("43:52"))
+spireSession.metrics.deaths=metric(2)
+assert(not read().deathConflict and read().deaths==2)
+spireSession.metrics.deaths=nil
+assert(not read().deathConflict and read().deaths==2)
+draw(a,"dispels")
+assert(shown("Effects removed") and a.spells.dispels[1].amount==5 and #a.spells.dispels==3)
+assert(not shown("Purge"))
+draw(a,"damageTaken")
+local hits=a.spells.damageTaken
+assert(#hits==3 and hits[1].amount==51 and hits[2].amount==38 and hits[3].amount==11)
+local bar=view.document.groups[1].meterRows[1]
+tooltip={}
+bar:GetScript("OnEnter")(bar)
+assert(tooltip[2]=="Spell IDs: 13748, 15979")
+spire.data.visit.instanceID=230
+assert(#read().spells.damageTaken==5)
+draw(a,"cast")
+assert(#timeline.events==3 and #controls.castMode.buttons==2 and timeline.events[3].pull.gap==500)
+assert(a.events[2].kind=="movement_start" and a.events[4].kind=="movement_stop")
+tooltip={}
+controls.info:GetScript("OnEnter")(controls.info)
+assert(tooltip[3]:find("2 of 2 pulls") and not shown("2 of 2 pulls"))
+assert(a.rates.damage.low==30 and a.rates.healing.low==15)
+draw(a,"damage")
+assert(shown("30.0 DPS (session)"))
+spireSession.metrics.healing.meterDuration=nil
+spireSession.metrics.damage.meterDuration=12
+assert(not read().rates.healing and not read().rates.damage)
+spireSession.metrics.damage.meterDuration=10
+spireSession.phase="evolving"
+assert(not read().rates.damage)
+spireSession.phase="settled"
+spire.data.sessions[2]={phase="settled",metrics={meterDuration={value=10},damage=metric(500)},breakdowns={}}
+local multiple=read()
+draw(multiple,"damage")
+assert(multiple.rates.damage.high==50 and multiple.rates.damage.low==30 and not shown("DPS (session)"))
+GetSpellInfo=oldSpell

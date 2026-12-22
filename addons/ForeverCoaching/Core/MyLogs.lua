@@ -783,13 +783,35 @@ function M:NativeOptions(run)
  return options
 end
 
-local function meterRows(report,sessions)
+-- Blackrock Spire NPC variants verified by spell ID, damage event and school.
+-- These are presentation families for incoming hits only, not spell aliases.
+local spireHits={[13748]=13748,[15979]=13748,[15496]=15496,[15754]=15496}
+local removedEffects={[6742]=true,[15981]=true,[13585]=true,[16170]=true}
+
+local function sessionRate(report,session,field,metric)
+ if field~='damage' and field~='healing' then return end
+ local seconds=metric.meterDuration
+ local archive=session.metrics.meterDuration
+ local read=session.readDiagnostics and session.readDiagnostics[field]
+ if session.phase~='settled' or not finite(seconds) or seconds<=0 or not archive or archive.value~=seconds
+  or read and (read.state~='total readable' or read.sourceDuration~=seconds or read.archiveDuration~=seconds) then return end
+ -- Archive IDs have no verified start/end pair. Never sum their durations.
+ local value=metric.value/seconds
+ local rates=report.rates[field] or {low=value,high=value,count=0}
+ rates.low,rates.high=math.min(rates.low,value),math.max(rates.high,value)
+ rates.count=rates.count+1
+ report.rates[field]=rates
+end
+
+local function meterRows(report,sessions,instanceID)
+ report.rates={}
  for _,field in ipairs({'damage','healing','damageTaken','dispels','interrupts','deaths'}) do
   local amounts,reads={},0
   for _,session in ipairs(sessions) do
    local metric=session.metrics[field]
    if metric and metric.status=='recorded' and finite(metric.value) then
     report[field]=(report[field] or 0)+metric.value
+    sessionRate(report,session,field,metric)
     reads=reads+1
     local breakdown=session.breakdowns[field]
     if breakdown and breakdown.value and breakdown.meterDuration==metric.meterDuration then
@@ -802,10 +824,24 @@ local function meterRows(report,sessions)
   report.coverage[field]=reads
   local rows={}
   report.spells[field]=rows
-  local sum=0
+  local sum,groups=0,{}
   for id,n in pairs(amounts) do
    sum=sum+n
-   rows[#rows+1]={name=nativeSpell(id),spellID=id,amount=n}
+   local family=field=='damageTaken' and instanceID==229 and spireHits[id] or id
+   local row=groups[family]
+   if not row then
+    row={amount=0,ids={}}
+    groups[family]=row
+    rows[#rows+1]=row
+   end
+   row.ids[#row.ids+1]=id
+   row.amount=row.amount+n
+   if field=='dispels' and not removedEffects[id] then report.unknownDispel=true end
+  end
+  for _,row in ipairs(rows) do
+   table.sort(row.ids)
+   row.spellID=row.ids[1]
+   row.name=nativeSpell(row.spellID)
   end
   if sum>(report[field] or 0) then report.spells[field]={} end
   table.sort(rows,function(a,b)return a.amount>b.amount end)
@@ -822,7 +858,9 @@ function M:NativeAnalysis(run,scope)
  local sessions=scope=='overall' and data.sessions or scope=='trash' and data.trashSessions or {}
  local report={native=true,events={},spells={},coverage={},timelineStart=0,castCounts={},
   sessionCount=#sessions,periods=0,timed=0,limited=data.visit.truncated}
- meterRows(report,sessions)
+ meterRows(report,sessions,data.visit.instanceID)
+ report.meterDeaths=report.deaths
+ local deaths,previousEnd,pull={},nil,nil
  local origin=period and period.diagnostic.start or encounter and encounter.start
  local counts,names={},{}
  local function add(at,id,kind,context,target)
@@ -832,8 +870,13 @@ function M:NativeAnalysis(run,scope)
   local name=markerNames[kind] or names[id]
   if kind=='cast_interrupted' and id then name=name..' / '..names[id] end
   if not name then return end
+  if kind=='death' then
+   if deaths[at] then return end
+   deaths[at]=true
+   report.recordedDeaths=(report.recordedDeaths or 0)+1
+  end
   report.events[#report.events+1]={at=at,kind=kind,name=name,spellID=id,context=context,target=target and plain(target),
-   sequence=#report.events+1,marker=kind~='cast'}
+   sequence=#report.events+1,pull=pull}
  end
  for _,p in ipairs(data.periods) do
   local selected=scope=='overall' or scope=='trash' and p.trash or period==p
@@ -843,7 +886,10 @@ function M:NativeAnalysis(run,scope)
   if selected then
    report.periods=report.periods+1
    local start=p.diagnostic.start
+   pull={id=p.row.id}
+   if previousEnd and start and start>=previousEnd then pull.gap=start-previousEnd end
    if not origin and not encounter then origin=start end
+   if origin and start then pull.start=math.max(0,start-origin) end
    local function timed(at,id,kind,context,target)
     if not finite(at) or at<0 or not start or not origin then return end
     local absolute=start+at
@@ -874,12 +920,19 @@ function M:NativeAnalysis(run,scope)
     else
      for _,e in ipairs(quick.events) do timed(e.at,e.spellID,e.kind) end
     end
-    if #report.events>before then report.timed=report.timed+1 end
+    for i=before+1,#report.events do
+     if report.events[i].kind=='cast' then report.timed=report.timed+1;break end
+    end
     if p.row.timelineLimited or samples and samples.truncated then report.limited=true end
    elseif not encounter and p.row.usage then
     for id,n in pairs(p.row.usage.counts) do counts[id]=(counts[id] or 0)+n end
    end
   end
+  previousEnd=selected and p.diagnostic.finish or nil
+ end
+ if report.recordedDeaths then
+  report.deathConflict=report.meterDeaths~=nil and report.meterDeaths~=report.recordedDeaths
+  report.deaths=report.recordedDeaths
  end
  for id,n in pairs(counts) do
   report.castCounts[#report.castCounts+1]={name=nativeSpell(id),spellID=id,count=n}

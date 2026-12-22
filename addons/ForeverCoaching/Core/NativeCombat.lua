@@ -1,6 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-coach.3"
+local recorderBuild = "1.2-dev-coach.4"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine

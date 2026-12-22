@@ -684,7 +684,10 @@ function Theme:Document(parent,top,kind)
     group.meterRows[i]=bar
    end
    bar.name:SetText(entry.name);bar.value:SetText(entry.value)
-   bar:SetScript('OnClick',entry.onClick);bar:EnableMouse(entry.onClick~=nil);bar:Show()
+   bar:SetScript('OnClick',entry.onClick)
+   bar:SetScript('OnEnter',entry.onEnter)
+   bar:SetScript('OnLeave',entry.onLeave)
+   bar:EnableMouse(entry.onClick~=nil or entry.onEnter~=nil);bar:Show()
   end
   self.rows[#self.rows].meter=entries
  end

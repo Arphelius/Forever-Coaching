@@ -93,7 +93,7 @@ function FC:BuildMyLogsPage(parent)
   end
   fight:SetOptions(model.fights,model.selectedFight,'Choose an instance review');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   if view.notice then document:Line(view.notice,false,'caution')end
-  document:Line(model.message,false,'muted')
+  if not (model.fight and model.fight.native) then document:Line(model.message,false,'muted') end
   if model.ready then
    local run=model.fight
    spec:SetShown(not run.native)
@@ -123,7 +123,7 @@ function FC:BuildMyLogsPage(parent)
     view.yourAnalysis=view.analysis
     view.referenceRun,view.referenceAnalysis=nil,nil
     document:ReportHeading(selected.label)
-    document:Line(view.analysis.note,false,'muted')
+
     report:Draw(view.analysis,selected.label)
     document:Finish()
     return
