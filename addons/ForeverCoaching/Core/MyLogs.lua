@@ -25,16 +25,112 @@ local function numberField(value,minimum,maximum,integer)
  local n=tonumber(value)
  if finite(n) and n>=minimum and n<=maximum and (not integer or n%1==0)then return n end
 end
-local function availableRuns(saved,guid)
+local function nativeVisits(guid)
+ local db=ForeverCoachingDB and ForeverCoachingDB.nativeCombat
+ local runs,periods={},{}
+ if not guid or not db or not FC.NativeCombat then return runs,periods end
+ local active={}
+ for _,rows in ipairs({db.encounters or {},db.sessions or {}}) do
+  for _,row in ipairs(rows) do if row.guid==guid and row.visitID then active[row.visitID]=true end end
+ end
+ for _,bucket in ipairs({db.visits or {},db.raidVisits or {}}) do
+  for _,visit in ipairs(bucket) do
+   if visit.guid==guid and (#visit.periods>0 or active[visit.id]) then
+    local source=FC.WarcraftLogs
+    local dungeon=visit.kind~='raid' and source and source.ResolvePublicDungeon and source:ResolvePublicDungeon(visit.name)
+    local run={guid=guid,id='native:'..visit.id,native=true,visit=visit,aliases={},quickParts={},
+     started=(visit.enteredAt or 0)*1000.0,dungeonKey=dungeon and dungeon.key,zoneName=visit.name}
+    runs[#runs+1]=run
+    for _,p in ipairs(visit.periods) do if p.id then periods[p.id]=run end end
+   end
+  end
+ end
+ return runs,periods
+end
+
+-- Legacy raid summaries were saved per pull. Require the exact encounter,
+-- pull offset and length before reusing a timeline from the older recorder.
+local function raidPeriod(quick,part,periods)
+ if not quick.raid or not finite(quick.started) or not finite(part.started) or not finite(part.duration) then return end
+ local db=ForeverCoachingDB.nativeCombat
+ local offset=(part.started-quick.started)/1000
+ for _,e in ipairs(db.encounters or {}) do
+  if e.guid==quick.guid and e.id==quick.raid.encounterID and e.difficulty==quick.raid.difficulty
+   and e.start and e.finish and e.recordedAt and math.abs(e.recordedAt-quick.started/1000)<2
+   and finite(quick.duration) and math.abs(e.finish-e.start-quick.duration)<.001 then
+   for _,visit in ipairs(db.raidVisits or {}) do
+    if visit.id==e.visitID and visit.guid==quick.guid then
+     for _,p in ipairs(visit.periods) do
+      local d=p.diagnostic
+      if periods[p.id] and d and d.start and d.finish and math.abs(d.start-e.start-offset)<.001
+       and math.abs(d.finish-d.start-part.duration)<.001 then
+       for _,key in ipairs(p.encounterKeys or {}) do if key==e.key then return p.id end end
+      end
+     end
+    end
+   end
+  end
+ end
+end
+
+local function sameCapture(run,periods)
+ if not next(periods) then return end
+ local match,parts=nil,{}
+ for _,part in ipairs(run.segments or {}) do
+  local id=part.nativePeriodID or raidPeriod(run,part,periods)
+  local current=periods[id]
+  if not current or match and match~=current then return end
+  match=current
+  parts[id]=part
+ end
+ if match then
+  match.aliases[run.id]=true
+  for id,part in pairs(parts) do match.quickParts[id]=part end
+ end
+ return match
+end
+
+function M:OpenNativeReview()
+ local saved,guid=state()
+ if saved.dungeonReview or self.reviewOpen then return end
+ local latest
+ for _,run in ipairs(nativeVisits(guid)) do
+  if not latest or run.started>latest.started or run.started==latest.started and run.visit.id>latest.visit.id then latest=run end
+ end
+ if latest then
+  saved.fight=latest.id
+  self.reviewOpen=true
+ end
+end
+
+local function importKey(run)
+ return table.concat({run.id,run.dungeonKey or '',tostring(run.started or ''),run.startedLocal or '',tostring(run.duration)},':')
+end
+local function availableRuns(saved,guid,withNative)
  local catalog=FC.PersonalCombatLog
  local runs={}
  if not guid then return runs end
- for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then runs[#runs+1]=run end end
- for _,run in ipairs(saved.quickRuns or {})do if run.guid==guid then runs[#runs+1]=run end end
+ local imported={}
+ local function addImport(run)
+  local id=importKey(run)
+  if imported[id] then return end
+  imported[id]=true
+  runs[#runs+1]=run
+ end
+ for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then addImport(run) end end
+ local periods={}
+ if withNative then
+  local visits
+  visits,periods=nativeVisits(guid)
+  for _,run in ipairs(visits) do runs[#runs+1]=run end
+ end
+ for _,run in ipairs(saved.quickRuns or {})do
+  if run.guid==guid and not sameCapture(run,periods) then runs[#runs+1]=run end
+ end
  if catalog and catalog.schema==1 and type(catalog.runs)=='table' then
   for _,run in ipairs(catalog.runs)do
    if run.guid==guid and run.kind=='run' and run.kill and type(run.id)=='string' and finite(run.duration) and run.duration>0 and finite(run.difficulty) and type(run.damage)=='table' and type(run.casts)=='table'then
-    runs[#runs+1]=run
+    addImport(run)
    end
   end
  end
@@ -67,9 +163,7 @@ local function matchesVisit(fight,visit)
   and type(fight.startedLocal)=='string' and type(fight.endedLocal)=='string'
   and fight.startedLocal>=visit.entered and fight.endedLocal<=visit.exited
 end
-local function importKey(run)
- return table.concat({run.id,run.dungeonKey or '',tostring(run.started or ''),run.startedLocal or '',tostring(run.duration)},':')
-end
+
 function M:ImportReport(text)
  if UnitAffectingCombat then
   local combat=UnitAffectingCombat('player')
@@ -199,6 +293,7 @@ local function quickPull(session,timeline,boss,healing,spellName)
  if timeline and math.abs(timeline.started-session.started)<=1
   and (not session.characterGUID or timeline.character==session.characterGUID) then
   part.events={}
+  part.nativePeriodID=timeline.nativePeriodID
   if not timeline.truncated and not (timeline.missing and timeline.missing.events) then part.deaths=0 end
   for _,event in ipairs(timeline.events) do
    local at=event.time+timeline.started-session.started
@@ -245,7 +340,7 @@ end
 function M:OpenLatestSavedReview(dungeon)
  local saved,guid=state()
  local latest
- for _,run in ipairs(availableRuns(saved,guid)) do
+ for _,run in ipairs(availableRuns(saved,guid,true)) do
   if not dungeon or run.dungeonKey==dungeon then latest=run;break end
  end
  if not latest then
@@ -660,16 +755,164 @@ local function journeyCompare(model,saved,selected,available,live,reference)
  saved.journeyRunHistory=history
 end
 
+-- My Logs consumes a read-only projection of the retained visit. No native
+-- visit is copied into import history or used as a completed Journey run.
+local function nativeSpell(id)
+ local fn=C_Spell and C_Spell.GetSpellName or GetSpellInfo
+ if fn then
+  local ok,name=pcall(fn,id)
+  if ok and not (issecretvalue and issecretvalue(name)) and type(name)=='string' then return plain(name) end
+ end
+ return 'Spell #'..id
+end
+
+function M:NativeOptions(run)
+ local data=FC.NativeCombat:GetDungeonAnalysis(run.guid,run.visit.id)
+ run.data=data
+ local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
+  {value='trash',label='Combined trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+ for i,boss in ipairs(data.bosses) do
+  local e=boss.encounter
+  local outcome=e.outcome=='success' and 'Kill' or e.outcome=='wipe' and 'Wipe' or 'Attempt'
+  options[#options+1]={value='nativeBoss:'..i,label=plain(boss.name)..' / '..outcome..' #'..e.key}
+ end
+ for i,p in ipairs(data.periods) do
+  local seconds=p.diagnostic.start and p.diagnostic.finish and p.diagnostic.finish-p.diagnostic.start
+  options[#options+1]={value='period:'..i,label='Combat '..p.name..(seconds and seconds>0 and (' / %.1fs'):format(seconds) or '')}
+ end
+ return options
+end
+
+local function meterRows(report,sessions)
+ for _,field in ipairs({'damage','healing','damageTaken','dispels','interrupts','deaths'}) do
+  local amounts,reads={},0
+  for _,session in ipairs(sessions) do
+   local metric=session.metrics[field]
+   if metric and metric.status=='recorded' and finite(metric.value) then
+    report[field]=(report[field] or 0)+metric.value
+    reads=reads+1
+    local breakdown=session.breakdowns[field]
+    if breakdown and breakdown.value and breakdown.meterDuration==metric.meterDuration then
+     for _,spell in ipairs(breakdown.value) do
+      amounts[spell.spellID]=(amounts[spell.spellID] or 0)+spell.amount
+     end
+    end
+   end
+  end
+  report.coverage[field]=reads
+  local rows={}
+  report.spells[field]=rows
+  local sum=0
+  for id,n in pairs(amounts) do
+   sum=sum+n
+   rows[#rows+1]={name=nativeSpell(id),spellID=id,amount=n}
+  end
+  if sum>(report[field] or 0) then report.spells[field]={} end
+  table.sort(rows,function(a,b)return a.amount>b.amount end)
+ end
+end
+
+local markerNames={movement_start='Moving',movement_stop='Stationary',death='Player death',cast_interrupted='Cast interrupted'}
+function M:NativeAnalysis(run,scope)
+ if not run.data then self:NativeOptions(run) end
+ local data=run.data
+ local period=data.periods[tonumber(scope:match('^period:(%d+)$'))]
+ local boss=data.bosses[tonumber(scope:match('^nativeBoss:(%d+)$'))]
+ local encounter=boss and boss.encounter
+ local sessions=scope=='overall' and data.sessions or scope=='trash' and data.trashSessions or {}
+ local report={native=true,events={},spells={},coverage={},timelineStart=0,castCounts={},
+  sessionCount=#sessions,periods=0,timed=0,limited=data.visit.truncated}
+ meterRows(report,sessions)
+ local origin=period and period.diagnostic.start or encounter and encounter.start
+ local counts,names={},{}
+ local function add(at,id,kind,context,target)
+  kind=kind or 'cast'
+  if id and id<=0 then id=nil end
+  if id and not names[id] then names[id]=nativeSpell(id) end
+  local name=markerNames[kind] or names[id]
+  if kind=='cast_interrupted' and id then name=name..' / '..names[id] end
+  if not name then return end
+  report.events[#report.events+1]={at=at,kind=kind,name=name,spellID=id,context=context,target=target and plain(target),
+   sequence=#report.events+1,marker=kind~='cast'}
+ end
+ for _,p in ipairs(data.periods) do
+  local selected=scope=='overall' or scope=='trash' and p.trash or period==p
+  if encounter then
+   for _,k in ipairs(p.row.encounterKeys or {}) do if k==encounter.key then selected=true end end
+  end
+  if selected then
+   report.periods=report.periods+1
+   local start=p.diagnostic.start
+   if not origin and not encounter then origin=start end
+   local function timed(at,id,kind,context,target)
+    if not finite(at) or at<0 or not start or not origin then return end
+    local absolute=start+at
+    if p.diagnostic.finish and absolute>p.diagnostic.finish then return end
+    if encounter and (not encounter.finish or absolute<encounter.start or absolute>=encounter.finish) then return end
+    if absolute>=origin then add(absolute-origin,id,kind,context,target) end
+   end
+   local samples=p.record and p.record.observations
+   local casts=samples and samples.casts and samples.casts.value
+   local quick=run.quickParts[p.row.id]
+   if start and origin and (p.row.timeline or casts or quick and quick.events) then
+    local before=#report.events
+    if p.row.timeline then
+     for _,e in ipairs(p.row.timeline) do timed(e[1],e[2],e[3],nil,e[4]) end
+     if p.row.timelineLimited and p.row.usage and not encounter then
+      local retained={}
+      for i=before+1,#report.events do
+       local e=report.events[i]
+       if e.kind=='cast' then retained[e.spellID]=(retained[e.spellID] or 0)+1 end
+      end
+      for id,n in pairs(p.row.usage.counts) do
+       local extra=n-(retained[id] or 0)
+       if extra>0 then counts[id]=(counts[id] or 0)+extra end
+      end
+     end
+    elseif casts then
+     for _,e in ipairs(casts) do timed(e.time,e.spellID,nil,not encounter and e.sincePrevious or nil) end
+    else
+     for _,e in ipairs(quick.events) do timed(e.at,e.spellID,e.kind) end
+    end
+    if #report.events>before then report.timed=report.timed+1 end
+    if p.row.timelineLimited or samples and samples.truncated then report.limited=true end
+   elseif not encounter and p.row.usage then
+    for id,n in pairs(p.row.usage.counts) do counts[id]=(counts[id] or 0)+n end
+   end
+  end
+ end
+ for id,n in pairs(counts) do
+  report.castCounts[#report.castCounts+1]={name=nativeSpell(id),spellID=id,count=n}
+ end
+ table.sort(report.events,function(a,b)
+  if a.at==b.at then return a.sequence<b.sequence end
+  return a.at<b.at
+ end)
+ if encounter and (not encounter.start or not encounter.finish) then
+  report.note='The boss start or end was not recorded. Events cannot be assigned to this fight.'
+ elseif encounter or period then
+  report.note='Only events inside this window are shown. Separate meter totals are unavailable.'
+ elseif scope=='trash' then
+  report.note='Pulls without a boss link. Some bosses may have gone unmarked.'
+ else
+  report.note='Recorded portions of this visit. Rates are hidden because the clocks can differ.'
+ end
+ return report
+end
+
 function M:GetModel(onIndexReady)
  local saved,guid=state();local _,class=UnitClass('player');local model={fights={},specs={},ready=false}
- local available=availableRuns(saved,guid)
+ local available=availableRuns(saved,guid,true)
  local selected
  for _,fight in ipairs(available)do
-  local dungeon=fight.raid and fight.raid.name or fight.dungeonKey
+  local dungeon=fight.native and fight.zoneName or fight.raid and fight.raid.name or fight.dungeonKey
   for _,d in ipairs(FC.SupportedDungeons or {})do if d.key==dungeon then dungeon=d.name;break end end
-  local runLabel=fight.quickReview and 'In-game review' or fight.reportRole and ('Report fight '..(fight.id:match(':(%d+):') or '')) or ('Run '..fight.id:gsub('^run%-',''))
+  local runLabel=fight.native and ('Native #'..fight.visit.id..(date and fight.visit.enteredAt and date(' / %d %b %H:%M',fight.visit.enteredAt) or ''))
+   or fight.quickReview and 'In-game review' or fight.reportRole and ('Imported fight '..(fight.id:match(':(%d+):') or ''))
+   or ('Imported run '..fight.id:gsub('^run%-',''))
   model.fights[#model.fights+1]={value=fight.id,label=plain(dungeon)..' / '..runLabel}
-  if not selected and (saved.dungeonReview and matchesVisit(fight,saved.dungeonReview) or fight.id==saved.fight)then selected=fight end
+  if not selected and (saved.dungeonReview and matchesVisit(fight,saved.dungeonReview)
+   or fight.id==saved.fight or fight.native and fight.aliases[saved.fight])then selected=fight end
  end
  if not saved.dungeonReview then selected=selected or available[1] end
  model.selectedFight=selected and selected.id
@@ -679,6 +922,10 @@ function M:GetModel(onIndexReady)
  end
  local source=FC.WarcraftLogs
  model.fight=selected;model.ready=true
+ if selected.native then
+  model.message='Native recording. Only what the game shared is shown.'
+  return model
+ end
  if selected.raid then
   local raid=selected.raid
   model.selectedSpec=class..':'..normal(selected.reportSpec)

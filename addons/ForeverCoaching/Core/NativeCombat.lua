@@ -1,6 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-coach.2"
+local recorderBuild = "1.2-dev-coach.3"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine
@@ -673,7 +673,13 @@ end
 function Engine:GetDungeonAnalysis(guid, visitID)
     if not guid then return end
     local db, visit=storage()
-    for _, candidate in ipairs(db.visits or {}) do
+    local candidates=db.visits or {}
+    if visitID then
+        for _,raid in ipairs(db.raidVisits or {}) do
+            if raid.id==visitID and raid.guid==guid then candidates={raid};break end
+        end
+    end
+    for _, candidate in ipairs(candidates) do
         if candidate.guid==guid and (not visitID or candidate.id==visitID) then visit=candidate; break end
     end
     if not visit then return end
@@ -681,6 +687,7 @@ function Engine:GetDungeonAnalysis(guid, visitID)
         bosses={}, periods={}, sessions={}, readable=0, evolving=0, excluded=0, differences=0,
         unknownClocks=0, shared=0, breakdowns=0, abilities={}, healingReads=0, takenReads=0, stale=0}
     local bosses, records, seen, byPeriod={}, {}, {}, {}
+    report.trashSessions={}
     for _,record in ipairs(db.records) do
         if record.guid==guid and record.meterContext and record.meterContext.visitID==visit.id then
             records[record.id]=record
@@ -700,7 +707,7 @@ function Engine:GetDungeonAnalysis(guid, visitID)
         local record=records[id]
         local data=row.usage or usage(record and record.observations)
         local period=bucket("#"..tostring(id or "?"))
-        period.record,period.diagnostic=record,diag
+        period.record,period.diagnostic,period.row=record,diag,row
         if id then byPeriod[id]=period end
         report.periods[#report.periods+1]=period
         include(report.overall,data)
@@ -708,6 +715,7 @@ function Engine:GetDungeonAnalysis(guid, visitID)
         local keys=row.encounterKeys
         if keys and #keys==0 and not row.encounter then
             include(report.trash,data)
+            period.trash=true
             period.scope="No encounter link"
         elseif keys and #keys==1 and bosses[keys[1]] then
             local boss=bosses[keys[1]]
@@ -730,12 +738,13 @@ function Engine:GetDungeonAnalysis(guid, visitID)
                 for id in pairs(session.periodLinks or {}) do
                     local p=byPeriod[id]
                     if p then p.links=(p.links or 0)+1 end
-                    if not p or p.scope~="No encounter link" then onlyTrash=false end
+                    if not p or not p.trash then onlyTrash=false end
                 end
                 for id in pairs(session.encounterLinks or {}) do
                     local b=bosses[id]
                     if b then b.links=(b.links or 0)+1 end
                 end
+                if onlyTrash then report.trashSessions[#report.trashSessions+1]=session end
                 if session.phase~="settled" then report.evolving=report.evolving+1 end
                 if covers(session,"healing") then
                     report.healingReads=report.healingReads+1
@@ -774,6 +783,23 @@ function Engine:GetDungeonAnalysis(guid, visitID)
     return report
 end
 
+-- Keep a bounded, ordered strip even after the 40 detailed records rotate out.
+-- A nil kind denotes a successful cast. Markers keep their own event times.
+local function strip(fight)
+    local events={}
+    for _,e in ipairs(fight.events) do
+        if e.unit=="player" and not e.recordedBeforeCombat and e.time and e.time>=0 then
+            local cast=e.kind=="cast_succeeded" and e.spellID and e.spellID>0
+            if cast or e.kind=="movement_start" or e.kind=="movement_stop" or e.kind=="death" or e.kind=="cast_interrupted" then
+                if #events>=Engine.observationLimit then return events,true end
+                if cast then events[#events+1]={e.time,e.spellID,nil,e.targetName}
+                else events[#events+1]={e.time,e.spellID or 0,e.kind} end
+            end
+        end
+    end
+    return events,fight.truncated or nil
+end
+
 function Engine:Finish(fight)
     local active = self.active
     if not active or active.fight ~= fight then return end
@@ -805,6 +831,8 @@ function Engine:Finish(fight)
                 recordID=record.id, recordedAt=record.recordedAt, start=record.start, finish=record.finish,
                 archiveState=self.lastArchiveState, events=active.meterEvents, eventsTruncated=active.meterEventsTruncated,
             }}
+        row.timeline,row.timelineLimited=strip(fight)
+        fight.nativePeriodID=record.id
         active.visit.periods[#active.visit.periods + 1] = row
         if #active.visit.periods > (kind=="raid" and 160 or 500) then
             table.remove(active.visit.periods, 1)

@@ -283,7 +283,7 @@ assert(session(163)==s163 and s163.metrics.damage.value==500)
 local output, originalPrint = {}, print
 print = function(message) output[#output+1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon")
-assert(output[1]:find("1.2-dev-coach.2",1,true))
+assert(output[1]:find("1.2-dev-coach.3",1,true))
 assert(output[2]:find("Meter sessions retained",1,true))
 assert(output[3]:find("Personal combat periods",1,true))
 assert(output[4]:find("Verified links",1,true))
@@ -392,6 +392,8 @@ end
 do
     assert(not engine:GetCastReview({}))
     assert(not engine:GetCastReview(first).gap)
+    kind,map,location="party",230,"Blackrock Depths"
+    fire("PLAYER_ENTERING_WORLD",false,false)
     start()
     recorder:Record("cast_succeeded",{unit="player",spellID=999,recordedBeforeCombat=true})
     recorder:Record("cast_succeeded",{unit="player",spellID=8042})
@@ -405,6 +407,9 @@ do
     recorder:Record("cast_succeeded",{unit="player",spellID=8042})
     local pull=finish(1)
     local review=engine:GetCastReview(pull)
+    local strip=engine.lastVisitPeriod.timeline
+    assert(#strip==5 and strip[1][2]==8042 and strip[2][3]=="movement_start")
+    assert(strip[3][3]=="cast_interrupted" and strip[3][1]==1 and strip[4][1]==7)
     assert(review.count==3 and #review.spells==2 and review.spells[1].id==8042 and review.spells[1].count==2)
     assert(review.gap.seconds==7 and review.gap.last.sincePrevious=="movement change, interrupted cast")
     assert(not pull.observations.casts.value[3].sincePrevious)

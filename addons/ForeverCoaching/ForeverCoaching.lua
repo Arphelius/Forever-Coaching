@@ -298,14 +298,14 @@ end
 local currentPage
 
 -- Heading and its description on one line; the description is cut with "..." when long.
-local function AddSection(parent, heading, description, reserve)
+local function AddSection(parent, heading, description)
     local theme=Theme:ForFrame(parent)
     local headingText = AddText(parent, heading, 14, theme:Palette({1,.72,.20},GOLD))
     headingText:SetPoint("TOPLEFT", parent, "TOPLEFT", M.pagePadding, M.pageTop)
 
     local desc = AddText(parent, description, 11, theme.MUTED)
     desc:SetPoint("LEFT", headingText, "RIGHT", 12, 0)
-    desc:SetPoint("RIGHT", parent, "RIGHT", -M.pagePadding-(reserve or 0), 0)
+    desc:SetPoint("RIGHT", parent, "RIGHT", -M.pagePadding, 0)
     desc:SetWordWrap(false)
     desc:SetJustifyH("LEFT")
 
@@ -2049,7 +2049,7 @@ ShowTab = function(tabName, destination)
 
     -- Talent Builds lays out its own title row; the tab names the page.
     if tabName ~= "Talents" and tabName ~= "Tutorial" then
-        AddSection(currentPage, pageData.heading, pageData.description,tabName=="MyLogs" and FC.NativeCombat and 156 or 0)
+        AddSection(currentPage, pageData.heading, pageData.description)
     end
 
     for _, cardData in ipairs((tabName=="Scenarios" or tabName=="Learn") and {} or pageData.cards) do
@@ -2071,14 +2071,7 @@ ShowTab = function(tabName, destination)
     if tabName=="Gear" and FC.BuildGearGuidePage then FC:BuildGearGuidePage(currentPage) end
     if tabName=="Professions" and FC.BuildProfessionGuidePage then FC:BuildProfessionGuidePage(currentPage) end
     if tabName=="Analysis" then FC:BuildCombatAnalysis(currentPage) end
-    if tabName=="MyLogs" and FC.BuildMyLogsPage then
-        FC:BuildMyLogsPage(currentPage)
-        if FC.NativeCombat then
-            local analysis=NewButton(currentPage,"Combat Analysis",136)
-            analysis:SetPoint("TOPRIGHT",currentPage,"TOPRIGHT",-M.pagePadding,-5)
-            analysis:SetScript("OnClick",function() ShowTab("Analysis") end)
-        end
-    end
+    if tabName=="MyLogs" and FC.BuildMyLogsPage then FC:BuildMyLogsPage(currentPage) end
     if tabName=="Tutorial" and FC.BuildSetupTutorialPage then FC:BuildSetupTutorialPage(currentPage) end
     if tabName=="Journey" then BuildJourneyPage(currentPage) end
 

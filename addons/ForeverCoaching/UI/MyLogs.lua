@@ -30,7 +30,7 @@ function FC:BuildMyLogsPage(parent)
  local encounter=self:GuidePicker(parent,0,0,220,function(value)scope=value;view.refresh()end)
  toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(encounter,8);toolbar:SetFlexible(fight,180)
  view.sectionPicker=encounter
- local report=FC:NewReportControls(document,function()view.refresh()end,true)
+ local report=FC:NewReportControls(document,function()view.refresh()end,true,true)
  view.reportControls=report
  local showExample=false
  local sources=Theme:Segmented(document.content,{'Your details','Optimization details'},function(index)
@@ -88,7 +88,7 @@ function FC:BuildMyLogsPage(parent)
    return
   end
   local model=FC.MyLogs:GetModel(indexReady);view.model=model;document:Reset()
-  if FC.RecordJourneyDungeonReview and reviewing and model.ready and not model.loading and model.fight and parent:IsVisible() then
+  if FC.RecordJourneyDungeonReview and reviewing and model.ready and not model.loading and model.fight and not model.fight.native and parent:IsVisible() then
    FC:RecordJourneyDungeonReview(model)
   end
   fight:SetOptions(model.fights,model.selectedFight,'Choose an instance review');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
@@ -96,10 +96,17 @@ function FC:BuildMyLogsPage(parent)
   document:Line(model.message,false,'muted')
   if model.ready then
    local run=model.fight
+   spec:SetShown(not run.native)
    if run.quickReview then
     document:Line('In-game capture. The Overall rate uses the span between the first and last captured pulls. Detailed events may be unavailable.',false,'muted')
    end
-   if view.lastRun~=run then scope='overall';showExample=false;view.lastRun=run;view.lastScope=nil end
+   if view.lastRun~=run and not (run.native and view.lastRun and view.lastRun.visit==run.visit) then
+    scope='overall';showExample=false;view.lastRun=run;view.lastScope=nil
+   end
+   if run.native and view.optionsRun and view.optionsRun.visit==run.visit then
+    run=view.optionsRun
+    model.fight=run
+   end
    if view.optionsRun~=run or view.optionsReference~=model.reference then
     view.optionsRun=run;view.optionsReference=model.reference
     view.options=FC:GetReviewEncounterOptions(run,model.reference)
@@ -108,6 +115,19 @@ function FC:BuildMyLogsPage(parent)
    for _,option in ipairs(view.options) do if option.value==scope then selected=option;break end end
    scope=selected.value
    encounter:SetOptions(view.options,scope,'Choose encounter')
+   if run.native then
+    if view.lastScope~=scope then
+     view.analysis=FC:BuildReportAnalysis(run,scope,false)
+     view.lastScope=scope
+    end
+    view.yourAnalysis=view.analysis
+    view.referenceRun,view.referenceAnalysis=nil,nil
+    document:ReportHeading(selected.label)
+    document:Line(view.analysis.note,false,'muted')
+    report:Draw(view.analysis,selected.label)
+    document:Finish()
+    return
+   end
    if view.lastScope~=scope or view.lastReference~=model.reference or view.lastSpec~=model.selectedSpec then
     view.yourAnalysis=FC:BuildReportAnalysis(run,scope,false,selected.keys)
     if run.raid then
@@ -172,11 +192,13 @@ function FC:BuildMyLogsPage(parent)
  if parent.journeyDestination and parent.journeyDestination.review then
   local ok,message=FC.MyLogs:OpenLatestSavedReview()
   if not ok then view.notice=message end
+ else
+  FC.MyLogs:OpenNativeReview()
  end
  if FC.RecordJourneyDungeonReview then
   parent:HookScript('OnShow',function()
    local model=view.model
-   if FC.MyLogs.reviewOpen and model and model.ready and not model.loading and model.fight then FC:RecordJourneyDungeonReview(model) end
+   if FC.MyLogs.reviewOpen and model and model.ready and not model.loading and model.fight and not model.fight.native then FC:RecordJourneyDungeonReview(model) end
   end)
  end
  view.refresh()

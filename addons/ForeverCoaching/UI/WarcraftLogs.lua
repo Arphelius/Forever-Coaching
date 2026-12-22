@@ -45,6 +45,7 @@ local function sum(spells)
 end
 function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  if not run then return end
+ if run.native then return self.MyLogs:NativeAnalysis(run,scope or 'overall') end
  scope=scope or 'overall'
  local report={events={},spells={damage={},healing={},damageTaken={}},duration=0,partial=false}
  report.classCasts=classCastIndex(public and run.class or not public and select(2,UnitClass('player')))
@@ -193,7 +194,40 @@ function FC:ResolveOptimizationReport(run,spec,dungeon,scope,metric,bossKeys,lev
  return selected,analysis,false
 end
 
-local function newCastTimeline(parent)
+local function sequence(report,grouped)
+ local rows,groups,ordered={}, {}, {}
+ local function count(e,n)
+  local id=e.spellID or e.name
+  if not groups[id] then
+   groups[id]={name=e.name,spellID=e.spellID,count=0,untimed=true}
+   ordered[#ordered+1]=groups[id]
+  end
+  groups[id].count=groups[id].count+n
+ end
+ local timed=false
+ for _,e in ipairs(report.events) do
+  if e.kind=='cast' then
+   count(e,e.count or 1)
+   if type(e.at)=='number' and not e.untimed and (e.count or 1)==1 then
+    timed=true
+    rows[#rows+1]=e
+   end
+  elseif e.marker and e.at then rows[#rows+1]=e end
+ end
+ for _,e in ipairs(report.castCounts or {}) do
+  if e.count and (report.native or not groups[e.spellID or e.name]) then count(e,e.count) end
+ end
+ if grouped and timed or not timed and #ordered>0 then
+  table.sort(ordered,function(a,b)
+   if a.count==b.count then return a.name<b.name end
+   return a.count>b.count
+  end)
+  return ordered,timed
+ end
+ return rows,timed
+end
+
+local function newCastTimeline(parent,individual)
  local frame=CreateFrame('Frame',nil,parent)
  local spacing,rowHeight,maxRows=82,98,3
  frame:SetHeight(rowHeight)
@@ -242,6 +276,24 @@ local function newCastTimeline(parent)
     marker.name=marker:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
     marker.name:SetPoint('TOP',marker.icon,'BOTTOM',0,-4);marker.name:SetWidth(spacing-6);marker.name:SetWordWrap(true)
     if marker.name.SetMaxLines then marker.name:SetMaxLines(2) end
+    if individual then
+     marker:EnableMouse(true)
+     marker:SetScript('OnMouseDown',function(_,button) self:GetScript('OnMouseDown')(self,button) end)
+     marker:SetScript('OnMouseUp',function() self:SetScript('OnUpdate',nil) end)
+     marker:SetScript('OnEnter',function(widget)
+      local e=widget.event
+      if not e or not GameTooltip then return end
+      GameTooltip:SetOwner(widget,'ANCHOR_RIGHT')
+      GameTooltip:SetText(e.name)
+      if e.spellID then GameTooltip:AddLine('Spell #'..e.spellID) end
+      if e.untimed then GameTooltip:AddLine('Recorded casts: '..tostring(e.count or '?'))
+      else GameTooltip:AddLine(('Time: %.3fs'):format(e.at-(self.origin or 0))) end
+      if e.target then GameTooltip:AddLine(e.target) end
+      if e.context then GameTooltip:AddLine('Since previous cast: '..e.context) end
+      GameTooltip:Show()
+     end)
+     marker:SetScript('OnLeave',function() if GameTooltip then GameTooltip:Hide() end end)
+    end
     markers[i]=marker
    end
    local index=self.first+i-1
@@ -250,10 +302,14 @@ local function newCastTimeline(parent)
    local column=(i-1)%columns
    local row=math.floor((i-1)/columns)
    marker:SetPoint('TOPLEFT',self,'TOPLEFT',column*spacing,-row*rowHeight)
-   marker.icon:SetTexture(spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
+   local symbol=event.kind=='death' and 'Interface\\Icons\\Ability_Rogue_FeignDeath'
+    or event.kind=='movement_start' and 'Interface\\Icons\\Ability_Rogue_Sprint'
+    or event.kind=='movement_stop' and 'Interface\\Icons\\INV_Boots_05'
+    or event.kind=='cast_interrupted' and 'Interface\\Icons\\Ability_Interrupt'
+   marker.icon:SetTexture(symbol or spellTexture(event.spellID) or 'Interface\\Icons\\INV_Misc_QuestionMark')
    local atStart=index<=self.openerEnd
    local startsPhase=i==1 or index==self.openerEnd+1 or index==self.timedEnd+1
-   local phase=startsPhase and (event.untimed and 'Order unknown' or atStart and 'Start of fight' or 'During the fight') or ''
+   local phase=startsPhase and (event.untimed and (self.grouped and 'Grouped casts' or 'Order unknown') or atStart and 'Start of fight' or 'During the fight') or ''
    marker.phase:SetText(phase)
    if phase~='' then
     local width=marker.phase.GetStringWidth and marker.phase:GetStringWidth() or #phase*7
@@ -263,19 +319,21 @@ local function newCastTimeline(parent)
     marker.phase:SetPoint('TOPLEFT',self,'TOPLEFT',x,-row*rowHeight-(lower and 15 or 1))
     if not lower then phaseRight[row]=x+width end
    end
-   marker.count:SetText(event.count and 'x'..event.count or '')
+   if not individual or event.untimed or event.count and event.count>1 then
+    marker.count:SetText(event.count and 'x'..event.count or '')
+   else marker.count:SetText(('%.1fs'):format(event.at-self.origin)) end
    marker.name:SetText(event.name)
    marker:Show()
   end
   for i=count+1,#markers do markers[i]:Hide();markers[i].event=nil end
  end
  function frame:SetCasts(events,origin)
-  self.events=events;self.first=self.first or 1
+  self.events=events;self.origin=origin or 0;self.first=self.first or 1
   self.openerEnd=0;self.timedEnd=0
   for index,event in ipairs(events) do
    if event.untimed then break end
    self.timedEnd=index
-   if event.at<origin+3 then self.openerEnd=index end
+   if event.at<self.origin+3 then self.openerEnd=index end
   end
   self:Layout()
  end
@@ -296,10 +354,10 @@ local function newCastTimeline(parent)
  return frame
 end
 
-function FC:NewReportControls(document,refresh,individualSections)
+function FC:NewReportControls(document,refresh,individualSections,myLogs)
  local theme=self.ClassicTheme
  local control={metric='damage'}
- local timeline=newCastTimeline(document.content)
+ local timeline=newCastTimeline(document.content,myLogs)
  control.timeline=timeline
  local sections={'damage','healing','cast','damageTaken','deaths','dispels','interrupts'}
  local labels=individualSections and {'Damage','Healing','Cast sequence','Damage taken','Deaths','Dispels','Interrupts'}
@@ -312,10 +370,14 @@ function FC:NewReportControls(document,refresh,individualSections)
   if individualSections then document.scroll:SetVerticalScroll(0) end
  end)
  if individualSections then control.sectionPicker=tabs end
- function control:Hide()tabs:Hide();timeline:Hide()end
+ local mode=myLogs and theme:Segmented(document.content,{'Chronological','Grouped'},function(index)
+  control.grouped=index==2;timeline.first=1;refresh()
+ end)
+ control.castMode=mode
+ function control:Hide()tabs:Hide();timeline:Hide();if mode then mode:Hide() end end
  local function drawBreakdown(report,kind,label,rate)
    local total=report[kind]
-   local perSecond=total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
+   local perSecond=not report.native and total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
    document:ReportHeading(label..' / '..short(total)..perSecond)
    local entries={}
    for _,spell in ipairs(report.spells[kind] or {}) do
@@ -327,10 +389,10 @@ function FC:NewReportControls(document,refresh,individualSections)
    elseif kind=='damageTaken' and total==0 then document:Line('No incoming damage was recorded in this selection.',false,'muted')
    else document:Line('No ability breakdown is available for this metric.',false,'muted') end
  end
- local function drawEvents(self,report,events,kind,label)
-  document:ReportHeading(label..(kind~='cast' and (' / '..short(report[kind])) or ''))
+ local function drawEvents(self,report,events,kind,label,observed)
+  document:ReportHeading(label..(kind~='cast' and (' / '..short(observed or report[kind])) or ''))
   if #events==0 then
-   if kind~='cast' and report[kind]==0 then
+   if not report.native and kind~='cast' and report[kind]==0 then
     local empty={deaths='The player survived this selection.',dispels='No dispels were recorded in this selection.',interrupts='No interrupts were recorded in this selection.'}
     document:Line(empty[kind],false,'muted')
    else
@@ -345,7 +407,7 @@ function FC:NewReportControls(document,refresh,individualSections)
     timeline:Show();document:AddWidget(timeline)
     return
    end
-   document:Line('Time from start of run',false,'muted')
+   document:Line(report.native and 'Time from start of selection' or 'Time from start of run',false,'muted')
    for _,event in ipairs(events) do
     local leading=spellIcon(event.spellID)
     local suffix=event.count and event.count>1 and ('  ×'..event.count..' through '..string.format('%.1fs',event.last)) or ''
@@ -362,6 +424,24 @@ function FC:NewReportControls(document,refresh,individualSections)
   document:AddWidget(tabs,26)
   timeline:Hide()
   if not report then document:Line('This encounter has no recorded report for the selected spec.',false,'muted');return end
+  if report.native and section~='cast' and report.sessionCount>0 then
+   document:Line(('Recorded in %d of %d meter sessions.'):format(report.coverage[section] or 0,report.sessionCount),false,'muted')
+  end
+  if mode and section=='cast' then
+   local rows,timed=sequence(report,self.grouped)
+   timeline.grouped=self.grouped and timed
+   if timed then
+    mode:Show();mode:Select(self.grouped and 2 or 1);document:AddWidget(mode,26)
+   end
+   if report.native then
+    document:Line(('Timing available for %d of %d pulls.'):format(report.timed,report.periods)
+     ..(report.limited and ' Some events were not retained.' or '')
+     ..(#report.castCounts>0 and ' Untimed counts appear in Grouped.' or ''),false,'muted')
+   elseif report.partial then document:Line('Some events may be missing.',false,'muted') end
+   drawEvents(self,report,rows,'cast','Cast sequence')
+   if #rows>0 and timeline.maxFirst>1 then document:Line('Drag the sequence left to see later casts.',false,'muted') end
+   return
+  end
   local incomingTitle=selection and ('Damage taken / '..selection) or 'Damage taken'
   if section=='damageTaken' then drawBreakdown(report,section,incomingTitle);return end
   local detailKinds={deaths={'death','Deaths'},dispels={'dispel','Dispels'},interrupts={'interrupt','Interrupts'}}
@@ -369,7 +449,11 @@ function FC:NewReportControls(document,refresh,individualSections)
   if detail then
    local selected={}
    for _,event in ipairs(report.events) do if event.kind==detail[1] then selected[#selected+1]=event end end
-   drawEvents(self,report,selected,section,detail[2])
+   if report.native and section=='deaths' and #selected>0 and not report.deaths then
+    drawEvents(self,report,selected,section,'Recorded deaths',#selected)
+   elseif report.native and #(report.spells[section] or {})>0 then
+    drawBreakdown(report,section,detail[2])
+   else drawEvents(self,report,selected,section,detail[2]) end
    return
   end
   if section~='cast' then
@@ -472,6 +556,7 @@ local function raidBossOption(raidName,bossName,id,value)
  return option
 end
 function FC:GetReviewEncounterOptions(run,reference)
+ if run.native then return self.MyLogs:NativeOptions(run) end
  if run.raid then
   for _,zone in ipairs(self.PublicRaidReports and self.PublicRaidReports.zones or {}) do
    if zone.id==run.raid.zoneID then return {raidBossOption(zone.name,run.raid.name,run.raid.encounterID,'overall')} end
