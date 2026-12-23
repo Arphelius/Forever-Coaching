@@ -345,7 +345,7 @@ function M:OpenLatestSavedReview(dungeon)
  end
  if not latest then
   self:CloseReview()
-  return false,dungeon and 'No saved review for this dungeon.' or 'No saved dungeon review yet. Import your logs first.'
+  return false,dungeon and 'No saved review for this dungeon.' or 'No saved review yet. Play a dungeon or raid, then return to My Logs.'
  end
  saved.fight=latest.id;saved.dungeonReview=nil
  self.reviewOpen=true
@@ -766,19 +766,93 @@ local function nativeSpell(id)
  return 'Spell #'..id
 end
 
+-- Portable review, not a reconstruction of Blizzard's raw combat log.
+local function quote(value)
+ local s=tostring(value or '')
+ return '"'..s:gsub('[%c"\\|]',function(c)return ('\\u%04x'):format(c:byte()) end)..'"'
+end
+local function numberJSON(n)
+ return finite(n) and ('%.12g'):format(n):gsub(',','.') or 'null'
+end
+
+function M:ExportReview(run,report,label)
+ if not run or not report then return end
+ local lines={'{"format":"ForeverCoaching/1","source":'..quote(run.native and 'native' or run.quickReview and 'quick' or 'import'),
+  '"run":'..quote(run.zoneName or run.name or run.dungeonKey),'"startMs":'..numberJSON(run.started),
+  '"selection":'..quote(label),'"coverage":"recorded data only"',
+  '"meterSessions":'..numberJSON(report.sessionCount)}
+ for _,key in ipairs({'damage','healing','damageTaken','interrupts','dispels','deaths'}) do
+  local rows={}
+  for _,spell in ipairs(report.spells and report.spells[key] or {}) do
+   rows[#rows+1]='['..numberJSON(spell.spellID)..','..quote(spell.name)..','..numberJSON(spell.amount)..']'
+  end
+  lines[#lines+1]=quote(key)..':{"total":'..numberJSON(report[key])..',"sessions":'..
+    numberJSON(report.coverage and report.coverage[key])..',"abilities":['..table.concat(rows,',')..']}'
+ end
+ local events,counts={},{}
+ for _,e in ipairs(report.events or {}) do
+  events[#events+1]='['..numberJSON(e.at)..','..quote(e.kind)..','..numberJSON(e.spellID)..','..quote(e.name)..','..numberJSON(e.count)..']'
+ end
+ for _,e in ipairs(report.castCounts or {}) do
+  counts[#counts+1]='['..numberJSON(e.spellID)..','..quote(e.name)..','..numberJSON(e.count)..']'
+ end
+ lines[#lines+1]='"events":['..table.concat(events,',')..']'
+ lines[#lines+1]='"castCounts":['..table.concat(counts,',')..']'
+ return table.concat(lines,',')..'}'
+end
+
+local function identity(s)
+ return (s or ''):lower():gsub("[%s'%-]","")
+end
+local function parseKey(run,scope)
+ local i=tonumber(scope:match('^nativeBoss:(%d+)$'))
+ local boss=run and run.native and run.data and run.data.bosses[i]
+ local e=boss and boss.encounter
+ if e and e.key and e.outcome=='success' and e.id and e.difficulty and e.recordedAt and e.start and e.finish and e.finish>e.start then
+  return table.concat({run.guid,run.visit.id,e.key,e.id,e.recordedAt},'/'),e
+ end
+end
+function M:CanLinkParse(run,scope) return parseKey(run,scope)~=nil end
+function M:LinkedParse(run,scope)
+ local key=parseKey(run,scope)
+ local saved=ForeverCoachingDB and ForeverCoachingDB.linkedParses
+ return key and saved and saved[key]
+end
+function M:AttachParse(run,scope,input)
+ local key,e=parseKey(run,scope)
+ if not key then return false,'Select a native boss kill with recorded start and end times.' end
+ local code,fight,id,diff,start,duration,name,realm,metric,score=input:match(
+  '^%s*FCWCL1:([%w]+):(%d+):(%d+):(%d+):(%d+):(%d+):([^:|%c]+):([^:|%c]+):([dh]ps):(%d+%.?%d*)%s*$')
+ score=tonumber(score)
+ if not code or #code~=16 or not score or score>100 or tonumber(fight)<1 then return false,'Invalid Warcraft Logs result.' end
+ if UnitGUID('player')~=run.guid or identity(UnitName('player'))~=identity(name) or identity(GetRealmName())~=identity(realm)
+  or tonumber(id)~=e.id or tonumber(diff)~=e.difficulty or math.abs(tonumber(start)-e.recordedAt)>5
+  or math.abs(tonumber(duration)-(e.finish-e.start))>5 then
+  return false,'The player, realm, boss, difficulty or timing does not match this kill.'
+ end
+ local saved=ForeverCoachingDB
+ saved.linkedParses=saved.linkedParses or {}
+ saved.linkedParses[key]={code=code,fight=fight,metric=metric,percentile=score}
+ return true,'Imported Warcraft Logs result for this kill.'
+end
+
 function M:NativeOptions(run)
  local data=FC.NativeCombat:GetDungeonAnalysis(run.guid,run.visit.id)
  run.data=data
  local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
-  {value='trash',label='Combined trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+  {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+ local totals,seen={},{}
+ for _,boss in ipairs(data.bosses) do totals[boss.name]=(totals[boss.name] or 0)+1 end
  for i,boss in ipairs(data.bosses) do
   local e=boss.encounter
-  local outcome=e.outcome=='success' and 'Kill' or e.outcome=='wipe' and 'Wipe' or 'Attempt'
-  options[#options+1]={value='nativeBoss:'..i,label=plain(boss.name)..' / '..outcome..' #'..e.key}
- end
- for i,p in ipairs(data.periods) do
-  local seconds=p.diagnostic.start and p.diagnostic.finish and p.diagnostic.finish-p.diagnostic.start
-  options[#options+1]={value='period:'..i,label='Combat '..p.name..(seconds and seconds>0 and (' / %.1fs'):format(seconds) or '')}
+  local name=plain(boss.name)
+  seen[boss.name]=(seen[boss.name] or 0)+1
+  local option=FC:ReviewBossOption(run.zoneName,name,e.id,'nativeBoss:'..i)
+  if totals[boss.name]>1 then
+   local outcome=e.outcome=='success' and 'Kill' or e.outcome=='wipe' and 'Wipe' or 'Attempt'
+   option.label=name..' / '..outcome..' '..seen[boss.name]
+  end
+  options[#options+1]=option
  end
  return options
 end
@@ -995,7 +1069,7 @@ function M:GetModel(onIndexReady)
  if not saved.dungeonReview then selected=selected or available[1] end
  model.selectedFight=selected and selected.id
  if not selected then
-  model.message=saved.dungeonReview and ('Once the helper prepares your ' .. plain(saved.dungeonReview.name) .. ' run, click Import logs.') or 'No overall dungeon review is loaded. The Tutorial tab explains how to set up the log helper.'
+  model.message=saved.dungeonReview and ('No matching review for ' .. plain(saved.dungeonReview.name) .. '. Select Check latest review to browse saved runs.') or 'Play a dungeon or raid to record a visit automatically.'
   return model
  end
  local source=FC.WarcraftLogs
