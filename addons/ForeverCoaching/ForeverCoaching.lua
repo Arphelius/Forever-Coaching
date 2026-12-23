@@ -2549,21 +2549,6 @@ local function buildSetupTutorial()
     body:SetWidth(404)
     body:SetJustifyH("LEFT")
     body:SetWordWrap(true)
-    local copyField=CreateFrame("EditBox",nil,window,"InputBoxTemplate")
-    copyField:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",22,94)
-    copyField:SetWidth(392)
-    copyField:SetHeight(22)
-    copyField:SetAutoFocus(false)
-    local copyValue=""
-    copyField:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
-    copyField:SetScript("OnTextChanged",function(self,userInput) if userInput then self:SetText(copyValue);self:HighlightText() end end)
-    copyField:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-    local action=NewButton(window,"Start logging manually",120)
-    action:SetPoint("BOTTOMLEFT",window,"BOTTOMLEFT",18,50)
-    local status=AddText(window,"",10,MUTED)
-    status:SetPoint("BOTTOMLEFT",action,"TOPLEFT",0,5)
-    status:SetWidth(404)
-    status:SetJustifyH("LEFT")
     local nextButton=NewButton(window,"Next",64)
     nextButton:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",-18,16)
     local back=NewButton(window,"Back",64)
@@ -2578,9 +2563,9 @@ local function buildSetupTutorial()
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a combat situation. Read the spell conditions and priorities. Follow a fixed order only when the guide specifies one.",tab="Scenarios"},
         {"Optimization","Choose a specialization and a dungeon or raid. Study a recorded boss example where available. Dungeons also offer Overall and Trash views.",tab="Rotation"},
-        {"My Logs",{"my_logs.auto_review","After a raid boss kill, open Check latest review for the combat data WoW made available. Archon keeps the detailed uploaded report. Use Optimization to browse public raid examples.","Choose your run and encounter in My Logs. Compare with Optimization when a compatible example exists. Fight length, assignments, and group composition affect the numbers."},tab="MyLogs",setup=true},
-        {"Optional: turn on combat logging","Click Start logging manually before your dungeon. If you already use Archon, select WoW: Forever, enable Auto Log, and make sure ArchonLogger is enabled in the WoW AddOns list.","https://www.archon.gg/download",tab="MyLogs",setup=true,logging=true},
-        {"Optional: import the full review",{"Open your WoW Forever game folder, run Watch-MyLogs.cmd from the path below, and keep it open while you play.","my_logs.full_import"},"Interface\\AddOns\\ForeverCoaching\\Helpers\\Watch-MyLogs.cmd",tab="MyLogs",setup=true},
+        {"My Logs","Play a dungeon or raid with ForeverCoaching enabled. It automatically records what WoW shares. You can review your run without an upload, helper or account.",tab="MyLogs"},
+        {"Review your run","Select Check latest review, then pick a run and a boss. Start with Overall for the whole visit. Partial coverage means some details are missing.",tab="MyLogs"},
+        {"Cast sequence","Open Cast sequence. Chronological shows timed casts in order. Grouped shows counts by ability. Use Export logs to copy the selected review. Imports and Warcraft Logs are optional.",tab="MyLogs"},
         {"Equipment and enchantments","Gear explains stat priorities for your level and spec. Next Steps flags missing enchants on eligible items. SimGearForever can help evaluate upgrades.",tab="Gear"},
         {"Professions",{"Use Rankings to compare professions by goal, Profession guide for leveling and trainers, and Preparation for consumables.","Select a learned profession in My Progress to see its skill, suggested recipes, and material requirements."},tab="Professions",destination={professionView="progress"}},
         {"Resources and Companion Addons","Open Companion Addons to check which integrations are available, copy an official download link, or open a supported addon.",tab="Resources",destination={companions=true}},
@@ -2594,14 +2579,14 @@ local function buildSetupTutorial()
         if page.language then FC:OpenLanguageMenu()
         elseif page.tab then ShowTab(page.tab,page.destination) end
     end)
-    local function render(message)
+    local function render()
         local page=steps[step]
         guidedTab=page.tab
         local target=guidedTab and navButtons[guidedTab]
-        local compact=target and not page.setup
+        local compact=target
         frame:SetMovable(not target)
         window:ClearAllPoints()
-        local height=(compact and tourHeight or setupHeight)+(page.tab and not page.setup and 28 or 0)
+        local height=(compact and tourHeight or setupHeight)+(page.tab and 28 or 0)
         if step==#steps then height=height+30 end
         window:SetSize(compact and tourWidth or setupWidth,height)
         body:SetWidth((compact and tourWidth or setupWidth)-36)
@@ -2638,14 +2623,9 @@ local function buildSetupTutorial()
             for i, paragraph in ipairs(page[2]) do paragraphs[i]=FC:Text(paragraph) end
             body:SetText(table.concat(paragraphs,"\n\n"))
         else body:SetText(page[2]) end
-        local requiredHeight=body:GetStringHeight()+(page[3] and 195 or page.setup and 105 or 142)
+        local requiredHeight=body:GetStringHeight()+142
         if requiredHeight>height then window:SetHeight(requiredHeight) end
-        local logging=page.logging and FC.WarcraftLogs and FC.WarcraftLogs:GetLogging()
-        copyField:ClearFocus()
-        copyValue=page[3] or "";copyField:SetText(copyValue);copyField:SetShown(page[3]~=nil)
-        status:SetText(message or (logging and "Combat logging is active." or page[3] and "Select the field and press Ctrl+C to copy." or ""))
-        action:SetShown(page.logging==true and FC.WarcraftLogs~=nil and not logging)
-        visit:SetShown(page.tab~=nil and not page.setup)
+        visit:SetShown(page.tab~=nil)
         back:SetShown(step>1)
         nextButton:SetText(step==#steps and "Done" or "Next");FitButton(nextButton,64)
     end
@@ -2667,12 +2647,6 @@ local function buildSetupTutorial()
             finishTutorial()
         else
             step=step+1;render()
-        end
-    end)
-    action:SetScript("OnClick",function()
-        if steps[step].logging and FC.WarcraftLogs then
-            local ok,message=FC.WarcraftLogs:SetLogging(true)
-            if ok then render() else render(message) end
         end
     end)
     return window
