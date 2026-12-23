@@ -835,7 +835,8 @@ function Engine:Finish(fight)
     record.meterContext = period
     if active.visit then
         local row = {id=period.id, guid=period.guid, epoch=period.epoch, instanceID=period.instanceID,
-            visitID=period.visitID, encounterKeys=period.encounterKeys, usage=usage(samples), diagnostic={
+            visitID=period.visitID, encounterKeys=period.encounterKeys,
+            class=record.class, spec=record.spec, specSource=record.specSource, usage=usage(samples), diagnostic={
                 recordID=record.id, recordedAt=record.recordedAt, start=record.start, finish=record.finish,
                 archiveState=self.lastArchiveState, events=active.meterEvents, eventsTruncated=active.meterEventsTruncated,
             }}
