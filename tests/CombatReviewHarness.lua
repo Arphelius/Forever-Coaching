@@ -80,3 +80,10 @@ C_Spell={ GetSpellInfo=function() return {name='Lightning Bolt'} end }
 TestTimers={}
 C_Timer={After=function(_,fn) TestTimers[#TestTimers+1]=fn end}
 ForeverCoachingDB={reviews={},settings={showCombatAnalysisNotice=false}}
+
+-- Exercise the local addon hyperlink path without sending a chat message.
+TestChatFilters={}
+ChatFrameUtil={AddMessageEventFilter=function(event,callback)TestChatFilters[event]=callback end}
+EventRegistry={RegisterCallback=function(_,event,callback,owner)
+ if event=='SetItemRef' then TestClickChatLink=function(link)callback(owner,link)end end
+end}
