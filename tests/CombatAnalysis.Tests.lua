@@ -324,7 +324,7 @@ ForeverCoachingDB.nativeCombat=pool
 for i=1,5 do
  local length=9+i
  pool.visits[i]={guid=guid,id=i,periods={{id=i,diagnostic={start=1,finish=1+length},encounterKeys={i},
-  class='SHAMAN',spec=i==5 and 'Restoration' or 'Enhancement'}}}
+  class='SHAMAN',specSource='detected',spec=i==5 and 'Restoration' or 'Enhancement'}}}
  pool.encounters[i]={guid=guid,visitID=i,key=i,id=90,name="Antu'sul",difficulty=2,recordedAt=100*i,
   outcome='success',start=1,finish=1+length}
  pool.sessions[i]={guid=guid,key='x'..i,visitID=i,phase='settled',scope='boss-overlap-unverified',
@@ -336,6 +336,20 @@ end
 local selected={native=true,quickParts={},guid=guid,visit=pool.visits[1],data=engine:GetDungeonAnalysis(guid,1)}
 local r=logs:NativeAnalysis(selected,'nativeBoss:1')
 assert(r.linkedMeter and r.damage==1000 and r.spells.damage[1].amount==33 and r.boss.hps==5)
+local first=pool.sessions[1]
+first.phase='evolving'
+first.breakdowns.healing={meterDuration=10,value={{spellID=99,amount=50}}}
+local snapshot=logs:NativeAnalysis(selected,'nativeBoss:1')
+assert(snapshot.contextMeter.spells.damage[1].amount==33 and snapshot.contextMeter.spells.healing[1].amount==50)
+assert(not snapshot.damage and not snapshot.healing and not snapshot.boss.dps and not snapshot.linkedMeter)
+assert(logs:ExportReview(selected,snapshot,'Boss'):find('"damage":{"total":null',1,true))
+first.phase='settled'
+first.periodLinks[1].first=11
+assert(not logs:NativeAnalysis(selected,'nativeBoss:1').linkedMeter)
+first.periodLinks[1].first=nil
+pool.visits[1].periods[1].diagnostic.start=4
+assert(not logs:NativeAnalysis(selected,'nativeBoss:1').boss.dps)
+pool.visits[1].periods[1].diagnostic.start=1
 local comparison=logs:CompareBoss(r.boss)
 assert(comparison.dps.n==3 and comparison.dps.percentile==0 and comparison.hps.percentile==50 and comparison.seconds.percentile==100)
 pool.sessions[1].linksTruncated=true
@@ -343,6 +357,20 @@ assert(not logs:NativeAnalysis(selected,'nativeBoss:1').damage)
 pool.sessions[1].linksTruncated=nil
 pool.sessions[1].metrics.damage.meterDuration=35
 assert(not logs:NativeAnalysis(selected,'nativeBoss:1').boss.dps)
+pool.visits[2].periods[1].specSource='manual fallback'
+assert(not logs:CompareBoss(r.boss).seconds.percentile)
+pool.visits[2].periods[1].specSource='detected'
 pool.encounters[2].outcome='wipe'
 assert(not logs:CompareBoss(r.boss).seconds.percentile)
+-- Use a full buffer to displace the only session for a retained boss.
+local limit,oldEpoch=engine.sessionLimit,engine.epoch
+engine.epoch=42
+engine.sessionLimit=#pool.sessions
+local displaced=pool.sessions[#pool.sessions]
+engine:CaptureSession(90210,{guid=guid,instance={id=0},firstSeen=1,lastSeen=2},2)
+engine.sessionLimit,engine.epoch=limit,oldEpoch
+assert(pool.visits[5].bossSessions[1]==displaced)
+assert(#engine:GetDungeonAnalysis(guid,5).sessions==1)
+table.insert(pool.sessions,displaced)
+assert(#engine:GetDungeonAnalysis(guid,5).sessions==1,'Never count the same archived meter twice')
 ForeverCoachingDB.nativeCombat=oldDB

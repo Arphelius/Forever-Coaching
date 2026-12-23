@@ -26,8 +26,10 @@ local function openShared(token)
  local v=FC.myLogsView
  if v then v.shared=lines;v.refresh() end
 end
-SLASH_FOREVERCOACHINGFIGHT1='/fcfight'
-SlashCmdList.FOREVERCOACHINGFIGHT=openShared
+if SlashCmdList then
+ SLASH_FOREVERCOACHINGFIGHT1='/fcfight'
+ SlashCmdList.FOREVERCOACHINGFIGHT=openShared
+end
 local filter=ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_AddMessageEventFilter
 if filter and EventRegistry and EventRegistry.RegisterCallback then
  local function linkify(_,_,message,...)
@@ -36,9 +38,9 @@ if filter and EventRegistry and EventRegistry.RegisterCallback then
   return false,'|cff66ccff|Haddon:ForeverCoaching:'..message..'|h[ForeverCoaching fight]|h|r',...
  end
  for _,channel in ipairs({'PARTY','PARTY_LEADER','RAID','RAID_LEADER','GUILD','WHISPER','INSTANCE_CHAT','INSTANCE_CHAT_LEADER'}) do
-  filter('CHAT_MSG_'..channel,linkify)
+  pcall(filter,'CHAT_MSG_'..channel,linkify)
  end
- EventRegistry:RegisterCallback('SetItemRef',function(_,link)
+ pcall(EventRegistry.RegisterCallback,EventRegistry,'SetItemRef',function(_,link)
   if issecretvalue and issecretvalue(link) then return end
   local token=type(link)=='string' and link:match('^addon:ForeverCoaching:(FCF1:.*)$')
   if token then openShared(token) end

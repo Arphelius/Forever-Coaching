@@ -914,7 +914,7 @@ local function meterRows(report,sessions,instanceID)
     report[field]=(report[field] or 0)+metric.value
     sessionRate(report,session,field,metric)
     reads=reads+1
-    local breakdown=session.breakdowns[field]
+    local breakdown=session.breakdowns and session.breakdowns[field]
     if breakdown and breakdown.value and breakdown.meterDuration==metric.meterDuration then
      for _,spell in ipairs(breakdown.value) do
       amounts[spell.spellID]=(amounts[spell.spellID] or 0)+spell.amount
@@ -951,19 +951,22 @@ end
 
 -- Meter updates establish overlap only. Keep the whole session labelled as
 -- such and exclude ambiguous links, even if one of the sessions is settled.
-local function linkedSession(data,e)
+local function singleSession(data,e)
  if not e.key or not e.start or not e.finish or e.finish<=e.start or data.visit.truncated then return end
+ if data.visit.incompleteBossMeters and data.visit.incompleteBossMeters[e.key] then return end
  local match
  for _,s in ipairs(data.sessions) do
   if s.encounterLinks and s.encounterLinks[e.key] then
-   if match or s.phase~='settled' or s.scope~='boss-overlap-unverified' or s.linksTruncated
+   if match or s.scope~='boss-overlap-unverified' or s.linksTruncated
     or s.hasNonEncounterPeriod or s.encounterCount~=1 or s.periodCount~=1 then return end
    local id,link=next(s.periodLinks or {})
-   if not id or next(s.periodLinks,id) or link.state~='verified-update' then return end
+   if not id or next(s.periodLinks,id) or link.state~='verified-update' or not s.metrics then return end
    for _,p in ipairs(data.periods) do
     local d,keys=p.diagnostic,p.row.encounterKeys
     if p.row.id==id and keys and #keys==1 and keys[1]==e.key and not d.eventsTruncated
-     and d.start and d.finish and d.finish>e.start and d.start<e.finish then match=s end
+     and d.start and d.finish and d.finish>e.start and d.start<e.finish
+     and (not link.first or d.start+link.first<=e.finish)
+     and (not link.last or d.start+link.last>=e.start) then match=s end
    end
    if not match then return end
   end
@@ -974,12 +977,15 @@ end
 local function performance(data,e,s)
  local sample={id=e.id,difficulty=e.difficulty,start=e.recordedAt,outcome=e.outcome,name=e.name}
  if e.start and e.finish and e.finish>e.start then sample.seconds=e.finish-e.start end
- local identity
+ local identity,aligned
  for _,period in ipairs(data.periods) do
   for _,key in ipairs(period.row.encounterKeys or {}) do
    if key==e.key then
+    local d=period.diagnostic
+    aligned=aligned==nil and sample.seconds and d.start and d.finish
+     and math.abs(d.start-e.start)<=1 and math.abs(d.finish-e.finish)<=1 or false
     local r=period.record or period.row
-    if not r.class or not r.spec or r.specSource=='class only' or r.spec=='Unknown specialization' then return sample end
+    if not r.class or not r.spec or r.specSource~='detected' or r.spec=='Unknown specialization' then return sample end
     local spec=r.class..' '..r.spec
     if identity and identity~=spec then return sample end
     identity=spec
@@ -987,7 +993,7 @@ local function performance(data,e,s)
   end
  end
  sample.spec=identity
- if not s or not sample.seconds then return sample end
+ if not s or s.phase~='settled' or not aligned then return sample end
  -- Only compare aligned meter and encounter clocks. Never treat add damage
  -- as boss-target damage.
  local archive=s.metrics.meterDuration and s.metrics.meterDuration.value
@@ -1017,7 +1023,7 @@ function M:CompareBoss(current)
     if e.visitID==v.id and e.guid==v.guid and e.outcome=='success' and e.id==current.id
      and e.difficulty==current.difficulty and e.recordedAt and e.recordedAt~=current.start then
      data=data or FC.NativeCombat:GetDungeonAnalysis(v.guid,v.id)
-     local peer=data and performance(data,e,linkedSession(data,e))
+     local peer=data and performance(data,e,singleSession(data,e))
      local key=tostring(v.guid)..'/'..e.recordedAt
      if peer and peer.seconds and peer.spec==current.spec and not seen[key] then
       seen[key]=true
@@ -1049,7 +1055,8 @@ function M:NativeAnalysis(run,scope)
  local boss=data.bosses[tonumber(scope:match('^nativeBoss:(%d+)$'))]
  local encounter=boss and boss.encounter
  local sessions=scope=='overall' and data.sessions or scope=='trash' and data.trashSessions or {}
- local linked=encounter and linkedSession(data,encounter)
+ local candidate=encounter and singleSession(data,encounter)
+ local linked=candidate and candidate.phase=='settled' and candidate or nil
  if linked then sessions={linked} end
  local report={native=true,events={},spells={},coverage={},timelineStart=0,castCounts={},
   sessionCount=#sessions,periods=0,timed=0,limited=data.visit.truncated}
@@ -1057,11 +1064,20 @@ function M:NativeAnalysis(run,scope)
  if encounter then
   report.boss=performance(data,encounter,linked)
   report.linkedMeter=linked~=nil
+  for _,p in ipairs(data.periods) do
+   for _,key in ipairs(p.row.encounterKeys or {}) do
+    if key==encounter.key and next(p.diagnostic.events or {}) then report.meterUpdates=true end
+   end
+  end
   -- A mixed or evolving session is context only. Never copy these values
   -- into the attempt's metrics, exported totals or comparison sample.
-  if not linked then
+  if candidate and candidate.phase=='evolving' then
+   local context={native=true,evolving=true,coverage={},spells={},sessionCount=1}
+   meterRows(context,{candidate},data.visit.instanceID)
+   report.contextMeter=context
+  elseif not linked then
    for _,s in ipairs(data.sessions) do
-    if s.encounterLinks and s.encounterLinks[encounter.key] and not s.linksTruncated then
+    if s.encounterLinks and s.encounterLinks[encounter.key] and not s.linksTruncated and s.metrics then
      if report.contextMeter then report.contextMeter=nil;break end
      local function read(k)
       local m=s.metrics[k]
@@ -1357,7 +1373,7 @@ function M:FightLink(report,attempt,result)
  parts[#parts+1]=result and result.fight or '-'
  local token=table.concat(parts,':')
  if #token>250 then parts[4]=hex('?');token=table.concat(parts,':') end
- if #token<=250 then return token end
+ if #token<=250 and self:ReadFightLink(token) then return token end
 end
 function M:ReadFightLink(token)
  if type(token)~='string' or #token>250 or not token:match('^FCF1:[%w:%-]+$') then return end

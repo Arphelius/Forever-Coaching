@@ -41,7 +41,11 @@ Unattributed damage and unreliable rates may be unavailable.
 Pick a boss and, when applicable, an attempt. A single settled meter session with
 verified updates in one linked combat period can supply the ability breakdown.
 This may include adds and time outside the fight. Overlapping or evolving totals
-are shown separately as context and never scored as boss output.
+are shown separately as context and never scored as boss output. A single
+updating session can show provisional whole-pull ability rows. These stay
+out of exported boss totals, shared summaries and comparisons.
+Each retained visit can keep up to 16 boss-linked sessions displaced from
+the recent meter buffer. Earlier missing sessions cannot be recovered.
 
 **Export logs** selects a boss summary code. Copy it and send it as a standalone
 message in party, raid, instance, guild or whisper chat. Another player running
@@ -52,7 +56,7 @@ timing, available totals and any linked report ID, fight number and percentiles.
 Treat it as editable player-supplied data. Full timelines stay local.
 
 Local percentiles use at least three other retained kills of the same boss,
-difficulty, class and spec on this installation. A tie counts half and shorter
+difficulty, class and automatically detected spec on this installation. A tie counts half and shorter
 kills score higher. DPS and HPS require aligned clocks. The sample size is in
 parentheses. Missing spec data, wipes and pasted summaries never seed the pool.
 Native damage includes adds, so boss-target DPS requires a separate WCL result.
