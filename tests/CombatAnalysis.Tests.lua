@@ -90,6 +90,19 @@ assert(portraits>before and view.lastScope=="nativeBoss:1" and view.attemptPicke
 assert(view.parseButton:IsShown())
 view.exportButton:GetScript('OnClick')()
 assert(view.transferField:GetText():find('"attempt":2',1,true))
+local shared=view.shareField:GetText()
+assert(shared:match('^FCF1:') and #shared<=250 and FC.MyLogs:ReadFightLink(shared)[1]:find('Attempt 2'))
+assert(not FC.MyLogs:ReadFightLink(shared..':more'))
+assert(not FC.MyLogs:ReadFightLink((shared:gsub('FCF1:', 'FCF1:7c'))))
+local _,message,sender=TestChatFilters.CHAT_MSG_PARTY(nil,'CHAT_MSG_PARTY',shared,'Friend')
+assert(sender=='Friend' and message:find('[ForeverCoaching fight]',1,true))
+TestClickChatLink(message:match('|H([^|]+)|h'))
+assert(view.shared and view.sharedBack:IsShown())
+view.sharedBack:GetScript('OnClick')()
+SlashCmdList.FOREVERCOACHINGFIGHT(shared)
+assert(view.shared and view.sharedBack:IsShown())
+view.sharedBack:GetScript('OnClick')()
+assert(not view.shared and view.lastScope=='nativeBoss:1')
 view.attemptPicker:GetScript("OnClick")()
 click("Attempt 1")
 assert(view.lastScope=="nativeBoss:2" and not view.transfer and not view.parseButton:IsShown())
@@ -115,6 +128,12 @@ for _,change in ipairs({{'Fixture','Someone'},{'TestRealm','Other'},{':80:',':91
 end
 assert(logs:AttachParse(sample,'nativeBoss:1',token))
 assert(logs:LinkedParse(sample,'nativeBoss:1').percentile==94.2)
+for _,kind in ipairs({'playerspeed','bossdps','hps'}) do
+ assert(logs:AttachParse(sample,'nativeBoss:1',(token:gsub(':dps:',':'..kind..':'))))
+end
+local linked=logs:LinkedParse(sample,'nativeBoss:1')
+assert(linked.scores.dps and linked.scores.hps and linked.scores.playerspeed and linked.scores.bossdps)
+assert(not logs:AttachParse(sample,'nativeBoss:1',(token:gsub(':dps:',':unknown:'))))
 local catalog=FC.PublicRaidReports
 local e=sample.data.bosses[1].encounter
 for _,row in ipairs({{1084,9,251084,3001},{3337,242,3337,3002},{3484,243,3484,3003}}) do
@@ -135,6 +154,7 @@ assert(full.healing==2 and full.damageTaken==2 and full.deaths==1 and full.meter
 assert(full.spells.healing[1].amount==1 and full.spells.interrupts[1].spellID==55)
 assert(not FC:BuildReportAnalysis(run,"trash").healing,"A mixed session must not leak into trash")
 local boss=FC:BuildReportAnalysis(run,"nativeBoss:1")
+assert(boss.contextMeter.damage==450 and not boss.boss.dps)
 assert(not boss.damage and #boss.events==5 and boss.events[1].at==0 and boss.events[5].kind=="death")
 local period=FC:BuildReportAnalysis(run,"period:2")
 assert(#period.events==7 and period.events[4].kind=="cast_interrupted" and not period.interrupts)
@@ -296,3 +316,33 @@ assert(shown("No casts were recorded in the available portion"))
 a.hasTimeline=nil
 draw(a,"cast")
 assert(shown("Cast details are missing"))
+
+-- A settled meter is shown as linked, never as target-only damage.
+local oldDB=ForeverCoachingDB.nativeCombat
+local pool={schema=2,records={},visits={},sessions={},encounters={}}
+ForeverCoachingDB.nativeCombat=pool
+for i=1,5 do
+ local length=9+i
+ pool.visits[i]={guid=guid,id=i,periods={{id=i,diagnostic={start=1,finish=1+length},encounterKeys={i},
+  class='SHAMAN',spec=i==5 and 'Restoration' or 'Enhancement'}}}
+ pool.encounters[i]={guid=guid,visitID=i,key=i,id=90,name="Antu'sul",difficulty=2,recordedAt=100*i,
+  outcome='success',start=1,finish=1+length}
+ pool.sessions[i]={guid=guid,key='x'..i,visitID=i,phase='settled',scope='boss-overlap-unverified',
+  periodCount=1,periodLinks={[i]={state='verified-update'}},encounterCount=1,encounterLinks={[i]=true},
+  metrics={meterDuration={value=length},damage={status='recorded',value=100*length*i,meterDuration=length},
+   healing={status='recorded',value=5*length,meterDuration=length}},
+  breakdowns={damage={meterDuration=length,value={{spellID=55,amount=33}}}}}
+end
+local selected={native=true,quickParts={},guid=guid,visit=pool.visits[1],data=engine:GetDungeonAnalysis(guid,1)}
+local r=logs:NativeAnalysis(selected,'nativeBoss:1')
+assert(r.linkedMeter and r.damage==1000 and r.spells.damage[1].amount==33 and r.boss.hps==5)
+local comparison=logs:CompareBoss(r.boss)
+assert(comparison.dps.n==3 and comparison.dps.percentile==0 and comparison.hps.percentile==50 and comparison.seconds.percentile==100)
+pool.sessions[1].linksTruncated=true
+assert(not logs:NativeAnalysis(selected,'nativeBoss:1').damage)
+pool.sessions[1].linksTruncated=nil
+pool.sessions[1].metrics.damage.meterDuration=35
+assert(not logs:NativeAnalysis(selected,'nativeBoss:1').boss.dps)
+pool.encounters[2].outcome='wipe'
+assert(not logs:CompareBoss(r.boss).seconds.percentile)
+ForeverCoachingDB.nativeCombat=oldDB
