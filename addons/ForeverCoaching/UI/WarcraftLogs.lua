@@ -663,11 +663,15 @@ end
 local function raidBossOption(raidName,bossName,id,value)
  local option={value=value,label=bossName,id=id,icon='Interface\\Icons\\INV_Misc_QuestionMark'}
  local journal,lookup=journalIndex()
- local record,_,_,page=journalEntry(journal,lookup,{name=raidName})
+ local mapped=journal and journal.RUNLOG_ENCOUNTERS and journal.RUNLOG_ENCOUNTERS[id]
+ local zone=mapped and mapped[1] or raidName
+ local record,_,_,page=journalEntry(journal,lookup,{name=zone,aliases={((zone or ''):gsub('^The ',''))}})
  if record and journal.SetBossPortrait then
-  local wanted=id==3337 and 'bandalar' or key(bossName)
+  local wanted=id==3337 and 'bandalar' or key(mapped and mapped[2] or bossName)
   for _,boss in ipairs(record.bosses or {}) do
-   if key(boss.name)==wanted and not boss.trash then
+   local matches=key(boss.name)==wanted
+   for _,alias in ipairs(boss.aliases or {}) do if key(alias)==wanted then matches=true end end
+   if matches and not boss.trash then
     option.portrait=function(texture)return journal.SetBossPortrait(texture,page,boss) end
     break
    end
@@ -676,7 +680,16 @@ local function raidBossOption(raidName,bossName,id,value)
  return option
 end
 function FC:GetReviewEncounterOptions(run,reference)
- if run.native then return self.MyLogs:NativeOptions(run) end
+ if run.native then
+  local options=self.MyLogs:NativeOptions(run)
+  for _,entry in ipairs(options) do
+   if entry.attempts then
+    local boss=raidBossOption(run.visit.name,entry.label,entry.id,entry.value)
+    entry.icon,entry.portrait=boss.icon,boss.portrait
+   end
+  end
+  return options
+ end
  if run.raid then
   for _,zone in ipairs(self.PublicRaidReports and self.PublicRaidReports.zones or {}) do
    if zone.id==run.raid.zoneID then return {raidBossOption(zone.name,run.raid.name,run.raid.encounterID,'overall')} end
@@ -704,19 +717,25 @@ function FC:GetReviewEncounterOptions(run,reference)
    for _,alias in ipairs(boss.aliases or {}) do entry.keys[key(alias)]=true;bosses[key(alias)]=entry end
   end
  end
- local function mark(parts)
-  for _,part in ipairs(parts or {}) do
+ local function mark(parts,personal)
+  for index,part in ipairs(parts or {}) do
    if part.kind=='boss' then
     local id=key(part.name)
     if not bosses[id] then
      bosses[id]={value='boss:'..part.name,label=clean(part.name),keys={[id]=true},icon='Interface\\Icons\\INV_Misc_QuestionMark'}
      ordered[#ordered+1]=bosses[id]
     end
-    bosses[id].recorded=true
+    local entry=bosses[id]
+    entry.recorded=true
+    if personal then
+     entry.attempts=entry.attempts or {}
+     local n=#entry.attempts+1
+     entry.attempts[n]={value='pull:'..index,label='Attempt '..n}
+    end
    end
   end
  end
- mark(run.segments);mark(reference and reference.rotations)
+ mark(run.segments,true);mark(reference and reference.rotations)
  for _,entry in ipairs(ordered) do if entry.recorded then options[#options+1]=entry end end
  return options
 end

@@ -26,9 +26,11 @@ function FC:BuildMyLogsPage(parent)
  local spec=self:GuidePicker(parent,0,0,135,function(key)FC.MyLogs:SetSpec(key)end,true)
  local logging=Theme:NewButton(parent,'Start logging',100)
  local view={parent=parent,document=document,fightPicker=fight,specPicker=spec,loggingButton=logging};FC.myLogsView=view
- local scope='overall'
- local encounter=self:GuidePicker(parent,0,0,220,function(value)scope=value;view.refresh()end)
- toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(encounter,8);toolbar:SetFlexible(fight,180)
+ local scope,attemptScope='overall'
+ local encounter=self:GuidePicker(parent,0,0,220,function(value)scope=value;attemptScope=nil;view.refresh()end)
+ local attempt=self:GuidePicker(parent,0,0,130,function(value)attemptScope=value;view.refresh()end)
+ view.attemptPicker=attempt
+ toolbar:Add(fight,0);toolbar:Add(spec,8);toolbar:Add(encounter,8);toolbar:Add(attempt,8);toolbar:SetFlexible(fight,180)
  view.sectionPicker=encounter
  local report=FC:NewReportControls(document,function()view.refresh()end,true,true)
  view.reportControls=report
@@ -72,7 +74,7 @@ function FC:BuildMyLogsPage(parent)
   report:Hide()
   local reviewing=FC.MyLogs.reviewOpen==true
   categories:Select(reviewing and 2 or 1)
-  fight:SetShown(reviewing);spec:SetShown(reviewing);encounter:SetShown(reviewing)
+  fight:SetShown(reviewing);spec:SetShown(reviewing);encounter:SetShown(reviewing);attempt:Hide()
   importRow:SetShown(not reviewing)
   logging:SetText(FC.WarcraftLogs:GetLogging() and 'Stop logging' or 'Start logging')
   reference:Hide();rotationGuide:Hide()
@@ -101,7 +103,7 @@ function FC:BuildMyLogsPage(parent)
     document:Line('In-game capture. The Overall rate uses the span between the first and last captured pulls. Detailed events may be unavailable.',false,'muted')
    end
    if view.lastRun~=run and not (run.native and view.lastRun and view.lastRun.visit==run.visit) then
-    scope='overall';showExample=false;view.lastRun=run;view.lastScope=nil
+    scope='overall';attemptScope=nil;showExample=false;view.lastRun=run;view.lastScope=nil
    end
    if run.native and view.optionsRun and view.optionsRun.visit==run.visit then
     run=view.optionsRun
@@ -115,10 +117,18 @@ function FC:BuildMyLogsPage(parent)
    for _,option in ipairs(view.options) do if option.value==scope then selected=option;break end end
    scope=selected.value
    encounter:SetOptions(view.options,scope,'Choose encounter')
+   local attempts=selected.attempts
+   local analysisScope=scope
+   if attempts and #attempts>1 then
+    analysisScope=attempts[#attempts].value
+    for _,item in ipairs(attempts) do if item.value==attemptScope then analysisScope=item.value;break end end
+    attempt:SetOptions(attempts,analysisScope,'Choose attempt')
+    attempt:Show()
+   end
    if run.native then
-    if view.lastScope~=scope then
-     view.analysis=FC:BuildReportAnalysis(run,scope,false)
-     view.lastScope=scope
+    if view.lastScope~=analysisScope then
+     view.analysis=FC:BuildReportAnalysis(run,analysisScope,false)
+     view.lastScope=analysisScope
     end
     view.yourAnalysis=view.analysis
     view.referenceRun,view.referenceAnalysis=nil,nil
@@ -128,8 +138,8 @@ function FC:BuildMyLogsPage(parent)
     document:Finish()
     return
    end
-   if view.lastScope~=scope or view.lastReference~=model.reference or view.lastSpec~=model.selectedSpec then
-    view.yourAnalysis=FC:BuildReportAnalysis(run,scope,false,selected.keys)
+   if view.lastScope~=analysisScope or view.lastReference~=model.reference or view.lastSpec~=model.selectedSpec then
+    view.yourAnalysis=FC:BuildReportAnalysis(run,analysisScope,false,selected.keys)
     if run.raid then
      view.referenceRun=model.reference
      view.referenceAnalysis=FC:BuildReportAnalysis(model.reference,'overall',true)
@@ -142,7 +152,7 @@ function FC:BuildMyLogsPage(parent)
       or peer.key==run.id or not run.reportRole and run.difficulty~=1) then
      view.referenceRun,view.referenceAnalysis=nil,nil
     end
-    view.lastScope=scope;view.lastReference=model.reference;view.lastSpec=model.selectedSpec
+    view.lastScope=analysisScope;view.lastReference=model.reference;view.lastSpec=model.selectedSpec
    end
    local section=report.section or report.metric
    document:ReportHeading(selected.label..' comparison')
@@ -165,7 +175,7 @@ function FC:BuildMyLogsPage(parent)
     document:Line(run.quickReview and 'In-game raid review. Detailed report data is available in Archon.'
      or 'Imported raid summary. Phase, target and assignment differences can affect throughput.',false,'muted')
    elseif not showExample then
-   local review=FC.MyLogs:GetSectionReview(model,view.yourAnalysis,view.referenceAnalysis,view.referenceRun,scope,selected.keys,section)
+   local review=FC.MyLogs:GetSectionReview(model,view.yourAnalysis,view.referenceAnalysis,view.referenceRun,analysisScope,selected.keys,section)
    if review.summary then document:Group(selected.label..' review',review.summary) end
    if review.good then document:Group('What you did well',review.good,true) end
    if review.next then document:Group('Next Run Review',review.next,true) end

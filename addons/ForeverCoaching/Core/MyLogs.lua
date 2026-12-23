@@ -770,15 +770,23 @@ function M:NativeOptions(run)
  local data=FC.NativeCombat:GetDungeonAnalysis(run.guid,run.visit.id)
  run.data=data
  local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
-  {value='trash',label='Combined trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
- for i,boss in ipairs(data.bosses) do
+  {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+ local groups={}
+ -- Native encounters are stored newest first. Keep the original indices for analysis.
+ for i=#data.bosses,1,-1 do
+  local boss=data.bosses[i]
   local e=boss.encounter
-  local outcome=e.outcome=='success' and 'Kill' or e.outcome=='wipe' and 'Wipe' or 'Attempt'
-  options[#options+1]={value='nativeBoss:'..i,label=plain(boss.name)..' / '..outcome..' #'..e.key}
- end
- for i,p in ipairs(data.periods) do
-  local seconds=p.diagnostic.start and p.diagnostic.finish and p.diagnostic.finish-p.diagnostic.start
-  options[#options+1]={value='period:'..i,label='Combat '..p.name..(seconds and seconds>0 and (' / %.1fs'):format(seconds) or '')}
+  local id=tonumber(e.id)
+  local identity=id and id>0 and id or (e.name and e.name~='' and e.name:lower() or e)
+  local option=groups[identity]
+  if not option then
+   option={label=plain(boss.name),id=id,attempts={}}
+   groups[identity]=option
+   options[#options+1]=option
+  end
+  option.value='nativeBoss:'..i
+  local n=#option.attempts+1
+  option.attempts[n]={value=option.value,label='Attempt '..n}
  end
  return options
 end

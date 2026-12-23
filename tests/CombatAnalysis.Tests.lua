@@ -52,6 +52,17 @@ ForeverCoachingDB.myLogs={[guid]={quickRuns={{guid=guid,id="duplicate",segments=
 FC.PersonalCombatLog={schema=1,runs={{id="run-1",started=1,kind="run",guid=guid,kill=true,
     dungeonKey="import",difficulty=1,duration=15,damage={},casts={}}}}
 FC.PersonalCombatLog.runs[2]=FC.PersonalCombatLog.runs[1]
+local previousJournal=ForeverDungeonJournal_NS
+local portraits=0
+ForeverDungeonJournal_NS={RUNLOG_ENCOUNTERS={[267]={"Lower Blackrock Spire","Highlord Omokk"}},
+ DB={["Lower Blackrock Spire"]={bosses={{name="Highlord Omokk"}}}},
+ SetBossPortrait=function(texture,page,boss)
+  assert(page=="Lower Blackrock Spire" and boss.name=="Highlord Omokk")
+  portraits=portraits+1
+  return true
+ end}
+db.encounters[1].id=267
+db.encounters[2]={guid=guid,key=76,visitID=51,id=267,name="Test boss",outcome="wipe"}
 click("My Logs")
 local view=FC.myLogsView
 assert(view.model.ready and view.model.fight.native and #view.model.fights==3)
@@ -66,7 +77,24 @@ end
 assert(foundRow)
 view.fightPicker:GetScript("OnClick")()
 date=oldDate
-assert(view.analysis.damage==450 and view.analysis.duration==nil and #view.options==7)
+assert(view.analysis.damage==450 and view.analysis.duration==nil and #view.options==3)
+assert(view.options[2].label=="Trash" and view.options[3].label=="Test boss")
+assert(not view.attemptPicker:IsShown())
+view.sectionPicker:GetScript("OnClick")()
+assert(portraits>0)
+local before=portraits
+click("Test boss")
+assert(portraits>before and view.lastScope=="nativeBoss:1" and view.attemptPicker:IsShown())
+view.attemptPicker:GetScript("OnClick")()
+click("Attempt 1")
+assert(view.lastScope=="nativeBoss:2")
+view.sectionPicker:GetScript("OnClick")()
+click("Trash")
+assert(view.lastScope=="trash" and not view.attemptPicker:IsShown())
+view.sectionPicker:GetScript("OnClick")()
+click("Overall")
+assert(view.lastScope=="overall" and #view.model.fight.data.periods==4)
+ForeverDungeonJournal_NS=previousJournal
 assert(view.analysis.spells.damage[1].amount==200)
 local run=view.model.fight
 for _,field in ipairs({"healing","damageTaken","interrupts","dispels","deaths"}) do

@@ -97,6 +97,11 @@ ForeverDungeonJournal_NS={DB={['Blackfathom Deeps']={bosses={{name='Journal boss
 local options=fc:GetReviewEncounterOptions(run,{rotations={{kind='boss',name=bossName}}})
 assert(#options==3 and options[1].value=='overall' and options[2].value=='trash' and options[3].label=='Journal boss')
 assert(options[3].portrait({}),'Use the Journal portrait and merge equivalent encounters')
+assert(#options[3].attempts==1,'Reference encounters are not player attempts')
+local repeated={dungeonKey=run.dungeonKey,started=run.started,segments={run.segments[2],run.segments[1],run.segments[2]}}
+local choices=fc:GetReviewEncounterOptions(repeated)
+assert(#choices==3 and #choices[3].attempts==2 and choices[3].attempts[2].value=='pull:3')
+assert(fc:BuildReportAnalysis(repeated,'pull:3',false,choices[3].keys).damage==200)
 ForeverDungeonJournal_NS=old
 local boss=fc:BuildReportAnalysis(run,options[3].value,false,options[3].keys)
 local trash=fc:BuildReportAnalysis(run,'trash',false)
