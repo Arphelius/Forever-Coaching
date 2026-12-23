@@ -17,6 +17,61 @@ local function output(analysis,section)
  local label=section=='damageTaken' and 'damage taken' or section
  return string.format('%.0f %s',total,label)
 end
+local function openShared(token)
+ if issecretvalue and issecretvalue(token) then return end
+ local lines=FC.MyLogs:ReadFightLink(token)
+ if not lines then print('ForeverCoaching: invalid fight link.');return end
+ if InCombatLockdown and InCombatLockdown() then print('Open this review after combat.');return end
+ if not FC.myLogsView or not FC.myLogsView.parent:IsVisible() then FC:OpenMyLogs() end
+ local v=FC.myLogsView
+ if v then v.shared=lines;v.refresh() end
+end
+SLASH_FOREVERCOACHINGFIGHT1='/fcfight'
+SlashCmdList.FOREVERCOACHINGFIGHT=openShared
+local filter=ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_AddMessageEventFilter
+if filter and EventRegistry and EventRegistry.RegisterCallback then
+ local function linkify(_,_,message,...)
+  if issecretvalue and issecretvalue(message) then return false end
+  if type(message)~='string' or message:sub(1,5)~='FCF1:' or not FC.MyLogs:ReadFightLink(message) then return false end
+  return false,'|cff66ccff|Haddon:ForeverCoaching:'..message..'|h[ForeverCoaching fight]|h|r',...
+ end
+ for _,channel in ipairs({'PARTY','PARTY_LEADER','RAID','RAID_LEADER','GUILD','WHISPER','INSTANCE_CHAT','INSTANCE_CHAT_LEADER'}) do
+  filter('CHAT_MSG_'..channel,linkify)
+ end
+ EventRegistry:RegisterCallback('SetItemRef',function(_,link)
+  if issecretvalue and issecretvalue(link) then return end
+  local token=type(link)=='string' and link:match('^addon:ForeverCoaching:(FCF1:.*)$')
+  if token then openShared(token) end
+ end,FC.MyLogs)
+end
+local function bossSummary(doc,report,result)
+ local b=report.boss
+ if not b then return end
+ local casts={}
+ for _,event in ipairs(report.events) do
+  if event.kind=='cast' and #casts<4 then casts[#casts+1]=event.name end
+ end
+ doc:Line((b.outcome=='success' and 'Kill' or b.outcome=='wipe' and 'Wipe' or 'Attempt')..
+  '  /  '..(b.seconds and ('%.1fs'):format(b.seconds) or 'Duration unavailable')..'  /  '..(b.spec or 'Spec unavailable'))
+ if report.linkedMeter then doc:Line(report.note,false,'muted')
+ elseif #casts>0 then doc:Line('First recorded casts  /  '..table.concat(casts,'  >  ')) end
+ local scores=result and (result.scores or {[result.metric]=result.percentile})
+ if scores then
+  local fields={}
+  for i,key in ipairs({'dps','hps','playerspeed','bossdps'}) do
+   fields[i]=({'DPS','HPS','Speed','Boss DPS'})[i]..' '..(scores[key] and ('%.2f'):format(scores[key]) or '-')
+  end
+  doc:Line('Imported WCL  /  '..table.concat(fields,'    '))
+ end
+ if b.outcome~='success' or not b.spec then return end
+ report.comparison=report.comparison or FC.MyLogs:CompareBoss(b)
+ local fields={}
+ for i,key in ipairs({'dps','hps','seconds'}) do
+  local c=report.comparison[key]
+  if b[key] then fields[#fields+1]=({'DPS','HPS','Speed'})[i]..' '..(c and c.percentile and ('%.1f (%d)'):format(c.percentile,c.n) or ((c and c.n or 0)..'/3 kills')) end
+ end
+ if #fields>0 then doc:Line('Local same-spec percentiles  /  '..table.concat(fields,'    '),false,'muted') end
+end
 function FC:BuildMyLogsPage(parent)
  local Theme=self.ClassicTheme;local M=Theme.METRICS
  local document=Theme:Document(parent,M.documentTop-32,'report')
@@ -42,6 +97,7 @@ function FC:BuildMyLogsPage(parent)
   view.notice=nil
   if index==1 then FC.MyLogs:CloseReview()
   else
+   view.optionsRun=nil;view.lastScope=nil
    local ok,message=FC.MyLogs:OpenLatestSavedReview()
    if not ok then view.notice=message end
   end
@@ -58,14 +114,24 @@ function FC:BuildMyLogsPage(parent)
  local export=Theme:NewButton(parent,'Export logs',96)
  local link=Theme:NewButton(parent,'Link parse',90)
  header:Add(export,8);header:Add(link,6)
+ local back=Theme:NewButton(parent,'Back to My Logs',135)
+ header:Add(back,6)
+ view.sharedBack=back
+ back:SetScript('OnClick',function()view.shared=nil;view.refresh()end)
  local field=copyBox('')
+ local share=copyBox('')
+ share:SetMaxLetters(0)
+ view.shareField=share
  field:SetMaxLetters(0)
  view.exportButton,view.parseButton,view.transferField=export,link,field
  local function toggle(mode)
   view.transfer=view.transfer~=mode and mode or nil
   view.notice=nil
   view.refresh()
-  if view.transfer and field:IsShown() then field:SetFocus();field:HighlightText() end
+  if view.transfer and field:IsShown() then
+   local box=share:IsShown() and share or field
+   box:SetFocus();box:HighlightText()
+  end
  end
  export:SetScript('OnClick',function()toggle('export')end)
  link:SetScript('OnClick',function()toggle('parse')end)
@@ -79,10 +145,15 @@ function FC:BuildMyLogsPage(parent)
  end)
  local function transferRow(run,label,attemptNumber)
   local result=FC.MyLogs:LinkedParse(run,view.transferScope)
-  if result then
-   document:Line(('Imported WCL %s parse: %.2f  /  %s, fight %s'):format(result.metric:upper(),result.percentile,result.code,result.fight))
-  end
+  view.linkedResult=result
   if view.transfer=='export' then
+   if view.yourAnalysis and view.yourAnalysis.boss then
+    local token=FC.MyLogs:FightLink(view.yourAnalysis,attemptNumber,result)
+    if token then
+     document:Line('Ctrl+C to share your name and fight summary in chat. Open with /fcfight followed by the code.')
+     share:SetText(token);share:Show();document:AddWidget(share,28)
+    else document:Line('Summary too long for chat. Use JSON below.') end
+   end
    local text=FC.MyLogs:ExportReview(run,view.yourAnalysis,label,attemptNumber)
    if not text then document:Line('No personal data available for this selection.');return end
    document:Line('Your review (JSON). Press Ctrl+C to copy. This is not a raw combat log for uploading.')
@@ -111,7 +182,16 @@ function FC:BuildMyLogsPage(parent)
  end
  function view.refresh()
   report:Hide()
-  field:Hide();export:Hide();link:Hide()
+  field:Hide();share:Hide();export:Hide();link:Hide()
+  categories:SetShown(not view.shared);logging:SetShown(not view.shared);back:SetShown(view.shared~=nil)
+  if view.shared then
+   view.transfer=nil
+   for _,w in ipairs({fight,spec,encounter,attempt,importRow,reference,rotationGuide,sources}) do w:Hide() end
+   document:Reset();document:ReportHeading('Shared fight')
+   for _,line in ipairs(view.shared) do document:Line(line) end
+   document:Line('Player-supplied summary. Missing values are shown as dashes. Meter totals may include adds. Excluded from rankings.',false,'muted')
+   document:Finish();return
+  end
   local reviewing=FC.MyLogs.reviewOpen==true
   categories:Select(reviewing and 2 or 1)
   fight:SetShown(reviewing);spec:SetShown(reviewing);encounter:SetShown(reviewing);attempt:Hide()
@@ -180,6 +260,7 @@ function FC:BuildMyLogsPage(parent)
     view.referenceRun,view.referenceAnalysis=nil,nil
     transferRow(run,selected.label,attemptNumber)
     document:ReportHeading(selected.label)
+    bossSummary(document,view.analysis,view.linkedResult)
 
     report:Draw(view.analysis,selected.label)
     document:Finish()
