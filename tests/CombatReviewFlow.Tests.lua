@@ -150,19 +150,24 @@ local function tutorialButton(label)
     error('Missing tutorial button '..label)
 end
 local function stepNext() tutorialButton('Next').scripts.OnClick() end
-for i=1,7 do stepNext() end
-local function visibleField(value)
+local function checkPage(phrase)
+    local found=false
     for _,widget in ipairs(TestFrames) do
-        if widget.parent==tutorial and widget.frameType=='EditBox' and widget:IsShown() and widget.text==value then return true end
+        if widget.parent==tutorial and widget:IsShown() then
+            assert(widget.frameType~='EditBox' and widget.text~='Start logging manually')
+            if widget.text and widget.text:find(phrase,1,true) then found=true end
+        end
     end
+    assert(found and not logged,phrase)
 end
-assert(visibleField('https://www.archon.gg/download') and not logged)
-tutorialButton('Start logging manually').scripts.OnClick()
-assert(logged,'Only the explicit action enables logging')
+for i=1,6 do stepNext() end
+checkPage('automatically records')
 stepNext()
-assert(visibleField([[Interface\AddOns\ForeverCoaching\Helpers\Watch-MyLogs.cmd]]))
+checkPage('Check latest review')
+stepNext()
+checkPage('Export logs')
 tutorialButton('Back').scripts.OnClick()
-assert(visibleField('https://www.archon.gg/download'))
+checkPage('Check latest review')
 for i=1,5 do stepNext() end
 tutorialButton('Done').scripts.OnClick()
 assert(not tutorial:IsShown() and ForeverCoachingDB.setupTutorialSeen and ForeverCoachingDB.setupTutorialRevision==2)
