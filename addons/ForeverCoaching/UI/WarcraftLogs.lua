@@ -675,6 +675,7 @@ local function raidBossOption(raidName,bossName,id,value)
  end
  return option
 end
+function FC:ReviewBossOption(...) return raidBossOption(...) end
 function FC:GetReviewEncounterOptions(run,reference)
  if run.native then return self.MyLogs:NativeOptions(run) end
  if run.raid then
