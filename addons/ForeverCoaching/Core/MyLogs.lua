@@ -781,6 +781,10 @@ function M:ExportReview(run,report,label,attempt)
   '"run":'..quote(run.zoneName or run.name or run.dungeonKey),'"startMs":'..numberJSON(run.started and run.started>0 and run.started),
   '"selection":'..quote(label),'"attempt":'..numberJSON(attempt),'"coverage":"recorded data only"',
   '"meterSessions":'..numberJSON(report.sessionCount)}
+ if report.boss then
+  lines[#lines+1]='"bossSeconds":'..numberJSON(report.boss.seconds)
+  lines[#lines+1]='"linkedMeter":'..tostring(report.linkedMeter==true)
+ end
  for _,key in ipairs({'damage','healing','damageTaken','interrupts','dispels','deaths'}) do
   local rows={}
   for _,spell in ipairs(report.spells and report.spells[key] or {}) do
@@ -835,9 +839,9 @@ function M:AttachParse(run,scope,input)
  local key,e=parseKey(run,scope)
  if not key then return false,'Select a native boss kill with recorded start and end times.' end
  local code,fight,id,diff,start,duration,name,realm,metric,score=input:match(
-  '^%s*FCWCL1:([%w]+):(%d+):(%d+):(%d+):(%d+):(%d+):([^:|%c]+):([^:|%c]+):([dh]ps):(%d+%.?%d*)%s*$')
+  '^%s*FCWCL1:([%w]+):(%d+):(%d+):(%d+):(%d+):(%d+):([^:|%c]+):([^:|%c]+):([a-z]+):(%d+%.?%d*)%s*$')
  score=tonumber(score)
- if not code or #code~=16 or not score or score>100 or #fight>8 or tonumber(fight)<1 or tonumber(duration)<1 then return false,'Invalid Warcraft Logs result.' end
+ if not ({dps=true,hps=true,playerspeed=true,bossdps=true})[metric] or not code or #code~=16 or not score or score>100 or #fight>8 or tonumber(fight)<1 or tonumber(duration)<1 then return false,'Invalid Warcraft Logs result.' end
  if UnitGUID('player')~=run.guid or (UnitName('player') or ''):lower()~=name:lower() or identity(GetRealmName())~=identity(realm)
   or not matchesFight(e,tonumber(id),tonumber(diff)) or math.abs(tonumber(start)-e.recordedAt)>5
   or math.abs(tonumber(duration)-(e.finish-e.start))>5 then
@@ -845,7 +849,13 @@ function M:AttachParse(run,scope,input)
  end
  local saved=ForeverCoachingDB
  saved.linkedParses=saved.linkedParses or {}
- saved.linkedParses[key]={code=code,fight=fight,metric=metric,percentile=score}
+ local old=saved.linkedParses[key]
+ local scores={}
+ if old and old.code==code and old.fight==fight then
+  scores=old.scores or {[old.metric]=old.percentile}
+ end
+ scores[metric]=score
+ saved.linkedParses[key]={code=code,fight=fight,metric=metric,percentile=score,scores=scores}
  return true,'Imported Warcraft Logs result for this kill.'
 end
 
@@ -939,6 +949,98 @@ local function meterRows(report,sessions,instanceID)
  end
 end
 
+-- Meter updates establish overlap only. Keep the whole session labelled as
+-- such and exclude ambiguous links, even if one of the sessions is settled.
+local function linkedSession(data,e)
+ if not e.key or not e.start or not e.finish or e.finish<=e.start or data.visit.truncated then return end
+ local match
+ for _,s in ipairs(data.sessions) do
+  if s.encounterLinks and s.encounterLinks[e.key] then
+   if match or s.phase~='settled' or s.scope~='boss-overlap-unverified' or s.linksTruncated
+    or s.hasNonEncounterPeriod or s.encounterCount~=1 or s.periodCount~=1 then return end
+   local id,link=next(s.periodLinks or {})
+   if not id or next(s.periodLinks,id) or link.state~='verified-update' then return end
+   for _,p in ipairs(data.periods) do
+    local d,keys=p.diagnostic,p.row.encounterKeys
+    if p.row.id==id and keys and #keys==1 and keys[1]==e.key and not d.eventsTruncated
+     and d.start and d.finish and d.finish>e.start and d.start<e.finish then match=s end
+   end
+   if not match then return end
+  end
+ end
+ return match
+end
+
+local function performance(data,e,s)
+ local sample={id=e.id,difficulty=e.difficulty,start=e.recordedAt,outcome=e.outcome,name=e.name}
+ if e.start and e.finish and e.finish>e.start then sample.seconds=e.finish-e.start end
+ local identity
+ for _,period in ipairs(data.periods) do
+  for _,key in ipairs(period.row.encounterKeys or {}) do
+   if key==e.key then
+    local r=period.record or period.row
+    if not r.class or not r.spec or r.specSource=='class only' or r.spec=='Unknown specialization' then return sample end
+    local spec=r.class..' '..r.spec
+    if identity and identity~=spec then return sample end
+    identity=spec
+   end
+  end
+ end
+ sample.spec=identity
+ if not s or not sample.seconds then return sample end
+ -- Only compare aligned meter and encounter clocks. Never treat add damage
+ -- as boss-target damage.
+ local archive=s.metrics.meterDuration and s.metrics.meterDuration.value
+ if not finite(archive) or archive<=0 or math.abs(archive-sample.seconds)>1 then return sample end
+ for metric,field in pairs({dps='damage',hps='healing'}) do
+  local m=s.metrics[field]
+  if m and m.status=='recorded' and finite(m.value) then
+   local tmp={rates={}}
+   sessionRate(tmp,s,field,m)
+   sample[metric]=tmp.rates[field] and tmp.rates[field].low
+  end
+ end
+ return sample
+end
+
+-- Compare against other retained kills. No remote or pasted scores enter this pool.
+function M:CompareBoss(current)
+ local counts,results={},{}
+ if not current or current.outcome~='success' or not current.spec or not current.id
+  or not current.difficulty or not current.start or not current.seconds then return results end
+ local db=ForeverCoachingDB.nativeCombat
+ local seen={}
+ for _,visits in ipairs({db.visits or {},db.raidVisits or {}}) do
+  for _,v in ipairs(visits) do
+   local data
+   for _,e in ipairs(db.encounters or {}) do
+    if e.visitID==v.id and e.guid==v.guid and e.outcome=='success' and e.id==current.id
+     and e.difficulty==current.difficulty and e.recordedAt and e.recordedAt~=current.start then
+     data=data or FC.NativeCombat:GetDungeonAnalysis(v.guid,v.id)
+     local peer=data and performance(data,e,linkedSession(data,e))
+     local key=tostring(v.guid)..'/'..e.recordedAt
+     if peer and peer.seconds and peer.spec==current.spec and not seen[key] then
+      seen[key]=true
+      for _,k in ipairs({'dps','hps','seconds'}) do
+       if current[k] and peer[k] then
+        local c=counts[k] or {n=0,below=0}
+        counts[k]=c
+        c.n=c.n+1
+        local diff=(current[k]-peer[k])*(k=='seconds' and -1 or 1)
+        c.below=c.below+(diff>0 and 1 or diff==0 and .5 or 0)
+       end
+      end
+     end
+    end
+   end
+  end
+ end
+ for key,c in pairs(counts) do
+  results[key]={n=c.n,percentile=c.n>=3 and 100*c.below/c.n or nil}
+ end
+ return results
+end
+
 local markerNames={movement_start='Moving',movement_stop='Stationary',death='Player death',cast_interrupted='Cast interrupted'}
 function M:NativeAnalysis(run,scope)
  if not run.data then self:NativeOptions(run) end
@@ -947,9 +1049,30 @@ function M:NativeAnalysis(run,scope)
  local boss=data.bosses[tonumber(scope:match('^nativeBoss:(%d+)$'))]
  local encounter=boss and boss.encounter
  local sessions=scope=='overall' and data.sessions or scope=='trash' and data.trashSessions or {}
+ local linked=encounter and linkedSession(data,encounter)
+ if linked then sessions={linked} end
  local report={native=true,events={},spells={},coverage={},timelineStart=0,castCounts={},
   sessionCount=#sessions,periods=0,timed=0,limited=data.visit.truncated}
  meterRows(report,sessions,data.visit.instanceID)
+ if encounter then
+  report.boss=performance(data,encounter,linked)
+  report.linkedMeter=linked~=nil
+  -- A mixed or evolving session is context only. Never copy these values
+  -- into the attempt's metrics, exported totals or comparison sample.
+  if not linked then
+   for _,s in ipairs(data.sessions) do
+    if s.encounterLinks and s.encounterLinks[encounter.key] and not s.linksTruncated then
+     if report.contextMeter then report.contextMeter=nil;break end
+     local function read(k)
+      local m=s.metrics[k]
+      if m and m.status=='recorded' and finite(m.value) then return m.value end
+     end
+     report.contextMeter={damage=read('damage'),healing=read('healing'),damageTaken=read('damageTaken'),
+      evolving=s.phase~='settled'}
+    end
+   end
+  end
+ end
  report.meterDeaths=report.deaths
  local deaths,previousEnd,pull={},nil,nil
  local origin=period and period.diagnostic.start or encounter and encounter.start
@@ -1035,6 +1158,8 @@ function M:NativeAnalysis(run,scope)
  end)
  if encounter and (not encounter.start or not encounter.finish) then
   report.note='The boss start or end was not recorded. Events cannot be assigned to this fight.'
+ elseif linked then
+  report.note='Linked meter session. Totals can include adds and time outside the boss fight.'
  elseif encounter or period then
   report.note='Only events inside this window are shown. Separate meter totals are unavailable.'
  elseif scope=='trash' then
@@ -1203,4 +1328,63 @@ function M:GetModel(onIndexReady)
  end
  reviewRotation(model,class,selected)
  return model
+end
+
+-- A self-contained, untrusted summary. Never deserialize executable data,
+-- write to the recipient's history or submit a shared score for comparison.
+local function hex(s)
+ return (s:gsub('.',function(c)return ('%02x'):format(c:byte())end))
+end
+local function unhex(s)
+ if #s%2~=0 or #s>160 or s:find('[^%x]') then return end
+ local text=s:gsub('%x%x',function(pair)return string.char(tonumber(pair,16))end)
+ if not text:find('[|%c]') then return text end
+end
+local function digits(v)
+ return finite(v) and v>=0 and ('%.0f'):format(v) or '-'
+end
+local metrics={'dps','hps','playerspeed','bossdps'}
+function M:FightLink(report,attempt,result)
+ local b=report.boss
+ if not b then return end
+ local scores=result and (result.scores or {[result.metric]=result.percentile}) or {}
+ local parts={'FCF1',hex(UnitName('player') or '?'),hex(b.name or '?'),hex(b.spec or '?'),
+  digits(b.id),digits(b.difficulty),digits(b.start),digits(attempt or 1),b.outcome or 'unknown',
+  digits(b.seconds and b.seconds*1000),digits(report.damage),digits(report.healing),digits(report.damageTaken),
+  digits(report.deaths),digits(report.interrupts),digits(report.dispels)}
+ for _,metric in ipairs(metrics) do parts[#parts+1]=digits(scores[metric] and scores[metric]*100) end
+ parts[#parts+1]=result and result.code or '-'
+ parts[#parts+1]=result and result.fight or '-'
+ local token=table.concat(parts,':')
+ if #token>250 then parts[4]=hex('?');token=table.concat(parts,':') end
+ if #token<=250 then return token end
+end
+function M:ReadFightLink(token)
+ if type(token)~='string' or #token>250 or not token:match('^FCF1:[%w:%-]+$') then return end
+ local p={}
+ for s in (token..':'):gmatch('([^:]*):') do p[#p+1]=s end
+ if #p~=22 or not ({success=true,wipe=true,unknown=true})[p[9]] then return end
+ for i=2,4 do p[i]=unhex(p[i]);if not p[i] or p[i]=='' then return end end
+ for i=5,20 do
+  if i~=9 then
+   if p[i]=='-' then p[i]=nil
+   elseif not p[i]:match('^%d+$') or #p[i]>13 or i>=17 and tonumber(p[i])>10000 then return
+   else p[i]=tonumber(p[i]) end
+  end
+ end
+ if p[21]=='-' and p[22]~='-' then return end
+ if p[21]~='-' and (#p[21]~=16 or not p[21]:match('^%w+$') or not p[22]:match('^%d+$') or #p[22]>8) then return end
+ local lines={p[2]..'  /  '..p[4]..'  /  '..p[3]..'  /  Attempt '..(p[8] or '?')..'  /  '..p[9],
+  'Difficulty '..(p[6] or '?')..'  /  '..(p[10] and ('%.1fs'):format(p[10]/1000) or 'Time unavailable'),
+  'Linked meter  /  Damage '..(p[11] or '-')..'    Healing '..(p[12] or '-')..'    Taken '..(p[13] or '-'),
+  'Deaths '..(p[14] or '-')..'    Interrupts '..(p[15] or '-')..'    Dispels '..(p[16] or '-')}
+ if p[21]~='-' then
+  local scores={}
+  for i,label in ipairs({'DPS','HPS','Speed','Boss DPS'}) do
+   if p[i+16] then scores[#scores+1]=label..' '..p[i+16]/100 end
+  end
+  lines[#lines+1]='Shared percentiles  /  '..table.concat(scores,'    ')
+  lines[#lines+1]='https://forever.warcraftlogs.com/reports/'..p[21]..'#fight='..p[22]
+ end
+ return lines
 end
