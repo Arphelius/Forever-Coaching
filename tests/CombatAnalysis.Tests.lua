@@ -62,6 +62,8 @@ ForeverDungeonJournal_NS={RUNLOG_ENCOUNTERS={[267]={"Lower Blackrock Spire","Hig
   return true
  end}
 db.encounters[1].id=267
+db.encounters[1].difficulty=2
+db.encounters[1].recordedAt=80
 db.encounters[2]={guid=guid,key=76,visitID=51,id=267,name="Test boss",outcome="wipe"}
 click("My Logs")
 local view=FC.myLogsView
@@ -85,9 +87,12 @@ assert(portraits>0)
 local before=portraits
 click("Test boss")
 assert(portraits>before and view.lastScope=="nativeBoss:1" and view.attemptPicker:IsShown())
+assert(view.parseButton:IsShown())
+view.exportButton:GetScript('OnClick')()
+assert(view.transferField:GetText():find('"attempt":2',1,true))
 view.attemptPicker:GetScript("OnClick")()
 click("Attempt 1")
-assert(view.lastScope=="nativeBoss:2")
+assert(view.lastScope=="nativeBoss:2" and not view.transfer and not view.parseButton:IsShown())
 view.sectionPicker:GetScript("OnClick")()
 click("Trash")
 assert(view.lastScope=="trash" and not view.attemptPicker:IsShown())
@@ -96,6 +101,30 @@ click("Overall")
 assert(view.lastScope=="overall" and #view.model.fight.data.periods==4)
 ForeverDungeonJournal_NS=previousJournal
 assert(view.analysis.spells.damage[1].amount==200)
+view.exportButton:GetScript('OnClick')()
+assert(view.transferField:GetText():find('"damage":{"total":450',1,true))
+assert(view.transferField:GetText():find('"healing":{"total":null',1,true))
+view.exportButton:GetScript('OnClick')()
+local sample={guid=guid,native=true,visit={id=11},data={bosses={{encounter={
+ key=3,id=444,difficulty=2,start=30,finish=40,recordedAt=80,outcome='success'}}}}}
+local token='FCWCL1:1234567890ABCDEF:1:444:2:80:10:Fixture:TestRealm:dps:94.2'
+local logs=FC.MyLogs
+assert(not logs:AttachParse(sample,'overall',token))
+for _,change in ipairs({{'Fixture','Someone'},{'TestRealm','Other'},{':80:',':91:'},{':444:',':445:'},{':2:',':3:'},{':10:',':20:'},{'94.2','101'}}) do
+ assert(not logs:AttachParse(sample,'nativeBoss:1',(token:gsub(change[1],change[2]))))
+end
+assert(logs:AttachParse(sample,'nativeBoss:1',token))
+assert(logs:LinkedParse(sample,'nativeBoss:1').percentile==94.2)
+local catalog=FC.PublicRaidReports
+local e=sample.data.bosses[1].encounter
+for _,row in ipairs({{1084,9,251084,3001},{3337,242,3337,3002},{3484,243,3484,3003}}) do
+ e.id,e.difficulty=row[1],row[2]
+ FC.PublicRaidReports={zones={{id=row[4],encounters={{id=row[3]}},difficulties={{id=3}}}}}
+ local translated=token:gsub(':444:2:',':'..row[3]..':3:')
+ assert(logs:AttachParse(sample,'nativeBoss:1',translated))
+ assert(not logs:AttachParse(sample,'nativeBoss:1',(translated:gsub(':3:80:',':4:80:'))))
+end
+FC.PublicRaidReports=catalog
 local run=view.model.fight
 for _,field in ipairs({"healing","damageTaken","interrupts","dispels","deaths"}) do
  session.metrics[field]={status="recorded",value=2,meterDuration=23}
@@ -154,6 +183,14 @@ local old={id="quick-old",guid=guid,raid={encounterID=444,difficulty=2},started=
 table.insert(ForeverCoachingDB.myLogs[guid].quickRuns,old)
 FC.MyLogs:SetFight(old.id)
 assert(#view.model.fights==3 and view.model.fight.visit==raid)
+db.encounters[2].outcome='success'
+view.sectionPicker:GetScript('OnClick')()
+click('Unknown boss')
+assert(view.parseButton:IsShown())
+view.parseButton:GetScript('OnClick')()
+view.transferField:SetText(token)
+view.transferField:GetScript('OnEnterPressed')(view.transferField)
+assert(not view.transfer and logs:LinkedParse(view.model.fight,'nativeBoss:1').percentile==94.2)
 local legacy=FC:BuildReportAnalysis(view.model.fight,"nativeBoss:1")
 assert(#legacy.events==1 and legacy.events[1].at==2 and not legacy.damage)
 old.segments[1].duration=4

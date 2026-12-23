@@ -1,8 +1,7 @@
 # Forever-Coaching
 
-On your first login with the addon, a separate setup window walks you through
-Archon logging, the local log helper, talent builds and dungeon reviews. Reopen
-it from the **Tutorial** tab or with `/fctutorial`.
+The first-login tour covers your build and automatic in-game reviews.
+To replay it, open **Tutorial** or type `/fctutorial` and select **Start guided tutorial**.
 
 Forever Coaching combines talent builds, class guides, combat recording and fight
 reviews for World of Warcraft: Forever. The live rotation engine, icon strip,
@@ -30,14 +29,47 @@ Optimization supports the **35 pre-raid dungeons/wings** in
 coverage. Raids are excluded from the current public-report collector.
 See [public report data and limitations](docs/warcraftlogs.md).
 
-**My Logs** imports your own recorded fights and compares class ability use with a
-matching catalog example. On Windows, run `Helpers/Create-Import-Shortcut.cmd`
-once from the installed addon folder. Start logging before a run, then use
-**Import Forever Logs** on the desktop and type `/reload`. The helper needs Node.js but no API
-credentials. Choose the spec you played; the raw log does not verify that choice.
-Private imports are excluded from release ZIPs. The tab recommends the
-[Archon App](https://www.archon.gg/download) for Warcraft Logs uploads and live
-logging; local addon imports are a separate step.
+**My Logs** automatically records supported dungeon and raid visits using data
+the game shares with ForeverCoaching. Play with the addon enabled, then choose
+**My Logs → Check latest review**. Select a visit, then Overall, Trash or a boss.
+The addon works on its own for native reviews. Some boss portraits depend on
+matching Dungeon Journal artwork. Partial coverage means some details are missing.
+Unattributed damage and unreliable rates may be unavailable.
+
+**Export logs** opens a selected personal review for copying with Ctrl+C.
+Save the text as JSON. It includes the instance, visit start in milliseconds,
+selection, attempt number for repeated bosses, available totals, coverage, ability rows (spell ID, name, amount),
+event rows (seconds, kind, spell ID, name, count) and grouped cast counts.
+Missing numbers are null. Check the contents before sharing. The review cannot
+replace WoW's raw combat log for Warcraft Logs uploads.
+
+### Optional Warcraft Logs parse lookup (experimental)
+
+1. Find an eligible public kill already uploaded to [Warcraft Logs Forever](https://forever.warcraftlogs.com/).
+   A teammate's public report is fine. Use the report code and numeric fight ID.
+2. On your computer, use Node.js 18+ and set `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET`
+   in the helper's environment using your [API client](https://www.warcraftlogs.com/api/docs).
+   Keep credentials out of the addon, chat and shared files.
+3. From the repository run `node tools/wcl-parse.cjs REPORT_CODE FIGHT_ID NAME "REALM" dps`.
+   Use `hps` for healing. The helper sends the report code, fight ID and metric to WCL.
+   It matches the player locally and never uploads your review.
+4. In My Logs select the matching native boss kill, click **Link parse**, paste
+   the FCWCL1 line and press Enter. The line contains the report, character,
+   realm, timing and percentile. The addon checks the current character, realm,
+   encounter ID, difficulty, start and duration (five seconds of tolerance).
+   If a match fails, check the selection. Some reports use different identifiers
+   or have no ranking. The helper requires a unique player and realm in both the
+   report and rankings. Known Normal raid IDs are matched using the raid catalog.
+
+The pasted result is editable and cannot serve as proof of rank. The most recent
+import replaces the previous metric for that kill. Repeat the lookup to refresh it.
+
+### Optional detailed imports
+
+On Windows run `Helpers/Create-Import-Shortcut.cmd` once from the installed addon
+folder. Start logging before a run, use **Import Forever Logs** on the desktop
+and type `/reload`. This separate local helper requires Node.js and no API credentials.
+Choose the spec you played. Private imports are excluded from release ZIPs.
 
 **Next Run Review** gives one practice goal and a copyable reference link.
 When the game confirms a Dungeon Finder completion, leaving the instance opens

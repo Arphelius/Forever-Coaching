@@ -55,6 +55,45 @@ function FC:BuildMyLogsPage(parent)
   box:SetScript('OnEditFocusGained',function(self)self:HighlightText()end)
   return box
  end
+ local export=Theme:NewButton(parent,'Export logs',96)
+ local link=Theme:NewButton(parent,'Link parse',90)
+ header:Add(export,8);header:Add(link,6)
+ local field=copyBox('')
+ field:SetMaxLetters(0)
+ view.exportButton,view.parseButton,view.transferField=export,link,field
+ local function toggle(mode)
+  view.transfer=view.transfer~=mode and mode or nil
+  view.notice=nil
+  view.refresh()
+  if view.transfer and field:IsShown() then field:SetFocus();field:HighlightText() end
+ end
+ export:SetScript('OnClick',function()toggle('export')end)
+ link:SetScript('OnClick',function()toggle('parse')end)
+ field:SetScript('OnEscapePressed',function(self) self:ClearFocus();view.transfer=nil;view.refresh() end)
+ field:SetScript('OnEnterPressed',function(self)
+  if view.transfer~='parse' then return end
+  local ok,msg=FC.MyLogs:AttachParse(view.model.fight,view.transferScope,self:GetText())
+  view.notice=msg
+  if ok then self:ClearFocus();view.transfer=nil end
+  view.refresh()
+ end)
+ local function transferRow(run,label,attemptNumber)
+  local result=FC.MyLogs:LinkedParse(run,view.transferScope)
+  if result then
+   document:Line(('Imported WCL %s parse: %.2f  /  %s, fight %s'):format(result.metric:upper(),result.percentile,result.code,result.fight))
+  end
+  if view.transfer=='export' then
+   local text=FC.MyLogs:ExportReview(run,view.yourAnalysis,label,attemptNumber)
+   if not text then document:Line('No personal data available for this selection.');return end
+   document:Line('Your review (JSON). Press Ctrl+C to copy. This is not a raw combat log for uploading.')
+   field:SetText(text)
+   if field:GetText()~=text then field:SetText('');document:Line('Too large to copy. Select a smaller encounter.');return end
+  elseif view.transfer=='parse' then
+   document:Line('Paste the FCWCL1 result from the optional Warcraft Logs helper and press Enter.')
+   field:SetText('')
+  else return end
+  field:Show();document:AddWidget(field,28)
+ end
  local reference=copyBox('')
  local rotationGuide=copyBox('')
  local importRow=CreateFrame('Frame',nil,document.content)
@@ -72,6 +111,7 @@ function FC:BuildMyLogsPage(parent)
  end
  function view.refresh()
   report:Hide()
+  field:Hide();export:Hide();link:Hide()
   local reviewing=FC.MyLogs.reviewOpen==true
   categories:Select(reviewing and 2 or 1)
   fight:SetShown(reviewing);spec:SetShown(reviewing);encounter:SetShown(reviewing);attempt:Hide()
@@ -80,9 +120,10 @@ function FC:BuildMyLogsPage(parent)
   reference:Hide();rotationGuide:Hide()
   sources:Hide()
   if not reviewing then
+   view.transfer=nil
    view.model=nil;document:Reset()
    if view.notice then document:Line(view.notice,false,'caution')end
-   document:Group('Dungeon & Raid Reviews',FC.Localization and 'my_logs.auto_review' or 'Dungeon reviews can open automatically after a completed dungeon.')
+   document:Group('Dungeon & Raid Reviews','Play a dungeon or raid, then select Check latest review. Native recording is automatic. Start logging and Import are optional.')
    local instructions=FC.Localization and FC.Localization:Text('my_logs.full_import') or 'For a full combat log, use Watch My Logs and click Import logs when the helper has prepared the review. WoW reloads the interface to read the file.'
    document:Line(instructions,false,'muted')
    document:AddWidget(importRow,importRow:GetHeight())
@@ -118,13 +159,18 @@ function FC:BuildMyLogsPage(parent)
    scope=selected.value
    encounter:SetOptions(view.options,scope,'Choose encounter')
    local attempts=selected.attempts
-   local analysisScope=scope
+   local analysisScope,attemptNumber=scope,nil
    if attempts and #attempts>1 then
-    analysisScope=attempts[#attempts].value
-    for _,item in ipairs(attempts) do if item.value==attemptScope then analysisScope=item.value;break end end
+    attemptNumber=#attempts
+    for i,item in ipairs(attempts) do if item.value==attemptScope then attemptNumber=i;break end end
+    analysisScope=attempts[attemptNumber].value
     attempt:SetOptions(attempts,analysisScope,'Choose attempt')
     attempt:Show()
    end
+   export:Show()
+   link:SetShown(FC.MyLogs:CanLinkParse(run,analysisScope))
+   if view.transferRun~=run.id or view.transferScope~=analysisScope then view.transfer=nil;view.notice=nil end
+   view.transferRun,view.transferScope=run.id,analysisScope
    if run.native then
     if view.lastScope~=analysisScope then
      view.analysis=FC:BuildReportAnalysis(run,analysisScope,false)
@@ -132,6 +178,7 @@ function FC:BuildMyLogsPage(parent)
     end
     view.yourAnalysis=view.analysis
     view.referenceRun,view.referenceAnalysis=nil,nil
+    transferRow(run,selected.label,attemptNumber)
     document:ReportHeading(selected.label)
 
     report:Draw(view.analysis,selected.label)
@@ -155,6 +202,7 @@ function FC:BuildMyLogsPage(parent)
     view.lastScope=analysisScope;view.lastReference=model.reference;view.lastSpec=model.selectedSpec
    end
    local section=report.section or report.metric
+   transferRow(run,selected.label,attemptNumber)
    document:ReportHeading(selected.label..' comparison')
    document:Tiles({
     {name='Your run',why=output(view.yourAnalysis,section)},

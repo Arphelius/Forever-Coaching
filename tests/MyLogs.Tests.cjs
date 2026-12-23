@@ -150,7 +150,7 @@ for _,case in ipairs(cases)do
  peer.role=differentRole;assert(fc.MyLogs:GetModel().missing,'Reference must match the inferred role');peer.role=role
  peer.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Reject unrelated ranking difficulties');peer.difficulty=10;fight.difficulty=2;assert(fc.MyLogs:GetModel().missing,'Do not substitute a heroic client run');fight.difficulty=1
  peer.rotations[1].fullSequence=false;assert(not fc.MyLogs:GetModel().next,'Withhold practice goals without guide-based evidence');peer.rotations[1].fullSequence=true
- fight.kill=false;assert(not fc.MyLogs:GetModel().ready and fc.MyLogs:GetModel().message:find('Tutorial',1,true),'Legacy boss and trash rows cannot stand in for an overall run');fight.kill=true
+ fight.kill=false;assert(not fc.MyLogs:GetModel().ready and fc.MyLogs:GetModel().message:find('record a visit automatically',1,true),'Legacy boss and trash rows cannot stand in for an overall run');fight.kill=true
  fight.casts[1].count=10;assert(not fc.MyLogs:GetModel().good,'Matching the reference cast count is insufficient for praise')
  local parent=CreateFrame('Frame');parent:SetSize(800,440);parent:Show();local view=fc:BuildMyLogsPage(parent);assert(view.document and view.fightPicker and view.specPicker and view.loadLatestButton and not view.rolePicker)
  local reportTabs=view.reportControls.sectionPicker.buttons
@@ -170,7 +170,7 @@ for _,case in ipairs(cases)do
  assert(view.loadLatestButton:GetText()=='Import logs' and not view.codeInput and not view.submitImport,'The Import logs button uses the helper flow')
  assert(view.loadLatestButton:GetParent():GetParent()==view.document.content and view.loadLatestButton:GetHeight()==36,'The larger import button sits in the page body')
  assert(view.loadLatestButton:GetParent():GetHeight()>=view.loadLatestButton:GetHeight(),'The scroll frame can display the full button inside its row')
- assert(view.document.groups[1].body:GetText():find('open automatically',1,true),'Explain the automatic in-game review beside the optional import')
+ assert(view.document.groups[1].body:GetText():find('Native recording is automatic',1,true),'Explain the automatic in-game review beside the optional import')
  assert(not view.reportCodeBox and not view.importReportButton,'The My Logs landing page does not offer report-code import')
  assert(view.model==nil and not view.fightPicker:IsShown(),'A saved run stays behind Check latest review')
  assert(view.categories.buttons[2]:GetText()=='Check latest review')
