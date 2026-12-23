@@ -36,7 +36,28 @@ The addon works on its own for native reviews. Some boss portraits depend on
 matching Dungeon Journal artwork. Partial coverage means some details are missing.
 Unattributed damage and unreliable rates may be unavailable.
 
-**Export logs** opens a selected personal review for copying with Ctrl+C.
+### Boss reviews and sharing
+
+Pick a boss and, when applicable, an attempt. A single settled meter session with
+verified updates in one linked combat period can supply the ability breakdown.
+This may include adds and time outside the fight. Overlapping or evolving totals
+are shown separately as context and never scored as boss output.
+
+**Export logs** selects a boss summary code. Copy it and send it as a standalone
+message in party, raid, instance, guild or whisper chat. Another player running
+this version can click the fight link where chat filters are supported, or type
+`/fcfight ` followed by the code. No website or network service is required.
+The summary includes your character name, available spec, encounter, attempt,
+timing, available totals and any linked report ID, fight number and percentiles.
+Treat it as editable player-supplied data. Full timelines stay local.
+
+Local percentiles use at least three other retained kills of the same boss,
+difficulty, class and spec on this installation. A tie counts half and shorter
+kills score higher. DPS and HPS require aligned clocks. The sample size is in
+parentheses. Missing spec data, wipes and pasted summaries never seed the pool.
+Native damage includes adds, so boss-target DPS requires a separate WCL result.
+
+The JSON field is available below the summary or directly for other selections.
 Save the text as JSON. It includes the instance, visit start in milliseconds,
 selection, attempt number for repeated bosses, available totals, coverage, ability rows (spell ID, name, amount),
 event rows (seconds, kind, spell ID, name, count) and grouped cast counts.
@@ -51,7 +72,7 @@ replace WoW's raw combat log for Warcraft Logs uploads.
    in the helper's environment using your [API client](https://www.warcraftlogs.com/api/docs).
    Keep credentials out of the addon, chat and shared files.
 3. From the repository run `node tools/wcl-parse.cjs REPORT_CODE FIGHT_ID NAME "REALM" dps`.
-   Use `hps` for healing. The helper sends the report code, fight ID and metric to WCL.
+   Use `hps` for healing, `bossdps` for damage to bosses or `playerspeed` for speed where supported. The helper sends the report code, fight ID and metric to WCL.
    It matches the player locally and never uploads your review.
 4. In My Logs select the matching native boss kill, click **Link parse**, paste
    the FCWCL1 line and press Enter. The line contains the report, character,
@@ -61,8 +82,10 @@ replace WoW's raw combat log for Warcraft Logs uploads.
    or have no ranking. The helper requires a unique player and realm in both the
    report and rankings. Known Normal raid IDs are matched using the raid catalog.
 
-The pasted result is editable and cannot serve as proof of rank. The most recent
-import replaces the previous metric for that kill. Repeat the lookup to refresh it.
+The pasted result is editable and cannot serve as proof of rank. Repeat the lookup
+for each metric. The addon keeps all four for the same report and fight.
+Linking a different report or fight resets the previous set. A dash indicates
+an unavailable or unlinked metric. Local comparisons and WCL scores are separate.
 
 ### Optional detailed imports
 
