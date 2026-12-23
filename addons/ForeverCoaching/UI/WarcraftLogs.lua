@@ -414,6 +414,14 @@ local function emptySection(report,kind)
  end
  local label=names[kind]
  if report[kind]==nil then
+  if report.boss and report.sessionCount==0 then
+   local context=report.contextMeter
+   if context and context[kind] then
+    local source=context.evolving and 'Updating meter' or 'Overlapping meter'
+    return ('%s recorded %.0f %s. This includes the whole meter session. The boss share is unknown.'):format(source,context[kind],label)
+   end
+   return 'No isolated meter session for this attempt. Check Cast sequence for recorded actions.'
+  end
   if report.native and report.sessionCount==0 then return 'The game did not provide a separate total for this selection.' end
   return 'The recording does not include a total for '..label..'.'
  end
