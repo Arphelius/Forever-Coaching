@@ -394,6 +394,25 @@ function Engine:LinkVisitPeriods(session, visit)
     end
 end
 
+-- A long dungeon can rotate the entire global meter buffer. Keep a bounded
+-- set of displaced boss sessions with the visit, without copying live rows.
+local function retainBossSession(db, session)
+    if not session.visitID or session.scope=="cross-context" or not next(session.encounterLinks or {}) then return end
+    for _, visits in ipairs({db.visits or {}, db.raidVisits or {}}) do
+        for _, visit in ipairs(visits) do
+            if visit.id==session.visitID and visit.guid==session.guid then
+                visit.bossSessions=visit.bossSessions or {}
+                local lost=boundedInsert(visit.bossSessions, session, 16)
+                if lost then
+                    visit.incompleteBossMeters=visit.incompleteBossMeters or {}
+                    for key in pairs(lost.encounterLinks) do visit.incompleteBossMeters[key]=true end
+                end
+                return
+            end
+        end
+    end
+end
+
 function Engine:CaptureSession(id, evidence, now)
     local signal = self.signals[id]
     local record = evidence.record
@@ -421,6 +440,7 @@ function Engine:CaptureSession(id, evidence, now)
         record.metrics.dps, record.metrics.hps = field("unavailable"), field("unavailable")
         evidence.record = record
         local retired = boundedInsert(storage().sessions, record, self.sessionLimit)
+        if retired then retainBossSession(storage(), retired) end
         if retired and retired.epoch == self.epoch then
             self.retiredMeterID = math.max(self.retiredMeterID or 0, retired.meterID)
         end
@@ -725,7 +745,13 @@ function Engine:GetDungeonAnalysis(guid, visitID)
             period.scope="Mixed or unknown"
         end
     end
-    for _,session in ipairs(db.sessions) do
+    local sessions=db.sessions
+    if visit.bossSessions then
+        sessions={}
+        for _,row in ipairs(db.sessions) do sessions[#sessions+1]=row end
+        for _,row in ipairs(visit.bossSessions) do sessions[#sessions+1]=row end
+    end
+    for _,session in ipairs(sessions) do
         if session.guid==guid and session.visitID==visit.id then
             local key=session.epoch and session.meterID and sessionKey(session.epoch,session.meterID) or session.key
             if not key or seen[key] or session.scope=="cross-context" then
@@ -835,7 +861,8 @@ function Engine:Finish(fight)
     record.meterContext = period
     if active.visit then
         local row = {id=period.id, guid=period.guid, epoch=period.epoch, instanceID=period.instanceID,
-            visitID=period.visitID, encounterKeys=period.encounterKeys, usage=usage(samples), diagnostic={
+            visitID=period.visitID, encounterKeys=period.encounterKeys,
+            class=record.class, spec=record.spec, specSource=record.specSource, usage=usage(samples), diagnostic={
                 recordID=record.id, recordedAt=record.recordedAt, start=record.start, finish=record.finish,
                 archiveState=self.lastArchiveState, events=active.meterEvents, eventsTruncated=active.meterEventsTruncated,
             }}

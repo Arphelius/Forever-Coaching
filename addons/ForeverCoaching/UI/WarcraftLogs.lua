@@ -414,6 +414,17 @@ local function emptySection(report,kind)
  end
  local label=names[kind]
  if report[kind]==nil then
+  if report.boss and report.sessionCount==0 then
+   local context=report.contextMeter
+   if context and context[kind] then
+    local source=context.evolving and 'Updating meter' or 'Overlapping meter'
+    return ('%s recorded %.0f %s. This includes the whole meter session. The boss share is unknown.'):format(source,context[kind],label)
+   end
+   if report.meterUpdates and not context then
+    return 'Meter updates were recorded, but no unique session is available. See Cast sequence for recorded actions.'
+   end
+   return 'No isolated meter session for this attempt. Check Cast sequence for recorded actions.'
+  end
   if report.native and report.sessionCount==0 then return 'The game did not provide a separate total for this selection.' end
   return 'The recording does not include a total for '..label..'.'
  end
@@ -478,6 +489,12 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
   if mode then mode:Hide();info:Hide() end
  end
  local function drawBreakdown(report,kind,label,rate)
+   local context=report.contextMeter
+   if context and context.spells and (kind=='damage' or kind=='healing') and context[kind] then
+    document:Line('Provisional meter snapshot. Includes the whole pull and may change. Excluded from boss totals and percentiles.',false,'caution')
+    report=context
+    label=label..' (whole pull)'
+   end
    local total=report[kind]
    local perSecond=not report.native and total and rate and report.duration>0 and string.format(' / %.1f %s',total/report.duration,rate) or ''
    if report.native and rate and report.sessionCount==1 and report.rates[kind] then
@@ -607,6 +624,7 @@ function FC:NewReportControls(document,refresh,individualSections,myLogs)
    end
   end
   local function addUntimed(spell,name)
+   if report.native and not spell.count then return end
    if not isClassCast(spell) then return end
    local id=name:lower()
    if castByName[id] then return end

@@ -8,8 +8,8 @@ function one(rows, message) {
 }
 async function lookup([code, id, name, realm, metric = 'dps'], env = process.env, request = fetch) {
   if (!/^[A-Za-z0-9]{16}$/.test(code || '') || !/^[1-9]\d{0,7}$/.test(id || '') ||
-      !['dps','hps'].includes(metric) || ![name,realm].every(v => normalize(v) && !/[:|\x00-\x1f]/.test(v)))
-    throw Error('Usage: node tools/wcl-parse.cjs REPORT_CODE FIGHT_ID NAME REALM [dps|hps]');
+      !['dps','hps','playerspeed','bossdps'].includes(metric) || ![name,realm].every(v => normalize(v) && !/[:|\x00-\x1f]/.test(v)))
+    throw Error('Usage: node tools/wcl-parse.cjs REPORT_CODE FIGHT_ID NAME REALM [dps|hps|playerspeed|bossdps]');
   if (!env.WCL_CLIENT_ID || !env.WCL_CLIENT_SECRET) throw Error('Set WCL_CLIENT_ID and WCL_CLIENT_SECRET locally.');
   async function post(url, authorization, type, body) {
     const response = await request(url, {method:'POST', redirect:'error', signal:AbortSignal.timeout(20000),

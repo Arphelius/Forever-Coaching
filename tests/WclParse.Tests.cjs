@@ -18,6 +18,12 @@ async function request(url, options) {
 }
 (async()=>{
   assert.equal(await lookup(args,env,request),'FCWCL1:1234567890ABCDEF:1:444:2:80:10:Fixture:Test Realm:dps:94.2');
+  for (const metric of ['bossdps','playerspeed']) {
+    assert.equal(await lookup([...args,metric],env,async(url,options)=>{
+      if (url.endsWith('client')) assert.ok(JSON.parse(options.body).query.includes('playerMetric:'+metric));
+      return request(url,options);
+    }), 'FCWCL1:1234567890ABCDEF:1:444:2:80:10:Fixture:Test Realm:'+metric+':94.2');
+  }
   player.server.name='Wrong';
   await assert.rejects(lookup(args,env,request),/percentile/);
   player.server.name='Test Realm';
