@@ -57,7 +57,8 @@ function Lessons:GetLesson(class,build,talent)
  local rank=talent.rank or 1
  local current=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
  local reviewed=current and current.talents[talent.name]
- local currentEffect=reviewed and reviewed.effects and reviewed.effects[tostring(rank)]
+ local corrected=FC.SpellCorrections and FC.SpellCorrections[class] and FC.SpellCorrections[class][talent.name]
+ local currentEffect=corrected or reviewed and reviewed.effects and reviewed.effects[tostring(rank)]
  local source=FC.TalentLessonEffects and FC.TalentLessonEffects[class] and FC.TalentLessonEffects[class][talent.name]
  if not source and currentEffect then source={description=currentEffect,ranks={},observed={},rankSource='reviewed Forever',sourceUrl=current.changesUrl} end
  if not source then return {name=talent.name,rank=talent.rank,effect="No matching effect in the pinned snapshot. Check the current client tooltip.",why="This allocation includes the talent, but its build interaction has not been established.",optimal="Verify the effect before using it to change a combat decision.",provenance="Missing source; no effect inferred from the talent name."} end
@@ -75,14 +76,14 @@ function Lessons:GetLesson(class,build,talent)
    return {name=talent.name,rank=rank,effect=note or 'The bundled effect does not match the reviewed Forever rank. Open the current source or in-game tooltip for this rank.',
     why=note or 'Use the current Forever effect rather than the older bundled description.',
     optimal='Check the current rank and its trigger before changing a combat decision.',sourceUrl=current.changesUrl,
-    provenance='Reviewed against Forever beta '..FC.ForeverSpellCatalog.build..'; outdated or unmatched numeric effects withheld.',
+    provenance='Reviewed against Forever '..FC.ForeverSpellCatalog.build..'; outdated or unmatched numeric effects withheld.',
     guidanceBasis='Source review; not an optimal-rotation claim.'}
   end
  end
  local conflicting,confirmed=false,false
  for _,r in ipairs(source.conflictingRanks or {}) do if r==rank then conflicting=true end end
  for _,r in ipairs(source.confirmedRanks or {}) do if r==rank then confirmed=true end end
- if current and reviewed then conflicting=false;confirmed=false end
+ if current and reviewed or corrected then conflicting=false;confirmed=false end
  if conflicting then effect=effect:gsub("%d+%.?%d*","[check current client]") end
  local lower=effect:lower();local role=build.role or "unspecified"
  local why,optimal
@@ -126,5 +127,6 @@ function Lessons:GetLesson(class,build,talent)
  if confirmed then provenance=provenance.." Numeric sequence matches the pinned beta confirmation record." end
  if conflicting then provenance="The older effect capture's numeric values differ from the pinned beta confirmation record. Conflicting numbers are withheld; check the current client tooltip. "..provenance end
  if current and reviewed then provenance='Effect matches the reviewed Forever '..FC.ForeverSpellCatalog.build..' rank.' end
+ if corrected then provenance='Checked against the Forever 1.60.1.71619 client data.' end
  return {name=talent.name,rank=rank,effect=effect,why=why,buildBenefit=buildBenefit(class,build,effect),optimal=optimal,sourceUrl=current and reviewed and current.changesUrl or source.sourceUrl,auditUrl=source.auditUrl,confirmationUrl=source.confirmationUrl,provenance=provenance,guidanceBasis="Practical guidance derived from the effect; not a measured claim that this talent is the optimal choice."}
 end

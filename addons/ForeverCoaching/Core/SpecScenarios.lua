@@ -53,7 +53,7 @@ local function make(class,index,role,basis,talents,source)
  if class=='DRUID' and index==2 and role=='tank' then spec='Feral (Bear)' end
  if class=='DRUID' and index==2 and role=='damage' then spec='Feral (Cat)' end
  local audit=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
- if audit then basis=basis..' Toolkit reviewed against Forever beta '..FC.ForeverSpellCatalog.build..'.' end
+ if audit then basis=basis..' Toolkit reviewed against Forever '..FC.ForeverSpellCatalog.build..'.' end
  local out={available=true,spec=spec,class=class,role=role,basis=basis,contribution=profile.identity,sourceUrl=audit and audit.sourceUrl or (source and source.url),
   confidence='Qualitative toolkit guidance, not a measured performance ranking. Use only abilities you have learned; mechanic assignments override throughput priorities.',scenarios={}}
  out.guideReference=FC.GuideSources and FC.GuideSources:ForSpec(class,index,role)

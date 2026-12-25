@@ -137,3 +137,21 @@ local arms;for _,b in ipairs(fc.BuildPlanner:GetBuilds('WARRIOR')) do if b.id=='
 local got=names('WARRIOR',arms,'rotation');local at={};for i,n in ipairs(got) do at[n]=i end
 assert(got[1]=='Rend' and at.Overpower==2 and at['Mortal Strike']==3 and at.Execute,'Guide order, not the alphabet: '..table.concat(got,', '))
 print('PASS: Learn pages follow the guide order.')`);
+
+// Text corrected from the client files reaches every reader, and no correction names a spell that is not there.
+run(`local fc=ForeverCoaching;local count=0
+for class,texts in pairs(fc.SpellCorrections)do
+ local data=fc.ForeverSpellCatalog.classes[class]
+ for name,text in pairs(texts)do
+  count=count+1
+  local spell,talent=data.spells[name],data.talents[name]
+  local known=spell or talent
+  for _,tree in ipairs(fc.TalentTrees and fc.TalentTrees[class] or {})do for _,node in ipairs(tree.nodes)do known=known or node.name==name end end
+  assert(known,'Correction for an unknown name: '..class..' '..name)
+  assert(not spell or spell.description==text,name)
+  local lesson=fc.TalentLessons:GetLesson(class,{title='Test',role='damage',talents={}},{name=name,rank=1,treeIndex=1})
+  assert(lesson.effect==text and not lesson.provenance:find('matches the reviewed',1,true),name..': lesson keeps the old text')
+ end
+end
+assert(count==21,count)`);
+console.log('PASS: 21 spell texts corrected from client data reach the catalog and the talent lessons.');

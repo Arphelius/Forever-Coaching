@@ -77,14 +77,13 @@ function FC:BuildGearGuidePage(parent)
   if showSimGear then
    document:Line(gearKey('gear.simgear.link','SimGearForever on CurseForge. Select the link and press Ctrl+C to copy it.'),false,'muted')
    link:SetText(provider.url);link:Show();document:AddWidget(link,32)
-   messageLine('gear.simgear.version',{version=provider.simGearVersion},'Guide checked against SimGearForever '..provider.simGearVersion)
    for i,chapter in ipairs(provider.simGearChapters) do
     local key='gear.simgear.'..simGearKeys[i]
     local title=document:Line(gearKey(key..'.title',chapter.label),true)
     title:SetFont('Fonts\\FRIZQT__.TTF',19,'OUTLINE')
     if locale and locale:GetLanguage()~='en' then locale:RefreshWidget(title) end
     for j,section in ipairs(chapter.sections) do
-     local sectionKey=key..'.step'..j
+     local sectionKey=key..(section.key or '.step'..j) -- a rewritten step takes a new key, so no old translation shows
      document:Group(gearKey(sectionKey..'.title',section[1]),gearKey(sectionKey..'.detail',section[2]))
     end
    end

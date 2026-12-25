@@ -1561,8 +1561,8 @@ assert(simGearButton.scripts.OnClick and not find('Compare an item'),'Gear has o
 assert(simGearButton.width==240 and simGearButton.height==44 and simGearButton:GetFontString().fontSize==18,
  'The centered SimGearForever button stays compact with a larger label')
 simGearButton.scripts.OnClick(simGearButton)
-assert(find('https://www.curseforge.com/wow/addons/simgearforever') and find('Guide checked against SimGearForever 0.19.0-test1'),'The consolidated guide opens with the download link and version')
-for _,section in ipairs({'2. Read the item tooltip','2. Find an upgrade for each slot','2. Read weights and caps together',"3. Check the version's item pool"}) do
+assert(find('https://www.curseforge.com/wow/addons/simgearforever'),'The consolidated guide opens with the download link')
+for _,section in ipairs({'2. Read the item tooltip','2. Find an upgrade for each slot','2. Read weights and caps together',"3. Check the item pool"}) do
  assert(find(section),'The consolidated guide includes '..section)
 end
 simGearButton.scripts.OnClick(simGearButton)

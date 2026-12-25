@@ -22,7 +22,7 @@ $notesUrl=[regex]::Match($patch.Content,'https://us\.forums\.blizzard\.com/[^"\s
 if(-not $notesUrl){throw 'No official development-notes link found; review the upstream page format.'}
 $notes=Invoke-WebRequest -UseBasicParsing ($notesUrl+'.json') -TimeoutSec 60
 [IO.File]::WriteAllText((Join-Path $target 'official-notes.json'),$notes.Content,$utf8)
-$build=[regex]::Match($patch.Content,'Beta build (1\.\d+\.\d+\.\d+)').Groups[1].Value
+$build=[regex]::Match($patch.Content,'(?<!PTR )[Bb]uild (1\.60\.1\.\d+)').Groups[1].Value
 if(-not $build){throw 'Could not identify the current client build; bundled data was not changed.'}
 $manifest=@{build=$build;reviewed=(Get-Date -Format 'yyyy-MM-dd');notesUrl=$notesUrl}
 [IO.File]::WriteAllText((Join-Path $target 'manifest.json'),($manifest|ConvertTo-Json),$utf8)

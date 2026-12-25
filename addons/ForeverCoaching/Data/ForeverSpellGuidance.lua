@@ -34,7 +34,7 @@ FC.LiveSpellGuidance={
  },
  PALADIN={
   ['Eye for an Eye']={effect='Reflects damage to the attacker who triggered the effect. Critical healing ticks do not trigger it.'},
-  ['Sanctified Judgements']={effect='Restores Mana through Judgements. The December 3 hotfix corrected excess Mana returned with Benediction.'},
+  ['Sanctified Judgement']={effect='Restores Mana through Judgements. The December 3 hotfix corrected excess Mana returned with Benediction.'},
  },
  WARLOCK={
   ['Bane of Havoc']={why='Use it when your build can benefit from damage on a second target. The hotfix corrected cases where moving the Bane or losing its old target stopped the effect.'},
@@ -87,7 +87,7 @@ local notes={
   ['Smite']='Power in Light rewards Holy Fire or Shadow Word: Pain setup.',
  },
  WARLOCK={
-  ['Wrack']='A channel that makes your other Shadow periodic damage on its target tick twice as fast.',
+  ['Wrack']='A channel. While it lasts, your Siphon Life, Corruption and Bane of Agony on the target tick twice as fast.',
   ['Bane of Agony']='Banes are separate from Curses; only one of your Banes can affect a target.',
   ['Bane of Havoc']='Transfers part of damage dealt to other targets; plan which enemy receives the Bane.',
   ['Soul Fire']='Decimation changes Soul Fire after qualifying Shadow Bolt or Searing Pain hits below 35% health.',
@@ -120,6 +120,58 @@ local notes={
  },
 }
 FC.ForeverSpellNotes=notes
+-- Catalog text that the 1.60.1.71619 client data shows to be old. Numbers that differ by rank are left out.
+local corrections={
+ PALADIN={
+  ['Righteous Fury']='You cause 80% more threat, and your Holy attacks cause 90% more on top. Lasts 30 minutes.',
+  ['Seal of Fury']='Your melee attacks deal extra Holy damage for 30 seconds. With a shield, each hit also shields you for the Holy damage dealt. Judging it deals Holy damage and taunts the target. Only one Seal can be active.',
+  ['Holy Shield']='Raises your chance to block by 30% for 10 seconds. Each block deals Holy damage to the attacker and uses one of 4 charges. This damage causes 20% more threat. 10 second cooldown. Needs a shield.',
+ },
+ ROGUE={
+  ['Mutilate']='Attacks with both weapons for 100% weapon damage plus extra damage. Deals 50% more damage to poisoned targets. Gives 2 combo points.',
+  ['Hemorrhage']='Strikes for 145% weapon damage, or 210% with a dagger. The target takes 40% more damage from your Rupture and Garrote for 15 seconds. Gives 1 combo point.',
+ },
+ PRIEST={
+  ['Shadow Weaving']='Your Shadow damage spells can make the target take 3% more Shadow damage from you for 15 seconds. Stacks up to 5 times.',
+  ['Vampiric Embrace']='Lasts 30 seconds on your target. Your party is healed for 10% of the Shadow spell damage you deal. You get twice that yourself. 30 second cooldown.',
+ },
+ SHAMAN={
+  ['Riptide']='Heals a friendly target over 15 seconds. Your Chain Heal cast on that target heals 50% more. 8 second cooldown.',
+  ['Stormstrike']='Strikes for 100% weapon damage. Your next Lightning Bolt, Chain Lightning or Earth Shock on that target deals 20% more damage. Lasts 12 seconds. 8 second cooldown.',
+  ['Maelstrom Weapon']='Raises your spell hit chance. Your melee hits can make your next Lightning Bolt faster, cheaper and stronger. Stacks up to 5 times. Lasts 30 seconds.',
+  ['Call of Thunder']='Lightning Bolt and Chain Lightning gain 5% critical strike chance and cost 50% less Mana.',
+  ['Lightning Mastery']='For 15 seconds, Lightning Bolt casts 0.5 seconds faster and Chain Lightning has no cooldown. 2 minute cooldown.',
+ },
+ DRUID={
+  ['Eclipse']='Wrath gains critical strike chance. Each Wrath shortens the cast of your next 2 Starfire spells. Stores up to 4 charges for 15 seconds.',
+  ['Moonkin Form']='Arcane and Nature damage up 10%. Armor from items up 360%. Your party and raid nearby gain 3% critical strike chance. Omen of Clarity triggers twice as often. You cannot be turned into a sheep or cast healing spells. Shifting frees you from effects that stop movement.',
+  ['Starlight Wrath']='Wrath and Starfire cast faster. Wrath costs less Mana.',
+  ['Moon and Stars']='Moonfire deals more damage and crits more often. Damage you take may not slow your Starfire cast.',
+  ['Improved Starfire']='Starfire can stun its target.',
+  ['Dreamstate']='When you cast Innervate on someone else, you also get part of its effect.',
+ },
+ WARLOCK={
+  ['Wrack']='A 6 second channel that deals Shadow damage every second. While it lasts, your Siphon Life, Corruption and Bane of Agony on the target tick twice as fast.',
+ },
+ HUNTER={['Lone Wolf']='You deal 15% more damage while you have no active pet.'},
+ WARRIOR={
+  ['Spearing Strike']='Gives 15 Rage and deals 75% weapon damage. Deals 75% more against Giants, Dragonkin, mounted targets and targets with a shield that absorbs physical damage. Knocks mounted targets off their mount. 15 second cooldown.',
+ },
+}
+FC.SpellCorrections=corrections
+-- Written into the loaded catalog, so lessons, guides and talent tooltips all read the corrected text.
+for class,texts in pairs(corrections) do
+ local data=catalog.classes[class]
+ for name,text in pairs(data and texts or {}) do
+  local spell,talent=data.spells[name],data.talents[name]
+  if spell then
+   spell.description=text
+   for _,rank in ipairs(spell.rankEffects or {}) do if rank then rank.text=text end end
+   for _,effect in pairs(spell.effects or {}) do effect.text=text end
+  end
+  for rank in pairs(talent and talent.effects or {}) do talent.effects[rank]=text end
+ end
+end
 -- Damage spells are listed by use case. The spellbook and selected talents
 -- determine which of these actions the specialization can actually use.
 FC.HarmfulSpellUses={
