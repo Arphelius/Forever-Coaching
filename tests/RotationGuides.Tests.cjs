@@ -86,3 +86,31 @@ print('PASS: rotation guides for '..count..' builds.')`);
 // Numbers the 2026-12 client changed; none of the old ones may come back.
 for(const [file,old] of [['Data/RotationGuides.lua','three times the usual damage'],['Data/RotationGuides.lua','33% more threat'],['Data/RotationGuides.lua','20% harder'],['Data/RotationGuides.lua','15% stronger'],['Data/RotationGuides.lua','20% of your Shadow damage'],['Data/RotationGuides.lua','150% weapon damage'],['Data/RotationGuides.lua','25% stronger'],['Data/RotationGuides.lua','by 10% while it ticks'],['Data/RotationGuides.lua','20% more damage while no pet'],['Data/ForeverSpellGuidance.lua','by 15%.'],['Data/ForeverSpellGuidance.lua','12-second cooldown'],['Core/TalentLessons.lua','now 12 seconds']])
  if(fs.readFileSync(root+file,'utf8').includes(old))throw Error(file+' still says: '+old);
+// Nothing on a Learn or Scenarios page may name a spell the class cannot get: only catalog spells and tips.
+run(fs.readFileSync(root+'Data/RecordedAbilityEvidence.lua','utf8'));run(fs.readFileSync(root+'UI/EncounterLearning.lua','utf8'));
+run(`local fc=ForeverCoaching;local seen,bad,pages={},{},0
+assert(not fc.ForeverSpellCatalog.classes.PALADIN.spells['Hammer of the Righteous'] and not fc.ForeverSpellCatalog.classes.HUNTER.spells.Lacerate,'Spells players cannot get are removed')
+for _,class in ipairs(fc.BuildPlanner.classes) do
+ local spells=fc.ForeverSpellCatalog.classes[class].spells
+ local function check(name,where)
+  pages=pages+1
+  name=name=='Judgment' and 'Judgement' or name=='Swipe (Bear)' and 'Swipe' or name
+  local key=class..': '..name..' ('..where..')'
+  if not spells[name] and not seen[key] then seen[key]=true;bad[#bad+1]=key end
+ end
+ for _,build in ipairs(fc.BuildPlanner:GetBuilds(class)) do
+  for _,category in ipairs({'rotation','utility'}) do
+   for _,p in ipairs(fc:GetLearnReferencePages(class,build,category)) do
+    if p.choices then for _,c in ipairs(p.choices) do check(c.item.name,'Learn') end else check(p.item.name,'Learn') end
+   end
+  end
+  local r=fc.SpecScenarios:ForPreview(class,build)
+  for _,list in ipairs({r.rotationChapters,r.scenarios}) do
+   for _,c in ipairs(list) do for _,step in ipairs(c.steps) do if step.spell then check(step.spell,'Scenarios') end end end
+  end
+ end
+end
+table.sort(bad)
+assert(pages>1000,'Cover every class, build and page')
+assert(#bad==0,#bad..' spells that are not in the class spellbook\\n'..table.concat(bad,'\\n'))
+print('PASS: every shown spell is in its class spellbook.')`);

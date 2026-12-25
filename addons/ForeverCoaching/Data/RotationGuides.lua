@@ -205,11 +205,10 @@ write(P.PALADIN[2],{
   'If another tank has the boss, switch to Seal of Righteousness: judging Seal of Fury would taunt it off them.'),
  cleave=guide('Keep both in front of you: you cannot block from behind.',{holyShield,
   s('Consecration','Both stand in it.','Threat on both.'),
-  s('Hammer of the Righteous','Both are close. Needs a one-handed weapon.','Hits up to 4 enemies based on your weapon.',{requires={'Hammer of the Righteous'}}),furySeal,tankRight,judge,tankStrike,swiftJudge},
+furySeal,tankRight,judge,tankStrike,swiftJudge},
   'Use Judgement on the one your group is not hitting if it starts to turn.'),
  group=guide('You are the best at this. Pull big, but drink first.',{fury_,
   s('Consecration','The pack is on you.','Holds everything inside. Renew it as soon as it ends.'),holyShield,
-  s('Hammer of the Righteous','Every time it is ready. Needs a one-handed weapon.','Hits 4 enemies at once.',{requires={'Hammer of the Righteous'}}),
   s('Holy Wrath','They are Undead or Demons.','Threat on all, plus a 2 second stun.'),furySeal,tankRight,judge,tankStrike,swiftJudge},
   'Casters stay outside Consecration. Pull them behind a corner or use Judgement on them.'),
  burst=guide("Templar's Bulwark is the one you can use and keep the enemies. Use it before the big hit.",{
@@ -428,18 +427,18 @@ write(P.PRIEST[1],{
   s('Holy Nova','Everyone is close to you and you must move.','Instant, but it reaches only 10 yards.','Holy Nova'),renew},priestOut),
  burst=guide('Use these early in the dangerous part, not at its end.',{
   s('Power Infusion','A caster or healer is about to do their most.','20% more spell damage and healing for 15 seconds.','Power Infusion'),innerFocus,
-  s('Desperate Prayer','You are about to die.','An instant heal on yourself.')},'Do not give Power Infusion to a warrior or rogue: it only helps spells.')})
+  s('Desperate Prayer','Dwarf priests only. You are about to die.','An instant heal on yourself.')},'Do not give Power Infusion to a warrior or rogue: it only helps spells.')})
 write(P.PRIEST[2],{
- opener=guide(healOpen,{mend,s('Contingency Plan','The tank may drop low suddenly.','A safety net: it shields and heals at 35% health.'),
+ opener=guide(healOpen,{mend,s('Contingency Plan','Gnome priests only. The tank may drop low suddenly.','A safety net: it shields and heals at 35% health.'),
   s('Renew','The tank has the enemies.','Earlier, its healing can turn them to you.'),great},'Stand far enough back that enemies do not reach you.'),
  single=guide('Start a Greater Heal before the tank is low. Cancel it if the damage does not come.',{
-  s('Divine Grace','The ally is below half health and in danger.','An instant big heal that also lets you shield them again.'),
+  s('Divine Grace','Human priests only. The ally is below half health and in danger.','An instant big heal that also lets you shield them again.'),
   flashHeal,mend,great,renew,heal,shield},priestOut),
  cleave=guide('Renew on both, then big heals on the lower one.',{renew,mend,flashHeal,great,s('Binding Heal','You and one ally are both hurt.','Heals both with one cast.')},priestOut),
  group=guide('Know which party each person is in. Your prayers heal one party.',{poh,mend,
   s('Holy Nova','Everyone is close to you and you must move.','Instant, but it reaches only 10 yards.','Holy Nova'),renew,flashHeal},'Do not start Prayer of Healing if one person will die during it. Save that one first.'),
  burst=guide('For the hardest part of the fight.',{innerFocus,s('Prayer of Healing','Inner Focus is active and the party is hurt.','Your most expensive heal, for free.'),
-  s('Lightwell','Before a long fight.','Others can click it to heal themselves.'),s('Desperate Prayer','You are about to die.','An instant heal on yourself.')},'Do not save Inner Focus for an emergency that never comes.')})
+  s('Lightwell','Before a long fight.','Others can click it to heal themselves.'),s('Desperate Prayer','Dwarf priests only. You are about to die.','An instant heal on yourself.')},'Do not save Inner Focus for an emergency that never comes.')})
 local swp=s('Shadow Word: Pain','It is missing and the target will live 10 seconds.','Cheap damage that keeps going while you cast. Let it run out before you renew it.')
 local plague=s('Devouring Plague','It is missing and the target will live long enough.','Strong damage over 24 seconds, and it heals you.')
 local blast=s('Mind Blast','Every time it is ready.','Your hardest direct hit. It draws a lot of threat.')
@@ -1023,7 +1022,7 @@ local situations={
   heal=guide(LIVE,{
    s('Fade','Enemies look at you.','They go back to the tank for 10 seconds. Use it right away.'),
    s('Power Word: Shield','You are being hit.','Absorbs damage, and your casts are not slowed.'),
-   s('Desperate Prayer','You are low and not in Shadowform.','An instant big heal on yourself.'),
+   s('Desperate Prayer','Dwarf priests only. You are low and not in Shadowform.','An instant big heal on yourself.'),
    s('Psychic Scream','Several enemies are on you and no other pack is near.','8 seconds.'),
    s('Flash Heal','The shield is up.','Quick. In Shadowform you must leave the form first.'),potion},'Run toward the tank, not away from it.'),
   resources=guide('Five seconds after your last spell, Spirit brings your Mana back faster.',{

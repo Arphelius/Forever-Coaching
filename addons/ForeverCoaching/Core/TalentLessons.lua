@@ -2,6 +2,11 @@ local FC=ForeverCoaching
 local Lessons={}
 FC.TalentLessons=Lessons
 local function contains(text,term) return text:find(term,1,true)~=nil end
+-- In the client files but not open to players. Removed here so a new catalog cannot bring them back.
+for class,name in pairs({PALADIN='Hammer of the Righteous',HUNTER='Lacerate'}) do
+ local data=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
+ if data and data.spells then data.spells[name]=nil end
+end
 local function buildBenefit(class,build,effect)
  local lower=effect:lower();local totals={0,0,0};local selected={}
  for _,talent in ipairs(build.talents or {}) do selected[talent.name]=true;if totals[talent.treeIndex] then totals[talent.treeIndex]=totals[talent.treeIndex]+(talent.rank or 0) end end
