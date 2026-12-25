@@ -1,5 +1,6 @@
 const fs=require('fs'),path=require('path');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
+const {publicNames}=require('./warcraftlogs-client.cjs');
 const AUTOMATIC=new Set([1,75,5019,6603]);
 const RACIAL_BUFFS=new Set(['blood fury','berserking','stoneform','will of the forsaken','escape artist']);
 const optionalAbility=name=>RACIAL_BUFFS.has(name.toLowerCase())||/war stomp|cannibalize|shadowmeld|perception|devouring plague|starshards|feedback|hex of weakness|shadowguard|touch of weakness|desperate prayer|elune|grenade|dynamite|sapper|bomb|dragonling|battle chicken|potion/i.test(name);
@@ -28,7 +29,7 @@ function combatCasts(p,start,end){
 }
 function summarize(p,segment){
  const casts=combatCasts(p,segment.startTime,segment.endTime);
- if(!p.reportActors)p.reportActors=new Map((p.report?.masterData?.actors||[]).map(actor=>[actor.id,actor.name]));
+ if(!p.reportActors)p.reportActors=publicNames(p.report);
  const reportEvents=[],takenBySpell=new Map();let damageTaken=0,dispels=0,interrupts=0,deaths=0;
  let lastHit;
  for(const event of p.events){
@@ -122,7 +123,7 @@ function encounterRotations(p){return encounterSegments(p).map(s=>summarize(p,s)
 function raidEncounterRotation(p){return summarize(p,p.fight);}
 function encounterDamageSummaries(p){
  const own={...p,events:p.events.filter(e=>e.sourceID===p.actor.id)};
- const actorNames=new Map((p.report?.masterData?.actors||[]).map(actor=>[actor.id,actor.name]));
+ const actorNames=publicNames(p.report);
  return encounterSegments(p).map(s=>{
   const damage=new Map();for(const e of own.events)if(e.type==='damage'&&e.timestamp>=s.startTime&&e.timestamp<s.endTime&&Number.isFinite(e.amount)&&e.amount>0&&Number.isSafeInteger(e.abilityGameID)&&e.abilityGameID>0){const row=damage.get(e.abilityGameID)||{spellID:e.abilityGameID,name:p.abilities.get(e.abilityGameID)||'Spell #'+e.abilityGameID,amount:0};row.amount+=e.amount;damage.set(e.abilityGameID,row);}
   const reportEvents=p.casts.filter(event=>event.timestamp>=s.startTime&&event.timestamp<s.endTime).map(event=>{

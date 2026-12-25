@@ -828,6 +828,7 @@ local raidZones={[9]=3001,[242]=3002,[243]=3003}
 local function matchesFight(e,id,difficulty)
  if e.id==id and e.difficulty==difficulty then return true end
  if difficulty~=3 or (e.id==1084 and 251084 or e.id)~=id then return false end
+ if FC.WarcraftLogs and FC.WarcraftLogs.LoadReports then FC.WarcraftLogs:LoadReports() end
  for _,zone in ipairs(FC.PublicRaidReports and FC.PublicRaidReports.zones or {}) do
   if zone.id==raidZones[e.difficulty] and zone.difficulties and #zone.difficulties==1 and zone.difficulties[1].id==difficulty then
    for _,boss in ipairs(zone.encounters or {}) do if boss.id==id then return true end end
@@ -1234,6 +1235,10 @@ function M:GetModel(onIndexReady)
  model.fight=selected;model.ready=true
  if selected.native then
   model.message='Native recording. Only what the game shared is shown.'
+  return model
+ end
+ if source and source.ReportsNeeded and source:ReportsNeeded() then
+  model.needsReports=true;model.loading=true
   return model
  end
  if selected.raid then

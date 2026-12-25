@@ -44,7 +44,7 @@ assert(result.build.class=='SHAMAN')
 local good,investigate=coach:Summarize(result)
 assert(good:find('Response time',1,true))
 assert(investigate:find('Poison',1,true))
-assert(ForeverCoachingDB.encounterPractice['SHAMAN:interrupt'].responded==1)
+assert(not ForeverCoachingDB.encounterPractice,'Nothing reads practice totals, so none are stored')
 -- Unknown cooldown/range must suppress actionable prompts.
 coach:Begin();C_Spell.GetSpellCooldown=function() return nil end;coach:Sample()
 assert(not coach.current,'Hidden readiness cannot become a ready recommendation')

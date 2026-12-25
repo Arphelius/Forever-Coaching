@@ -7,4 +7,9 @@ function toLua(value){
  if(typeof value==='object')return '{'+Object.entries(value).map(([key,item])=>'['+toLua(key)+']='+toLua(item)).join(',')+'}';
  throw Error('Unsupported log data.');
 }
-module.exports={toLua};
+// The public catalog is large: write key= where Lua allows it instead of ["key"]=.
+// Both directions skip over strings, so text inside them is never touched.
+const KEYWORDS=new Set('and break do else elseif end false for function if in local nil not or repeat return then true until while'.split(' '));
+const shortKeys=text=>text.replace(/\["([A-Za-z_]\w*)"\]=|"(?:[^"\\]|\\.)*"/g,(match,key)=>key&&!KEYWORDS.has(key)?key+'=':match);
+const quoteKeys=text=>text.replace(/("(?:[^"\\]|\\.)*")|([{,])([A-Za-z_]\w*)=/g,(match,string,open,key)=>string||open+'["'+key+'"]=');
+module.exports={toLua,shortKeys,quoteKeys};

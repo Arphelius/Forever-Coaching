@@ -1,7 +1,8 @@
 // Public run output selection. No target character, personal comparison, or global-rank claim.
 const fs=require('fs'),path=require('path');
-const {createClient,reportCode,profile,recordedCastTimeline,recordedScenario,HOST}=require('./warcraftlogs-client.cjs');
+const {createClient,reportCode,profile,recordedCastTimeline,recordedScenario,HOST,PLAYER}=require('./warcraftlogs-client.cjs');
 const {toLua}=require('./foreverlogs-review.cjs');
+const {shortKeys}=require('./lua-data.cjs');
 const {addonDirectory}=require('./coaching-delivery.cjs');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
 const {encounterRotations,encounterDamageSummaries,isDungeonRun}=require('./combat-rotations.cjs');
@@ -59,7 +60,7 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
     candidate.playerLevel=p.level??output.level;
     if(!rotations.length){found.scan.incomplete=true;notes.push(`${code}, fight ${fight.id}: no usable encounter sequences for a scored candidate; trying the next run.`);continue;}
     const url=`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`;
-    examples.push({code,fightID:fight.id,actorID:actor.id,player:actor.name,class:actor.subType.toUpperCase(),spec,
+    examples.push({code,fightID:fight.id,actorID:actor.id,player:PLAYER,class:actor.subType.toUpperCase(),spec,
      dungeonKey:dungeon.key,instanceId:fight.gameZone.id,instance:dungeon.name,encounterId:fight.encounterID,encounter:fight.name,difficulty:fight.difficulty,gameVersion:report.masterData.gameVersion,rankingScope:'dungeon',
      started:report.startTime+fight.startTime,duration:p.duration,role:output.role,metric:output.metric,performance,playerLevel:candidate.playerLevel,gearLevel:output.gearLevel,totalDamage:candidate.totalDamage,totalHealing:candidate.totalHealing,recordedDeaths:p.deaths.length,complete:true,kill:true,
      scenario:recordedScenario(p,url),castTimeline:recordedCastTimeline(p),rotations,spells:[...p.counts.values()].filter(r=>r.id>0).sort((a,b)=>b.count-a.count||a.id-b.id).slice(0,20).map(r=>({spellID:r.id,name:r.name,count:r.count})),spellCountsComplete:true});
@@ -79,7 +80,7 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
   if(!winnerKeys.has(key)&&stream?.complete){
    const p=profile(report,fight,actor,stream),rotations=encounterDamageSummaries(p);
    if(rotations.length){const scenario=recordedScenario(p,`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`);scenario.casts=[];scenario.items=[];scenario.buffs=[];
-    extraExamples.push({...common,player:actor.name,instanceId:fight.gameZone.id,encounterId:fight.encounterID,encounter:fight.name,recordedDeaths:p.deaths.length,scenario,castTimeline:recordedCastTimeline(p),rotations,spells:[],spellCountsComplete:false});}
+    extraExamples.push({...common,player:PLAYER,instanceId:fight.gameZone.id,encounterId:fight.encounterID,encounter:fight.name,recordedDeaths:p.deaths.length,scenario,castTimeline:recordedCastTimeline(p),rotations,spells:[],spellCountsComplete:false});}
   }
  }
  found.scan.rankedCandidates=coverage.reduce((n,r)=>n+(r.rankedCandidates||0),0);
@@ -95,7 +96,7 @@ function fromSavedComparisons(results){
   if(!r.analysis?.mentoring?.ready||!scenario)continue;
   const peer=context.referencePlayers?.find(p=>p.url===scenario.sourceURL);if(!peer)continue;
   const match=peer.url.match(/\/reports\/([A-Za-z0-9]{16})#fight=(\d+)&source=(\d+)$/);if(!match||!KNOWN_REPORTS.includes(match[1]))continue;
-  examples.push({code:match[1],fightID:Number(match[2]),actorID:Number(match[3]),player:peer.player,class:peer.class,spec:peer.spec,
+  examples.push({code:match[1],fightID:Number(match[2]),actorID:Number(match[3]),player:PLAYER,class:peer.class,spec:peer.spec,
    instanceId:peer.instanceId,instance:context.instance,encounterId:peer.encounterId,encounter:context.encounter,difficulty:peer.difficulty,
    duration:scenario.duration,role:peer.role||'unknown',metric:peer.metric,performance:peer.performance,recordedDeaths:peer.recordedDeaths||0,
    complete:true,kill:true,scenario,spells:spellsFromActions(scenario.casts),spellCountsComplete:scenario.castCount===scenario.casts.length});
@@ -111,7 +112,7 @@ function writePublicCatalog(catalog,destination){
 // Lua 5.1 limits the number of constants in each compiled function. Keep each
 // report row in its own function while preserving the catalog's ordinary tables.
 function isolateCatalogRows(text){
- const rows=/\{\["code"\]="[A-Za-z0-9]{16}",\["fightID"\]=\d+,/g;
+ const rows=/\{(?:\["code"\]|code)="[A-Za-z0-9]{16}",(?:\["fightID"\]|fightID)=\d+,/g;
  const tokens=/[{}"]|\\./g;
  const prefix='(function() return ';
  const chunks=[];
@@ -132,8 +133,16 @@ function isolateCatalogRows(text){
  }
  return chunks.length?chunks.join('')+text.slice(start):text;
 }
+// The installed copy lives in the load-on-demand reports addon beside the main one.
+function installedReportsFile(addon,name){
+ const reports=path.join(path.dirname(addon),'ForeverCoaching_Reports'),data=path.join(reports,'Data');
+ const plain=part=>fs.existsSync(part)&&!fs.lstatSync(part).isSymbolicLink();
+ const manifest=path.join(reports,'ForeverCoaching_Reports.toc');
+ if(![reports,data,manifest].every(plain)||!fs.readFileSync(manifest,'utf8').includes('Data\\'+name))throw Error('Install the Forever Coaching Reports addon first.');
+ return path.join(data,name);
+}
 function writeCatalogText(destination,text){
- if(path.basename(destination)==='PublicReportCatalog.lua'||text.includes('ForeverCoaching.PublicReportCatalog='))text=isolateCatalogRows(text);
+ if(path.basename(destination)==='PublicReportCatalog.lua'||text.includes('ForeverCoaching.PublicReportCatalog='))text=shortKeys(isolateCatalogRows(text));
  fs.mkdirSync(path.dirname(destination),{recursive:true});
  if(fs.existsSync(destination)&&fs.lstatSync(destination).isSymbolicLink())throw Error('The public catalog must not be redirected.');
  const tmp=destination+'.'+require('crypto').randomBytes(8).toString('hex')+'.tmp';
@@ -148,13 +157,13 @@ if(require.main===module){
   const client=createClient({cacheDirectory:path.resolve(__dirname,'../.local/warcraftlogs/api-cache'),requestBudget,onRequest:stats=>console.log(`API request ${stats.network}/${requestBudget}; ${stats.cached} cached responses reused.`)});
   console.log('Resume cache enabled (7-day snapshots). Successful responses are saved after each request; credentials are never cached.');
   collectPublicReports({reports,...limits,client,onProgress:message=>console.log(message)}).then(catalog=>{
-   const destination=path.resolve(__dirname,'../addons/ForeverCoaching/Data/PublicReportCatalog.lua');
+   const destination=path.resolve(__dirname,'../addons/ForeverCoaching_Reports/Data/PublicReportCatalog.lua');
    writePublicCatalog(catalog,destination);
-   if(gameRoot){const addon=addonDirectory(gameRoot);const manifest=fs.readFileSync(path.join(addon,'ForeverCoaching.toc'),'utf8');if(!manifest.includes('Data\\PublicReportCatalog.lua'))throw Error('Install the public-report browser update first.');writePublicCatalog(catalog,path.join(addon,'Data','PublicReportCatalog.lua'));}
+   if(gameRoot)writePublicCatalog(catalog,installedReportsFile(addonDirectory(gameRoot),'PublicReportCatalog.lua'));
    console.log(`Published ${catalog.runs.length} scored player-runs, including ${catalog.examples.length} highest-output selections and ${catalog.scan.cachedBreakdowns} cached encounter breakdowns, after examining ${catalog.scan.reports} public reports. ${catalog.scan.incomplete?'Coverage is incomplete.':'Available discovery pages were exhausted.'} This is not a verified global ranking.`);
    for(const note of catalog.notes)console.log(note);
    console.log('Catalog saved. Reload WoW after updating; a first installation with a changed TOC requires restarting the game.');
   }).catch(e=>{console.error(e.message);console.log(`${client.requestStats.network} new API requests; ${client.requestStats.cached} cached responses reused.`);if(e.code==='WCL_RATE_LIMIT')console.log('Completed responses are cached. Wait for the API limit to reset, then run the same command again.');process.exitCode=e.code==='WCL_REQUEST_BUDGET'?75:1;});
  }catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog,writeCatalogText,isolateCatalogRows};
+module.exports={installedReportsFile,KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog,writeCatalogText,isolateCatalogRows};

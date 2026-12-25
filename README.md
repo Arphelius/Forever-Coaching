@@ -98,6 +98,10 @@ folder. Start logging before a run, use **Import Forever Logs** on the desktop
 and type `/reload`. This separate local helper requires Node.js and no API credentials.
 Choose the spec you played. Private imports are excluded from release ZIPs.
 
+The release has two addon folders: `ForeverCoaching` and
+`ForeverCoaching_Reports`. The second holds the example runs for Optimization
+and My Logs. It loads only when you open them.
+
 **Next Run Review** gives one practice goal and a copyable reference link.
 When the game confirms a Dungeon Finder completion, leaving the instance opens
 a reminder that leads to that visit in My Logs. Import the recorded file and

@@ -173,5 +173,3 @@ function S:Summarize(result,identity)
  end end
  return table.concat(good,'\n\n'),table.concat(wrong,'\n\n'),table.concat(nextSteps,'\n\n')
 end
-local frame=CreateFrame('Frame')
-frame:SetScript('OnUpdate',function(_,dt)S.elapsed=S.elapsed+dt;if S.elapsed<.25 then return end;S.elapsed=0;if S.active then pcall(S.Sample,S) end end)

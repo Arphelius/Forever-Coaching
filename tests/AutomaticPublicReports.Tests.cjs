@@ -56,11 +56,11 @@ async function main(){
   for(const file of destinations){
    const updated=fs.readFileSync(file,'utf8');
    assert(updated.startsWith(baseline));
-   assert(updated.includes('["actorID"]=123'));
+   assert(updated.includes('actorID=123'));
    writeDungeonUpdate({...partial,examples:[{dungeonKey:first,actorID:456}]},first,file);
    const replaced=fs.readFileSync(file,'utf8');
    assert(replaced.startsWith(baseline));
-   assert(replaced.includes('["actorID"]=456')&&!replaced.includes('["actorID"]=123'));
+   assert(replaced.includes('actorID=456')&&!replaced.includes('actorID=123'));
   }
   now+=15*60000;interrupted=false;
   assert.equal((await refresh(progressiveOptions)).status,'saved');

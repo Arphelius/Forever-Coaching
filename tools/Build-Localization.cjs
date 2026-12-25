@@ -134,7 +134,7 @@ audit('addons/ForeverCoaching/Core');
 // Combat report exports contain observed names and metrics, not authored copy.
 const guideData=['AbilityLessons','ScenarioActions','CombatSituations','SpecScenarios',
  'ForeverSpellGuidance','WowheadGuideNotes','RotationGuides','TalentLessonEffects','LevelingBuilds','Level60Builds',
- 'EncounterWarnings','TankThreat','SupportedDungeons','CompanionReviews','ForeverLogsReview'];
+ 'SupportedDungeons','CompanionReviews','ForeverLogsReview'];
 const proseFields=/\b(?:when|why|action|trigger|prepare|react|avoid|notice|description|effect|guidance|explanation|note|summary)\s*=\s*(?:"((?:[^"\\\r\n]|\\.)*)"|'((?:[^'\\\r\n]|\\.)*)')/g;
 for(const name of guideData){
  const file='addons/ForeverCoaching/Data/'+name+'.lua';

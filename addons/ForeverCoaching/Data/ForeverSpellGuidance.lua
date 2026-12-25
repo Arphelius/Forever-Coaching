@@ -159,6 +159,16 @@ local corrections={
  },
 }
 FC.SpellCorrections=corrections
+-- Balance talents the game renamed or replaced after the catalog was made.
+do
+ local talents=catalog.classes.DRUID and catalog.classes.DRUID.talents or {}
+ for old,new in pairs({['Improved Wrath']='Starlight Wrath',['Improved Moonfire']='Moon and Stars',['Moonfury']='Dreamstate'}) do
+  if talents[old] and not talents[new] then talents[new],talents[old]=talents[old],nil end
+  for _,talent in pairs(talents) do if talent.requires==old then talent.requires=new end end
+ end
+ local starfire=talents['Improved Starfire']
+ if starfire then starfire.maxRank=2;for rank=3,5 do starfire.effects[tostring(rank)]=nil end end
+end
 -- Written into the loaded catalog, so lessons, guides and talent tooltips all read the corrected text.
 for class,texts in pairs(corrections) do
  local data=catalog.classes[class]

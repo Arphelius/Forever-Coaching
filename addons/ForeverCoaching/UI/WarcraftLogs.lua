@@ -883,6 +883,14 @@ function FC:BuildOptimizationPage(parent)
  function view.refresh()
   report:Hide()
   source:Hide()
+  local waiting=W.NeedReports and W:NeedReports(parent,indexReady)
+  view.waiting=waiting~=nil
+  if waiting then
+   view.model=nil;document:Reset()
+   spec:SetOptions({},nil,'Choose spec');encounter:SetOptions({},nil,'Choose encounter')
+   document:Line(waiting,false,'muted');document:Finish()
+   return
+  end
   if W.QueuePublicRunIndex and W:QueuePublicRunIndex(indexReady) then
    view.model=nil;document:Reset()
    spec:SetOptions({},nil,'Choose spec');encounter:SetOptions({},nil,'Choose encounter')
@@ -962,6 +970,7 @@ function FC:BuildOptimizationPage(parent)
      'Observed throughput example. Phase timing, assignments and target count can change the result.',false,'muted')
     report:Draw(analysis,selected.label)
     source:SetText(run.link);source:Show();document:AddWidget(source,24)
+   elseif W.reportsMissing then document:Line(W.REPORTS_MISSING,false,'muted')
    elseif not chosen.zone then document:Line('Warcraft Logs raid data is unavailable for this zone.',false,'muted')
    else document:Line('No successful raid example has been collected for this encounter and selection.',false,'muted') end
    document:Finish();return
@@ -1062,6 +1071,7 @@ function FC:BuildOptimizationPage(parent)
   document:Finish()
  end
  self.optimizationView=view;view.refresh()
+ parent:HookScript('OnShow',function()if view.waiting then view.refresh()end end)
  parent.refreshLanguage=view.refresh
  parent.reopen=function(to)
   raid=to and to.raid

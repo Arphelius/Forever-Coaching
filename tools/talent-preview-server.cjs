@@ -168,7 +168,7 @@ http.createServer((req,res)=>{
   try{
     const url=new URL(req.url,'http://127.0.0.1');
     if(/^\/classic-theme\/(ClassicBackdrop|(DRUID|HUNTER|MAGE|PALADIN|PRIEST|ROGUE|SHAMAN|WARLOCK|WARRIOR)-[1-3])\.jpg$/.test(url.pathname)){
-      res.setHeader('Content-Type','image/jpeg');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/ClassicTheme',path.basename(url.pathname))));return;
+      res.setHeader('Content-Type','image/jpeg');res.end(fs.readFileSync(path.join(root,'tools/talent-preview/media',path.basename(url.pathname))));return;
     }
     if(url.pathname==='/foreverlogs'){foreverLogs(req,res).catch(()=>{if(!res.headersSent){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'The local review helper could not complete this request.'}));}});return;}
     if(url.pathname==='/health'){res.setHeader('Content-Type','text/plain');res.end('ForeverCoachingPreview');return;}
@@ -194,7 +194,7 @@ http.createServer((req,res)=>{
     if(url.pathname==='/frostfire.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects/Frostfire.tga')));return;}
     if(url.pathname==='/frost.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects/Frost.tga')));return;}
     if(url.pathname==='/fire.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects/Fire.tga')));return;}
-    if(url.pathname==='/arcane-collapse.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects/ArcaneCollapse.tga')));return;}
+    if(url.pathname==='/arcane-collapse.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'tools/talent-preview/media/ArcaneCollapse.tga')));return;}
     if(url.pathname==='/arcane.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects/Arcane.tga')));return;}
     if(url.pathname==='/restoration-druid.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects/RestorationDruid.tga')));return;}
     if(url.pathname==='/feral-tank.tga'){res.setHeader('Content-Type','application/octet-stream');res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects/Bear.tga')));return;}
@@ -208,7 +208,7 @@ http.createServer((req,res)=>{
     if(url.pathname==='/enhancement-elements.tga'||url.pathname==='/protection-paladin.tga'||url.pathname==='/retribution.tga'||url.pathname==='/holy-paladin.tga'||url.pathname==='/enhancement.tga'||url.pathname==='/enhancement-intro.tga'||url.pathname==='/elemental.tga'||url.pathname==='/elemental-intro.tga'||url.pathname==='/water.tga'){
       res.setHeader('Content-Type','application/octet-stream');
       const texture={'/enhancement-elements.tga':'EnhancementElements.tga','/protection-paladin.tga':'ProtectionPaladin.tga','/retribution.tga':'Retribution.tga','/holy-paladin.tga':'HolyPaladin.tga','/water.tga':'Restoration.tga','/elemental.tga':'Elemental.tga','/elemental-intro.tga':'ElementalIntro.tga','/enhancement.tga':'Enhancement.tga','/enhancement-intro.tga':'EnhancementIntro.tga'}[url.pathname];
-      res.end(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Media/TalentEffects',texture)));return;
+      res.end(fs.readFileSync(path.join(root,texture.endsWith('Intro.tga')?'tools/talent-preview/media':'addons/ForeverCoaching/Media/TalentEffects',texture)));return;
     }
     if(url.pathname==='/state'){res.setHeader('Content-Type','application/json; charset=utf-8');res.end(state(url.searchParams));return;}
     const file=assets[url.pathname];if(!file){res.writeHead(404);res.end('Not found');return;}

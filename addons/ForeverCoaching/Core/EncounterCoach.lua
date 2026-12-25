@@ -24,7 +24,11 @@ local function ready(id,unit)
  if usable~=true or noMana==true then return false end
  local cd=C_Spell and read(C_Spell.GetSpellCooldown,id)
  local start,duration,enabled
- if cd then start,duration,enabled=cd.startTime,cd.duration,cd.isEnabled else start,duration,enabled=read(GetSpellCooldown,id) end
+ -- Cooldown fields can be secret: an unreadable one means not ready.
+ if cd then
+  start,duration=read(function()return cd.startTime end),read(function()return cd.duration end)
+  enabled=read(function()return cd.isEnabled~=false and cd.isEnabled~=0 end)==true
+ else start,duration,enabled=read(GetSpellCooldown,id) end
  if type(start)~="number" or type(duration)~="number" or enabled==false or enabled==0 then return false end
  if start>0 and duration>1.5 and start+duration>now() then return false end
  if unit then
@@ -250,14 +254,6 @@ function Coach:Finish()
  self.currentOffers={}
  local result={build=self.build,opportunities=self.history,casts=self.casts,movement=self.movement,started=self.started,ended=now(),truncated=self.truncated}
  self.last=result
- ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.encounterPractice=ForeverCoachingDB.encounterPractice or {}
- local progress=ForeverCoachingDB.encounterPractice
- for _,o in ipairs(self.history) do
-  local key=(self.build.id or self.build.class or "unknown")..":"..o.kind
-  progress[key]=progress[key] or {observed=0,responded=0}
-  progress[key].observed=progress[key].observed+1
-  if o.status=="responded" then progress[key].responded=progress[key].responded+1 end
- end
  result.playerDied=read(UnitIsDeadOrGhost,'player')
  if FC.RecordJourneyRotationPractice then FC:RecordJourneyRotationPractice(result) end
  return result

@@ -58,7 +58,8 @@ const root='addons/ForeverCoaching/Media/TalentEffects';let atlases=0;
 for(const file of fs.readdirSync(root).filter(x=>x.endsWith('.tga'))){
  const data=fs.readFileSync(`${root}/${file}`),w=data.readUInt16LE(12),h=data.readUInt16LE(14);
  assert.equal(data[2],2,file);assert.equal(data[16],32,file);assert.equal(data[17],40,file);
- assert([1024,2048].includes(w)&&h===1024,file+': atlas dimensions');
+ const still=/Border\.tga$|FeralFangs/.test(file)&&file!=='SimpleBorders.tga';
+ assert(still?w===128&&h===128:[1024,2048].includes(w)&&h===1024,file+': atlas dimensions');
  assert.equal(data.length,18+w*h*4,file+': complete pixel data');
  const frames=['Affliction.tga','Demonology.tga','Destruction.tga','Arms.tga'].includes(file)?108:file==='SimpleBorders.tga'?26:/Border\.tga$|FeralFangs/.test(file)?1:36;
  for(let f=0;f<frames;f++){

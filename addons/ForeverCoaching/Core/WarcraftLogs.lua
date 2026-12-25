@@ -1,6 +1,7 @@
 ForeverCoaching=ForeverCoaching or {}
 local FC=ForeverCoaching
 local W={url='https://forever.warcraftlogs.com/'};FC.WarcraftLogs=W
+W.publicExamplesOnly=true -- Personal comparisons are paused in public-example mode.
 local function safe(fn,...)
  if not fn then return end
  local ok,value=pcall(fn,...)
@@ -11,7 +12,7 @@ local function saved()
  local db=ForeverCoachingDB.warcraftLogs;db.reviews=db.reviews or {};return db
 end
 function W:LoadCompanionReviews()
- if FC.PublicReportCatalog then return 0 end -- Personal comparisons are paused in public-example mode.
+ if self.publicExamplesOnly then return 0 end
  if safe(UnitAffectingCombat,'player')==true then return end
  local db=saved();db.companionReceipts=db.companionReceipts or {ids={},order={}}
  local receipts=db.companionReceipts
@@ -29,9 +30,42 @@ function W:LoadCompanionReviews()
  if imported>0 then print('Forever Coaching: '..imported..' comparison loaded. Open Optimization.') end
  return imported
 end
+-- Example runs ship in their own load-on-demand addon (about 220 MB of memory).
+W.REPORTS_LOADING='Loading example runs...'
+W.REPORTS_AFTER_COMBAT='Example runs load after combat.'
+W.REPORTS_MISSING='Example runs are not installed. Enable Forever Coaching Reports in the AddOns list.'
+local function fighting()return safe(InCombatLockdown)==true or safe(UnitAffectingCombat,'player')==true end
+function W:ReportsNeeded()return not FC.PublicReportCatalog and not self.reportsMissing end
+function W:LoadReports()
+ if not self:ReportsNeeded() or fighting() then return end
+ pcall(C_AddOns and C_AddOns.LoadAddOn or LoadAddOn,'ForeverCoaching_Reports')
+ if not FC.PublicReportCatalog then self.reportsMissing=true end
+end
+function W:LoadWaitingReports()
+ local waiting=self.reportsWaiting
+ -- A page that was closed asks again when it opens.
+ if not waiting or fighting() then return end
+ self.reportsWaiting=nil
+ if not waiting.page:IsVisible() then return end
+ self:LoadReports()
+ local encounter=self.pendingEncounter;self.pendingEncounter=nil
+ if encounter then self:SetPublicEncounter(encounter) end
+ waiting.done()
+end
+-- Returns the line to show while the runs are not loaded yet, then calls done().
+function W:NeedReports(page,done)
+ if not self:ReportsNeeded() then return end
+ if not (C_Timer and C_Timer.After) then self:LoadReports();if not self:ReportsNeeded() then return end end
+ self.reportsWaiting={page=page,done=done}
+ if fighting() then return self.REPORTS_AFTER_COMBAT end
+ -- The next frame, so the loading line is on screen during the load.
+ if C_Timer and C_Timer.After then C_Timer.After(0,function()self:LoadWaitingReports()end)end
+ return self.REPORTS_LOADING
+end
 local companionEvents=CreateFrame('Frame')
 for _,event in ipairs({'PLAYER_ENTERING_WORLD','PLAYER_REGEN_ENABLED'})do pcall(companionEvents.RegisterEvent,companionEvents,event)end
-companionEvents:SetScript('OnEvent',function()
+companionEvents:SetScript('OnEvent',function(_,event)
+ if event=='PLAYER_REGEN_ENABLED' then local ok,err=pcall(W.LoadWaitingReports,W);if not ok and geterrorhandler then geterrorhandler()(err)end end
  local function load()
   local ok,err=pcall(W.LoadCompanionReviews,W)
   if not ok then ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.lastCompanionError=tostring(err)end
@@ -756,6 +790,8 @@ function W:SetPublicSpec(key)
  return false
 end
 function W:SetPublicEncounter(key)
+ -- Picking before the runs are loaded would reset the saved choice.
+ if self:ReportsNeeded() then self.pendingEncounter=key;return true end
  for _,option in ipairs(self:GetPublicReportModel(true).encounters)do if option.value==key then local selection=comparisonSelection();selection.publicEncounter=key;selection.publicDungeon=option.dungeonKey;if FC.RefreshCombatReview then FC:RefreshCombatReview()end;return true end end
  return false
 end
@@ -932,6 +968,7 @@ function W:GetPublicReportModel(skipDetails)
    model.verifiedOverall=label..string.format(' Difficulty %d, game version %d.',entry.run.difficulty,entry.run.gameVersion)
   end
  end
+ if self.reportsMissing then model.status=self.REPORTS_MISSING end
  return model
 end
 function W:SetPublicSection(key)

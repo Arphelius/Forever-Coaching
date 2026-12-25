@@ -58,7 +58,7 @@ At ten seconds switch to a spiraling black hole, contract/fade over two seconds,
 then leave the animation erased until the target changes or preview reloads.
 Keep this explicit 12-second lifecycle identical in Lua and browser. Circle
 source remains `Arcane-Spellslinger-v10`; collapse source `Arcane-Collapse-v1`,
-generator `New-ArcaneCollapseAnimation.ps1`, atlas `ArcaneCollapse.tga`.
+generator `New-ArcaneCollapseAnimation.ps1`, atlas `tools/talent-preview/media/ArcaneCollapse.tga` (preview only).
 
 Arcane v10: play at 18 fps (50% faster), with 16 independently shaped outer
 missiles, longer varied wakes, bright cores and stronger glow. Retain continuous
@@ -493,7 +493,7 @@ artwork is archived and is no longer used in playback.
 Elemental: begin with twelve simultaneous lightning strikes, using the existing
 bolt artwork with four extra channels. The opening lasts 0.5 seconds at 12 fps,
 then plays the unchanged Elemental loop from its first frame. Pack the opening
-separately as `ElementalIntro.tga`; do not regenerate `Elemental.tga` for this change.
+separately as `tools/talent-preview/media/ElementalIntro.tga` (preview only); do not regenerate `Elemental.tga` for this change.
 
 Restoration: no tubes or connecting trails. Keep the totems with floating water
 orbs, gently rotating watery surface ripples, and separate leaking droplets.

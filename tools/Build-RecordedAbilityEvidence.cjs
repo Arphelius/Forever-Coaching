@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {createClient,profile,specFor}=require('./warcraftlogs-client.cjs');
 const {combatCasts,isClassSpell}=require('./combat-rotations.cjs');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
-const {toLua}=require('./lua-data.cjs');
+const {toLua,quoteKeys}=require('./lua-data.cjs');
 const {writeCatalogText}=require('./Build-PublicReportCatalog.cjs');
 const normalize=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
 const exampleHeader=/\["code"\]="([A-Za-z0-9]{16})",\["fightID"\]=(\d+),\["actorID"\]=(\d+),(?:\["player"\]="(?:[^"\\]|\\.)*",)?\["class"\]="([A-Z]+)",\["spec"\]="([^"]+)",\["dungeonKey"\]="([a-z0-9-]+)"/g;
@@ -183,7 +183,8 @@ function catalogSequences(text,candidates){
  return samples;
 }
 async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
- const text=fs.readFileSync(catalogFile,'utf8'),candidates=catalogFights(text),specs={};
+ // The patterns below read ["key"]= rows.
+ const text=quoteKeys(fs.readFileSync(catalogFile,'utf8')),candidates=catalogFights(text),specs={};
  const groups=rankedRuns(text,candidates),sequences=catalogSequences(text,candidates);
  // Warcraft Logs reports the primary tree. Stormstrike in an Elemental run
  // proves an Enhancement investment, but does not identify the exact build.
@@ -236,7 +237,7 @@ async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
 if(require.main===module){
  const root=path.resolve(__dirname,'..');
  buildRecordedLessons({
-  catalogFile:path.join(root,'addons/ForeverCoaching/Data/PublicReportCatalog.lua'),
+  catalogFile:path.join(root,'addons/ForeverCoaching_Reports/Data/PublicReportCatalog.lua'),
   destinations:[path.join(root,'addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua')],
   cacheDirectory:path.join(root,'.local/warcraftlogs/api-cache')
  }).then(({observed,total,leveled,withoutTopSequence,specs})=>console.log({observed,total,leveled,withoutTopSequence,specs:Object.keys(specs).length})).catch(e=>{console.error(e.message);process.exitCode=1;});

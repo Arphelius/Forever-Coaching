@@ -1,7 +1,8 @@
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
 $theme=Join-Path (Split-Path $PSScriptRoot -Parent) 'addons/ForeverCoaching/Media/ClassicTheme'
-foreach($file in Get-ChildItem -LiteralPath $theme -Filter '*.jpg'){
+$sources=Join-Path $PSScriptRoot 'talent-preview/media'
+foreach($file in Get-ChildItem -LiteralPath $sources -Filter '*.jpg'){
  $source=[Drawing.Image]::FromFile($file.FullName)
  $width=if($file.BaseName -eq 'ClassicBackdrop'){1024}else{256}
  $height=512

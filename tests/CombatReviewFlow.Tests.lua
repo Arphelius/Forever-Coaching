@@ -88,7 +88,7 @@ combatEvent('PLAYER_REGEN_ENABLED')
 for _,fn in ipairs(TestTimers) do fn() end
 local latest=ForeverCoachingDB.reviews[1]
 assert(latest.casts==1 and latest.duration==5,'Linked fight metrics missing')
-assert(FC.FightRecorder:Find(latest.fightTimelineId),'Review must link to its saved timeline')
+assert(FC.FightRecorder.last.id==latest.fightTimelineId,'Review must link to its recording')
 assert(review:GetSource()=='local','Finished fight hidden behind imported source')
 local _,attempts,nextStep=review:SummarizeDecisions(latest)
 assert(attempts:find('Out of range',1,true),'Recorded client failure missing from review')
@@ -106,6 +106,7 @@ assert(visibleCoachingStatus and visibleCasts and visibleImportStep,'Local diagn
 -- Forever can rename its realm display label. Recover legacy reviews by the
 -- GUID in the linked timeline, without mixing same-name characters on realms.
 latest.characterGUID=nil
+ForeverCoachingDB.fightTimelines={FC.FightRecorder.last} -- saved by an earlier version
 GetRealmName=function()return 'RenamedRealm'end
 assert(review:GetLatestSummary().goodText:find('1 successful casts',1,true),'Realm label change hid a saved fight')
 assert(latest.characterGUID==UnitGUID('player'),'Legacy timeline GUID was not migrated')
@@ -202,3 +203,14 @@ local replay=assert(replayButton())
 replay.scripts.OnClick()
 assert(tutorial:IsShown())
 tutorialButton('Skip tutorial').scripts.OnClick()
+
+-- Shipped builds carry Warcraft Logs: no page shows local reviews, so none are stored.
+FC.WarcraftLogs={}
+local stored=#ForeverCoachingDB.reviews
+fire("PLAYER_REGEN_DISABLED")
+fire("UNIT_SPELLCAST_SUCCEEDED","player","cast-shipped",403)
+TestTimers={}
+fire("PLAYER_REGEN_ENABLED")
+for _,fn in ipairs(TestTimers) do fn() end
+assert(#ForeverCoachingDB.reviews==stored,"A local review was stored with no page to show it")
+FC.WarcraftLogs=nil
