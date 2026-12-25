@@ -17,7 +17,7 @@ assert.throws(()=>evaluateDecisions(context,events,{...identity,actorId:8},true)
 const runtime=path.join(require('os').tmpdir(),'fc-lua-test-runtime/node_modules/fengari');
 const {lua,lauxlib,lualib,to_luastring,to_jsstring}=require(runtime);
 const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
-for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/AbilityLessons.lua','addons/ForeverCoaching/Core/EncounterCoach.lua','tests/EncounterCoach.Tests.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/ScenarioActions.lua','addons/ForeverCoaching/Data/CombatSituations.lua','addons/ForeverCoaching/Core/SpecScenarios.lua','addons/ForeverCoaching/UI/EncounterLearning.lua']){
+for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/AbilityLessons.lua','addons/ForeverCoaching/Core/EncounterCoach.lua','tests/EncounterCoach.Tests.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/ScenarioActions.lua','addons/ForeverCoaching/Data/CombatSituations.lua','addons/ForeverCoaching/Core/SpecScenarios.lua','addons/ForeverCoaching/Data/LevelingBuilds.lua','addons/ForeverCoaching/Core/BuildPlanner.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/EncounterLearning.lua']){
  if(lauxlib.luaL_dostring(L,to_luastring(fs.readFileSync(file,'utf8')))!==lua.LUA_OK)throw Error(file+': '+to_jsstring(lua.lua_tostring(L,-1)));
 }
 // Build actual in-game lessons/scenarios with mocked frames to catch missing methods.
@@ -28,13 +28,16 @@ local parent=CreateFrame('Frame',nil,UIParent)
 ForeverCoaching:BuildEncounterLearningPage(parent,'Scenarios')
 local function within(frame) while frame do if frame==parent then return true end;frame=frame.parent end end
 local function visible(text) for _,frame in ipairs(TestFrames) do if within(frame) and frame:IsShown() and frame.text==text then return true end end end
+local function step(n) for _,frame in ipairs(TestFrames) do if within(frame) and frame:IsShown() and type(frame.text)=='string' and frame.text:find('^'..n..'%. ') then return true end end end
 assert(visible('Single target (ST)') and not visible('Cleave (two targets)'),'Only one scenario should be visible')
-for _,frame in ipairs(TestFrames) do if frame.parent==parent and frame.text=='Next' then frame.scripts.OnClick(frame);break end end
-assert(visible('Cleave (two targets)') and not visible('Single target (ST)'),'Next should replace the scenario slide')
+assert(step(1) and not step(2),'One priority step per slide')
+ForeverCoachingDB=ForeverCoachingDB or {};ForeverCoachingDB.instantPages=true
+for _,frame in ipairs(TestFrames) do if within(frame) and frame.pageTurnDirection==1 then frame.scripts.OnClick(frame);break end end
+assert(step(2) and not step(1),'Next should replace the slide with the following step')
 `))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));
 lua.lua_close(L);
 const integrated=lauxlib.luaL_newstate();lualib.luaL_openlibs(integrated);
-for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/AbilityLessons.lua','addons/ForeverCoaching/Core/EncounterCoach.lua','tests/EncounterCoach.Tests.lua','addons/ForeverCoaching/Core/CombatReview.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/ScenarioActions.lua','addons/ForeverCoaching/Data/CombatSituations.lua','addons/ForeverCoaching/Core/SpecScenarios.lua','addons/ForeverCoaching/UI/EncounterLearning.lua','addons/ForeverCoaching/ForeverCoaching.lua']){
+for(const file of ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Data/AbilityLessons.lua','addons/ForeverCoaching/Core/EncounterCoach.lua','tests/EncounterCoach.Tests.lua','addons/ForeverCoaching/Core/CombatReview.lua','addons/ForeverCoaching/Data/SpecScenarios.lua','addons/ForeverCoaching/Data/ScenarioActions.lua','addons/ForeverCoaching/Data/CombatSituations.lua','addons/ForeverCoaching/Core/SpecScenarios.lua','addons/ForeverCoaching/Data/LevelingBuilds.lua','addons/ForeverCoaching/Core/BuildPlanner.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/EncounterLearning.lua','addons/ForeverCoaching/ForeverCoaching.lua']){
  if(lauxlib.luaL_dostring(integrated,to_luastring(fs.readFileSync(file,'utf8')))!==lua.LUA_OK)throw Error(file+': '+to_jsstring(lua.lua_tostring(integrated,-1)));
 }
 const flow=`
@@ -51,7 +54,7 @@ TestNow=25;fire('PLAYER_REGEN_ENABLED')
 for _,fn in ipairs(TestTimers) do fn() end
 assert(ForeverCoachingDB.reviews[1].encounterCoaching,'Situational decisions must persist in the actual combat review')
 local summary=ForeverCoaching.CombatReview:GetLatestSummary()
-assert(summary.metrics:find('Local encounter decisions',1,true))
+assert(summary.metrics:find('Local recording /',1,true) and summary.metrics:find('1 casts',1,true),summary.metrics)
 assert(summary.goodText:find('Response time',1,true))
 for _,label in ipairs({'Scenarios','Learn'}) do
  for _,frame in ipairs(TestFrames) do if frame.text==label and frame.parent and frame.parent.scripts.OnClick then frame.parent.scripts.OnClick(frame.parent);break end end

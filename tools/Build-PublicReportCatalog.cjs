@@ -2,6 +2,7 @@
 const fs=require('fs'),path=require('path');
 const {createClient,reportCode,profile,recordedCastTimeline,recordedScenario,HOST,PLAYER}=require('./warcraftlogs-client.cjs');
 const {toLua}=require('./foreverlogs-review.cjs');
+const {shortKeys}=require('./lua-data.cjs');
 const {addonDirectory}=require('./coaching-delivery.cjs');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
 const {encounterRotations,encounterDamageSummaries,isDungeonRun}=require('./combat-rotations.cjs');
@@ -111,7 +112,7 @@ function writePublicCatalog(catalog,destination){
 // Lua 5.1 limits the number of constants in each compiled function. Keep each
 // report row in its own function while preserving the catalog's ordinary tables.
 function isolateCatalogRows(text){
- const rows=/\{\["code"\]="[A-Za-z0-9]{16}",\["fightID"\]=\d+,/g;
+ const rows=/\{(?:\["code"\]|code)="[A-Za-z0-9]{16}",(?:\["fightID"\]|fightID)=\d+,/g;
  const tokens=/[{}"]|\\./g;
  const prefix='(function() return ';
  const chunks=[];
@@ -141,7 +142,7 @@ function installedReportsFile(addon,name){
  return path.join(data,name);
 }
 function writeCatalogText(destination,text){
- if(path.basename(destination)==='PublicReportCatalog.lua'||text.includes('ForeverCoaching.PublicReportCatalog='))text=isolateCatalogRows(text);
+ if(path.basename(destination)==='PublicReportCatalog.lua'||text.includes('ForeverCoaching.PublicReportCatalog='))text=shortKeys(isolateCatalogRows(text));
  fs.mkdirSync(path.dirname(destination),{recursive:true});
  if(fs.existsSync(destination)&&fs.lstatSync(destination).isSymbolicLink())throw Error('The public catalog must not be redirected.');
  const tmp=destination+'.'+require('crypto').randomBytes(8).toString('hex')+'.tmp';
