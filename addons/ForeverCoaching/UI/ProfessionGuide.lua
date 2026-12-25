@@ -80,15 +80,6 @@ function FC:BuildProfessionGuidePage(parent)
   box:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
   links[i]=box
  end
- local crafted=theme:NewButton(parent,'Crafted items: On',130)
- local function updateCrafted()
-  crafted:SetText(FC.CraftedItems and FC.CraftedItems:IsEnabled() and 'Crafted items: On' or 'Crafted items: Off')
- end
- crafted:SetScript('OnClick',function()
-  if FC.CraftedItems then FC.CraftedItems:SetEnabled(not FC.CraftedItems:IsEnabled()) end
-  updateCrafted()
- end)
- updateCrafted()
 
  local function drawProgress()
   local learned=FC.ReadProfessions and FC.ReadProfessions(true) or {}
@@ -296,7 +287,6 @@ function FC:BuildProfessionGuidePage(parent)
   if isGuide then
    professionPicker:ClearAllPoints();professionPicker:SetPoint('TOPLEFT',goalPicker,'TOPLEFT',0,0)
   end
-  crafted:ClearAllPoints();crafted:SetPoint('TOPLEFT',isRankings and goalPicker or professionPicker,'TOPRIGHT',6,0)
  end
  local function turnPapyrus()
   layoutToolbar()
@@ -309,7 +299,7 @@ function FC:BuildProfessionGuidePage(parent)
  professionPicker=self:GuidePicker(parent,0,0,160,function(value)
   profession=value;if views.selected~=4 then views:Select(2) end;turnPapyrus()
  end)
- toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
+ toolbar:Add(goalPicker);toolbar:Add(professionPicker)
  views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation','My Progress'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
  local function destinationView()

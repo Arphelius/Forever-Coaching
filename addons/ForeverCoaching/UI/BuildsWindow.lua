@@ -486,6 +486,18 @@ function FC:BuildPresetTalentPage(parent)
                 if choice.build and choice.build.id==chosenID then selectedSpec=index;break end
             end
         end
+        -- Nothing picked yet: show the recommended build of the player's spec. Only a click activates it.
+        if not selectedSpec and class==playerClass and FC.SpecScenarios and FC.EncounterCoach then
+            local current=FC.SpecScenarios:ForCurrent(FC.EncounterCoach:GetBuildContext(),true)
+            local best=0
+            for index,choice in ipairs(choices) do
+                if choice.build and choice.specIndex==current.treeIndex then
+                    -- Same role first, then the recommended one.
+                    local score=1+(choice.build.role==current.role and 2 or 0)+(isRecommended(index,choice) and 1 or 0)
+                    if score>best then best,selectedSpec=score,index end
+                end
+            end
+        end
         if activityGroup then activityGroup:Select(activity) else
             for index,b in ipairs(activityButtons) do surface(b,index==activity and .13 or .07,.08,.10,index==activity and GOLD or {.18,.20,.24}) end
         end

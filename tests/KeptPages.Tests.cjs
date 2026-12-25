@@ -34,5 +34,20 @@ fc.GuideBrowser.class,fc.GuideBrowser.buildID='SHAMAN',nil;open('Learn');open('G
 assert(shown('Shaman')and not shown('Mage'))
 fc.GuideBrowser.class,fc.GuideBrowser.buildID='MAGE',nil
 open('Learn');assert(shown('Mage')and not shown('Shaman'),'Kept Learn page must show the class picked while it was hidden')
+
+-- The tour ends when the player closes the dashboard or a page is opened for them.
+local function tour()
+ fc:OpenSetupTutorial();assert(ForeverCoachingSetupTutorial:IsShown())
+ return ForeverCoachingSetupTutorial
+end
+local window=tour();ForeverCoachingFrame:Hide()
+assert(not window:IsShown() and not ForeverCoachingFrame:IsShown(),'Closing the dashboard ends the tour')
+window=tour();assert(fc:OpenPage('Gear') and not window:IsShown(),'OpenPage ends the tour and opens the page')
+-- Talent Builds shows the recommended build of the player's spec without activating it.
+ForeverCoachingDB.activeTalentBuilds,ForeverCoachingDB.selectedTalentBuilds=nil,nil
+GetPrimaryTalentTree=function()return 1 end
+fc.GuideBrowser.class,fc.GuideBrowser.buildID=nil,nil;open('Talents')
+assert(not shown('Select a build'),'A build must be shown when none is selected')
+assert(not ForeverCoachingDB.activeTalentBuilds,'Showing a build must not activate it')
 `);
-console.log('PASS: every tab keeps one page, 20 clicks create no new frames, and a kept page follows a class changed while it was hidden.');
+console.log('PASS: every tab keeps one page, 20 clicks create no new frames, a kept page follows a class changed while it was hidden, the tour ends on close, and a shown build is not activated.');

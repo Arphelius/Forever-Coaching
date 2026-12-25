@@ -1115,6 +1115,9 @@ assert(ForeverCoachingDB.journeyAwards[UnitGUID('player')].spellQuiz == 'Rare', 
 quiz.advance.scripts.OnClick(quiz.advance)
 quizCard.parent.scripts.OnClick(quizCard.parent)
 assert(quiz.prompt.text~=firstPrompt,'Retakes rotate the live scenario pool')
+local asked=quiz.prompt.text
+quiz.scripts.OnEvent(quiz,'SPELLS_CHANGED')
+assert(quiz.prompt.text==asked,'New spell data for the same spec must not restart the quiz')
 journeyFC.EncounterCoach.GetCombatContext=function()return {class='MAGE',tree=1,spec='Arcane',role='damage'}end
 quiz.scripts.OnEvent(quiz,'PLAYER_SPECIALIZATION_CHANGED')
 assert(quiz.prompt.text:find('No combat questions',1,true) and not quiz.options[1]:IsShown())
@@ -1687,7 +1690,7 @@ for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon suppl
  previous=choice[1]
 end
 assert(not find('Recommended pairs') and not find('Automatic crafted items'),'Preparation shows consumable recommendations')
-local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
+assert(not find('Crafted items: On'),'Professions has no button that does nothing')
 local oldProfessions,oldProfessionInfo=GetProfessions,GetProfessionInfo
 GetProfessions=function()return 1,2 end
 GetProfessionInfo=function(index)if index==1 then return 'Skinning',nil,300,nil,nil,nil,393 end;return 'Mining',nil,175,nil,nil,nil,186 end

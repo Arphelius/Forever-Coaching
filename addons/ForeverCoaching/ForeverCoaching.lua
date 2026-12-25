@@ -1161,8 +1161,13 @@ local function OpenJourneyQuiz(context)
     for _, event in ipairs({"PLAYER_TALENT_UPDATE", "PLAYER_SPECIALIZATION_CHANGED", "SPELLS_CHANGED", "PLAYER_LEVEL_UP"}) do
         pcall(quiz.RegisterEvent, quiz, event)
     end
+    -- Spells, talents and levels change often; only a new class or specialization restarts the quiz.
+    quiz.quizKey = key
     quiz:SetScript("OnEvent", function(self)
-        if self:IsShown() and FC.EncounterCoach then OpenJourneyQuiz(FC.EncounterCoach:GetCombatContext()) end
+        if not (self:IsShown() and FC.EncounterCoach) then return end
+        local current = FC.EncounterCoach:GetCombatContext()
+        local _, _, _, currentKey = QuizIdentity(current)
+        if currentKey ~= self.quizKey then OpenJourneyQuiz(current) end
     end)
     frame:Hide()
     Draw()
@@ -2463,7 +2468,9 @@ end
 -- For companion addons (SimGear Forever): opens the window on a page ("Talents", "Learn", "MyLogs", ...),
 -- with the guides on that class token and talent tree (1-3) when given. Returns whether it opened.
 function FC:OpenPage(tabName, class, tree, role)
-    if guidedTab or not pages[tabName] then return false end
+    if not pages[tabName] then return false end
+    local tour=_G.ForeverCoachingSetupTutorial
+    if tour and tour:IsShown() then tour.finish() end
     local browser = FC.GuideBrowser
     if class and browser and FC.BuildPlanner then
         local activity = (UnitLevel("player") or 60) < 60 and "leveling" or "raids"
@@ -2510,7 +2517,9 @@ myLogsReload:SetScript("OnEvent",function()
 end)
 
 frame:SetScript("OnHide",function()
-    if guidedTab then frame:Show();return end
+    -- Closing the dashboard (X, Escape, minimap button) ends the tour. Hiding the whole UI does not.
+    local tour=_G.ForeverCoachingSetupTutorial
+    if tour and tour:IsShown() and not frame:IsShown() then tour.finish() end
     if FC.MyLogs then FC.MyLogs:CloseReview() end
     if FC.myLogsView then FC.myLogsView.notice=nil end
 end)
@@ -2612,7 +2621,7 @@ local function buildSetupTutorial()
     local steps={
         {"Guided tour","Start with Next Steps in My Journey. Select Next to tour the addon, or skip and return to Tutorial later."},
         {"My Journey and Journey Points",{"Complete milestones to earn Journey Points. Browse the categories to see your progress and the rewards.","journey.customization.tutorial"},tab="Journey"},
-        {"Talent Builds","Pick a class, specialization, and activity. Select Use this build for talent-point guidance, or scroll down to browse its level-by-level route.",tab="Talents"},
+        {"Talent Builds","Pick a class, specialization, and activity. Click a build in the list for talent-point guidance, or scroll down to browse its level-by-level route.",tab="Talents"},
         {"Learn","Choose your class and spec. Turn the pages to see when each harmful or utility spell is useful.",tab="Learn"},
         {"Scenarios","Choose a combat situation. Read the spell conditions and priorities. Follow a fixed order only when the guide specifies one.",tab="Scenarios"},
         {"Optimization","Choose a specialization and a dungeon or raid. Study a recorded boss example where available. Dungeons also offer Overall and Trash views.",tab="Rotation"},
@@ -2693,6 +2702,7 @@ local function buildSetupTutorial()
         markSetupSeen()
         window:Hide()
     end
+    window.finish=finishTutorial
     skip:SetScript("OnClick",finishTutorial)
     close:SetScript("OnClick",finishTutorial)
     nextButton:SetScript("OnClick",function()
