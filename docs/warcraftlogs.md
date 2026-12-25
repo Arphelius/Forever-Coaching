@@ -341,7 +341,7 @@ comparison; their effects on output still prevent a causal rotation verdict.
 The old exact-100 path remains separately validated for when rankings exist.
 
 ```powershell
-node tools/Optimize-WarcraftLogs.cjs --report bcVxQRyHF6qjXhLk --player "Argo Rax" --source 2
+node tools/Optimize-WarcraftLogs.cjs --report bcVxQRyHF6qjXhLk --player "Your Character" --source 2
 ```
 
 This follows public report-discovery pagination for each supplied game instance,

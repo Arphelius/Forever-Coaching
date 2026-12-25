@@ -67,6 +67,7 @@ try {
   if ($file.Name -match ' - Copy\.|\.backup\.|\.log$' -or ($file.Extension -eq '.toc' -and $reportsManifestNames -notcontains $file.Name)) { continue }
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,'ForeverCoaching_Reports/'+$relative,[IO.Compression.CompressionLevel]::Optimal) | Out-Null
  }
+ [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $root 'CREDITS.md'),'ForeverCoaching/CREDITS.md',[IO.Compression.CompressionLevel]::Optimal) | Out-Null
  & (Join-Path $PSScriptRoot 'Add-LocalLogImporterToPackage.ps1') -Archive $zip
 } finally { $zip.Dispose() }
 Get-FileHash -LiteralPath $path -Algorithm SHA256 | Format-List

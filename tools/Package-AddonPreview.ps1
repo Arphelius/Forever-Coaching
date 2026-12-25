@@ -42,6 +42,7 @@ try {
   $relative=$file.FullName.Substring($reports.Length+1).Replace('\','/')
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,('ForeverCoaching_Reports/'+$relative),[IO.Compression.CompressionLevel]::Optimal)|Out-Null
  }
+ [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $project 'CREDITS.md'),'ForeverCoaching/CREDITS.md',[IO.Compression.CompressionLevel]::Optimal)|Out-Null
  & (Join-Path $PSScriptRoot 'Add-LocalLogImporterToPackage.ps1') -Archive $zip
 }finally{$zip.Dispose()}
 Write-Output $package

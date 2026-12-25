@@ -1,6 +1,6 @@
 // Public run output selection. No target character, personal comparison, or global-rank claim.
 const fs=require('fs'),path=require('path');
-const {createClient,reportCode,profile,recordedCastTimeline,recordedScenario,HOST}=require('./warcraftlogs-client.cjs');
+const {createClient,reportCode,profile,recordedCastTimeline,recordedScenario,HOST,PLAYER}=require('./warcraftlogs-client.cjs');
 const {toLua}=require('./foreverlogs-review.cjs');
 const {addonDirectory}=require('./coaching-delivery.cjs');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
@@ -59,7 +59,7 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
     candidate.playerLevel=p.level??output.level;
     if(!rotations.length){found.scan.incomplete=true;notes.push(`${code}, fight ${fight.id}: no usable encounter sequences for a scored candidate; trying the next run.`);continue;}
     const url=`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`;
-    examples.push({code,fightID:fight.id,actorID:actor.id,player:actor.name,class:actor.subType.toUpperCase(),spec,
+    examples.push({code,fightID:fight.id,actorID:actor.id,player:PLAYER,class:actor.subType.toUpperCase(),spec,
      dungeonKey:dungeon.key,instanceId:fight.gameZone.id,instance:dungeon.name,encounterId:fight.encounterID,encounter:fight.name,difficulty:fight.difficulty,gameVersion:report.masterData.gameVersion,rankingScope:'dungeon',
      started:report.startTime+fight.startTime,duration:p.duration,role:output.role,metric:output.metric,performance,playerLevel:candidate.playerLevel,gearLevel:output.gearLevel,totalDamage:candidate.totalDamage,totalHealing:candidate.totalHealing,recordedDeaths:p.deaths.length,complete:true,kill:true,
      scenario:recordedScenario(p,url),castTimeline:recordedCastTimeline(p),rotations,spells:[...p.counts.values()].filter(r=>r.id>0).sort((a,b)=>b.count-a.count||a.id-b.id).slice(0,20).map(r=>({spellID:r.id,name:r.name,count:r.count})),spellCountsComplete:true});
@@ -79,7 +79,7 @@ async function collectPublicReports({reports=KNOWN_REPORTS,client=createClient()
   if(!winnerKeys.has(key)&&stream?.complete){
    const p=profile(report,fight,actor,stream),rotations=encounterDamageSummaries(p);
    if(rotations.length){const scenario=recordedScenario(p,`${HOST}/reports/${code}#fight=${fight.id}&source=${actor.id}`);scenario.casts=[];scenario.items=[];scenario.buffs=[];
-    extraExamples.push({...common,player:actor.name,instanceId:fight.gameZone.id,encounterId:fight.encounterID,encounter:fight.name,recordedDeaths:p.deaths.length,scenario,castTimeline:recordedCastTimeline(p),rotations,spells:[],spellCountsComplete:false});}
+    extraExamples.push({...common,player:PLAYER,instanceId:fight.gameZone.id,encounterId:fight.encounterID,encounter:fight.name,recordedDeaths:p.deaths.length,scenario,castTimeline:recordedCastTimeline(p),rotations,spells:[],spellCountsComplete:false});}
   }
  }
  found.scan.rankedCandidates=coverage.reduce((n,r)=>n+(r.rankedCandidates||0),0);
@@ -95,7 +95,7 @@ function fromSavedComparisons(results){
   if(!r.analysis?.mentoring?.ready||!scenario)continue;
   const peer=context.referencePlayers?.find(p=>p.url===scenario.sourceURL);if(!peer)continue;
   const match=peer.url.match(/\/reports\/([A-Za-z0-9]{16})#fight=(\d+)&source=(\d+)$/);if(!match||!KNOWN_REPORTS.includes(match[1]))continue;
-  examples.push({code:match[1],fightID:Number(match[2]),actorID:Number(match[3]),player:peer.player,class:peer.class,spec:peer.spec,
+  examples.push({code:match[1],fightID:Number(match[2]),actorID:Number(match[3]),player:PLAYER,class:peer.class,spec:peer.spec,
    instanceId:peer.instanceId,instance:context.instance,encounterId:peer.encounterId,encounter:context.encounter,difficulty:peer.difficulty,
    duration:scenario.duration,role:peer.role||'unknown',metric:peer.metric,performance:peer.performance,recordedDeaths:peer.recordedDeaths||0,
    complete:true,kill:true,scenario,spells:spellsFromActions(scenario.casts),spellCountsComplete:scenario.castCount===scenario.casts.length});
