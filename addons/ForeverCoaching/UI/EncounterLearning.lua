@@ -860,6 +860,7 @@ local function buildLessonBook(owner,parent,mode)
  end
  local function turn(target)
   if turning or target<1 or target>#pages or target==index then return end
+  if ForeverCoachingDB and ForeverCoachingDB.instantPages then index=target;draw();return end
   turning=true
   previous.arrow:Hide();nextPage.arrow:Hide()
   local elapsed,changed=0,false
@@ -1039,6 +1040,16 @@ local function buildLessonBook(owner,parent,mode)
  end
  sourceButton:SetScript('OnClick',function()sourcesOpen=not sourcesOpen;refresh(true)end)
  toolbar:Add(sourceButton,8)
+ if not isScenario then
+  local instant=theme:NewButton(book,'Instant pages',100)
+  theme:SetSelected(instant,ForeverCoachingDB and ForeverCoachingDB.instantPages==true)
+  instant:SetScript('OnClick',function()
+   ForeverCoachingDB=ForeverCoachingDB or {}
+   ForeverCoachingDB.instantPages=not ForeverCoachingDB.instantPages or nil
+   theme:SetSelected(instant,ForeverCoachingDB.instantPages==true)
+  end)
+  instant:SetPoint('BOTTOMRIGHT',-42,16)
+ end
  refresh(true)
  parent.refreshLanguage=function()refresh(false)end
  local listener=CreateFrame('Frame',nil,parent)

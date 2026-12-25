@@ -1353,6 +1353,26 @@ tab.scripts.OnClick(tab);changeClass();assert(group.selected==2,'Between damage 
 group.buttons[1].scripts.OnClick(group.buttons[1]);role='healer';changeClass();assert(group.selected==2,'Changing to a healer opens Helpful & utility')
 browser.GetContext=get;browser.class=nil;browser.buildID=nil
 print('PASS: Learn opens healers on Helpful & utility.')`);
+run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser;browser.class='MAGE';browser.buildID=nil
+local saved=ForeverCoachingDB;ForeverCoachingDB=nil
+local learn=CreateFrame('Frame');learn:SetSize(730,580);fc:BuildEncounterLearningPage(learn,'Learn')
+local toggle,book,turn,back
+for _,f in ipairs(TestFrames)do
+ local a=f.parent;while a and a~=learn do a=a.parent end
+ if a and f.text=='Instant pages' and f.scripts.OnClick then toggle=f end
+ if a and f.pageTurnDirection==1 then turn=f;book=f.parent end
+ if a and f.pageTurnDirection==-1 then back=f end
+end
+assert(toggle and turn and back,'Learn has the Instant pages button')
+turn.scripts.OnClick(turn);assert(book.scripts.OnUpdate,'Pages turn with the animation at first')
+book.scripts.OnUpdate(book,.52);assert(not book.scripts.OnUpdate and back:IsShown())
+toggle.scripts.OnClick(toggle);assert(ForeverCoachingDB.instantPages and toggle.themeSelected,'The choice is saved, also on a new install')
+back.scripts.OnClick(back);assert(not book.scripts.OnUpdate and not back:IsShown(),'The page changes at once')
+toggle.scripts.OnClick(toggle);assert(ForeverCoachingDB.instantPages==nil and not toggle.themeSelected)
+turn.scripts.OnClick(turn);assert(book.scripts.OnUpdate,'The animation is back')
+book.scripts.OnUpdate(book,.52)
+ForeverCoachingDB=saved;browser.class=nil
+print('PASS: Instant pages skips the page animation and is saved.')`);
 run(`local fc=ForeverCoaching
 local sources,evidence,preview=fc.GuideSources,fc.RecordedAbilityEvidence,fc.SpecScenarios.ForPreview
 local function lessons(class,spec,role,names)
