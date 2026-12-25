@@ -1328,6 +1328,31 @@ browser.buildID=holy;assert(opened().id==holy,'A browsed build wins')
 browser.buildID=nil;browser.class='MAGE';assert(opened().id==browser:BuildOptions('MAGE')[1].value,'Another class opens on its first specialization')
 browser.class=nil;fc.EncounterCoach=coach;fc.SpecScenarios.ForCurrent=current
 print('PASS: reading pages open on the detected specialization unless a build was picked.')`);
+run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser;local get=browser.GetContext
+local role='healer';browser.GetContext=function()return 'PALADIN',{id='x',role=role,talents={},title='Holy'},{class='PALADIN'}end
+local learn=CreateFrame('Frame');learn:SetSize(730,580);fc:BuildEncounterLearningPage(learn,'Learn')
+local tab,picker
+for _,f in ipairs(TestFrames)do
+ local a=f.parent;while a and a~=learn do a=a.parent end
+ if a and f.text=='Helpful & utility' and f.scripts.OnClick then tab=f end
+ if a and f.guideMenu and not picker then picker=f end
+end
+assert(tab and picker,'Learn has chapter tabs and a class picker')
+local group=tab.parent
+assert(group.selected==2,'A healer build opens on Helpful & utility')
+local function changeClass()
+ picker.scripts.OnClick(picker)
+ for _,f in ipairs(TestFrames)do
+  local a=f.parent;while a and a~=picker.guideMenu do a=a.parent end
+  if a and f.text=='Mage' and f.scripts.OnClick then f.scripts.OnClick(f);return end
+ end
+ error('No class row')
+end
+role='damage';changeClass();assert(group.selected==1,'Leaving a healer returns to the first tab')
+tab.scripts.OnClick(tab);changeClass();assert(group.selected==2,'Between damage builds the chosen tab stays')
+group.buttons[1].scripts.OnClick(group.buttons[1]);role='healer';changeClass();assert(group.selected==2,'Changing to a healer opens Helpful & utility')
+browser.GetContext=get;browser.class=nil;browser.buildID=nil
+print('PASS: Learn opens healers on Helpful & utility.')`);
 run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser
 local fingerprints={}
 for _,label in ipairs({'Arcane','Fire','Frost'})do

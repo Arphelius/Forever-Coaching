@@ -994,7 +994,20 @@ local function buildLessonBook(owner,parent,mode)
    onOpened()
   end
  end
+ local tabs
+ local function healerBuild()
+  local _,build=FC.GuideBrowser:GetContext()
+  return build~=nil and build.role=='healer'
+ end
+ -- Healers start on the helpful spells.
+ local function openChapter(healer)
+  category=healer and 'utility' or 'rotation';tabs:Select(healer and 2 or 1)
+ end
  local _,toolbar=owner:BuildGuideSelectors(parent,function()
+  if tabs then
+   local healer=healerBuild()
+   if healer~=(healing==true) then openChapter(healer) end
+  end
   selectedScenario=nil
   useCurrent=false
   if currentButton then theme:SetSelected(currentButton,false) end
@@ -1019,10 +1032,10 @@ local function buildLessonBook(owner,parent,mode)
   end)
   toolbar:Add(currentButton,8)
  else
-  local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
+  tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
    sourcesOpen=false;category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
   end)
-  toolbar:Add(tabs,10);tabs:Select(1)
+  toolbar:Add(tabs,10);openChapter(healerBuild())
  end
  sourceButton:SetScript('OnClick',function()sourcesOpen=not sourcesOpen;refresh(true)end)
  toolbar:Add(sourceButton,8)
