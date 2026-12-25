@@ -18,7 +18,7 @@ fc.ReconcileForeverScenario=function(class,value)
 end`);
 run(fs.readFileSync(root+'Data/RotationGuides.lua','utf8'));run(fs.readFileSync(root+'Core/SpecScenarios.lua','utf8'));
 run(`assert(#UNKNOWN==0,table.concat(UNKNOWN,'\\n'))
-local fc=ForeverCoaching;local count,problems,shanks=0,{},{}
+local fc=ForeverCoaching;local count,problems,shanks,wolves=0,{},{},{}
 for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.BuildPlanner:GetBuilds(class)) do
  local r=fc.SpecScenarios:ForPreview(class,build);local by={}
  local function bad(what) problems[#problems+1]=class..' '..tostring(build.title)..' ('..tostring(build.role)..'): '..what end
@@ -62,8 +62,24 @@ for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.Build
   if not has('resources','Shank') then bad('Shank missing from resources') end
   shanks[ranks['Flash of Steel'] and 'flash' or 'plain']=true
  end
+ if class=='HUNTER' then
+  local lone=ranks['Lone Wolf'];local pet=false
+  for _,c in pairs(by) do
+   local texts={c.prepare or '',c.avoid or ''}
+   for _,s in ipairs(c.steps) do texts[#texts+1]=(s.spell or '')..' | '..s.when..' | '..s.action..' | '..s.why end
+   for _,text in ipairs(texts) do
+    if text:find('%f[%a][Pp]et%f[%A]') and not text:find('You have Lone Wolf',1,true) and not text:find('If you use a pet',1,true) then
+     pet=true;if lone then bad(c.id..' tells a Lone Wolf hunter about a pet: '..text) end
+    end
+   end
+  end
+  if not lone and not pet then bad('pet advice missing') end
+  if not has('heal','Feign Death') then bad('no Feign Death') end
+  wolves[lone and 'lone' or 'pet']=true
+ end
  count=count+1
 end end
+assert(wolves.lone and wolves.pet,'Cover hunters with and without Lone Wolf')
 assert(shanks.flash and shanks.plain,'Cover both Shank thresholds')
 assert(count>30,'Cover every supported build');assert(#problems==0,#problems..' problems\\n'..table.concat(problems,'\\n'))
 print('PASS: rotation guides for '..count..' builds.')`);

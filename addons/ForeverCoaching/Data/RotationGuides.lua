@@ -16,6 +16,7 @@ end
 -- icon: a file in Interface\\Icons, for steps that are not a spell.
 local function tip(when,action,why,icon) return {when=when,action=action,why=why,kind='Guide',icon=icon or 'INV_Misc_Book_09'} end
 local function gated(step,talent) step.talent=talent;return step end
+local function noPet(step) step.unless='Lone Wolf';return step end
 local function guide(prepare,steps,avoid) return A.recipe(prepare,steps,avoid) end
 local TITLE={opener='Opener',execute='Low health'}
 -- Replaces the chapters given; the others (movement, interrupts, recovery, PvP) keep their existing advice.
@@ -265,11 +266,12 @@ local hawk=s('Summon Hawk','Every time it is ready and the target will live a wh
 local volley=s('Volley','Four or more enemies are close together and will stay there.','Strong damage on everything in the circle for 6 seconds. It has a 30 second cooldown.')
 local fireTrap=s('Explosive Trap','You can step in safely and no one needs a Freezing Trap.','Burns the whole pack for 20 seconds. Traps share a cooldown.')
 local rapid=s('Rapid Fire','Aimed Shot is about to be ready and you can stand still.','40% faster attacks for 15 seconds.')
-local hunterOpen='Aspect of the Hawk on, pet out and happy, standing at long range.'
+local hunterOpen='Aspect of the Hawk on, standing at long range.'
 local pull=s('Aimed Shot','The tank has the target, or you are pulling for yourself.','The best start, because you are standing still anyway.')
 local tooClose='If the enemy is on you, do not stand and shoot. Slow it, step back, or let the pet or tank take it.'
+local tooCloseNoPet='If the enemy is on you, do not stand and shoot. Slow it, step back, or let the tank take it.'
 write(P.HUNTER[1],{
- opener=guide(hunterOpen..' Send the pet first so it holds the target.',{mark,pull,sting,hawk,arcane},'Give your pet 2 or 3 seconds before you shoot when you are alone.'),
+ opener=guide(hunterOpen..' Pet out and happy. Send the pet first so it holds the target.',{mark,pull,sting,hawk,arcane},'Give your pet 2 or 3 seconds before you shoot when you are alone.'),
  single=guide('Keep Auto Shot going. Your pet is a big part of your damage, so keep it alive and on your target.',{mark,sting,aimed,hawk,arcane,
   s('Mend Pet','Your pet is under half health and still being hit.','A dead pet costs you more than the pause.')},tooClose),
  cleave=guide('Pet on the kill target. Make sure a third enemy is not sheeped.',{mark,multi,hawk,sting,
@@ -282,7 +284,7 @@ write(P.HUNTER[1],{
 write(P.HUNTER[2],{
  opener=guide(hunterOpen..' Trueshot Aura active.',{mark,pull,sting,s('Rapid Fire','Aimed Shot is almost ready again.','Speeds up your strongest seconds.')},'On a boss, wait until the tank has it. Your first shot is your biggest threat.'),
  single=guide('Stand still and let Auto Shot run. Move only between shots.',{mark,aimed,sting,
-  s('Sniper Shot','Aimed Shot is at least a second away and your Mana will last the fight.','A heavy extra shot. It is the first thing to drop when Mana is short.','Sniper Shot'),arcane},tooClose),
+  s('Sniper Shot','Aimed Shot is at least a second away and your Mana will last the fight.','A heavy extra shot. It is the first thing to drop when Mana is short.','Sniper Shot'),arcane},tooCloseNoPet),
  cleave=guide('Make sure nothing nearby is sheeped or trapped.',{mark,multi,sting,s('Serpent Sting','The second enemy will also live 15 seconds.','Put one on each. A stung enemy that dies also triggers Rapid Killing.'),arcane},'Multi-Shot can break crowd control.'),
  group=guide('Stand back so you see the whole pack.',{fireTrap,
   s('Volley','Three or more enemies are close together and will stay there.','Your best pack damage. It has a 30 second cooldown.'),multi,
@@ -300,7 +302,7 @@ write(P.HUNTER[3],{
   s('Serpent Sting','You are still at range.','Put it on before you run in.'),
   s('Aimed Shot','You have time for one shot.','A strong hit before melee.'),raptor},
   'Do not stay at medium range, where you can neither shoot nor hit.'),
- single=guide('Fight in melee with your best two-hander. Your pet attacks with you.',{mark,mongoose,raptor,kick,
+ single=guide('Fight in melee with your best two-hander.',{mark,mongoose,raptor,kick,
   s('Counterattack','It lights up after you parry.','A strong extra hit that also holds the enemy in place.','Counterattack'),
   s('Summon Hawk','You have learned it and the target will live a while.','Damage that keeps going while you fight.','Summon Hawk'),
   s('Immolation Trap','No one needs a Freezing Trap.','Works in combat too: drop it at your feet.'),
@@ -319,7 +321,7 @@ write(ranged,{
  opener=guide(hunterOpen,{mark,pull,sting,arcane},'On a boss, wait until the tank has it.'),
  single=guide('Stand still and let Auto Shot run.',{mark,aimed,sting,arcane,
   s('Raptor Strike','You can step in between two shots and it is ready.','Top Survival hunters weave melee hits in. Learn it once the shots are easy.'),
-  s('Mongoose Bite','You are in melee and it lights up, from a dodge or Expose Prey.','Strong and free of your other timers. It does not stack, so use it at once.')},tooClose),
+  s('Mongoose Bite','You are in melee and it lights up, from a dodge or Expose Prey.','Strong and free of your other timers. It does not stack, so use it at once.')},tooCloseNoPet),
  cleave=guide('Make sure nothing nearby is sheeped or trapped.',{mark,multi,sting,s('Serpent Sting','The second enemy will also live 15 seconds.','Put one on each.'),arcane},'Multi-Shot can break crowd control.'),
  group=guide('Your traps hit harder than those of other hunters.',{fireTrap,s('Volley','Three or more enemies are close together.','Your best damage from range.'),multi,arcane},'Give the tank a few seconds before Volley.'),
  burst=guide('Stand still for the full 15 seconds.',{rapid,s('Aimed Shot','Rapid Fire is active.','Your hardest shot, more often.')},'Do not start it just before you have to run.')})
@@ -898,7 +900,7 @@ local situations={
    s('Trueshot Aura','Always.','More ranged attack power for the raid. It lasts 30 minutes.'),
    s("Hunter's Mark",'On the boss or kill target, one hunter is enough.','More ranged attack power against it for all.'),
    s('Track Beasts','You have Improved Tracking: track the kind of creature you fight, not only beasts.','5% more damage to that kind, only while you track it.',{talent='Improved Tracking',action='Track the kind of creature you fight.'}),
-   s('Feed Pet','Your pet is not happy.','A happy pet deals more damage. Feed it between pulls.'),
+   noPet(s('Feed Pet','Your pet is not happy.','A happy pet deals more damage. Feed it between pulls.')),
    gated(tip('You have Lone Wolf.','Fight without a pet.','15% more damage while no pet is out.','Ability_Hunter_BeastCall'),'Lone Wolf')},'Never fight in Aspect of the Cheetah or the Pack.'),
   movement=guide('Move between shots: Auto Shot needs you to stand still for a moment.',{
    s('Arcane Shot','You are in range.','Instant.'),
@@ -908,29 +910,32 @@ local situations={
    tip('You only need a few steps.','Fire Auto Shot, step, stop, fire again.','You lose no shot when you step right after one.','Ability_Hunter_RunningShot')},'Do not cancel an Aimed Shot for a step you could take after it.'),
   interrupt=guide(STOP..' You have no real interrupt.',{
    s('Scatter Shot','The caster is close and can be disoriented.','4 seconds.','Scatter Shot'),
-   s('Intimidation','Your pet is on the caster.','A 3 second stun.','Intimidation'),
+   noPet(s('Intimidation','Your pet is on the caster.','A 3 second stun.','Intimidation')),
    s('Freezing Trap','You know which enemy is coming.','Takes it out before it casts.')},STOPNOT),
   heal=guide(LIVE,{
-   s('Feign Death','Enemies are on you and a tank or pet can take them.','They forget you. Wait a second before you get up.'),
+   noPet(s('Feign Death','Enemies are on you and a tank or pet can take them.','They forget you. Wait a second before you get up.')),
+   s('Feign Death','Enemies are on you and a tank can take them.','They forget you. Wait a second before you get up.','Lone Wolf'),
    s('Deterrence','You are in melee and cannot leave.','25% more dodge and parry.','Deterrence'),
    s('Aspect of the Monkey','You will be hit for a while.','8% more dodge.'),
    s('Freezing Trap','One enemy is on you.','Drop it at your feet and walk away.'),
-   s('Mend Pet','Your pet holds the enemy and is getting low.','While it lives, you are safe.'),bandage,potion},LIVENOT),
+   noPet(s('Mend Pet','Your pet holds the enemy and is getting low.','While it lives, you are safe.')),bandage,potion},LIVENOT),
   resources=guide('Shots cost Mana, Auto Shot does not. It is most of your damage.',{
    tip('Mana is under 30%.','Drop Arcane Shot first, then Serpent Sting. Keep Aimed Shot.','You lose the least damage in that order.','INV_Potion_76'),
    s('Feign Death','You are out of Mana in a long fight.','You may leave combat and can drink a few seconds.'),
-   tip('You are questing.','Use Serpent Sting and Auto Shot, and little more.','Your pet and bow do the rest, and you never have to drink.','INV_Weapon_Bow_07')},'Do not start a boss with little ammunition or a hungry pet.'),
+   noPet(tip('You are questing.','Use Serpent Sting and Auto Shot, and little more.','Your pet and bow do the rest, and you never have to drink.','INV_Weapon_Bow_07')),
+   gated(tip('You are questing.','Use Serpent Sting and Auto Shot, and little more.','Your bow does the rest, and you never have to drink.','INV_Weapon_Bow_07'),'Lone Wolf')},'Do not start a boss with little ammunition. If you use a pet, feed it first.'),
   utility=guide('Your traps and shots solve problems for the group.',{
    s('Freezing Trap','The group wants one enemy out of the fight.','Up to 20 seconds. Place it before the pull and lead the enemy in.'),
    s('Tranquilizing Shot','A boss goes into a frenzy.','Removes it. Agree on an order with other hunters.'),
    s('Distracting Shot','An enemy runs for the healer.','Pull it to you, then into a trap or to the tank.'),
    s('Flare','Hidden enemies are near.','Shows them for 30 seconds.'),
    s('Trueshot Aura','It is not active.','More attack power for the whole group.','Trueshot Aura'),
-   s('Feign Death','Your threat is close to the tank\'s.','Resets it. Use it before you need it.')},'Set your pet to passive before jumps and near other packs. Turn off its taunt in a group.'),
+   s('Feign Death','Your threat is close to the tank\'s.','Resets it. Use it before you need it.')},'If you use a pet, set it to passive before jumps and near other packs, and turn off its taunt in a group.'),
   kite=guide('This is what you do best. Keep the enemy between 10 and 30 yards.',{
    s('Concussive Shot','It is coming at you.','50% slower for 4 seconds.'),
    s('Wing Clip','It has reached you.','60% slower for 10 seconds. Then walk away.'),
-   s('Scatter Shot','You need 4 seconds.','It stands still until hit. Stop your pet.','Scatter Shot'),
+   noPet(s('Scatter Shot','You need 4 seconds.','It stands still until hit. Stop your pet.','Scatter Shot')),
+   s('Scatter Shot','You need 4 seconds.','It stands still until hit.',{talent='Lone Wolf',requires={'Scatter Shot'}}),
    s('Frost Trap','Several enemies follow you.','A slowing patch for 30 seconds.'),
    s('Arcane Shot','You have a second of distance.','Turn, shoot, run on.'),
    s('Scare Beast','It is a beast.','It runs for up to 20 seconds.')},RUNNOT),
@@ -941,7 +946,7 @@ local situations={
    s('Scatter Shot','They reach you, or you want to trap them.','4 seconds, enough to get into range.','Scatter Shot'),
    s('Wing Clip','They are on you.','Then step out of reach.'),
    s('Viper Sting','The target is a healer.','Drains its Mana. It replaces Serpent Sting.'),
-   s('Intimidation','They start a heal.','A 3 second stun.','Intimidation'),
+   noPet(s('Intimidation','They start a heal.','A 3 second stun.','Intimidation')),
    s('Flare','A rogue or druid is around.','Put it at your feet.'),kill},PVPNOT)},
  ROGUE={
   setup=guide('Both weapons need poison before every dungeon and boss. It lasts 30 minutes.',{

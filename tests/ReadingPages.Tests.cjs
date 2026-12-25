@@ -307,6 +307,13 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local utility=fc:GetLearnSpellbookPages(class,build,'utility')
   assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
   local sources=fc.GuideSources:RotationForBuild(class,build)
+  for _,talent in ipairs(build.talents) do
+   if talent.name=='Lone Wolf' and talent.rank>0 then
+    for _,page in ipairs(fc:GetLearnReferencePages(class,build,'utility')) do
+     assert(page.item.name~='Mend Pet',build.title..' has Lone Wolf and must not learn Mend Pet')
+    end
+   end
+  end
   local harmful=fc:GetLearnReferencePages(class,build,'rotation')
   assert(#harmful>0 or build.role=='healer',class..' / '..build.title..' needs a harmful spell reference')
   local catalog=fc.ForeverSpellCatalog.classes[class]

@@ -447,7 +447,7 @@ function FC:GetLearnSpellbookPages(class,build,category)
    if not rotationNames[key(lesson.name)] and not (lesson.when or ''):find('learned, ready, affordable',1,true) then add(lesson.name,lesson) end
   end
   for _,lesson in ipairs(supportTiming[class] or {}) do
-   if lesson[1]~='Taunt' or rankRole=='tank' then
+   if (lesson[1]~='Taunt' or rankRole=='tank') and not (lesson[1]=='Mend Pet' and talents['Lone Wolf']) then
     add(lesson[1],{when=lesson[2],action='Use '..lesson[1]..'.'},nil,true)
    end
   end
