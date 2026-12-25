@@ -132,6 +132,14 @@ function isolateCatalogRows(text){
  }
  return chunks.length?chunks.join('')+text.slice(start):text;
 }
+// The installed copy lives in the load-on-demand reports addon beside the main one.
+function installedReportsFile(addon,name){
+ const reports=path.join(path.dirname(addon),'ForeverCoaching_Reports'),data=path.join(reports,'Data');
+ const plain=part=>fs.existsSync(part)&&!fs.lstatSync(part).isSymbolicLink();
+ const manifest=path.join(reports,'ForeverCoaching_Reports.toc');
+ if(![reports,data,manifest].every(plain)||!fs.readFileSync(manifest,'utf8').includes('Data\\'+name))throw Error('Install the Forever Coaching Reports addon first.');
+ return path.join(data,name);
+}
 function writeCatalogText(destination,text){
  if(path.basename(destination)==='PublicReportCatalog.lua'||text.includes('ForeverCoaching.PublicReportCatalog='))text=isolateCatalogRows(text);
  fs.mkdirSync(path.dirname(destination),{recursive:true});
@@ -148,13 +156,13 @@ if(require.main===module){
   const client=createClient({cacheDirectory:path.resolve(__dirname,'../.local/warcraftlogs/api-cache'),requestBudget,onRequest:stats=>console.log(`API request ${stats.network}/${requestBudget}; ${stats.cached} cached responses reused.`)});
   console.log('Resume cache enabled (7-day snapshots). Successful responses are saved after each request; credentials are never cached.');
   collectPublicReports({reports,...limits,client,onProgress:message=>console.log(message)}).then(catalog=>{
-   const destination=path.resolve(__dirname,'../addons/ForeverCoaching/Data/PublicReportCatalog.lua');
+   const destination=path.resolve(__dirname,'../addons/ForeverCoaching_Reports/Data/PublicReportCatalog.lua');
    writePublicCatalog(catalog,destination);
-   if(gameRoot){const addon=addonDirectory(gameRoot);const manifest=fs.readFileSync(path.join(addon,'ForeverCoaching.toc'),'utf8');if(!manifest.includes('Data\\PublicReportCatalog.lua'))throw Error('Install the public-report browser update first.');writePublicCatalog(catalog,path.join(addon,'Data','PublicReportCatalog.lua'));}
+   if(gameRoot)writePublicCatalog(catalog,installedReportsFile(addonDirectory(gameRoot),'PublicReportCatalog.lua'));
    console.log(`Published ${catalog.runs.length} scored player-runs, including ${catalog.examples.length} highest-output selections and ${catalog.scan.cachedBreakdowns} cached encounter breakdowns, after examining ${catalog.scan.reports} public reports. ${catalog.scan.incomplete?'Coverage is incomplete.':'Available discovery pages were exhausted.'} This is not a verified global ranking.`);
    for(const note of catalog.notes)console.log(note);
    console.log('Catalog saved. Reload WoW after updating; a first installation with a changed TOC requires restarting the game.');
   }).catch(e=>{console.error(e.message);console.log(`${client.requestStats.network} new API requests; ${client.requestStats.cached} cached responses reused.`);if(e.code==='WCL_RATE_LIMIT')console.log('Completed responses are cached. Wait for the API limit to reset, then run the same command again.');process.exitCode=e.code==='WCL_REQUEST_BUDGET'?75:1;});
  }catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog,writeCatalogText,isolateCatalogRows};
+module.exports={installedReportsFile,KNOWN_REPORTS,collectPublicReports,fromSavedComparisons,writePublicCatalog,writeCatalogText,isolateCatalogRows};

@@ -22,6 +22,18 @@ foreach ($name in $manifestNames) {
 foreach ($line in $manifest -split '\r?\n') {
  if ($line.Trim() -and -not $line.StartsWith('#') -and -not (Test-Path -LiteralPath (Join-Path $source $line.Trim()))) { throw "Missing addon file: $line" }
 }
+$reports=Join-Path $root 'addons/ForeverCoaching_Reports'
+$reportsManifest=Get-Content (Join-Path $reports 'ForeverCoaching_Reports.toc') -Raw
+if ($reportsManifest -notmatch '(?m)^## Interface: 16001\s*$' -or $reportsManifest -notmatch ('(?m)^## Version:\s*'+[regex]::Escape($manifestVersion)+'\s*$')) { throw 'Reports manifest must match the main Interface and Version.' }
+$reportsManifestNames=@('ForeverCoaching_Reports.toc','ForeverCoaching_Reports_Forever.toc','ForeverCoaching_Reports_Camelot.toc')
+foreach ($name in $reportsManifestNames) {
+ $candidate=Join-Path $reports $name
+ if (-not (Test-Path -LiteralPath $candidate)) { throw "Missing client discovery manifest: $name" }
+ if (((Get-Content -LiteralPath $candidate -Raw) -replace '\r\n',"`n").TrimEnd() -ne ($reportsManifest -replace '\r\n',"`n").TrimEnd()) { throw "Client manifest differs from the main load list: $name" }
+}
+foreach ($line in $reportsManifest -split '\r?\n') {
+ if ($line.Trim() -and -not $line.StartsWith('#') -and -not (Test-Path -LiteralPath (Join-Path $reports $line.Trim()))) { throw "Missing addon file: $line" }
+}
 $output=Join-Path $root 'dist'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $path=Join-Path $output "ForeverCoaching-$Version-forever.zip"
@@ -49,6 +61,11 @@ try {
   } else {
    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,'ForeverCoaching/'+$relative,[IO.Compression.CompressionLevel]::Optimal) | Out-Null
   }
+ }
+ foreach ($file in Get-ChildItem -LiteralPath $reports -Recurse -File) {
+  $relative=$file.FullName.Substring($reports.Length+1).Replace('\','/')
+  if ($file.Name -match ' - Copy\.|\.backup\.|\.log$' -or ($file.Extension -eq '.toc' -and $reportsManifestNames -notcontains $file.Name)) { continue }
+  [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,'ForeverCoaching_Reports/'+$relative,[IO.Compression.CompressionLevel]::Optimal) | Out-Null
  }
  & (Join-Path $PSScriptRoot 'Add-LocalLogImporterToPackage.ps1') -Archive $zip
 } finally { $zip.Dispose() }

@@ -33,6 +33,8 @@ function checkImported(luaText){
  run(`GetRealmName=function()return 'FixtureRealm'end;UnitName=function()return 'WrongCharacter'end;UnitGUID=function()return 'Player-fixture'end;UnitAffectingCombat=function()return false end`);
  run(luaText);
  run(`local w=ForeverCoaching.WarcraftLogs
+ assert(w:LoadCompanionReviews()==0,'Public-example mode pauses the import')
+ w.publicExamplesOnly=false
  assert(w:LoadCompanionReviews()==0 and #w:GetReviews()==0,'Do not import another character review')
  UnitName=function()return 'Learner'end
  UnitAffectingCombat=function()return true end

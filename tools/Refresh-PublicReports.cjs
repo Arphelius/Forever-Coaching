@@ -9,7 +9,7 @@ async function main(){
  for(let i=0;i<args.length;i+=2){if(!['--game-root','--hours','--request-budget'].includes(args[i])||!args[i+1])throw Error('Invalid automatic update option.');options[args[i]]=args[i+1];}
  const root=path.resolve(__dirname,'..'),addon=addonDirectory(options['--game-root']||'D:/World of Warcraft/_forever_');
  const manifest=fs.readFileSync(path.join(addon,'ForeverCoaching.toc'),'utf8');
- if(!manifest.includes('Data\\PublicReportCatalog.lua'))throw Error('Install the current addon first.');
+ const installed=require('./Build-PublicReportCatalog.cjs').installedReportsFile(addon,'PublicReportCatalog.lua');
  const pages=path.join(root,'.local/optimization');
  const hasPages=fs.existsSync(pages)&&fs.readdirSync(pages).some(f=>/\.html?$/i.test(f));
  const seeds=hasPages?readReportPages(pages).codes:[];
@@ -23,8 +23,8 @@ async function main(){
  }
  const fd=fs.openSync(lock,'wx');fs.writeFileSync(fd,String(process.pid));
  try{
-  const catalogFile=path.join(root,'addons/ForeverCoaching/Data/PublicReportCatalog.lua');
-  const result=await refresh({client,seeds,stateFile:path.join(root,'.local/optimization/automatic-state.json'),hours:Number(options['--hours']||4),destinations:[catalogFile,path.join(addon,'Data/PublicReportCatalog.lua')],onProgress:console.log,progressive:true});
+  const catalogFile=path.join(root,'addons/ForeverCoaching_Reports/Data/PublicReportCatalog.lua');
+  const result=await refresh({client,seeds,stateFile:path.join(root,'.local/optimization/automatic-state.json'),hours:Number(options['--hours']||4),destinations:[catalogFile,installed],onProgress:console.log,progressive:true});
   if(result.status==='saved'){
    const destinations=[path.join(root,'addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua')];
    if(manifest.includes('Data\\RecordedAbilityEvidence.lua'))destinations.push(path.join(addon,'Data/RecordedAbilityEvidence.lua'));

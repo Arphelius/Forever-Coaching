@@ -33,6 +33,15 @@ try {
   }
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,('ForeverCoaching/'+$relative),[IO.Compression.CompressionLevel]::Optimal)|Out-Null
  }
+ $reports=[IO.Path]::GetFullPath((Join-Path $project 'addons/ForeverCoaching_Reports'))
+ foreach($name in 'ForeverCoaching_Reports.toc','ForeverCoaching_Reports_Forever.toc','ForeverCoaching_Reports_Camelot.toc'){
+  if(-not (Test-Path -LiteralPath (Join-Path $reports $name))){throw "Missing client discovery manifest: $name"}
+ }
+ foreach($file in Get-ChildItem -LiteralPath $reports -Recurse -File){
+  if($file.Name -match ' - Copy\.|\.backup\.|\.log$'){continue}
+  $relative=$file.FullName.Substring($reports.Length+1).Replace('\','/')
+  [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,('ForeverCoaching_Reports/'+$relative),[IO.Compression.CompressionLevel]::Optimal)|Out-Null
+ }
  & (Join-Path $PSScriptRoot 'Add-LocalLogImporterToPackage.ps1') -Archive $zip
 }finally{$zip.Dispose()}
 Write-Output $package

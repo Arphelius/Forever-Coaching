@@ -103,7 +103,7 @@ if(require.main===module){
   const catalog=await collectRaids(client,{reports:flags['--reports']?.split(',')??[],
    zoneIDs:flags['--raid-zones']?.split(',').map(Number)??[],maxReports:Number(flags['--max-reports']??30),
    maxPages:Number(flags['--max-pages']??2),onProgress:console.log});
-  const destination=path.resolve(__dirname,'../addons/ForeverCoaching/Data/PublicRaidReports.lua');
+  const destination=path.resolve(__dirname,'../addons/ForeverCoaching_Reports/Data/PublicRaidReports.lua');
   if(!catalog.examples.length&&fs.existsSync(destination)&&fs.readFileSync(destination,'utf8').includes('["fightID"]'))throw Error('No raid examples collected. Existing examples were preserved.');
   writeCatalogText(destination,isolateCatalogRows('ForeverCoaching.PublicRaidReports='+toLua(catalog)+'\n'));
   console.log(`Collected ${catalog.examples.length} raid examples from ${catalog.scan.reports} reports in ${catalog.zones.length} verified zones. Partial scan: ${catalog.scan.incomplete}.`);

@@ -236,7 +236,7 @@ async function buildRecordedLessons({catalogFile,destinations,cacheDirectory}){
 if(require.main===module){
  const root=path.resolve(__dirname,'..');
  buildRecordedLessons({
-  catalogFile:path.join(root,'addons/ForeverCoaching/Data/PublicReportCatalog.lua'),
+  catalogFile:path.join(root,'addons/ForeverCoaching_Reports/Data/PublicReportCatalog.lua'),
   destinations:[path.join(root,'addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua')],
   cacheDirectory:path.join(root,'.local/warcraftlogs/api-cache')
  }).then(({observed,total,leveled,withoutTopSequence,specs})=>console.log({observed,total,leveled,withoutTopSequence,specs:Object.keys(specs).length})).catch(e=>{console.error(e.message);process.exitCode=1;});

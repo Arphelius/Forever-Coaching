@@ -5,7 +5,8 @@
   this workflow; do not ask for confirmation again for routine commits and pushes.
 - Install verified addon changes in the user's local WoW Forever addon folder
   at `D:\World of Warcraft\_forever_\Interface\AddOns\ForeverCoaching`
-  so they can test them in game. Copy the affected runtime files and verify the
+  so they can test them in game. Example runs live in a second folder,
+  `ForeverCoaching_Reports`, next to it; install both. Copy the affected runtime files and verify the
   installed copies. Preserve SavedVariables and unrelated installed files.
 - Report the pushed branch and commit. If a push fails, say so clearly and retain
   the local commit for retrying. Never force-push or overwrite unrelated changes.
