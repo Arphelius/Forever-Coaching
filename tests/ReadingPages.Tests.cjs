@@ -1314,6 +1314,24 @@ for _,class in ipairs(planner.classes)do
 end
 print('PASS: all nine classes use only unique main Talent Builds choices, preserve hybrid specs and resolve old selections.')`);
 run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser
+local coach,current=fc.EncounterCoach,fc.SpecScenarios.ForCurrent
+local live,detected
+fc.EncounterCoach={GetBuildContext=function()return live end}
+fc.SpecScenarios.ForCurrent=function(_,_,identityOnly)assert(identityOnly,'Only identity is needed');return detected end
+local function opened()local _,build=browser:GetContext();return build end
+local function label()return fc.BuildPlanner:GetBuildDisplayName('PALADIN',opened())end
+browser.class=nil;browser.buildID=nil;live={class='PALADIN'}
+detected={treeIndex=3,role='damage'};assert(label()=='Retribution','Pages open on your own specialization, not '..label())
+detected={treeIndex=2,role='tank'};assert(label()=='Protection',label())
+detected={available=false};assert(opened().id==browser:BuildOptions('PALADIN')[1].value,'Unknown specialization keeps the first')
+local holy=browser:BuildOptions('PALADIN')[1].value
+detected={treeIndex=3,role='damage'}
+live.id=holy;assert(opened().id==holy,'A selected build wins');live.id=nil
+browser.buildID=holy;assert(opened().id==holy,'A browsed build wins')
+browser.buildID=nil;browser.class='MAGE';assert(opened().id==browser:BuildOptions('MAGE')[1].value,'Another class opens on its first specialization')
+browser.class=nil;fc.EncounterCoach=coach;fc.SpecScenarios.ForCurrent=current
+print('PASS: reading pages open on the detected specialization unless a build was picked.')`);
+run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser
 local fingerprints={}
 for _,label in ipairs({'Arcane','Fire','Frost'})do
  browser.class='MAGE';browser.buildID=nil

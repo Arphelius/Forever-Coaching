@@ -1,6 +1,28 @@
 local FC=ForeverCoaching
 local CreateFrame=FC.CreateLocalizedFrame or CreateFrame
 local browser={};FC.GuideBrowser=browser
+local function mainTree(build)
+ local points={0,0,0};for _,talent in ipairs(build and build.talents or {}) do if points[talent.treeIndex] then points[talent.treeIndex]=points[talent.treeIndex]+(talent.rank or 0) end end
+ local tree;local highest=0;local tied=false
+ for i,value in ipairs(points) do if value>highest then tree=i;highest=value;tied=false elseif value==highest and value>0 then tied=true end end
+ return not tied and tree or nil
+end
+-- The first listed build in the character's own tree, preferring the same role.
+local function ownSpec(live,builds,options)
+ if not (FC.SpecScenarios and FC.SpecScenarios.ForCurrent) then return end
+ local current=FC.SpecScenarios:ForCurrent(live,true)
+ if not current.treeIndex then return end
+ local sameTree
+ for _,option in ipairs(options) do
+  for _,build in ipairs(builds) do
+   if build.id==option.value and mainTree(build)==current.treeIndex then
+    if build.role==current.role then return option end
+    sameTree=sameTree or option
+   end
+  end
+ end
+ return sameTree
+end
 -- Browsing a guide must never select a live talent build or change combat advice.
 function browser:GetContext()
  local live=FC.EncounterCoach:GetBuildContext()
@@ -12,6 +34,7 @@ function browser:GetContext()
  local label=build and (FC.BuildPlanner.GetBuildDisplayName and FC.BuildPlanner:GetBuildDisplayName(class,build) or build.title)
  local chosen
  for _,option in ipairs(options) do if option.value==(build and build.id) or option.label==label then chosen=option;break end end
+ if not chosen and live.class and class==live.class then chosen=ownSpec(live,builds,options) end
  chosen=chosen or options[1]
  if chosen then for _,candidate in ipairs(builds) do if candidate.id==chosen.value then build=candidate;break end end else build=nil end
  return class,build,live,self.class~=nil
@@ -41,11 +64,8 @@ function browser:BuildOptions(class)
 end
 function browser:GetReviewFilter()
  if not self.class then return end
- local class,build=self:GetContext();local points={0,0,0}
- for _,talent in ipairs(build and build.talents or {}) do if points[talent.treeIndex] then points[talent.treeIndex]=points[talent.treeIndex]+(talent.rank or 0) end end
- local tree;local highest=0;local tied=false
- for i,value in ipairs(points) do if value>highest then tree=i;highest=value;tied=false elseif value==highest and value>0 then tied=true end end
- return {class=class,tree=not tied and tree or nil,role=build and build.role}
+ local class,build=self:GetContext()
+ return {class=class,tree=mainTree(build),role=build and build.role}
 end
 function browser:LessonsFor(class,build)
  local reference=FC.GuideSources and FC.GuideSources:ForBuild(class,build)
