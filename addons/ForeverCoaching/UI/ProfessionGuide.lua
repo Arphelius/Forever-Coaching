@@ -61,11 +61,10 @@ function FC:BuildProfessionGuidePage(parent)
  local goalPicker,professionPicker,views
  local progressControls=CreateFrame('Frame',nil,document.content)
  progressControls:SetHeight(26)
- local openProfession=CreateFrame('Button',nil,progressControls,'UIPanelButtonTemplate,SecureActionButtonTemplate')
+ -- An ordinary button: a secure one would protect the whole addon window in combat.
+ local openProfession=theme:NewButton(progressControls,'Open Profession',144)
  openProfession:SetSize(144,26)
  openProfession:SetPoint('LEFT')
- openProfession:SetText('Open Profession')
- if openProfession.RegisterForClicks then openProfession:RegisterForClicks('AnyUp','AnyDown') end
  local training=theme:NewButton(progressControls,"What's Training?",142)
  training:SetPoint('LEFT',openProfession,'RIGHT',8,0)
  local selectRecipe=theme:NewButton(progressControls,'Select Recipe',120)
@@ -108,17 +107,19 @@ function FC:BuildProfessionGuidePage(parent)
   bar:SetMinMaxValues(0,math.max(chosen.rank,chosen.cap or 300));bar:SetValue(chosen.rank)
   bar:Show();document:AddWidget(bar,11)
   local spell=FC.ProfessionProgress and FC.ProfessionProgress:ProfessionSpell(chosen.name)
-  if openProfession.SetAttribute and not (InCombatLockdown and InCombatLockdown()) then
-   openProfession:SetAttribute('type',spell and 'spell' or nil)
-   openProfession:SetAttribute('spell',spell)
-   openProfession:SetShown(spell~=nil)
-  else openProfession:Hide() end
+  local skill=professionSkills[chosen.name] or FC.SecondaryProfessionSkills[chosen.name]
+  local canOpen=spell~=nil and skill~=nil and C_TradeSkillUI~=nil and C_TradeSkillUI.OpenTradeSkill~=nil
+  openProfession:SetShown(canOpen)
+  openProfession:SetScript('OnClick',function()
+   if not canOpen or InCombatLockdown and InCombatLockdown() then return end
+   pcall(C_TradeSkillUI.OpenTradeSkill,skill[1])
+  end)
   local canTrain=FC.OpenProfessionTraining and SlashCmdList and type(SlashCmdList.WHATSTRAINING)=='function'
   training:SetShown(canTrain==true)
   training:SetScript('OnClick',function()FC:OpenProfessionTraining(plan and plan.recipe and plan.recipe.name)end)
   selectRecipe:SetShown(plan and plan.live and plan.observed and plan.observed.index~=nil or false)
   selectRecipe:SetScript('OnClick',function()FC.ProfessionProgress:SelectObserved(plan and plan.observed)end)
-  if spell or canTrain then progressControls:Show();document:AddWidget(progressControls,32) end
+  if canOpen or canTrain then progressControls:Show();document:AddWidget(progressControls,32) end
   local coach=FC.EncounterCoach
   local context=coach and coach.GetCombatContext and coach:GetCombatContext()
   local recipes=FC.ProfessionProgress and FC.ProfessionProgress:RareRecipes(chosen.name,context) or {}
