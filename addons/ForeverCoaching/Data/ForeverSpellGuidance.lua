@@ -75,7 +75,7 @@ local notes={
   ['Shank']='An off-hand strike that restores Energy. Venom is now a passive triggered by Shank, not a finisher.',
   ['Death Mark']='Stores damage for six seconds; Garrote and Rupture contribute at twice the rate. Spend combo points when the target will live through the mark.',
   ['Mutilate']='Attacks with both weapons and rewards attacking a poisoned target.',
-  ['Hemorrhage']='Improves your Garrote and Rupture damage on the target by 15%.',
+  ['Hemorrhage']='Improves your Garrote and Rupture damage on the target by 40%.',
   ['Rupture']='Blood Splatter extends Rupture by six seconds; avoid clipping useful bleed ticks.',
   ['Ambush']='Ghostly Strike allows your next Ambush or Garrote within seven seconds without Stealth; weapon and positioning requirements still apply.',
  },
@@ -87,7 +87,7 @@ local notes={
   ['Smite']='Power in Light rewards Holy Fire or Shadow Word: Pain setup.',
  },
  WARLOCK={
-  ['Wrack']='A channel that amplifies your other Shadow periodic damage on its target.',
+  ['Wrack']='A channel that makes your other Shadow periodic damage on its target tick twice as fast.',
   ['Bane of Agony']='Banes are separate from Curses; only one of your Banes can affect a target.',
   ['Bane of Havoc']='Transfers part of damage dealt to other targets; plan which enemy receives the Bane.',
   ['Soul Fire']='Decimation changes Soul Fire after qualifying Shadow Bolt or Searing Pain hits below 35% health.',
@@ -117,7 +117,7 @@ local notes={
   ['Fire Nova']='Erupts from your active fire totem, not a separately summoned Fire Nova Totem.',
   ['Lightning Mastery']='Shortens Lightning Bolt casts and removes Chain Lightning cooldown during its 15-second window.',
   ['Totemic Call']='Moves your active totems to your own location, with a 30-second cooldown.',
-  ['Riptide']='Healing over time only, with a 12-second cooldown. Chain Heal cast directly on this target benefits; use another heal for immediate recovery.',
+  ['Riptide']='Healing over time only, with an 8-second cooldown. Chain Heal cast directly on this target benefits; use another heal for immediate recovery.',
  },
 }
 FC.ForeverSpellNotes=notes

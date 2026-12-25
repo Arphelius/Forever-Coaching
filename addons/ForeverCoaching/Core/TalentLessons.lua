@@ -45,7 +45,7 @@ local specific={
  ["Lightning Mastery"]={why="Provides a planned Lightning spell burst window.",optimal="Align the activation with safe Lightning Bolt or Chain Lightning casts; Lava Burst is no longer part of the toolkit."},
  ["Nature's Swiftness"]={why="Converts an eligible cast into an immediate response.",optimal="Reserve for an assigned urgent heal or a useful instant spell during movement. Check the spell's eligibility before spending the cooldown."},
  ["Flurry"]={why="Turns critical strikes into a temporary melee attack-speed benefit.",optimal="Maintain safe melee uptime while the effect is useful; do not chase the buff through required mechanics."},
- ["Riptide"]={why="Adds periodic healing and supports the Chain Heal interaction described in the effect; it has no initial heal.",optimal="Apply ahead of sustained damage. Use a direct heal for immediate recovery; the base cooldown is now 12 seconds."},
+ ["Riptide"]={why="Adds periodic healing and supports the Chain Heal interaction described in the effect; it has no initial heal.",optimal="Apply ahead of sustained damage. Use a direct heal for immediate recovery; the base cooldown is now 8 seconds."},
  ["Water Shield"]={why="Supports mana sustain, especially when its listed trigger conditions occur.",optimal="Keep the intended elemental shield active and check charges. Refresh when its benefit justifies the action; only one elemental shield can be active."},
 }
 function Lessons:GetLesson(class,build,talent)

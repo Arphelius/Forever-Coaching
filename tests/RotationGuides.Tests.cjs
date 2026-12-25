@@ -18,7 +18,7 @@ fc.ReconcileForeverScenario=function(class,value)
 end`);
 run(fs.readFileSync(root+'Data/RotationGuides.lua','utf8'));run(fs.readFileSync(root+'Core/SpecScenarios.lua','utf8'));
 run(`assert(#UNKNOWN==0,table.concat(UNKNOWN,'\\n'))
-local fc=ForeverCoaching;local count,problems=0,{}
+local fc=ForeverCoaching;local count,problems,shanks=0,{},{}
 for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.BuildPlanner:GetBuilds(class)) do
  local r=fc.SpecScenarios:ForPreview(class,build);local by={}
  local function bad(what) problems[#problems+1]=class..' '..tostring(build.title)..' ('..tostring(build.role)..'): '..what end
@@ -54,7 +54,19 @@ for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.Build
   if s.spell and fc.ForeverSpellCatalog.classes[class].talents[s.spell] and not ranks[s.spell] and not (s.talent and ranks[s.talent]) then bad(id..' shows '..s.spell..' without the talent') end
   if not s.spell and not s.icon then bad(id..' has a step without spell or icon: '..s.action) end
  end end
+ if class=='ROGUE' then
+  -- Flash of Steel raises what Shank gives back, so its threshold drops.
+  for _,id in ipairs({'single','cleave','group','aoe','resources'}) do for _,s in ipairs((by[id] or {}).steps or {}) do
+   if s.spell=='Shank' and not s.when:find(ranks['Flash of Steel'] and '60 Energy' or '75 Energy',1,true) then bad(id..' Shank threshold: '..s.when) end
+  end end
+  if not has('resources','Shank') then bad('Shank missing from resources') end
+  shanks[ranks['Flash of Steel'] and 'flash' or 'plain']=true
+ end
  count=count+1
 end end
+assert(shanks.flash and shanks.plain,'Cover both Shank thresholds')
 assert(count>30,'Cover every supported build');assert(#problems==0,#problems..' problems\\n'..table.concat(problems,'\\n'))
 print('PASS: rotation guides for '..count..' builds.')`);
+// Numbers the 2026-12 client changed; none of the old ones may come back.
+for(const [file,old] of [['Data/RotationGuides.lua','three times the usual damage'],['Data/RotationGuides.lua','33% more threat'],['Data/RotationGuides.lua','20% harder'],['Data/RotationGuides.lua','15% stronger'],['Data/RotationGuides.lua','20% of your Shadow damage'],['Data/RotationGuides.lua','150% weapon damage'],['Data/RotationGuides.lua','25% stronger'],['Data/RotationGuides.lua','by 10% while it ticks'],['Data/RotationGuides.lua','20% more damage while no pet'],['Data/ForeverSpellGuidance.lua','by 15%.'],['Data/ForeverSpellGuidance.lua','12-second cooldown'],['Core/TalentLessons.lua','now 12 seconds']])
+ if(fs.readFileSync(root+file,'utf8').includes(old))throw Error(file+' still says: '+old);

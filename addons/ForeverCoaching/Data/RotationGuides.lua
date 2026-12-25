@@ -38,7 +38,7 @@ local arms={
 }
 local shout=s('Battle Shout','The buff is missing or about to run out.','More attack power for you and your group. It lasts 3 minutes.')
 local bloodrage=s('Bloodrage','You are low on Rage and your health is safe.','20 Rage over 10 seconds for a little health.')
-local spear=s('Spearing Strike','The target is a Giant, a Dragonkin or mounted.','It hits these for three times the usual damage.','Spearing Strike')
+local spear=s('Spearing Strike','The target is a Giant, a Dragonkin or mounted.','Twice the usual damage on these, and it gives 15 Rage.','Spearing Strike')
 write(P.WARRIOR[1],{
  opener=guide('Battle Stance, Battle Shout up, and let the tank hit first.',{
   s('Charge','You are out of combat and the way is clear.','Gets you there with 15 Rage.'),
@@ -187,7 +187,7 @@ write(V.PALADIN.shockadin,{opener=P.PALADIN[3].opener,
  group=guide('Let the tank have the pack first.',{s('Consecration','The pack is standing still.','Your main pack damage.'),
   s('Holy Wrath','They are Undead or Demons.','Hits all of them.'),s('Holy Shock','The kill target is in range.','Focus damage on the one that should die first.','Holy Shock'),judge,strike},
   'Keep Consecration away from sheeped or trapped enemies.')})
-local fury_=s('Righteous Fury','It must be on all the time. It lasts 30 minutes and is gone after a death.','33% more threat, and 90% more on top from Holy attacks. Without it you cannot hold anything.')
+local fury_=s('Righteous Fury','It must be on all the time. It lasts 30 minutes and is gone after a death.','80% more threat, and 90% more on top from Holy attacks. Without it you cannot hold anything.')
 local furySeal=s('Seal of Fury','Always on while you tank. Renew it before its 30 seconds are over.','Extra Holy damage per swing, with a shield each hit also absorbs damage, and Judgement taunts the target for 3 seconds.')
 local tankRight=s('Seal of Righteousness','No seal is active and you have not learned Seal of Fury.','Holy damage on each hit is threat.',{unless='Seal of Fury'})
 local swiftJudge=s('Swift Judgement','Judgement is not ready and the target is safe on you, or it is running away.','A second Judgement with its own cooldown. With Seal of Fury it is a second taunt.','Swift Judgement')
@@ -328,7 +328,8 @@ P.HUNTER[3].ranged=ranged
 ---------------------------------------------------------------- ROGUE
 local slice=s('Slice and Dice','It is not running, or it ends in under 3 seconds.','30% faster attacks, more poison and more Energy effects. Even 1 combo point is worth it to get it going.')
 local evis=s('Eviscerate','You have 4 or 5 combo points and Slice and Dice is safe.','Your damage finisher. More points hit much harder.')
-local shank=s('Shank','You are at 75 Energy or less.','A weapon hit that gives 25 Energy back. It never misses. Above 75 you would waste some.')
+local shank=s('Shank','You are at 75 Energy or less.','A weapon hit that gives 25 Energy back. It never misses. Above 75 you would waste some.',{unless='Flash of Steel'})
+local shankFlash=s('Shank','You are at 60 Energy or less.','A weapon hit that gives 40 Energy back. It never misses. Above 60 you would waste some.','Flash of Steel')
 local rogueRest='Poison on both weapons. Stay behind the target.'
 local flurry=s('Blade Flurry','Two or more enemies are close.','20% faster, and every attack also hits a second enemy for 15 seconds.','Blade Flurry')
 local noControl='Do not hit an enemy that is sapped, blinded or sheeped.'
@@ -341,17 +342,17 @@ write(P.ROGUE[1],{
   s('Ambush','You are stealthed behind it with a dagger.','Your biggest single hit.'),
   s('Garrote','You cannot Ambush.','A long bleed from stealth.'),
   s('Mutilate','You have opened.','2 combo points right away.','Mutilate'),slice},'On a boss, let the tank get a few hits in first.'),
- single=guide(rogueRest..' Mutilate hits 20% harder on a poisoned target.',{slice,
-  s('Cold Blood','Slice and Dice is running and Eviscerate is next.','Makes that hit critical.','Cold Blood'),evis,shank,
+ single=guide(rogueRest..' Mutilate hits 50% harder on a poisoned target.',{slice,
+  s('Cold Blood','Slice and Dice is running and Eviscerate is next.','Makes that hit critical.','Cold Blood'),evis,shank,shankFlash,
   s('Mutilate','You have 3 combo points or fewer.','2 points per use, more with Seal Fate.','Mutilate'),
   s('Backstab','You have not learned Mutilate and stand behind the target with a dagger.','The stronger builder with a dagger.',{unless='Mutilate'}),
   s('Sinister Strike','None of the others is possible.','Works from any side with any weapon.')},
   'Never use Eviscerate if it means Slice and Dice runs out.'),
- cleave=guide('Kill one, then the other. You have no real two-target attack.',{slice,evis,shank,
+ cleave=guide('Kill one, then the other. You have no real two-target attack.',{slice,evis,shank,shankFlash,
   s('Mutilate','You need combo points.','Stay on the kill target.','Mutilate'),
   s('Rupture','The second enemy will live a while and your points would be wasted.','It keeps bleeding while you go back.')},noControl),
  group=guide('Focus the target the tank marks. Your job is to kill fast, not to hit all.',{slice,evis,s('Mutilate','You need combo points.','Poison also lands on it.','Mutilate'),
-  s('Kidney Shot','A dangerous enemy must stop attacking.','Up to 6 seconds of stun is worth more than a finisher here.'),shank},noControl),
+  s('Kidney Shot','A dangerous enemy must stop attacking.','Up to 6 seconds of stun is worth more than a finisher here.'),shank,shankFlash},noControl),
  execute=finish,
  burst=guide('Get Slice and Dice up first.',{slice,
   s('Cold Blood','You have 5 combo points.','A sure critical Eviscerate.','Cold Blood'),
@@ -362,16 +363,16 @@ write(P.ROGUE[2],{
   s('Garrote','You are behind a boss.','A long bleed that does not need a dagger.'),
   s('Sinister Strike','You need the first point.','Get Slice and Dice going quickly.'),slice},'On a boss, let the tank get a few hits in first.'),
  single=guide(rogueRest..' A slow weapon in the main hand.',{slice,
-  s('Eviscerate','You have 5 combo points and Slice and Dice is safe.','Your damage finisher.'),shank,
+  s('Eviscerate','You have 5 combo points and Slice and Dice is safe.','Your damage finisher.'),shank,shankFlash,
   s('Backstab','You use a dagger and stand behind the target.','Better than Sinister Strike with daggers.'),
   s('Sinister Strike','You need combo points.','Your builder with swords, maces, axes or fists.'),
   s('Riposte','It lights up after you parry.','A strong hit that also disarms.','Riposte')},
   'Never let Slice and Dice run out to get in an Eviscerate.'),
  cleave=guide('This is what you are best at.',{slice,flurry,
-  s('Eviscerate','You have 5 combo points.','With Blade Flurry it hits both.'),shank,s('Sinister Strike','You need combo points.','Also hits both during Blade Flurry.')},noControl),
+  s('Eviscerate','You have 5 combo points.','With Blade Flurry it hits both.'),shank,shankFlash,s('Sinister Strike','You need combo points.','Also hits both during Blade Flurry.')},noControl),
  group=guide('Slice and Dice first, then Blade Flurry.',{slice,flurry,
   s('Adrenaline Rush','Blade Flurry is running.','Twice the Energy while every hit counts twice.','Adrenaline Rush'),
-  s('Eviscerate','You have 5 combo points.','Hits a second enemy too.'),shank,s('Sinister Strike','You need combo points.','Your builder.')},
+  s('Eviscerate','You have 5 combo points.','Hits a second enemy too.'),shank,shankFlash,s('Sinister Strike','You need combo points.','Your builder.')},
   'You are not a tank. Use Evasion or Feint if the pack turns to you.'),
  execute=finish,
  burst=guide('Get Slice and Dice up, then use both together.',{slice,
@@ -381,7 +382,7 @@ write(P.ROGUE[2],{
   s('Vanish','The target will live 18 seconds and has no Garrote.','Lets you use Garrote again in the middle of the fight.')},'Do not start them if you must leave melee soon.')})
 local subSlice=s('Slice and Dice','Rupture is running, Death Mark is not ready, and you have points to spend.','30% faster attacks. Most top Subtlety rogues rarely use it: their points go to Rupture and Death Mark.')
 local mark6=s('Death Mark','You have 5 combo points, your bleeds are on, and the target will live over 6 seconds.','Stores the damage you deal and releases it after 6 seconds. Garrote and Rupture count twice.','Death Mark')
-local rupture=s('Rupture','It is not running, you have 3 or more combo points, and the target will live 8 seconds.','Your bleeds are a big part of your damage, and Hemorrhage makes them 15% stronger.')
+local rupture=s('Rupture','It is not running, you have 3 or more combo points, and the target will live 8 seconds.','Your bleeds are a big part of your damage, and Hemorrhage makes them 40% stronger.')
 write(P.ROGUE[3],{
  opener=guide('Stealth, behind the target, poisons on.',{
   s('Premeditation','You are stealthed and in range.','2 free combo points.','Premeditation'),
@@ -390,14 +391,14 @@ write(P.ROGUE[3],{
   s('Hemorrhage','You are visible now.','Makes your bleeds stronger.','Hemorrhage'),rupture,mark6},'On a boss, let the tank get a few hits in first.'),
  single=guide(rogueRest..' Keep Garrote, Rupture and Hemorrhage on the target, then spend points on Death Mark.',{rupture,mark6,
   s('Ghostly Strike','Hemorrhage is on the target and you have fewer than 5 points.','A strong hit, and for 7 seconds Ambush and Garrote work without stealth.','Ghostly Strike'),
-  s('Garrote','Ghostly Strike or Vanish lets you use it and the old one has ended.','Keeps the second bleed going.'),shank,subSlice,evis,
+  s('Garrote','Ghostly Strike or Vanish lets you use it and the old one has ended.','Keeps the second bleed going.'),shank,shankFlash,subSlice,evis,
   s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),s('Sinister Strike','You have not learned Hemorrhage.','Your builder until then.',{unless='Hemorrhage'})},
   'Do not renew Rupture early: you throw away what is left of it.'),
  cleave=guide('Bleed both, then kill one.',{rupture,
   s('Rupture','The second enemy will live 8 seconds or more.','Leave it bleeding and go back.'),
-  mark6,s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),shank,evis},noControl),
+  mark6,s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),shank,shankFlash,evis},noControl),
  group=guide('Pick the most dangerous enemy and take it out.',{s('Kidney Shot','A dangerous enemy must stop.','Up to 6 seconds of stun.'),rupture,mark6,evis,
-  s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),shank},noControl),
+  s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),shank,shankFlash},noControl),
  execute=finish,
  burst=guide('Bleeds on first, then Death Mark, then hit as hard as you can for 6 seconds.',{rupture,mark6,
   s('Vanish','You have 60 Energy and at most 1 combo point.','Lets you Ambush or Garrote again.'),
@@ -442,7 +443,7 @@ local plague=s('Devouring Plague','It is missing and the target will live long e
 local blast=s('Mind Blast','Every time it is ready.','Your hardest direct hit. It draws a lot of threat.')
 local death=s('Shadow Word: Death','Every time it is ready, if you can spare the health.','Instant damage. If the target survives, you lose 30% of your health.')
 local flay=s('Mind Flay','Everything else is running or not ready.','Your filler, and it slows. Let it finish: with Improved Mind Flay each tick hits harder than the last.','Mind Flay')
-local embrace=s('Vampiric Embrace','Your party is taking damage.','Heals your party for 20% of your Shadow damage for 30 seconds.','Vampiric Embrace')
+local embrace=s('Vampiric Embrace','Your party is taking damage.','Heals your party for 10% of your Shadow damage for 30 seconds. You get twice as much.','Vampiric Embrace')
 write(P.PRIEST[3],{
  opener=guide('Shadowform on. Start your cast so it lands just after the tank hits.',{
   s('Shadowform','You are not in it.','10% more Shadow damage and half the Mana cost.','Shadowform'),blast,swp,plague,embrace,flay},'Do not lead with Mind Blast before the tank has a few hits in. Its threat is high.'),
@@ -491,7 +492,7 @@ write(P.SHAMAN[1],{
   s('Lightning Mastery','Use it early so it comes back.','Faster Lightning Bolt and no Chain Lightning cooldown.','Lightning Mastery'),
   s('Chain Lightning','Lightning Mastery is active and there are two or more targets.','Cast it back to back.'),
   s('Lightning Bolt','Lightning Mastery is active on one target.','Half a second faster.')},'Watch your Mana: Chain Lightning over and over empties you fast.')})
-local storm=s('Stormstrike','Every time it is ready.','150% weapon damage, and your next Lightning Bolt, Chain Lightning or Earth Shock on that target deals 20% more.','Stormstrike')
+local storm=s('Stormstrike','Every time it is ready.','100% weapon damage, and your next Lightning Bolt, Chain Lightning or Earth Shock on that target deals 20% more.','Stormstrike')
 local earth=s('Earth Shock','Flame Shock is already running.','Best right after Stormstrike, for the 20% bonus. It draws a lot of threat.')
 local maelstrom=s('Lightning Bolt','You have 5 stacks of Maelstrom Weapon.','At 5 stacks it is instant and free. With fewer it costs you weapon swings.','Maelstrom Weapon')
 local lshield=s('Lightning Shield','It is missing and you are being hit.','Hurts attackers. Lasts 10 minutes or 3 hits.')
@@ -515,7 +516,7 @@ write(V.SHAMAN.elehance,{opener=P.SHAMAN[2].opener,burst=P.SHAMAN[2].burst,
   s('Lightning Bolt','You have just swung and have time before the next swing.','Weave it between hits.'),
   s('Magma Totem','You have no fire totem out.','Also lets you use Fire Nova.'),nova},interruptNote),
  group=guide('Totem first, in the middle of the pack.',{magma,nova,s('Chain Lightning','You cannot be in melee.','Hits 3 enemies from range.'),storm,flame},'Do not run ahead of the tank to place a totem.')})
-local riptide=s('Riptide','The ally does not have it and will take more damage.','Heals over 15 seconds, and makes your Chain Heal on that ally 25% stronger.','Riptide')
+local riptide=s('Riptide','The ally does not have it and will take more damage.','Heals over 15 seconds, and makes your Chain Heal on that ally 50% stronger.','Riptide')
 local chain=s('Chain Heal','Two or more hurt allies stand close together.','Heals 3 people. Aim it at someone with Riptide.')
 local lesser=s('Lesser Healing Wave','Someone will die before Healing Wave lands.','Fast but costs more Mana.')
 local wave=s('Healing Wave','An ally is badly hurt and will survive the cast.','Your biggest single heal.')
@@ -528,7 +529,7 @@ write(P.SHAMAN[3],{
   s('Chain Heal','Others near the tank are hurt too.','Heals the tank and the ones around it.')},'Do not use Lesser Healing Wave as your normal heal: you will run dry.'),
  cleave=guide('See if they stand close enough for Chain Heal to jump.',{riptide,chain,lesser,wave},'Chain Heal on a party member only jumps within that party.'),
  group=guide('Chain Heal is what you are best at.',{
-  s('Riptide','The ally you will aim Chain Heal at.','Makes it 25% stronger.','Riptide'),chain,lesser,
+  s('Riptide','The ally you will aim Chain Heal at.','Makes it 50% stronger.','Riptide'),chain,lesser,
   s('Healing Stream Totem','The damage is light but steady.','A little healing for the whole party with no casting.')},'Do not chase one low ally with Chain Heal: use a single heal on that one.'),
  burst=guide('For the moment it goes wrong.',{swift,s('Healing Wave',"Nature's Swiftness is active.",'A big instant heal.'),
   s('Mana Tide Totem','You and other Mana users are under about 70% Mana.','290 Mana every 3 seconds for 12 seconds. Use it early enough to need it.','Mana Tide Totem'),
@@ -630,7 +631,7 @@ write(P.WARLOCK[1],{
   s('Amplify Curse','Right before Bane of Agony.','Makes it 50% stronger.','Amplify Curse'),agonyAff,corr,siphon},'Give the tank a few seconds before you put everything on.'),
  single=guide('Get everything ticking, then fill. Look at your timers more than your cast bar.',{elements,
   s('Amplify Curse','Bane of Agony is about to end.','Makes the next one 50% stronger.','Amplify Curse'),agonyAff,corr,siphon,trance,tap,
-  s('Wrack','Corruption and Bane of Agony are running.','Your filler: it raises your damage over time by 10% while it ticks.',{talent='Wrack',requires={'Corruption','Bane of Agony'}}),
+  s('Wrack','Corruption and Bane of Agony are running.','Your filler: your other damage over time ticks twice as fast while you channel it.',{talent='Wrack',requires={'Corruption','Bane of Agony'}}),
   s('Shadow Bolt','You have not learned Wrack.','Your filler until then.',{unless='Wrack'}),wand},'Do not renew anything early: you throw away what is left of it.'),
  cleave=guide('You are at your best here. Put everything on both.',{corr,s('Corruption','The second enemy will live long enough.','Same on the other one.'),agonyAff,
   s('Bane of Agony','The second enemy will live 20 seconds or more.','One Bane on each is allowed.'),siphon,trance,s('Wrack','Both have their spells.','On the kill target.','Wrack'),
@@ -676,7 +677,7 @@ write(P.WARLOCK[3],{
 ---------------------------------------------------------------- DRUID
 local moonfire=s('Moonfire','It is missing, the target will live long enough and you have over half your Mana.','Damage at once and over time, and it is instant.')
 local swarm=s('Insect Swarm','It is missing and the target will live long enough.','Cheap damage, and the target misses a bit more.','Insect Swarm')
-local setup=s('Wrath','You have no Eclipse charges.','Each Wrath makes your next 2 Starfires half a second faster.','Eclipse')
+local setup=s('Wrath','You have no Eclipse charges.','Each Wrath makes your next 2 Starfires half a second faster. Eclipse also gives Wrath 20% more critical strikes.','Eclipse')
 local starfire=s('Starfire','You have Eclipse charges, or nothing else is needed.','Your hardest spell.')
 local wrathFill=s('Wrath','You have not learned Eclipse, or Mana is short.','Quick and cheap.')
 local hurricane=s('Hurricane','Three or more enemies will stay in place for 10 seconds.','Your pack damage. It also slows their attacks by 20%.')
@@ -684,7 +685,7 @@ write(P.DRUID[1],{
  opener=guide('Moonkin Form if you have it, Mark of the Wild on everyone.',{
   s('Wrath','The tank is about to pull.','Lands right after the first hit and starts Eclipse.'),
   s('Faerie Fire','No one else puts it up.','505 less armor helps every physical attacker.'),moonfire,swarm,starfire},'Do not open with Starfire on a boss before the tank has threat.'),
- single=guide('Moonkin Form gives your group 3% critical strike. Watch for Clearcasting: the next spell is free.',{moonfire,swarm,setup,starfire,wrathFill,
+ single=guide('Moonkin Form gives you 10% more Arcane and Nature damage, and your group 3% critical strike. Watch for Clearcasting: the next spell is free.',{moonfire,swarm,setup,starfire,wrathFill,
   s('Innervate','Your Mana is under 30%.','Use it on yourself unless a healer needs it more.')},'Do not cast Starfire with no charges if two Wraths would make it faster.'),
  cleave=guide('Put your damage over time on both.',{moonfire,swarm,s('Moonfire','The second enemy will live 10 seconds.','On both.'),
   s('Insect Swarm','The second enemy will live 10 seconds.','On both.','Insect Swarm'),setup,starfire},'Keep it off sheeped or rooted enemies.'),
@@ -898,7 +899,7 @@ local situations={
    s("Hunter's Mark",'On the boss or kill target, one hunter is enough.','More ranged attack power against it for all.'),
    s('Track Beasts','You have Improved Tracking: track the kind of creature you fight, not only beasts.','5% more damage to that kind, only while you track it.',{talent='Improved Tracking',action='Track the kind of creature you fight.'}),
    s('Feed Pet','Your pet is not happy.','A happy pet deals more damage. Feed it between pulls.'),
-   gated(tip('You have Lone Wolf.','Fight without a pet.','20% more damage while no pet is out.','Ability_Hunter_BeastCall'),'Lone Wolf')},'Never fight in Aspect of the Cheetah or the Pack.'),
+   gated(tip('You have Lone Wolf.','Fight without a pet.','15% more damage while no pet is out.','Ability_Hunter_BeastCall'),'Lone Wolf')},'Never fight in Aspect of the Cheetah or the Pack.'),
   movement=guide('Move between shots: Auto Shot needs you to stand still for a moment.',{
    s('Arcane Shot','You are in range.','Instant.'),
    s('Serpent Sting','It is missing.','Instant.'),
@@ -948,7 +949,7 @@ local situations={
    poison('Deadly Poison','On the other weapon, from level 30.','Stacks up to 5 times on enemies that live longer.'),
    only(s('Slice and Dice','Always in a fight.','30% faster attacks, so more poison and more Energy effects.'),{tree=1}),
    only(s('Slice and Dice','Always in a fight.','30% faster attacks, so more poison and more Energy effects.'),{tree=2}),
-   only(s('Rupture','Always on a boss.','Your bleeds are your damage. Hemorrhage makes them 15% stronger.'),{tree=3}),
+   only(s('Rupture','Always on a boss.','Your bleeds are your damage. Hemorrhage makes them 40% stronger.'),{tree=3}),
    poison('Crippling Poison','PvP, or enemies that run away.','Slows them by half or more.'),
    poison('Wound Poison','PvP against a healer.','Heals on the target do less.'),
    poison('Mind-numbing Poison','PvP against a caster.','Their casts take longer.')},'Check your poisons after a wipe or a long run: charges run out.'),
@@ -968,7 +969,8 @@ local situations={
    s('Gouge','You are alone and need a moment.','4 seconds.'),
    s('Blind','You are alone and need longer.','Up to 10 seconds: enough for a bandage.'),bandage,potion},'You are not a tank. Two hits from a boss can kill you.'),
   resources=guide('Energy comes back by itself. Your job is never to be full.',{
-   s('Shank','You have 75 Energy or less.','25 Energy back, and it hits.'),
+   s('Shank','You have 75 Energy or less.','25 Energy back, and it hits.',{unless='Flash of Steel'}),
+   s('Shank','You have 60 Energy or less.','40 Energy back, and it hits.','Flash of Steel'),
    s('Adrenaline Rush','You are low on Energy.','Double Energy for 15 seconds.','Adrenaline Rush'),
    tip('Slice and Dice is safe and no Kick is coming.','Wait until you have 60 Energy or more before you spend.','You react faster with something in the bar.','Spell_Shadow_ShadowWordDominate'),
    tip('You have 5 combo points.','Use a finisher.','Further points are lost.','Ability_Rogue_Eviscerate')},'Do not press buttons as soon as they light up if Slice and Dice is about to end.'),
@@ -1228,7 +1230,7 @@ local situations={
   setup=guide('Your form is your stance, armor and weapon. Buff before you shift.',{
    s('Mark of the Wild','Everyone, always.','More armor, stats and resistances for an hour.'),
    s('Thorns','The tank, always. It lasts 10 minutes.','Hurts every attacker, which also helps the tank\'s threat.'),
-   only(s('Moonkin Form','Always in a fight.','3% critical strikes for the raid, more Clearcasting and a lot of armor.'),{tree=1}),
+   only(s('Moonkin Form','Always in a fight.','10% more Arcane and Nature damage, 3% critical strikes for the raid and a lot of armor.'),{tree=1}),
    only(s('Cat Form','Always in a fight, behind the target.','Your damage form.'),{tree=2,role='damage'}),
    only(s('Dire Bear Form','Always while you tank.','Health and armor. You hold nothing outside it.'),{role='tank'}),
    only(s('Bear Form','You have not learned Dire Bear Form.','Health and armor. You hold nothing outside it.',{unless='Dire Bear Form'}),{role='tank'}),
