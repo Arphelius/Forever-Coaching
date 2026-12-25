@@ -136,7 +136,7 @@ local pullPriority={
  },
  MAGE={
   arcane={'Arcane Power','Arcane Explosion','Arcane Wrath','Arcane Blast'},
-  fire={'Flamestrike','Fire Blast','Pyroblast','Fireball','Scorch'},
+  fire={'Flamestrike','Scorch','Fire Blast','Pyroblast'},
   frost={'Icy Veins','Blizzard','Frostbolt','Ice Lance'},
   frostfire={'Flamestrike','Frostfire Bolt','Fire Blast','Pyroblast'},
  },
@@ -153,7 +153,7 @@ local pullPriority={
  ROGUE={
   assassination={'Mutilate','Slice and Dice','Rupture','Eviscerate'},
   combat={'Adrenaline Rush','Blade Flurry','Sinister Strike','Slice and Dice','Eviscerate'},
-  subtlety={'Ambush','Hemorrhage','Backstab','Slice and Dice','Rupture','Eviscerate'},
+  subtlety={'Ambush','Hemorrhage','Backstab','Rupture','Slice and Dice','Eviscerate'},
  },
  WARLOCK={
   affliction={'Corruption','Agony','Curse of Agony','Wrack','Rain of Fire','Shadow Bolt'},
@@ -184,11 +184,11 @@ local pullTiming={
  ['Arcane Power']='You have enough Mana and can safely cast through a damage window.',
  ['Icy Veins']='You have an attackable target and a clear window for repeated casts.',
  ['Frostfire Bolt']='The priority enemy can be cast on safely and you have learned Frostfire Bolt.',
- ['Scorch']='Use it when your assigned fire vulnerability needs refreshing and your build can apply it.',
+ ['Scorch']='Your main spell: cast it whenever nothing better is ready. It also keeps the Fire damage bonus on the target if you have Improved Scorch.',
  ['Seal of Insight']='Before healing, when the seal can support your Mana and healing plan.',
  ["Light's Vigil"]='The party will take group damage soon. Prepare it on the ally you plan to follow with Holy Shock.',
  ['Holy Shock']='Use it on an injured ally who needs immediate recovery.',
- ['Righteous Fury']='Before tanking, when you need increased threat on the assigned pack.',
+ ['Righteous Fury']='Always on while you tank. Turn it on again after a death.',
  ['Seal of Fury']='While assigned to tank, when you need the seal’s threat support.',
  ['Seal of Command']='Before engaging in melee when this is your selected damage seal.',
  Judgment='Your damage or tank seal is active and your assigned target is in range.',

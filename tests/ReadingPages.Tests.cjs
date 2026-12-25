@@ -1353,6 +1353,27 @@ tab.scripts.OnClick(tab);changeClass();assert(group.selected==2,'Between damage 
 group.buttons[1].scripts.OnClick(group.buttons[1]);role='healer';changeClass();assert(group.selected==2,'Changing to a healer opens Helpful & utility')
 browser.GetContext=get;browser.class=nil;browser.buildID=nil
 print('PASS: Learn opens healers on Helpful & utility.')`);
+run(`local fc=ForeverCoaching
+local sources,evidence,preview=fc.GuideSources,fc.RecordedAbilityEvidence,fc.SpecScenarios.ForPreview
+local function lessons(class,spec,role,names)
+ local steps={};for i,name in ipairs(names)do steps[i]={spell=name,when='Ready',action='Press '..name..'.'}end
+ fc.SpecScenarios.ForPreview=function()return {scenarios={{id='single',steps=steps}}}end
+ fc.GuideSources={specs={[class]={{spec}}},ForBuild=function()return {tree=1}end}
+ local abilities={};for _,name in ipairs(names)do abilities[name:lower():gsub('[^%w]','')]={name=name}end
+ fc.RecordedAbilityEvidence={schema=4,specs={[class..':'..spec:lower()..':'..(role=='tank' and 'tank' or 'dps')]={abilities=abilities}}}
+ local order,when={},{}
+ for i,page in ipairs(fc:GetLearnSpellbookPages(class,{role=role},'rotation'))do order[i]=page.item.name;when[page.item.name]=page.step.when end
+ return table.concat(order,', '),when
+end
+local order,when=lessons('MAGE','Fire','damage',{'Fireball','Scorch','Pyroblast','Fire Blast','Flamestrike'})
+assert(order=='Flamestrike, Scorch, Fire Blast, Pyroblast',order)
+assert(when.Scorch:find('Your main spell',1,true))
+order=lessons('ROGUE','Subtlety','damage',{'Eviscerate','Slice and Dice','Rupture'})
+assert(order=='Rupture, Slice and Dice, Eviscerate',order)
+order,when=lessons('PALADIN','Protection','tank',{'Righteous Fury'})
+assert(when['Righteous Fury']=='Always on while you tank. Turn it on again after a death.')
+fc.GuideSources,fc.RecordedAbilityEvidence,fc.SpecScenarios.ForPreview=sources,evidence,preview
+print('PASS: older dungeon lessons agree with the rotation guide.')`);
 run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser
 local fingerprints={}
 for _,label in ipairs({'Arcane','Fire','Frost'})do
