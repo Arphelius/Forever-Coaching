@@ -40,3 +40,14 @@ draft.name='';assert(not c:Save(draft),'Empty name saved')
 draft.name='Experiment';playerClass='WARRIOR';local build=assert(c:Save(draft));assert(not c:Select('MAGE',build.id),'Wrong-class build activated')
 fc.TalentTrees.MAGE=original
 print('PASS: all nine calculators, rank/tier/prerequisite rules, 51-point budget, point order, save/edit/delete, selection and planner integration.')`);
+
+// The Balance build's level order is legal, and builds saved under old talent names still load.
+run(`local fc=ForeverCoaching;local c=fc.CustomBuilds;local balance
+for _,b in ipairs(fc.BuildPlanner:GetBuilds('DRUID'))do if b.id=='balance-druid' then balance=b end end
+local saved={class='DRUID',title=balance.title,role='damage',talents=balance.talents,levelingOrder=balance.planningOrder}
+local valid=assert(c:Validate(c:Draft(saved)))
+assert(valid.points==51 and valid.totals[1]==36 and valid.totals[3]==15)
+assert(valid.order[31].name=='Moonkin Form' and valid.order[32].name=='Dreamstate')
+local old=assert(c:Validate(c:Draft({class='DRUID',title='Old',role='damage',talents={{name='Improved Wrath',rank=1}},levelingOrder={{name='Improved Wrath'}}})))
+assert(old.order[1].name=='Starlight Wrath')
+print('PASS: Balance level order and renamed talents.')`);

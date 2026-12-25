@@ -20,13 +20,15 @@ function C:Draft(build)
  -- Saved indices belong to the old layout. Resolve names first so a moved
  -- talent can never turn into an unrelated purchase after a class rework.
  local lookup={};for ti,tree in ipairs(FC.TalentTrees[build.class] or {})do for ni,node in ipairs(tree.nodes)do lookup[node.name]={ti=ti,ni=ni,node=node}end end
+ -- Talents the game renamed; saved builds keep working.
+ local renamed={['Improved Wrath']='Starlight Wrath',['Improved Moonfire']='Moon and Stars'}
  for _,talent in ipairs(build.talents or {})do
-  local current=lookup[talent.name]
+  local current=lookup[renamed[talent.name] or talent.name]
   if not current or talent.rank>current.node.maxRank then draft.layoutIssue='This saved build contains changed talents. Reset the calculator and save an updated allocation.'
   else draft.ranks[key(current.ti,current.ni)]=talent.rank end
  end
  for _,step in ipairs(build.levelingOrder or {})do
-  local current=lookup[step.name]
+  local current=lookup[renamed[step.name] or step.name]
   if current then draft.order[#draft.order+1]={treeIndex=current.ti,talentIndex=current.ni}
   else draft.layoutIssue='This saved build contains changed talents. Reset the calculator and save an updated allocation.' end
  end
