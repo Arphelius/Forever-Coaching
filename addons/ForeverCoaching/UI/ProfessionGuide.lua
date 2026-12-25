@@ -286,7 +286,7 @@ function FC:BuildProfessionGuidePage(parent)
   document:Finish()
  end
 
- local _,toolbar=self:BuildGuideSelectors(parent,draw,175)
+ local syncSelectors,toolbar=self:BuildGuideSelectors(parent,draw,175)
  local function layoutToolbar()
   local isGuide=views.selected==2 or views.selected==4
   local isRankings=views.selected==1
@@ -312,8 +312,11 @@ function FC:BuildProfessionGuidePage(parent)
  toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
  views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation','My Progress'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
- views:Select(destination and destination.professionView=='progress' and 4 or
-  destination and destination.professionView=='preparation' and 3 or profession and 2 or 1)
+ local function destinationView()
+  return destination and destination.professionView=='progress' and 4 or
+   destination and destination.professionView=='preparation' and 3 or profession and 2 or 1
+ end
+ views:Select(destinationView())
  local watcher=CreateFrame('Frame',nil,parent)
  local events={'BAG_UPDATE_DELAYED','SKILL_LINES_CHANGED','PLAYER_LEVEL_UP','TRADE_SKILL_SHOW','TRADE_SKILL_UPDATE',
   'TRADE_SKILL_CLOSE','TRADE_SKILL_LIST_UPDATE','CRAFT_SHOW','CRAFT_UPDATE','CRAFT_CLOSE','NEW_RECIPE_LEARNED','GET_ITEM_INFO_RECEIVED'}
@@ -336,4 +339,9 @@ function FC:BuildProfessionGuidePage(parent)
  layoutToolbar()
  document:OpenPapyrus(draw)
  parent.refreshLanguage=draw
+ parent.reopen=function(to)
+  destination=to;goal,profession=to and to.goal or 'leveling',to and to.profession
+  goalPicker:SetOptions(provider.goals,goal);views:Select(destinationView())
+  syncSelectors();layoutToolbar();draw()
+ end
 end

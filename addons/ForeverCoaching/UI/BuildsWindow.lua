@@ -653,6 +653,16 @@ function FC:BuildPresetTalentPage(parent)
     end)
     parent:HookScript("OnShow",function() level=UnitLevel("player") or level;refresh() end)
     refresh()
+    parent.reopen=function(to)
+        journey=to
+        class=FC.GuideBrowser and FC.GuideBrowser.class or playerClass
+        level=UnitLevel("player") or level
+        activity=level<60 and 2 or 3
+        if FC.GuideBrowser and FC.GuideBrowser.activity then for i,entry in ipairs(planner.activities) do if entry.id==FC.GuideBrowser.activity then activity=i;break end end end
+        levels={60};if level~=60 then levels[#levels+1]=level end
+        previewIndex,preview,specPage=1,60,1
+        refresh()
+    end
 end
 function FC:BuildTalentPage(parent)
     if not FC.BuildCustomTalentPage then return self:BuildPresetTalentPage(parent) end
@@ -676,4 +686,12 @@ function FC:BuildTalentPage(parent)
     local start=not parent.journeyDestination and type(active)=='string' and active:match('^custom%-') and 2 or 1
     if mode then mode:Select(start) end
     showMode(start)
+    parent.reopen=function(to)
+        preset.reopen(to)
+        if initialized and custom.reopen then custom.reopen() end
+        if to then
+            if mode then mode:Select(1) end
+            showMode(1)
+        end
+    end
 end

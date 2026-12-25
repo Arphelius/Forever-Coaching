@@ -1045,7 +1045,7 @@ local function buildLessonBook(owner,parent,mode)
  local function openChapter(healer)
   category=healer and 'utility' or 'rotation';tabs:Select(healer and 2 or 1)
  end
- local _,toolbar=owner:BuildGuideSelectors(parent,function()
+ local syncSelectors,toolbar=owner:BuildGuideSelectors(parent,function()
   if tabs then
    local healer=healerBuild()
    if healer~=(healing==true) then openChapter(healer) end
@@ -1093,6 +1093,16 @@ local function buildLessonBook(owner,parent,mode)
  end
  refresh(true)
  parent.refreshLanguage=function()refresh(false)end
+ parent.reopen=function(to)
+  destination=to
+  selectedScenario=to and to.scenario
+  if selectedScenario=='preparation' then selectedScenario='single' end
+  sourcesOpen,useCurrent=false,false
+  if currentButton then theme:SetSelected(currentButton,false) end
+  syncSelectors()
+  if tabs then openChapter(healerBuild()) end
+  refresh(true)
+ end
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_LEVEL_UP','PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
  listener:SetScript('OnEvent',function()if parent:IsShown() then refresh(false) end end)

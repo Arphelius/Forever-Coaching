@@ -1063,6 +1063,14 @@ function FC:BuildOptimizationPage(parent)
  end
  self.optimizationView=view;view.refresh()
  parent.refreshLanguage=view.refresh
+ parent.reopen=function(to)
+  raid=to and to.raid
+  view.raid,view.raidMode,view.unrecorded,view.resetCatalog=raid,raid~=nil,nil,true
+  view.lastScope=nil -- resolve the shown run again: logs or level may have changed
+  journalType:Select(raid and 2 or 1)
+  if (search:GetText() or '')~='' then search:SetText('') end
+  view.refresh()
+ end
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED'})do pcall(listener.RegisterEvent,listener,event)end
  listener:SetScript('OnEvent',function()if parent:IsShown()then view.refresh()end end)

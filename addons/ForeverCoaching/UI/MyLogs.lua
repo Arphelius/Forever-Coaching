@@ -330,12 +330,15 @@ function FC:BuildMyLogsPage(parent)
   if not ok then view.notice=message;view.refresh()end
  end)
  logging:SetScript('OnClick',function()local ok,message=FC.WarcraftLogs:SetLogging(not FC.WarcraftLogs:GetLogging());view.notice=not ok and message or nil;view.refresh()end)
- if parent.journeyDestination and parent.journeyDestination.review then
-  local ok,message=FC.MyLogs:OpenLatestSavedReview()
-  if not ok then view.notice=message end
- else
-  FC.MyLogs:OpenNativeReview()
+ local function openReview(to)
+  if to and to.review then
+   local ok,message=FC.MyLogs:OpenLatestSavedReview()
+   if not ok then view.notice=message end
+  else
+   FC.MyLogs:OpenNativeReview()
+  end
  end
+ openReview(parent.journeyDestination)
  if FC.RecordJourneyDungeonReview then
   parent:HookScript('OnShow',function()
    local model=view.model
@@ -344,5 +347,10 @@ function FC:BuildMyLogsPage(parent)
  end
  view.refresh()
  parent.refreshLanguage=view.refresh
+ parent.reopen=function(to)
+  view.notice,view.shared,view.transfer=nil,nil,nil
+  scope,attemptScope,showExample='overall',nil,false
+  openReview(to);view.refresh()
+ end
  return view
 end

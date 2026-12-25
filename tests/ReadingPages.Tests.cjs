@@ -1042,14 +1042,12 @@ end
 assert(capstone,'The active specialization supplies its Wowhead Forever capstone')
 local browser=journeyFC.GuideBrowser
 local oldClass,oldBuild,oldActivity=browser.class,browser.buildID,browser.activity
-local firstNewFrame=#TestFrames+1
 capstone.parent.scripts.OnClick(capstone.parent)
 journeyFC.EncounterCoach.GetCombatContext=originalContext
 browser.class,browser.buildID,browser.activity=oldClass,oldBuild,oldActivity
 local outlined
-for i=firstNewFrame,#TestFrames do
- local widget=TestFrames[i]
- if widget.pointer and widget.pointer:IsShown() then outlined=widget;break end
+for _,widget in ipairs(TestFrames) do -- the kept Talent Builds page reuses its nodes
+ if widget.pointer and widget:IsVisible() and widget.pointer:IsShown() then outlined=widget;break end
 end
 assert(outlined,'Clicking the Wrack milestone opens Talent Builds and outlines its node')
 journeyFC.EncounterCoach.GetCombatContext=function()return {class='WARLOCK',tree=1,spec='Affliction',role='damage'}end
@@ -1528,6 +1526,7 @@ print('PASS: all reading tabs construct with the real live context provider on a
 run('OriginalTheme=ForeverCoaching.ClassicTheme;OriginalGuidePicker=ForeverCoaching.GuidePicker;OriginalGuideSelectors=ForeverCoaching.BuildGuideSelectors');
 for(const file of ['UI/ClassicTheme.lua','UI/GuideSelectors.lua','UI/GearGuide.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(`local fc=ForeverCoaching;fc.GuideBrowser.class='MAGE';fc.GuideBrowser.buildID=nil
+for _,f in ipairs(TestFrames)do f.reopen=nil end -- the UI files were just reloaded: kept pages hold the old code
 local gear;for _,f in ipairs(TestFrames)do if f.text=='Gear' and f.navigationIndex then gear=f end end;assert(gear);gear.scripts.OnClick(gear)
 local function find(label)for _,f in ipairs(TestFrames)do if f:IsShown() and f.text==label then return f end end end
 local levelPicker

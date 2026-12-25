@@ -166,4 +166,9 @@ function FC:BuildCustomTalentPage(parent)
   for _,p in ipairs(panels)do p:SetHeight(height)end
  end
  parent:HookScript('OnShow',refresh);refresh()
+ parent.reopen=function()
+  local chosen=FC.GuideBrowser and FC.GuideBrowser.class or select(2,UnitClass('player'))
+  if chosen~=class then drafts[class]=draft;class=chosen;draft=drafts[class] or model:New(class);selectedTalent=nil;deleteArmed=false end
+  refresh()
+ end
 end

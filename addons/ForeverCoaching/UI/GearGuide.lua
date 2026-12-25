@@ -135,7 +135,7 @@ function FC:BuildGearGuidePage(parent)
   end
   document:Finish()
  end
- local _,toolbar=self:BuildGuideSelectors(parent,draw)
+ local syncSelectors,toolbar=self:BuildGuideSelectors(parent,draw)
  levelPicker=self:GuidePicker(parent,0,0,155,function(value)
   previewLevel=value
   draw()
@@ -150,4 +150,9 @@ function FC:BuildGearGuidePage(parent)
  parent:HookScript('OnShow',function()liveLevel=nil;parent:RegisterEvent('PLAYER_LEVEL_UP');draw()end)
  draw()
  parent.refreshLanguage=draw
+ parent.reopen=function(to)
+  simGear=to and to.simGear
+  showSimGear,previewLevel,liveLevel=simGear~=nil,0,nil
+  syncSelectors();draw()
+ end
 end

@@ -111,6 +111,7 @@ local function AddResourceCompass(page,ink)
         updateCoordinates()
     end)
     updateCoordinates()
+    return updateCoordinates
 end
 
 local function FitButton(button, minimum)
@@ -1883,6 +1884,11 @@ local function BuildJourneyPage(parent)
         RegisterJourneyEvents()
         Refresh()
     end)
+    parent.reopen = function(to)
+        category = to and to.journeyCategory or "Leveling"
+        if category == "Next steps" then category = "Leveling" end
+        Refresh()
+    end
     panel:SetScript("OnHide", function()
         panel:UnregisterEvent("PLAYER_LEVEL_UP")
         for _, event in ipairs(FC.CharacterAdvisor and FC.CharacterAdvisor.events or {}) do
@@ -2013,6 +2019,7 @@ function FC:BuildCombatAnalysis(parent)
     draw()
 end
 
+local tabPages = {}
 ShowTab = function(tabName, destination)
     if guidedTab and tabName~=guidedTab then return end
     local pageData = pages[tabName]
@@ -2029,7 +2036,7 @@ ShowTab = function(tabName, destination)
 
     if currentPage then
         currentPage:Hide()
-        currentPage:SetParent(nil)
+        if not currentPage.reopen then currentPage:SetParent(nil) end
         currentPage = nil
     end
 
@@ -2038,12 +2045,24 @@ ShowTab = function(tabName, destination)
     if StyleMyJourneyButton then StyleMyJourneyButton(tabName == "Journey") end
     if FC.openGuidePicker then FC.openGuidePicker:Hide() end
 
-    currentPage = CreateFrame("Frame", nil, content)
+    -- One page per tab: the game never frees frames, so a click must not build a page twice.
+    -- A builder that sets page.reopen is kept; reopen brings its content up to date.
+    local kept = tabPages[tabName]
+    if kept and not kept.reopen then kept = nil end
+    currentPage = kept or CreateFrame("Frame", nil, content)
+    tabPages[tabName] = currentPage
     currentPage.journeyDestination = destination
     currentPage.sharedFactionStyle=tabName=="Resources" or tabName=="Professions" or tabName=="Tutorial"
     local pageTheme=Theme:ForFrame(currentPage)
     MakeBackdrop(frame,DARK,pageTheme:Palette({1,.72,.20},GOLD),pageTheme)
     MakeBackdrop(content,{PANEL[1],PANEL[2],PANEL[3],M.contentAlpha},EDGE,pageTheme)
+    if kept then
+        currentPage:Show()
+        currentPage.reopen(destination)
+        if tabName == "Rotation" and frame:IsShown() and FC.CombatReview then FC.CombatReview:MarkLatestViewed() end
+        UpdateCharacterInfo()
+        return
+    end
     currentPage:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
     currentPage:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
 
@@ -2133,10 +2152,6 @@ ShowTab = function(tabName, destination)
             {"Companion Addons"},
         }
         local roadmapResource
-        if destination and destination.roadmapSource then
-            roadmapResource = #resources
-            table.insert(resources, roadmapResource, destination.roadmapSource)
-        end
         local companions={
             {id="SimGearForever",name="SimGearForever",icon="INV_Chest_Plate04",slug="simgearforever",
              description="resources.companion.simgear",
@@ -2159,7 +2174,6 @@ ShowTab = function(tabName, destination)
         }
         local journal=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
         journal:SetPoint("TOPLEFT",24,M.toolbarTop-8)
-        journal:SetSize(214,46+#resources*36+8)
         MakeBackdrop(journal,{.045,.04,.035,.82},EDGE)
         AddText(journal,"Resource journal",14,GOLD):SetPoint("TOPLEFT",14,-15)
         local page=CreateFrame("Frame",nil,currentPage,"BackdropTemplate")
@@ -2168,7 +2182,7 @@ ShowTab = function(tabName, destination)
         page:SetPoint("TOPLEFT",journal,"TOPRIGHT",10,0);page:SetSize(mapWidth,mapHeight)
         MakeBackdrop(page,paper.panel,paper.border)
         page:SetBackdropColor(unpack(paper.panel))
-        AddResourceCompass(page,paper.ink)
+        local showCoordinates=AddResourceCompass(page,paper.ink)
         local title=AddText(page,"",17,paper.title)
         title:SetPoint("TOPLEFT",24,-24);title:SetWidth(mapWidth-128)
         title:SetJustifyH("LEFT");title:SetWordWrap(true)
@@ -2185,7 +2199,7 @@ ShowTab = function(tabName, destination)
         local copyHint=AddText(page,"Ctrl+C to copy the link",10,paper.ink)
         copyHint:SetPoint("TOPLEFT",url,"BOTTOMLEFT",0,-8)
         local companionPicker,copyLink,openAddon
-        local entries,selected={},roadmapResource or (destination and destination.companions and #resources or 1)
+        local entries,selected={}
         local companionIndex=1
         local status=AddText(page,"",11,paper.ink)
         status:SetPoint("TOPLEFT",body,"BOTTOMLEFT",0,-6);status:SetWidth(mapWidth-48);status:SetWordWrap(true)
@@ -2260,20 +2274,39 @@ ShowTab = function(tabName, destination)
                 if window and window:IsShown() then return window end
             end,"Could not open the companion addon.")
         end)
-        for index,resource in ipairs(resources) do
-            local entry=CreateFrame("Button",nil,journal)
-            entry:SetSize(198,32);entry:SetPoint("TOPLEFT",8,-46-(index-1)*36)
-            entry:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
-            entry.selection=entry:CreateTexture(nil,"BACKGROUND")
-            entry.selection:SetAllPoints(entry)
-            entry.selection:SetColorTexture(GOLD[1],GOLD[2],GOLD[3],.15)
-            entry.marker=AddText(entry,"!",18,GOLD);entry.marker:SetPoint("LEFT",3,0)
-            entry.label=AddText(entry,resource[1],11,TEXT);entry.label:SetPoint("LEFT",24,0)
-            entry:SetScript("OnClick",function() selected=index;url:ClearFocus();drawResource() end)
-            entries[index]=entry
+        -- A next step can add its own entry to the journal; rows are reused.
+        local function openResources(to)
+            if roadmapResource then table.remove(resources,roadmapResource);roadmapResource=nil end
+            if to and to.roadmapSource then
+                roadmapResource=#resources
+                table.insert(resources,roadmapResource,to.roadmapSource)
+            end
+            selected=roadmapResource or (to and to.companions and #resources or 1)
+            companionIndex=1;companionPicker:SetOptions(options,companionIndex)
+            journal:SetSize(214,46+#resources*36+8)
+            for index,resource in ipairs(resources) do
+                local entry=entries[index]
+                if not entry then
+                    entry=CreateFrame("Button",nil,journal)
+                    entry:SetSize(198,32);entry:SetPoint("TOPLEFT",8,-46-(index-1)*36)
+                    entry:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
+                    entry.selection=entry:CreateTexture(nil,"BACKGROUND")
+                    entry.selection:SetAllPoints(entry)
+                    entry.selection:SetColorTexture(GOLD[1],GOLD[2],GOLD[3],.15)
+                    entry.marker=AddText(entry,"!",18,GOLD);entry.marker:SetPoint("LEFT",3,0)
+                    entry.label=AddText(entry,resource[1],11,TEXT);entry.label:SetPoint("LEFT",24,0)
+                    entry:SetScript("OnClick",function() selected=index;url:ClearFocus();drawResource() end)
+                    entries[index]=entry
+                end
+                entry.label:SetText(resource[1]);entry:Show()
+            end
+            for index=#resources+1,#entries do entries[index]:Hide() end
+            showCoordinates()
+            drawResource()
         end
         currentPage.refreshLanguage=drawResource
-        drawResource()
+        currentPage.reopen=openResources
+        openResources(destination)
     end
 
     UpdateCharacterInfo()
@@ -2690,6 +2723,7 @@ function FC:BuildSetupTutorialPage(parent)
     start:SetHeight(34)
     start:SetPoint("TOPLEFT",parent,"TOPLEFT",M.pagePadding,M.toolbarTop)
     start:SetScript("OnClick",function() FC:OpenSetupTutorial() end)
+    parent.reopen=function() end
 end
 
 local setupStartup=CreateFrame("Frame")
