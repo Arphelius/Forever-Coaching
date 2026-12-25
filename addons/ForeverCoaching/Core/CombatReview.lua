@@ -915,6 +915,8 @@ events:SetScript("OnEvent", function(_, event, ...)
                     if encounter.completed then encounter.save() end
                 end
             end
+            -- No page shows local reviews next to Warcraft Logs, so none are stored.
+            if FC.WarcraftLogs then return end
             local reportOK, report = pcall(buildReport, finishedSession)
             if not reportOK then
                 ensureSavedData()
@@ -926,13 +928,10 @@ events:SetScript("OnEvent", function(_, event, ...)
                 ForeverCoachingDB.lastReviewError = nil
                 table.insert(ForeverCoachingDB.reviews, 1, report)
                 while #ForeverCoachingDB.reviews > 10 do table.remove(ForeverCoachingDB.reviews) end
-                -- A local recording is not a newly retrieved Warcraft Logs analysis.
-                if not FC.WarcraftLogs then
-                    ForeverCoachingDB.combatAnalysisReady = true
-                    Review:SetSource('local')
-                end
+                ForeverCoachingDB.combatAnalysisReady = true
+                Review:SetSource('local')
                 if FC.RefreshCombatReview then FC:RefreshCombatReview() end
-                if not FC.WarcraftLogs and Review:GetReadyNoticeEnabled() and FC.NotifyCombatAnalysisReady then
+                if Review:GetReadyNoticeEnabled() and FC.NotifyCombatAnalysisReady then
                     FC:NotifyCombatAnalysisReady(report)
                 end
             end

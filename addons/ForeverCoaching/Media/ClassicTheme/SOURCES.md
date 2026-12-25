@@ -4,6 +4,7 @@ The Classic backdrop and talent-tree art use the original sources listed below.
 
 - `ClassicBackdrop.jpg`: Blizzard Entertainment's original coastal-cliff concept artwork, archived as `Vanilla/Vanilla-Wallpaper-03.bmp` in [ArchiveCraft's Vanilla wallpaper collection](https://archivecraft.com/download-house/). Cropped to the scenery to exclude the archive wallpaper bars. Original archive: https://archivecraft.com/wp-content/uploads/downloads/wallpapers/archivecraft_vanilla_wallpapers_20120307.zip . Artwork remains copyrighted by Blizzard Entertainment.
 - `CLASS-INDEX.jpg`: original Classic talent-interface artwork, served by Wowhead's asset CDN: `https://wow.zamimg.com/images/wow/talents/backgrounds/classic/ID.jpg`. Tree order and IDs are listed below. Artwork remains copyrighted by Blizzard Entertainment.
+- The `.jpg` originals live in `tools/talent-preview/media`; only the browser preview uses them.
 - `.tga` files contain the same artwork resized to power-of-two dimensions and converted to uncompressed BGRA for the game client. `tools/Convert-ClassicTheme.ps1` reproduces the conversion. Fading is applied by the UI, not painted into the images.
 - Native buttons reference the client's `Interface\Buttons\UI-Panel-Button-Up`, `Down`, and `Highlight` textures. Browser buttons approximate these controls with CSS bevels and red/gold colors.
 

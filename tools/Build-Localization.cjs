@@ -133,8 +133,8 @@ audit('addons/ForeverCoaching/Core');
 // Authored prose may live in data, including compact generated Lua tables.
 // Combat report exports contain observed names and metrics, not authored copy.
 const guideData=['AbilityLessons','ScenarioActions','CombatSituations','SpecScenarios',
- 'ForeverSpellGuidance','WowheadGuideNotes','TalentLessonEffects','LevelingBuilds','Level60Builds',
- 'EncounterWarnings','TankThreat','SupportedDungeons','CompanionReviews','ForeverLogsReview'];
+ 'ForeverSpellGuidance','WowheadGuideNotes','RotationGuides','TalentLessonEffects','LevelingBuilds','Level60Builds',
+ 'SupportedDungeons','CompanionReviews','ForeverLogsReview'];
 const proseFields=/\b(?:when|why|action|trigger|prepare|react|avoid|notice|description|effect|guidance|explanation|note|summary)\s*=\s*(?:"((?:[^"\\\r\n]|\\.)*)"|'((?:[^'\\\r\n]|\\.)*)')/g;
 for(const name of guideData){
  const file='addons/ForeverCoaching/Data/'+name+'.lua';

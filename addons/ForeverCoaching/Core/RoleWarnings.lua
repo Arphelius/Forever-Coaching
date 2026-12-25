@@ -1,5 +1,5 @@
 local FC=ForeverCoaching
-local W={rules={},alerts={},lastLog={}};FC.RoleWarnings=W
+local W={alerts={},lastLog={}};FC.RoleWarnings=W
 local function read(fn,...)
  if not fn then return end
  local ok,a,b,c,d,e,f,g,h=pcall(fn,...);if not ok then return end
@@ -13,24 +13,6 @@ function W:Role()
  local context=FC.EncounterCoach and FC.EncounterCoach:GetBuildContext()
  local spec=context and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context,true)
  return spec and spec.available and spec.role or 'unknown'
-end
--- Only evidence-backed IDs belong here. A rule is scoped to an instance and
--- observed aura/cast; it cannot infer coordinates or unseen ground effects.
-function W:RegisterMechanic(rule)
- assert(type(rule)=='table' and type(rule.id)=='string' and type(rule.spellID)=='number' and rule.spellID>0,'A named mechanic and real spell ID are required')
- assert(rule.trigger=='playerAura' or rule.trigger=='targetAura' or rule.trigger=='cast','Unsupported mechanic trigger')
- assert(rule.action=='move' or rule.action=='stop' or rule.action=='danger','Unsupported mechanic action')
- assert(type(rule.message)=='string' and type(rule.source)=='string' and #rule.source>0 and type(rule.instanceID)=='number','Mechanics need an instruction, source and instance scope')
- self.rules[rule.id]=rule
-end
-local function hasAura(unit,filter,id)
- if not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then return false end
- for i=1,40 do
-  local aura=read(C_UnitAuras.GetAuraDataByIndex,unit,i,filter);if not aura then break end
-  local spellID=read(function()return aura.spellId or aura.spellID end)
-  if spellID==id then return true end
- end
- return false
 end
 -- Tank threat on the current target. Forever exposes threat only for your target (and focus or group
 -- targets), so only the target is read. Thresholds are coaching policy, not game rules: warn when
@@ -109,8 +91,11 @@ function W:ThreatAction(t)
  return {state=state,color='red',spell=spell,message='Lost aggro on '..enemy..(spell and (' — '..spell) or '')}
 end
 function W:Sample()
- local alerts,seen={},{};local combat=read(UnitAffectingCombat,'player')==true;local role=self:Role()
+ local combat=read(UnitAffectingCombat,'player')==true
  self.threat=nil;self.threatAction=nil
+ -- Every alert needs combat: once they are gone there is nothing to work out.
+ if not combat and #self.alerts==0 then self.lastTankState=nil;return self.alerts end
+ local alerts,seen={},{};local role=self:Role()
  local function add(key,kind,message,priority,blocks,shortMessage)
   if seen[key]then return end;seen[key]=true
   alerts[#alerts+1]={key=key,kind=kind,message=message,priority=priority,blocksRotation=blocks==true,shortMessage=shortMessage,emergency=true}
@@ -137,32 +122,12 @@ function W:Sample()
   elseif threatRelevant and type(status)=='number' and status>=3 then add('threat','threat','You have aggro — reduce threat and let the tank recover it.',2,false,'You have aggro — let the tank recover it.') end
   for _,o in ipairs(FC.EncounterCoach and FC.EncounterCoach.currentOffers or {})do
    if o.expires>=now() and o.status=='observed' then
-    local emergency=o.emergency==true or (o.detail and o.detail.emergency==true)
-    if o.kind=='interrupt' and emergency then add(o.key,'interrupt','INTERRUPT: '..o.reason,1)
-    elseif o.kind=='healing' and role=='healer' then
+    if o.kind=='healing' and role=='healer' then
      local h,m=read(UnitHealth,o.unit),read(UnitHealthMax,o.unit)
      if type(h)=='number' and type(m)=='number' and m>0 and h>0 and h/m<.2 then
       add(o.key,'healing','URGENT HEAL: '..(read(UnitName,o.unit) or o.unit)..' — '..(o.name or 'use a ready heal')..'.',2)
      end
-    elseif o.kind=='dispel' and emergency then add(o.key,'dispel','DISPEL: '..o.reason,1) end
-   end
-  end
-  local _,_,_,_,_,_,_,instance=read(GetInstanceInfo)
-  for id,rule in pairs(self.rules)do
-   if instance==rule.instanceID and (not rule.role or rule.role==role) then
-    local active=false
-    if rule.trigger=='playerAura' then active=hasAura('player','HARMFUL',rule.spellID)
-    elseif rule.trigger=='targetAura' then active=read(UnitCanAttack,'player','target')==true and hasAura('target','HELPFUL',rule.spellID)
-    else
-     for _,unit in ipairs({'target','focus','boss1','boss2','boss3','boss4','boss5'})do
-      local name,_,_,_,ends=read(UnitCastingInfo,unit)
-      -- Read spell ID separately because it is the ninth cast return value.
-      local observed=read(function()return select(9,UnitCastingInfo(unit))end)
-      if not name then local n,_,_,_,e,_,_,id=read(UnitChannelInfo,unit);name,ends,observed=n,e,id end
-      if name and type(ends)=='number' and ends/1000>now() and observed==rule.spellID and read(UnitCanAttack,'player',unit)==true then active=true;break end
-     end
     end
-    if active then add('mechanic:'..id,rule.action,rule.message,1,rule.action=='stop' or rule.action=='move') end
    end
   end
  end
@@ -194,4 +159,3 @@ end
 function W:GetBlockingRecommendation()
  for _,alert in ipairs(self.alerts)do if alert.blocksRotation then return {message=alert.message,reason=alert.message,situation=alert.kind,encounterPrompt=true,blocksRotation=true,queue={}} end end
 end
-for _,rule in ipairs(FC.EncounterWarningRules or {})do W:RegisterMechanic(rule) end

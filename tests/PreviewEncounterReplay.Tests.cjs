@@ -1,4 +1,4 @@
-const assert=require('assert/strict'),fs=require('fs'),vm=require('vm');
+const assert=require('assert/strict'),fs=require('fs'),vm=require('vm'),{spawn}=require('child_process');
 class Element{
  constructor(tag){this.tag=tag;this.children=[];this.value='';this.textContent='';this.style={setProperty(){}};this.classList={toggle(){}};}
  append(...nodes){this.children.push(...nodes);}
@@ -15,9 +15,21 @@ const Option=class extends Element{constructor(text,value){super('option');this.
 const all=node=>[node,...node.children.flatMap(all)];
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 async function main(){
- const base='http://127.0.0.1:4317';
+ const port=14318,base='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['tools/talent-preview-server.cjs'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1',FC_PREVIEW_PORT:String(port)},windowsHide:true,stdio:['ignore','pipe','pipe']});
+ let errors='';child.stderr.on('data',b=>errors+=b);
+ try{
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Preview startup timeout: '+errors)),15000);child.once('exit',code=>{clearTimeout(timer);reject(Error('Preview exited '+code+': '+errors));});child.stdout.on('data',b=>{if(String(b).includes('Talent preview:')){clearTimeout(timer);resolve();}});});
+  await check(base);
+ }finally{child.kill();}
+}
+async function check(base){
  const read=async suffix=>{const response=await fetch(base+suffix);const data=await response.json();assert(response.ok,JSON.stringify(data));return data;};
- const data=await read('/state?class=SHAMAN&level=30&build=1&coachingCase=responded');
+ // Builds are listed in a changing order: pick the Enhancement one by id.
+ const builds=(await read('/state?class=SHAMAN&level=30')).choices;
+ const index=builds.find(c=>c.id==='published-60-SHAMAN').index;
+ const data=await read('/state?class=SHAMAN&level=30&coachingCase=responded&build='+index);
+ assert.equal(data.build.id,'published-60-SHAMAN');
  assert(data.coachingReplay?.simulated);
  assert(data.coachingReplay.timeline.some(o=>o.kind==='interrupt'&&o.status==='responded'));
  assert(data.abilityLessons.some(l=>l.name==='Earth Shock'));
@@ -48,9 +60,8 @@ async function main(){
  assert(!nodes.some(n=>n.textContent==='Try the encounter observer'),'Scenarios must not contain combat replay');
  assert.equal(nodes.filter(n=>n.className==='review-card').length,1,'One scenario per slide');
  assert(nodes.some(n=>n.textContent==='Single target (ST)'));
- assert(nodes.some(n=>n.textContent==='Action order'));
  assert(nodes.some(n=>n.className==='scenario-action'),'Scenarios must render discrete action steps');
- assert(nodes.some(n=>n.textContent.startsWith('1. Cast ')),'The first step must name the action');
+ assert(nodes.some(n=>n.tag==='h4'&&n.textContent==='1. '+data.specScenarios.scenarios[0].steps[0].action),'The first step must name the action');
  nodes.find(n=>n.tag==='button'&&n.textContent==='Next').onclick();nodes=all(get('feature-page'));
  assert(nodes.some(n=>n.tag==='h3'&&n.textContent==='Cleave (two targets)'),'Next advances the scenario');
  nav.find(n=>n.dataset.page==='review').onclick();nodes=all(get('feature-page'));
@@ -59,16 +70,17 @@ async function main(){
  assert(!nodes.some(n=>n.textContent==='Respond to the observed targets'),'Synthetic response selector is removed');
  nav.find(n=>n.dataset.page==='learn').onclick();nodes=all(get('feature-page'));
  assert(nodes.some(n=>n.textContent==='Class ability lessons'),'Learn renders without selecting a build');
- assert(nodes.some(n=>n.textContent.startsWith('When: An assigned dangerous cast')),'When/how/why lessons render');
+ for(const heading of ['What it does','Why it is used','When to use it'])assert(nodes.some(n=>n.textContent===heading),'When/how/why lessons render: '+heading);
+ assert(nodes.some(n=>n.textContent===data.abilityLessons[0].when));
  assert.equal(nodes.filter(n=>n.className==='review-card').length,1,'One ability per slide');
  assert(!nodes.some(n=>n.textContent.startsWith('Prepare:')||n.textContent==='Try the encounter observer'),'Learn excludes scenario and combat-review content');
  nodes.find(n=>n.tag==='button'&&n.textContent==='Next').onclick();nodes=all(get('feature-page'));
- assert(nodes.some(n=>n.tag==='h3'&&n.textContent==='Healing Wave'),'Next advances the ability');
+ assert(nodes.some(n=>n.tag==='h3'&&n.textContent===data.abilityLessons[1].name),'Next advances the ability');
  nav.find(n=>n.dataset.page==='gear').onclick();nodes=all(get('feature-page'));
  assert(nodes.some(n=>n.tag==='a'&&n.href==='https://www.curseforge.com/wow/addons/simgearforever'),'Gear links directly to the companion addon');
  assert(!nodes.some(n=>n.textContent==='Try the encounter observer'||n.textContent==='Class ability lessons'||n.textContent.startsWith('Prepare:')),'Gear excludes other sections');
  const html=await (await fetch(base+'/')).text();assert(html.includes('/encounter-coaching.js'));
- const talentState=await read('/state?class=SHAMAN&level=60&build=1');
+ const talentState=await read('/state?class=SHAMAN&level=60&build='+index);
  assert(talentState.gearGuide.available&&talentState.gearGuide.stats.length,'Selected build exposes gear stat guidance');
  const recording=window.FightRecordingPage.validate(JSON.stringify({format:'ForeverCoachingFight-v1',fight:talentState.coachingReplay.recording}));
  assert(recording.events.length,'An exported recording can be opened by the viewer');
@@ -79,7 +91,7 @@ async function main(){
  window.EncounterCoaching.render(lessonHost,talentState,'learn',el);
  all(lessonHost).find(n=>n.tag==='button'&&n.textContent==='Talents in this build').onclick();
  let lessonNodes=all(lessonHost);
- for(const heading of ['What it does','Why it matters in this build','How to use it well'])assert(lessonNodes.some(n=>n.textContent===heading),heading);
+ for(const heading of ['What it does','Why it is used','Good for this build'])assert(lessonNodes.some(n=>n.textContent===heading),heading);
  assert(lessonNodes.some(n=>n.textContent===talentState.talentLessons[0].effect));
  lessonNodes.find(n=>n.tag==='button'&&n.textContent==='Next').onclick();lessonNodes=all(lessonHost);
  assert(lessonNodes.some(n=>n.tag==='h3'&&n.textContent===talentState.build.talents[1].name),'Talent slides advance');

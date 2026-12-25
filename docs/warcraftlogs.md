@@ -292,12 +292,13 @@ Default sources are `bcVxQRyHF6qjXhLk` and `gFd1CVbHJqkKwfMN`.
 character selection, percentile, personal comparison or public-search feature
 is required. Each report segment's events are downloaded once and reused for
 all its players. Missing output tables do not discard recorded spell examples.
-The source `Data/PublicReportCatalog.lua` and optional installed copy are
-updated; zero collected examples preserve the previous catalog. API failures
+The source `addons/ForeverCoaching_Reports/Data/PublicReportCatalog.lua` and
+optional installed copy are updated; zero collected examples preserve the previous catalog. API failures
 and metadata omissions are reported. Adding a new report later expands coverage;
 no complete/live index of every report on Warcraft Logs is claimed.
 
-This public-only module is intentionally included in releases. Personal review
+This public-only data ships in releases as `ForeverCoaching_Reports`, a second
+addon folder that loads when Optimization or My Logs first needs it. Personal review
 files remain excluded. First installation adds a TOC entry and requires a game
 restart; later catalog refreshes can use `/reload`.
 
@@ -340,7 +341,7 @@ comparison; their effects on output still prevent a causal rotation verdict.
 The old exact-100 path remains separately validated for when rankings exist.
 
 ```powershell
-node tools/Optimize-WarcraftLogs.cjs --report bcVxQRyHF6qjXhLk --player "Argo Rax" --source 2
+node tools/Optimize-WarcraftLogs.cjs --report bcVxQRyHF6qjXhLk --player "Your Character" --source 2
 ```
 
 This follows public report-discovery pagination for each supplied game instance,

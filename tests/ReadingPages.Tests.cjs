@@ -206,9 +206,9 @@ for _,frame in ipairs(TestFrames)do if frame.text=='Mage' and frame.scripts.OnCl
 assert(selected and fc.GuideBrowser.class=='MAGE' and pickers[1].text=='Mage','Class menu must browse the requested class without a v suffix')
 assert(pickers[2].text:find('MAGE specialization') and pickers[3].text:find('First scenario'),'Class changes must refresh spec and scenario selections')
 pickers[3].scripts.OnClick(pickers[3]);selected=false
-for _,frame in ipairs(TestFrames)do
- assert(frame.text~='Generic advice only' or not frame:IsShown(),'Action-only scenarios stay out of the menu')
-end
+local adviceOnly=false
+for _,frame in ipairs(TestFrames)do if frame.text=='Generic advice only' and frame:IsShown() then adviceOnly=true end end
+assert(adviceOnly,'A scenario made of tips still has pages')
 for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.scripts.OnClick and frame:IsShown() then
  assert(frame.icon:IsShown() and frame.icon.texture:find('Spell_Fire_Fireball',1,true) and frame.height==28,'Scenario rows share the icon picker style')
  frame.scripts.OnClick(frame);selected=true;break
@@ -221,6 +221,14 @@ for _,widget in ipairs(TestFrames) do
  end
 end
 local scenarioBook=assert(turn).parent;scenarioBook:SetWidth(586)
+local function row(number)
+ for _,widget in ipairs(TestFrames)do
+  if widget.step==number and widget.parent.parent==scenarioBook and widget:IsShown() then return widget end
+ end
+end
+local function openStep(number) assert(row(number),'The list has no row '..number).scripts.OnClick(row(number)) end
+assert(row(1) and not turn:IsShown(),'Scenarios open on the list')
+openStep(1)
 assert(turn:IsShown() and not back:IsShown() and turn.arrow:IsShown(),'The first page shows the right arrow before hover')
 turn.scripts.OnEnter(turn);assert(turn.arrow:IsShown())
 turn.scripts.OnLeave(turn);assert(turn.arrow:IsShown(),'Leaving the edge keeps the arrow visible')
@@ -231,7 +239,7 @@ scenarioBook.scripts.OnUpdate(scenarioBook,.35)
 assert(back:IsShown() and back.arrow:IsShown() and not scenarioBook.scripts.OnUpdate,'The animation finishes and shows the previous arrow')
 local actionVisible=false
 for _,widget in ipairs(TestFrames)do
- if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Second action' then actionVisible=true;break end
+ if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Open with the test spell' then actionVisible=true;break end
 end
 assert(actionVisible,'A scenario steps through its actions one page at a time')
 local originalLearn=fc.GetLearnSpellbookPages
@@ -253,9 +261,23 @@ local function hasBookText(text)
  for _,widget in ipairs(TestFrames)do if widget.parent==scenarioBook and widget:IsShown() and widget.text==text then return true end end
 end
 clickScenario('Second scenario')
-assert(hasBookText('1. Test spell') and hasBookText('Sequence') and hasBookText('Open with the test spell'),'Scenarios start on the authored first action')
-turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
-assert(hasBookText('2. Other spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Priority pages number unique spells only')
+-- The list: every step in order under the line that fits an ordered chapter, the tip with its action text.
+assert(row(1).name.text=='Move away' and not row(1).when:IsShown(),'A tip row shows its action text')
+assert(row(2).name.text=='Test spell' and row(3).when.text=='Alternative condition' and row(4).name.text=='Other spell' and not row(5),'The list follows the guide order')
+assert(row(1).parent.intro.text=='Do these in order.' and row(1).parent.avoid.text:find('Avoid second',1,true))
+openStep(4)
+assert(hasBookText('4. Other spell') and hasBookText('Second action') and not row(4),'A row opens its own step')
+local backToList
+for _,widget in ipairs(TestFrames)do if widget.text=='Back to the list' and widget.parent==scenarioBook and widget:IsShown() then backToList=widget end end
+local before=#TestFrames
+assert(backToList).scripts.OnClick(backToList)
+assert(row(4) and not hasBookText('Second action') and not backToList:IsShown() and #TestFrames==before,'Back returns to the list without new frames')
+openStep(1)
+assert(hasBookText('1. Tip') and hasBookText('Sequence') and hasBookText('Move away') and hasBookText('What to do'),'Scenarios start on the authored first step, a tip included')
+local function nextPage() turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52) end
+nextPage();assert(hasBookText('2. Test spell') and hasBookText('Open with the test spell') and hasBookText('What to press'))
+nextPage();assert(hasBookText('3. Test spell') and hasBookText('Alternate action'),'A repeated spell keeps its own page')
+nextPage();assert(hasBookText('4. Other spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Page numbers follow the priority')
 pickers[3].scripts.OnClick(pickers[3])
 for _,widget in ipairs(TestFrames)do
  assert(not ((widget.text=='Normal pull rotation' or widget.text=='Pre-combat preparation') and widget:IsShown()),
@@ -263,6 +285,7 @@ for _,widget in ipairs(TestFrames)do
 end
 pickers[3].scripts.OnClick(pickers[3])
 clickScenario('First scenario')
+openStep(1)
 assert(hasBookText('First action') and hasBookText('Priority') and not hasBookText('Shared single action'),'Single target retains its authored priority independently of Learn')
 local opened=0
 for _,destination in ipairs({'aoe','missing','preparation'}) do
@@ -307,15 +330,32 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local utility=fc:GetLearnSpellbookPages(class,build,'utility')
   assert(#rotation>0 and #utility>0,class..' / '..build.title..' needs both chapters')
   local sources=fc.GuideSources:RotationForBuild(class,build)
+  for _,talent in ipairs(build.talents) do
+   if talent.name=='Lone Wolf' and talent.rank>0 then
+    for _,page in ipairs(fc:GetLearnReferencePages(class,build,'utility')) do
+     assert(page.item.name~='Mend Pet',build.title..' has Lone Wolf and must not learn Mend Pet')
+    end
+   end
+  end
   local harmful=fc:GetLearnReferencePages(class,build,'rotation')
   assert(#harmful>0 or build.role=='healer',class..' / '..build.title..' needs a harmful spell reference')
   local catalog=fc.ForeverSpellCatalog.classes[class]
-  local previousName=''
+  local model,position,count=fc.SpecScenarios:ForPreview(class,build),{},0
+  local chapters={}
+  for _,list in ipairs({model.scenarios,model.rotationChapters}) do for _,c in ipairs(list) do chapters[c.id]=c end end
+  for _,id in ipairs({'single','cleave','aoe','burst','opener','execute','setup'}) do
+   for _,s in ipairs(chapters[id] and chapters[id].steps or {}) do
+    local spell=s.spell=='Judgment' and 'Judgement' or s.spell=='Swipe (Bear)' and 'Swipe' or s.spell
+    if spell and not position[spell] then count=count+1;position[spell]=count end
+   end
+  end
+  local previousName,previousPlace='',0
   for _,page in ipairs(harmful) do
    local name=page.item.name
-   assert(catalog.spells[name] and page.step.when and name>previousName,'Harmful spell references are alphabetical and explain when to use each spell')
+   local place=position[name] or math.huge
+   assert(catalog.spells[name] and page.step.when and (place>previousPlace or place==previousPlace and name>previousName),'Harmful spell references follow the guide order and explain when to use each spell')
    assert(name~='Healing Wave' and name~='Flash Heal' and name~='Battle Shout','Healing and support buffs do not belong in Harmful spells')
-   previousName=name
+   previousName,previousPlace=name,place
   end
   if class=='WARLOCK' then
    for _,page in ipairs(harmful) do assert(page.item.name~='Drain Soul','Drain Soul is outside the standard rotations') end
@@ -337,20 +377,15 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
   for _,scenario in ipairs(scenarios.scenarios) do
-   local ids,names={},{}
-   for index,page in ipairs(fc:GetScenarioBookPages(scenario,class)) do
-    assert(not page.number or page.number==index,'Scenario page numbering must be consecutive')
-    local name=page.step.spell
-    assert(name and next(page.item.spellIDs),'Every scenario page must resolve to an ability')
-    local spell=name and fc.ForeverSpellCatalog.classes[class].spells[name]
-    if name then
-     assert(not names[name],class..' / '..build.title..' / '..scenario.id..' repeats '..name)
-     names[name]=true
-    end
-    for _,id in ipairs(spell and spell.ids or {}) do
-     assert(not ids[id],'A spell rank family must only get one page')
-     ids[id]=true
-    end
+   local pages=fc:GetScenarioBookPages(scenario,class)
+   assert(#pages==#scenario.steps,class..' / '..build.title..' / '..scenario.id..' needs one page per step')
+   for index,page in ipairs(pages) do
+    assert(page.number==index and page.step==scenario.steps[index],'Scenario pages keep the step order and its numbers')
+    if page.step.spell then assert(page.item.name==page.step.spell)
+    else assert(page.item.name=='Tip' and page.heading=='What to do' and not next(page.item.spellIDs) and page.item.icon,'A tip gets its own page') end
+   end
+   for _,chapter in ipairs(scenarios.rotationChapters) do
+    assert(#fc:GetScenarioBookPages(chapter,class)==#chapter.steps,class..' / '..build.title..' / '..chapter.id..' needs one page per step')
    end
    if class=='WARLOCK' and (scenario.id=='single' or scenario.id=='cleave' or scenario.id=='aoe' or scenario.id=='burst') then
     for _,step in ipairs(scenario.steps) do assert(step.spell~='Drain Soul','Drain Soul must stay out of combat priorities') end
@@ -1028,14 +1063,12 @@ end
 assert(capstone,'The active specialization supplies its Wowhead Forever capstone')
 local browser=journeyFC.GuideBrowser
 local oldClass,oldBuild,oldActivity=browser.class,browser.buildID,browser.activity
-local firstNewFrame=#TestFrames+1
 capstone.parent.scripts.OnClick(capstone.parent)
 journeyFC.EncounterCoach.GetCombatContext=originalContext
 browser.class,browser.buildID,browser.activity=oldClass,oldBuild,oldActivity
 local outlined
-for i=firstNewFrame,#TestFrames do
- local widget=TestFrames[i]
- if widget.pointer and widget.pointer:IsShown() then outlined=widget;break end
+for _,widget in ipairs(TestFrames) do -- the kept Talent Builds page reuses its nodes
+ if widget.pointer and widget:IsVisible() and widget.pointer:IsShown() then outlined=widget;break end
 end
 assert(outlined,'Clicking the Wrack milestone opens Talent Builds and outlines its node')
 journeyFC.EncounterCoach.GetCombatContext=function()return {class='WARLOCK',tree=1,spec='Affliction',role='damage'}end
@@ -1103,6 +1136,9 @@ assert(ForeverCoachingDB.journeyAwards[UnitGUID('player')].spellQuiz == 'Rare', 
 quiz.advance.scripts.OnClick(quiz.advance)
 quizCard.parent.scripts.OnClick(quizCard.parent)
 assert(quiz.prompt.text~=firstPrompt,'Retakes rotate the live scenario pool')
+local asked=quiz.prompt.text
+quiz.scripts.OnEvent(quiz,'SPELLS_CHANGED')
+assert(quiz.prompt.text==asked,'New spell data for the same spec must not restart the quiz')
 journeyFC.EncounterCoach.GetCombatContext=function()return {class='MAGE',tree=1,spec='Arcane',role='damage'}end
 quiz.scripts.OnEvent(quiz,'PLAYER_SPECIALIZATION_CHANGED')
 assert(quiz.prompt.text:find('No combat questions',1,true) and not quiz.options[1]:IsShown())
@@ -1307,6 +1343,90 @@ for _,class in ipairs(planner.classes)do
 end
 print('PASS: all nine classes use only unique main Talent Builds choices, preserve hybrid specs and resolve old selections.')`);
 run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser
+local coach,current=fc.EncounterCoach,fc.SpecScenarios.ForCurrent
+local live,detected
+fc.EncounterCoach={GetBuildContext=function()return live end}
+fc.SpecScenarios.ForCurrent=function(_,_,identityOnly)assert(identityOnly,'Only identity is needed');return detected end
+local function opened()local _,build=browser:GetContext();return build end
+local function label()return fc.BuildPlanner:GetBuildDisplayName('PALADIN',opened())end
+browser.class=nil;browser.buildID=nil;live={class='PALADIN'}
+detected={treeIndex=3,role='damage'};assert(label()=='Retribution','Pages open on your own specialization, not '..label())
+detected={treeIndex=2,role='tank'};assert(label()=='Protection',label())
+detected={available=false};assert(opened().id==browser:BuildOptions('PALADIN')[1].value,'Unknown specialization keeps the first')
+local holy=browser:BuildOptions('PALADIN')[1].value
+detected={treeIndex=3,role='damage'}
+live.id=holy;assert(opened().id==holy,'A selected build wins');live.id=nil
+browser.buildID=holy;assert(opened().id==holy,'A browsed build wins')
+browser.buildID=nil;browser.class='MAGE';assert(opened().id==browser:BuildOptions('MAGE')[1].value,'Another class opens on its first specialization')
+browser.class=nil;fc.EncounterCoach=coach;fc.SpecScenarios.ForCurrent=current
+print('PASS: reading pages open on the detected specialization unless a build was picked.')`);
+run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser;local get=browser.GetContext
+local role='healer';browser.GetContext=function()return 'PALADIN',{id='x',role=role,talents={},title='Holy'},{class='PALADIN'}end
+local learn=CreateFrame('Frame');learn:SetSize(730,580);fc:BuildEncounterLearningPage(learn,'Learn')
+local tab,picker
+for _,f in ipairs(TestFrames)do
+ local a=f.parent;while a and a~=learn do a=a.parent end
+ if a and f.text=='Helpful & utility' and f.scripts.OnClick then tab=f end
+ if a and f.guideMenu and not picker then picker=f end
+end
+assert(tab and picker,'Learn has chapter tabs and a class picker')
+local group=tab.parent
+assert(group.selected==2,'A healer build opens on Helpful & utility')
+local function changeClass()
+ picker.scripts.OnClick(picker)
+ for _,f in ipairs(TestFrames)do
+  local a=f.parent;while a and a~=picker.guideMenu do a=a.parent end
+  if a and f.text=='Mage' and f.scripts.OnClick then f.scripts.OnClick(f);return end
+ end
+ error('No class row')
+end
+role='damage';changeClass();assert(group.selected==1,'Leaving a healer returns to the first tab')
+tab.scripts.OnClick(tab);changeClass();assert(group.selected==2,'Between damage builds the chosen tab stays')
+group.buttons[1].scripts.OnClick(group.buttons[1]);role='healer';changeClass();assert(group.selected==2,'Changing to a healer opens Helpful & utility')
+browser.GetContext=get;browser.class=nil;browser.buildID=nil
+print('PASS: Learn opens healers on Helpful & utility.')`);
+run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser;browser.class='MAGE';browser.buildID=nil
+local saved=ForeverCoachingDB;ForeverCoachingDB=nil
+local learn=CreateFrame('Frame');learn:SetSize(730,580);fc:BuildEncounterLearningPage(learn,'Learn')
+local toggle,book,turn,back
+for _,f in ipairs(TestFrames)do
+ local a=f.parent;while a and a~=learn do a=a.parent end
+ if a and f.text=='Instant pages' and f.scripts.OnClick then toggle=f end
+ if a and f.pageTurnDirection==1 then turn=f;book=f.parent end
+ if a and f.pageTurnDirection==-1 then back=f end
+end
+assert(toggle and turn and back,'Learn has the Instant pages button')
+turn.scripts.OnClick(turn);assert(book.scripts.OnUpdate,'Pages turn with the animation at first')
+book.scripts.OnUpdate(book,.52);assert(not book.scripts.OnUpdate and back:IsShown())
+toggle.scripts.OnClick(toggle);assert(ForeverCoachingDB.instantPages and toggle.themeSelected,'The choice is saved, also on a new install')
+back.scripts.OnClick(back);assert(not book.scripts.OnUpdate and not back:IsShown(),'The page changes at once')
+toggle.scripts.OnClick(toggle);assert(ForeverCoachingDB.instantPages==nil and not toggle.themeSelected)
+turn.scripts.OnClick(turn);assert(book.scripts.OnUpdate,'The animation is back')
+book.scripts.OnUpdate(book,.52)
+ForeverCoachingDB=saved;browser.class=nil
+print('PASS: Instant pages skips the page animation and is saved.')`);
+run(`local fc=ForeverCoaching
+local sources,evidence,preview=fc.GuideSources,fc.RecordedAbilityEvidence,fc.SpecScenarios.ForPreview
+local function lessons(class,spec,role,names)
+ local steps={};for i,name in ipairs(names)do steps[i]={spell=name,when='Ready',action='Press '..name..'.'}end
+ fc.SpecScenarios.ForPreview=function()return {scenarios={{id='single',steps=steps}}}end
+ fc.GuideSources={specs={[class]={{spec}}},ForBuild=function()return {tree=1}end}
+ local abilities={};for _,name in ipairs(names)do abilities[name:lower():gsub('[^%w]','')]={name=name}end
+ fc.RecordedAbilityEvidence={schema=4,specs={[class..':'..spec:lower()..':'..(role=='tank' and 'tank' or 'dps')]={abilities=abilities}}}
+ local order,when={},{}
+ for i,page in ipairs(fc:GetLearnSpellbookPages(class,{role=role},'rotation'))do order[i]=page.item.name;when[page.item.name]=page.step.when end
+ return table.concat(order,', '),when
+end
+local order,when=lessons('MAGE','Fire','damage',{'Fireball','Scorch','Pyroblast','Fire Blast','Flamestrike'})
+assert(order=='Flamestrike, Scorch, Fire Blast, Pyroblast',order)
+assert(when.Scorch:find('Your main spell',1,true))
+order=lessons('ROGUE','Subtlety','damage',{'Eviscerate','Slice and Dice','Rupture'})
+assert(order=='Rupture, Slice and Dice, Eviscerate',order)
+order,when=lessons('PALADIN','Protection','tank',{'Righteous Fury'})
+assert(when['Righteous Fury']=='Always on while you tank. Turn it on again after a death.')
+fc.GuideSources,fc.RecordedAbilityEvidence,fc.SpecScenarios.ForPreview=sources,evidence,preview
+print('PASS: older dungeon lessons agree with the rotation guide.')`);
+run(`local fc=ForeverCoaching;local browser=fc.GuideBrowser
 local fingerprints={}
 for _,label in ipairs({'Arcane','Fire','Frost'})do
  browser.class='MAGE';browser.buildID=nil
@@ -1377,6 +1497,9 @@ for _,widget in ipairs(TestFrames) do
  if widget.pageTurnDirection==1 and widget.parent.parent==parent then nextPage=widget;break end
 end
 local book=assert(nextPage).parent
+for _,widget in ipairs(TestFrames)do
+ if widget.step==1 and widget.parent.parent==book and widget:IsShown() then widget.scripts.OnClick(widget);break end
+end
 local function displayedSpellIcon(panel)
  for _,widget in ipairs(TestFrames) do
   if widget.parent==panel and widget.width==30 and widget.height==30 and widget.texture and widget:IsShown()
@@ -1430,6 +1553,7 @@ print('PASS: all reading tabs construct with the real live context provider on a
 run('OriginalTheme=ForeverCoaching.ClassicTheme;OriginalGuidePicker=ForeverCoaching.GuidePicker;OriginalGuideSelectors=ForeverCoaching.BuildGuideSelectors');
 for(const file of ['UI/ClassicTheme.lua','UI/GuideSelectors.lua','UI/GearGuide.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(`local fc=ForeverCoaching;fc.GuideBrowser.class='MAGE';fc.GuideBrowser.buildID=nil
+for _,f in ipairs(TestFrames)do f.reopen=nil end -- the UI files were just reloaded: kept pages hold the old code
 local gear;for _,f in ipairs(TestFrames)do if f.text=='Gear' and f.navigationIndex then gear=f end end;assert(gear);gear.scripts.OnClick(gear)
 local function find(label)for _,f in ipairs(TestFrames)do if f:IsShown() and f.text==label then return f end end end
 local levelPicker
@@ -1461,8 +1585,8 @@ assert(simGearButton.scripts.OnClick and not find('Compare an item'),'Gear has o
 assert(simGearButton.width==240 and simGearButton.height==44 and simGearButton:GetFontString().fontSize==18,
  'The centered SimGearForever button stays compact with a larger label')
 simGearButton.scripts.OnClick(simGearButton)
-assert(find('https://www.curseforge.com/wow/addons/simgearforever') and find('Guide checked against SimGearForever 0.19.0-test1'),'The consolidated guide opens with the download link and version')
-for _,section in ipairs({'2. Read the item tooltip','2. Find an upgrade for each slot','2. Read weights and caps together',"3. Check the version's item pool"}) do
+assert(find('https://www.curseforge.com/wow/addons/simgearforever'),'The consolidated guide opens with the download link')
+for _,section in ipairs({'2. Read the item tooltip','2. Find an upgrade for each slot','2. Read weights and caps together',"3. Check the item pool"}) do
  assert(find(section),'The consolidated guide includes '..section)
 end
 simGearButton.scripts.OnClick(simGearButton)
@@ -1590,7 +1714,7 @@ for _,choice in ipairs({{'Leveling','While leveling'},{'Dungeons','Dungeon suppl
  previous=choice[1]
 end
 assert(not find('Recommended pairs') and not find('Automatic crafted items'),'Preparation shows consumable recommendations')
-local crafted=assert(find('Crafted items: On'));crafted.scripts.OnClick(crafted);assert(not fc.CraftedItems:IsEnabled());crafted.scripts.OnClick(crafted)
+assert(not find('Crafted items: On'),'Professions has no button that does nothing')
 local oldProfessions,oldProfessionInfo=GetProfessions,GetProfessionInfo
 GetProfessions=function()return 1,2 end
 GetProfessionInfo=function(index)if index==1 then return 'Skinning',nil,300,nil,nil,nil,393 end;return 'Mining',nil,175,nil,nil,nil,186 end
@@ -1651,7 +1775,7 @@ assert(reviewButton);reviewButton.scripts.OnClick(reviewButton)
 local selector,status
 for _,f in ipairs(TestFrames)do if f:IsShown() then
  if f==ForeverCoaching.optimizationView.sectionPicker then selector=f end
- if type(f.text)=='string' and f.text:find('No public-report example is loaded for this spec yet.',1,true) then status=f end
+ if type(f.text)=='string' and (f.text:find(ForeverCoaching.WarcraftLogs.REPORTS_MISSING,1,true) or f.text:find(ForeverCoaching.WarcraftLogs.REPORTS_LOADING,1,true)) then status=f end
  assert(not (f.title and f.title.text=='WHAT YOU DID WELL'),'Normal review no longer uses generic finding cards')
 end end
 assert(selector and status,'Comparison selectors and honest missing-data status must exist')
@@ -1801,6 +1925,9 @@ for _,widget in ipairs(TestFrames) do
  if widget.pageTurnDirection==1 and widget.parent.parent==scenarioPanel then scenarioNext=widget;break end
 end
 assert(scenarioNext,'Scenarios needs a page-turn control')
+for _,widget in ipairs(TestFrames)do
+ if widget.step==1 and widget.parent.parent==scenarioNext.parent and widget:IsShown() then widget.scripts.OnClick(widget);break end
+end
 local function displayedTalent()
  for _,widget in ipairs(TestFrames) do
   if widget.parent==scenarioNext.parent and widget:IsShown() and

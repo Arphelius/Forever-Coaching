@@ -10,9 +10,9 @@ for(const [kind,style] of Object.entries(styles)){
  assert(designs.includes(`","${kind}",`),`Preview missing ${kind}`);
  assert(lua.includes(`["${kind}"]={file="${style.file}",frame=${style.frame}}`),`Lua/browser mismatch: ${kind}`);
  const filename=path.join(media,style.file+'.tga'),bytes=fs.readFileSync(filename);
- assert.equal(bytes[2],2);assert.equal(bytes[16],32);assert.equal(bytes.readUInt16LE(12),1024);assert.equal(bytes.readUInt16LE(14),1024);
+ assert.equal(bytes[2],2);assert.equal(bytes[16],32);const size=style.file==='SimpleBorders'?1024:128;assert.equal(bytes.readUInt16LE(12),size);assert.equal(bytes.readUInt16LE(14),size);
  const col=style.frame%8,row=Math.floor(style.frame/8),cell=Buffer.alloc(128*128*4);
- for(let y=0;y<128;y++)bytes.copy(cell,y*512,18+((row*128+y)*1024+col*128)*4,18+((row*128+y)*1024+col*128+128)*4);
+ for(let y=0;y<128;y++)bytes.copy(cell,y*512,18+((row*128+y)*size+col*128)*4,18+((row*128+y)*size+col*128+128)*4);
  assert.equal(cell[(64*128+64)*4+3],0,`Artwork center covered: ${kind}`);
  const hash=crypto.createHash('sha256').update(cell).digest('hex');assert(!hashes.has(hash),`Duplicate border: ${kind}`);hashes.add(hash);
  textures.set('/'+style.atlas+'.tga',bytes);

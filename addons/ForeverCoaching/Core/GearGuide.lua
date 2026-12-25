@@ -1,6 +1,5 @@
 local FC=ForeverCoaching
 local Guide={url='https://www.curseforge.com/wow/addons/simgearforever'};FC.GearGuide=Guide
-Guide.simGearVersion="0.19.0-test1"
 Guide.simGearChapters={
  {label="Compare an item", sections={
   {"1. Open SimGearForever", "Install and enable SimGearForever and your class data addon. Click its minimap icon or enter /sgf panel. In its spec selector, use Automatic to follow your talents or explicitly select the spec you are gearing for."},
@@ -21,7 +20,7 @@ Guide.simGearChapters={
  {label="Best at 60", sections={
   {"1. Open the level-60 outfit", "Select Best at 60 inside the SimGearForever panel or type /sgf best. Check your spec and wait for the outfit comparison to finish. You can preview it while leveling, then revisit it at 60 when your live hit caps are reflected."},
   {"2. Compare the outfit and individual slots", "Read the outfit summary against what you wear. Select a slot to browse its level-60 candidates and sources. Check set bonuses and the capped-stat summary before deciding which pieces to pursue first."},
-  {"3. Check the version's item pool", "In 0.19.0-test1, Best at 60 and the level-60 Gear view share their rankings. Dungeon loot is included, while raid loot, world bosses, and items that require a raid are excluded. Use a raid BiS reference or a character sim if you want to compare those items too."},
+  {"3. Check the item pool", "Best at 60 includes raid loot. Tick Pre-raid BiS to leave out items that need a raid.", key='.items'},
  }},
 }
 local function stat(name,why,key) return {name=name,why=why,nameMessage=key..'.priority',whyMessage=key..'.detail'} end

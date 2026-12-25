@@ -9,7 +9,7 @@ async function main(){
   for(const cls of ['WARRIOR','HUNTER','MAGE','ROGUE','PRIEST','WARLOCK','PALADIN','DRUID','SHAMAN']){
    const read=async build=>{const r=await fetch(base+'/state?class='+cls+'&level=60&build='+build);const data=await r.json();assert(r.ok,data.error);return data;};
    const initial=await read(0);assert(initial.abilityLessons.length>=40,cls+' complete lessons');
-   assert(initial.professionGuides.leveling.pair&&initial.professionGuides.pvp.use,cls+' profession guides');
+   assert(initial.professionGuides.leveling.pair&&initial.professionGuides.pvp.why,cls+' profession guides');
    assert(initial.abilityLessons.every(l=>l.sourceBuild==='1.60.1.70753'&&l.sourceUrl.includes('foreverchanges.pro')));
    const selected=await read(initial.choices[0].index);assert(selected.specScenarios.available,cls+' scenarios');
    assert(selected.buildEvidenceUrl.startsWith('https://www.wowhead.com/forever/guide/classes/'+cls.toLowerCase()+'/'));

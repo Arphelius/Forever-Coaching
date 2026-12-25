@@ -19,4 +19,5 @@ Actual WoW rendering remains unverified without a client.
 Generate fresh folders with `tools/New-EnhancementStormAnimation.ps1 -Effect Enhancement`:
 use `-OutputDirectory <intro-folder>` for the intro and add `-LoopOnly` for the
 loop. Export them with `tools/export-talent-atlas.cjs` to `EnhancementIntro.tga`
-and `Enhancement.tga` respectively in the addon's `Media/TalentEffects` folder.
+in `tools/talent-preview/media` (preview only),
+and `Enhancement.tga` in the addon's `Media/TalentEffects` folder.

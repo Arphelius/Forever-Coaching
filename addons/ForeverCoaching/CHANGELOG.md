@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0
+
+- Scenarios opens each combat situation as one numbered list. Click a row for the details.
+- Rewrote the rotation guides for every class and added opener, low health, cooldown and always on chapters.
+- Learn opens on your own specialization, follows the order of the rotation, and has an Instant pages button.
+- Removed spells that are not in WoW Forever, such as Hammer of the Righteous, and corrected old spell texts.
+- Updated the Balance Druid build to the current talents.
+- Example runs moved to a second addon, Forever Coaching Reports. It loads when you open Optimization or My Logs, so the game uses about 200 MB less memory. Restart the game after this update.
+- The quiz no longer starts over in the middle. Closing the window ends the guided tour.
+- Tabs no longer use more memory with each click.
+
 ## 1.1.1
 
 - Updated localization startup so the saved language is restored when the addon loads and bundled fonts are applied after login. If the client rejects an early font assignment, the addon retries automatically.

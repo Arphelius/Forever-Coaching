@@ -486,6 +486,18 @@ function FC:BuildPresetTalentPage(parent)
                 if choice.build and choice.build.id==chosenID then selectedSpec=index;break end
             end
         end
+        -- Nothing picked yet: show the recommended build of the player's spec. Only a click activates it.
+        if not selectedSpec and class==playerClass and FC.SpecScenarios and FC.EncounterCoach then
+            local current=FC.SpecScenarios:ForCurrent(FC.EncounterCoach:GetBuildContext(),true)
+            local best=0
+            for index,choice in ipairs(choices) do
+                if choice.build and choice.specIndex==current.treeIndex then
+                    -- Same role first, then the recommended one.
+                    local score=1+(choice.build.role==current.role and 2 or 0)+(isRecommended(index,choice) and 1 or 0)
+                    if score>best then best,selectedSpec=score,index end
+                end
+            end
+        end
         if activityGroup then activityGroup:Select(activity) else
             for index,b in ipairs(activityButtons) do surface(b,index==activity and .13 or .07,.08,.10,index==activity and GOLD or {.18,.20,.24}) end
         end
@@ -653,6 +665,16 @@ function FC:BuildPresetTalentPage(parent)
     end)
     parent:HookScript("OnShow",function() level=UnitLevel("player") or level;refresh() end)
     refresh()
+    parent.reopen=function(to)
+        journey=to
+        class=FC.GuideBrowser and FC.GuideBrowser.class or playerClass
+        level=UnitLevel("player") or level
+        activity=level<60 and 2 or 3
+        if FC.GuideBrowser and FC.GuideBrowser.activity then for i,entry in ipairs(planner.activities) do if entry.id==FC.GuideBrowser.activity then activity=i;break end end end
+        levels={60};if level~=60 then levels[#levels+1]=level end
+        previewIndex,preview,specPage=1,60,1
+        refresh()
+    end
 end
 function FC:BuildTalentPage(parent)
     if not FC.BuildCustomTalentPage then return self:BuildPresetTalentPage(parent) end
@@ -676,4 +698,12 @@ function FC:BuildTalentPage(parent)
     local start=not parent.journeyDestination and type(active)=='string' and active:match('^custom%-') and 2 or 1
     if mode then mode:Select(start) end
     showMode(start)
+    parent.reopen=function(to)
+        preset.reopen(to)
+        if initialized and custom.reopen then custom.reopen() end
+        if to then
+            if mode then mode:Select(1) end
+            showMode(1)
+        end
+    end
 end

@@ -21,8 +21,6 @@ for _,class in ipairs(fc.BuildPlanner.classes)do
   lookup[node.name]=node
  end end
  for i,build in ipairs(fc.BuildPlanner:GetBuilds(class))do
-  assert(build.boardRank==0 and build.evidence=='adapted','Old rankings must expire after tuning')
-  assert(not build.source.calculatorUrl or build.source.calculatorUrl=='','Copy must use the current talent string, not an old positional calculator link')
   assert(fc.BuildPlanner:GetPlan(class,60,i),class..':'..build.id..' has invalid encoded points')
   local order=assert(fc.BuildPlanner:GetTalentProgression(class,build))
   local draft=fc.CustomBuilds:Draft({class=class,title=build.title,role=build.role,talents=build.talents,levelingOrder=order})
@@ -51,7 +49,7 @@ assert(not fc.CustomBuilds:Validate(fc.CustomBuilds:Draft(old)))
 local moved={class='DRUID',title='moved',role='damage',talents={{name='Heart of the Wild',rank=5,treeIndex=2,talentIndex=2}},levelingOrder={}}
 for i=1,5 do moved.levelingOrder[i]={name='Heart of the Wild',treeIndex=2,talentIndex=2}end
 local draft=fc.CustomBuilds:Draft(moved);assert(draft.ranks['3:2']==5 and fc.CustomBuilds:Validate(draft))
-print('PASS: current effects, all nine layouts, '..count..' legal allocations/orders, scenario spell coverage, expired rankings and safe custom-build remapping.')`);
+print('PASS: current effects, all nine layouts, '..count..' legal allocations/orders, scenario spell coverage, and safe custom-build remapping.')`);
 // Parse every addon Lua file, including runtime profiles not executed by the data harness.
 for(const dir of ['Core','Data','UI'])for(const name of fs.readdirSync('addons/ForeverCoaching/'+dir).filter(n=>n.endsWith('.lua'))){const file='addons/ForeverCoaching/'+dir+'/'+name;if(lauxlib.luaL_loadstring(L,to_luastring(fs.readFileSync(file,'utf8')))!==lua.LUA_OK)throw Error(file+': '+to_jsstring(lua.lua_tostring(L,-1)));lua.lua_pop(L,1);}
 console.log('PASS: addon Lua syntax.');

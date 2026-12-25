@@ -50,10 +50,8 @@ local enhancementPages={
   {'Lesser Healing Wave','An ally needs a faster direct heal and there is no time for Healing Wave.','Cast Lesser Healing Wave on the injured target if you have it learned.','Trades Mana efficiency for a faster response.'},
   {'Cure Disease','An ally has a removable Disease and the mechanic allows cleansing.','Cast Cure Disease on the affected ally.','Removes the Disease so the party does not have to heal through its remaining effect.'},
   {'Cure Poison','An ally has a removable Poison and the mechanic allows cleansing.','Cast Cure Poison on the affected ally.','Removes the Poison before it continues to affect the ally.'},
-  {'Cure Toxins','An ally has a harmful effect your learned Cure Toxins can remove.','Cast Cure Toxins on that ally.','Use a direct cleanse when one target needs help right away.'},
   {'Purge','An enemy gains a beneficial Magic effect you can remove.','Cast Purge on the buffed enemy.','Removes an eligible enemy buff such as a shield or a damage boost.'},
   {'Poison Cleansing Totem','Party members keep taking removable Poison effects while fighting in the same area.','Drop Poison Cleansing Totem within range of the affected party members.','Use it to cover repeated poisoning. Use a direct cleanse when an ally cannot wait for a pulse.'},
-  {'Cleansing Totem','The fight repeatedly applies effects your Cleansing Totem can remove.','Place Cleansing Totem near the affected allies.','Cover repeated ailments while the group stays near the totem.'},
   {'Grounding Totem','A dangerous enemy spell is about to land and the spell can be grounded.','Drop Grounding Totem near the party before the spell lands.','Cover the incoming spell, then restore Windfury Totem when the danger passes.'},
   {'Tremor Totem','An upcoming Fear or similar effect can be cleared by Tremor Totem.','Drop Tremor Totem where affected allies will stay in range.','Keeps the group fighting through the control effect. Restore Strength of Earth Totem afterward when appropriate.'},
   {'Earthbind Totem','Enemies need to be slowed so your group can kite or reposition.','Drop Earthbind Totem along the enemies’ path.','Slows enemies crossing its area. Use it when movement matters more than the regular earth-slot buff.'},
@@ -114,7 +112,7 @@ local shamanRotation={
  },
 }
 local shamanUtilityNames={
- 'Purge','Cure Disease','Cure Poison','Cure Toxins','Poison Cleansing Totem','Cleansing Totem',
+ 'Purge','Cure Disease','Cure Poison','Poison Cleansing Totem',
  'Grounding Totem','Tremor Totem','Earthbind Totem','Stoneskin Totem','Stoneclaw Totem',
  'Fire Resistance Totem','Frost Resistance Totem','Nature Resistance Totem','Grace of Air Totem',
  'Flametongue Totem','Totemic Call','Totemic Recall',
@@ -136,27 +134,27 @@ local pullPriority={
  },
  MAGE={
   arcane={'Arcane Power','Arcane Explosion','Arcane Wrath','Arcane Blast'},
-  fire={'Flamestrike','Fire Blast','Pyroblast','Fireball','Scorch'},
-  frost={'Icy Veins','Blizzard','Frostbolt','Ice Lance'},
+  fire={'Flamestrike','Scorch','Fire Blast','Pyroblast'},
+  frost={'Blizzard','Frostbolt','Ice Lance'},
   frostfire={'Flamestrike','Frostfire Bolt','Fire Blast','Pyroblast'},
  },
  PALADIN={
-  holy={'Seal of Insight',"Light's Vigil",'Holy Shock','Holy Light','Flash of Light'},
+  holy={'Seal of Wisdom',"Light's Vigil",'Holy Shock','Holy Light','Flash of Light'},
   protection={'Righteous Fury','Seal of Fury','Consecration','Judgment','Holy Shield','Holy Strike'},
   retribution={'Seal of Command','Judgment','Consecration','Holy Strike','Hammer of Wrath'},
  },
  PRIEST={
   discipline={'Power Word: Shield','Prayer of Healing','Penance','Flash Heal','Greater Heal'},
-  holy={'Prayer of Mending','Prayer of Healing','Holy Word: Serenity','Renew','Flash Heal','Greater Heal'},
+  holy={'Prayer of Mending','Prayer of Healing','Renew','Flash Heal','Greater Heal'},
   shadow={'Shadowform','Shadow Word: Pain','Mind Blast','Mind Flay','Shadow Word: Death'},
  },
  ROGUE={
   assassination={'Mutilate','Slice and Dice','Rupture','Eviscerate'},
   combat={'Adrenaline Rush','Blade Flurry','Sinister Strike','Slice and Dice','Eviscerate'},
-  subtlety={'Ambush','Hemorrhage','Backstab','Slice and Dice','Rupture','Eviscerate'},
+  subtlety={'Ambush','Hemorrhage','Backstab','Rupture','Slice and Dice','Eviscerate'},
  },
  WARLOCK={
-  affliction={'Corruption','Agony','Curse of Agony','Wrack','Rain of Fire','Shadow Bolt'},
+  affliction={'Corruption','Bane of Agony','Wrack','Rain of Fire','Shadow Bolt'},
   demonology={'Corruption','Hellfire','Searing Pain','Shadow Bolt'},
   destruction={'Rain of Fire','Immolate','Conflagrate','Incinerate','Shadowburn'},
  },
@@ -182,27 +180,24 @@ local pullTiming={
  ['Bestial Wrath']='Your pet can stay on an attackable target for the damage window.',
  ['Immolation Trap']='The target will trigger the damaging trap and it will not disrupt crowd control.',
  ['Arcane Power']='You have enough Mana and can safely cast through a damage window.',
- ['Icy Veins']='You have an attackable target and a clear window for repeated casts.',
  ['Frostfire Bolt']='The priority enemy can be cast on safely and you have learned Frostfire Bolt.',
- ['Scorch']='Use it when your assigned fire vulnerability needs refreshing and your build can apply it.',
- ['Seal of Insight']='Before healing, when the seal can support your Mana and healing plan.',
+ ['Scorch']='Your main spell: cast it whenever nothing better is ready. It also keeps the Fire damage bonus on the target if you have Improved Scorch.',
+ ['Seal of Wisdom']='Before healing, when the seal can support your Mana and healing plan.',
  ["Light's Vigil"]='The party will take group damage soon. Prepare it on the ally you plan to follow with Holy Shock.',
  ['Holy Shock']='Use it on an injured ally who needs immediate recovery.',
- ['Righteous Fury']='Before tanking, when you need increased threat on the assigned pack.',
+ ['Righteous Fury']='Always on while you tank. Turn it on again after a death.',
  ['Seal of Fury']='While assigned to tank, when you need the seal’s threat support.',
  ['Seal of Command']='Before engaging in melee when this is your selected damage seal.',
  Judgment='Your damage or tank seal is active and your assigned target is in range.',
  Consecration='The enemy pack will stay in the area and you can afford the Mana.',
  ['Holy Strike']='You can safely reach the priority enemy in melee and the attack is ready.',
  ['Holy Shield']='You have learned Holy Shield and are about to take blockable melee hits.',
- ['Holy Word: Serenity']='An ally needs quick focused healing and Serenity is available.',
  ['Greater Heal']='An ally needs a substantial heal and the cast will finish in time.',
  Shadowform='Before starting the damage pull, when no healing assignment requires you to stay out of Shadowform.',
  ['Shadow Word: Death']='Finish a low-health enemy when the backlash will be safe if the target survives.',
  ['Slice and Dice']='Spend combo points to establish or refresh the swing-speed buff before it drops.',
  ['Adrenaline Rush']='You have a safe melee window and can spend the extra Energy without capping.',
- Agony='Your chosen damage curse is missing and the target will live long enough for it to ramp up.',
- ['Curse of Agony']='Your chosen damage curse is missing and the target will live long enough for it to ramp up.',
+ ['Bane of Agony']='Your chosen damage curse is missing and the target will live long enough for it to ramp up.',
  Shadowburn='Use it for a safe instant hit when the target and Soul Shard cost make it worthwhile.',
  ['Battle Shout']='Before the pull or when your group’s attack-power shout is about to expire.',
  ['Sweeping Strikes']='Several attackable enemies are close enough for your melee hits to cleave.',
@@ -236,11 +231,12 @@ local supportTiming={
   {'Innervate','You or an assigned Mana user needs recovery and can benefit before the next pull or damage window.'},
   {'Barkskin','Predictable damage is about to land or you need protection while moving.'},
   {'Rebirth','An ally is down, the group wants a combat resurrection, and you have a safe cast window.'},
-  {'Remove Corruption','An ally has a removable effect and the encounter allows cleansing it.'},
+  {'Remove Curse','An ally is cursed and the fight lets you remove it.'},
+  {'Abolish Poison','An ally is poisoned and the fight lets you cleanse it.'},
  },
  HUNTER={
   {'Freezing Trap','You are assigned to control an enemy that can be trapped. Keep damage away from it.'},
-  {'Ice Trap','A pack needs to be slowed for kiting or to keep it away from the party.'},
+  {'Frost Trap','A pack needs to be slowed for kiting or to keep it away from the party.'},
   {'Feign Death','Your threat is dangerous and you can drop it without leaving the group exposed.'},
   {'Disengage','You need to open distance and your landing path is safe.'},
   {'Mend Pet','Your pet is taking damage and needs recovery to stay active.'},
@@ -249,7 +245,7 @@ local supportTiming={
  MAGE={
   {'Counterspell','An interruptible enemy cast has started and it is your turn to stop it.'},
   {'Polymorph','You are assigned to control a vulnerable enemy and allies can avoid breaking it.'},
-  {'Remove Curse','An ally has a removable Curse that should be cleansed.'},
+  {'Remove Lesser Curse','An ally has a removable Curse that should be cleansed.'},
   {'Frost Nova','Vulnerable enemies are too close and rooting them will let the group make space.'},
   {'Evocation','You need Mana recovery and there is time to finish a safe channel.'},
  },
@@ -259,7 +255,7 @@ local supportTiming={
   {'Blessing of Freedom','A slow or root keeps an ally from reaching a safe or assigned position.'},
   {'Blessing of Sacrifice','An ally needs protection and you can safely take the transferred damage.'},
   {'Lay on Hands','An ally is in immediate danger and your usual heal will land too late.'},
-  {'Hand of Protection','An ally needs short protection from physical attacks and can safely give up their own physical attacks.'},
+  {'Blessing of Protection','An ally needs short protection from physical attacks and can safely give up their own physical attacks.'},
  },
  PRIEST={
   {'Dispel Magic','An eligible Magic effect should be removed and the encounter allows it.'},
@@ -447,7 +443,7 @@ function FC:GetLearnSpellbookPages(class,build,category)
    if not rotationNames[key(lesson.name)] and not (lesson.when or ''):find('learned, ready, affordable',1,true) then add(lesson.name,lesson) end
   end
   for _,lesson in ipairs(supportTiming[class] or {}) do
-   if lesson[1]~='Taunt' or rankRole=='tank' then
+   if (lesson[1]~='Taunt' or rankRole=='tank') and not (lesson[1]=='Mend Pet' and talents['Lone Wolf']) then
     add(lesson[1],{when=lesson[2],action='Use '..lesson[1]..'.'},nil,true)
    end
   end
@@ -487,13 +483,23 @@ function FC:GetLearnReferencePages(class,build,category)
    end
   end
  end
+ -- Opener, execute and setup steps are part of the rotation too.
+ local chapters={}
+ for _,scenario in ipairs(model and model.rotationChapters or {}) do
+  for _,step in ipairs(scenario.steps or {}) do
+   if step.spell then
+    local name=canonicalSpellName(step.spell)
+    if not chapters[name] then chapters[name]=step end
+   end
+  end
+ end
  for _,use in ipairs(uses) do
   if not use[3] or restrictions[use[3]] then
    for name in use[1]:gmatch('[^|]+') do
     local spell=catalog.spells[name]
     if spell and (not catalog.talents[name] or talents[name]) then
      harmfulNames[name]=true
-     local main=rotation[name]
+     local main=rotation[name] or chapters[name]
      if (category=='rotation')==(main~=nil) then
       local step=main or situational[name] or {when=use[2],why='This spell is outside the standard rotation for this build.'}
       pages[#pages+1]={item={name=name},step=step,phase=pullPhase[name],
@@ -505,8 +511,20 @@ function FC:GetLearnReferencePages(class,build,category)
   end
  end
  if category=='utility' then
+  -- A healer's own heals belong here even when they are also in the rotation.
+  if build.role=='healer' then
+   for _,scenario in ipairs(model and model.scenarios or {}) do
+    for _,step in ipairs(scenario.id=='heal' and scenario.steps or {}) do
+     local name=step.spell and canonicalSpellName(step.spell)
+     if name and catalog.spells[name] and not added[name] then
+      pages[#pages+1]={item={name=name},step=step}
+      added[name]=true
+     end
+    end
+   end
+  end
   for name,step in pairs(situational) do
-   if not added[name] and not rotation[name] then
+   if not added[name] and not rotation[name] and not (chapters[name] and harmfulNames[name]) then
     pages[#pages+1]={item={name=name},step=step}
     added[name]=true
    end
@@ -515,14 +533,37 @@ function FC:GetLearnReferencePages(class,build,category)
    for _,page in ipairs(self:GetLearnSpellbookPages(class,build,kind)) do
     local name=page.item.name
     local canonical=canonicalSpellName(name)
-    if not added[canonical] and not (rotation[canonical] and harmfulNames[canonical]) then
+    if not added[canonical] and not ((rotation[canonical] or chapters[canonical]) and harmfulNames[canonical]) then
      pages[#pages+1]=page
      added[canonical]=true
     end
    end
   end
  end
- table.sort(pages,function(left,right)return (left.title or left.item.name)<(right.title or right.item.name)end)
+ -- Pages follow the guide: a healer's heals first, then each chapter in turn, then the rest by name.
+ local byID={}
+ for _,list in ipairs({model and model.scenarios or {},model and model.rotationChapters or {}}) do
+  for _,scenario in ipairs(list) do byID[scenario.id]=scenario end
+ end
+ local order={'single','cleave','aoe','burst','opener','execute','setup'}
+ if category=='utility' and build.role=='healer' then table.insert(order,1,'heal') end
+ local position,count={},0
+ for _,id in ipairs(order) do
+  for _,step in ipairs(byID[id] and byID[id].steps or {}) do
+   local name=step.spell and canonicalSpellName(step.spell)
+   if name and not position[name] then count=count+1;position[name]=count end
+  end
+ end
+ local function place(page)
+  local best=math.huge
+  for _,choice in ipairs(page.choices or {page}) do best=math.min(best,position[canonicalSpellName(choice.item.name)] or best) end
+  return best
+ end
+ table.sort(pages,function(left,right)
+  local a,b=place(left),place(right)
+  if a~=b then return a<b end
+  return (left.title or left.item.name)<(right.title or right.item.name)
+ end)
  return pages
 end
 
@@ -538,35 +579,23 @@ local scenarioStyle={
  movement={'Ability_Rogue_Sprint',r=.80,g=.92,b=.66},
  utility={'Spell_Holy_DispelMagic',r=.79,g=.83,b=1},
  resources={'INV_Potion_76',r=.75,g=.88,b=1},
+ setup={'Spell_Holy_DevotionAura',r=.95,g=.90,b=.70},
 }
 function FC:GetScenarioBookPages(scenario,class)
  local pages={}
  if not scenario then return pages end
  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
- local byID,byName={},{}
+ -- One page per step, in order: the list is a priority, so repeats and tips stay.
  for _,step in ipairs(scenario.steps or {}) do
   local name=canonicalSpellName(step.spell)
-  if name and name~='' and name~='Action' and name~='Attack' and name~='Auto Attack' and name~='Auto-Attack' then
-   local spell=catalog and catalog.spells[name]
-   local info=not spell and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
-   local ids=spell and spell.ids or info and info.spellID and {info.spellID}
-   if ids and #ids>0 then
-    local page=byName[name]
-    for _,id in ipairs(ids) do if byID[id] then page=byID[id];break end end
-    if not page then
-     page={item={name=step.spell,spellIDs={},icon=info and info.iconID
-      or spell and spell.icon and ('Interface\\Icons\\'..spell.icon)},number=#pages+1,step=step,
-      situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
-     pages[#pages+1]=page
-    elseif step.when~=page.step.when or step.action~=page.step.action or step.why~=page.step.why
-     or step.talent~=page.step.talent or step.kind~=page.step.kind then
-     page.alternatives=page.alternatives or {}
-     page.alternatives[#page.alternatives+1]=step
-    end
-    byName[name]=page
-    for _,id in ipairs(ids) do byID[id]=page;page.item.spellIDs[id]=true end
-   end
-  end
+  local spell=name and catalog and catalog.spells[name]
+  local info=name and not spell and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+  local spellIDs={}
+  for _,id in ipairs(spell and spell.ids or info and {info.spellID} or {}) do spellIDs[id]=true end
+  pages[#pages+1]={item={name=step.spell or 'Tip',spellIDs=spellIDs,icon=info and info.iconID
+    or 'Interface\\Icons\\'..(spell and spell.icon or step.icon or 'INV_Misc_Book_09')},number=#pages+1,step=step,
+   heading=not step.spell and 'What to do' or nil,
+   situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
  end
  return pages
 end
@@ -644,6 +673,13 @@ local function buildLessonBook(owner,parent,mode)
  local selectedScenario=destination and destination.scenario
  if selectedScenario=='preparation' then selectedScenario='single' end
  local turning=false
+ -- Scenarios open on the whole rotation as one numbered list; a row opens that step.
+ local listOpen,listPage,listCount,chosenScenario=isScenario,1,1,nil
+ local list,back
+ local function position()
+  if list and list:IsShown() then return listPage,listCount end
+  return index,#pages
+ end
  local function edgeButton(direction)
   local button=CreateFrame('Button',nil,book)
   button.pageTurnDirection=direction
@@ -713,10 +749,126 @@ local function buildLessonBook(owner,parent,mode)
   texture:SetTexture(image or item.icon or 'Interface\\Icons\\INV_Misc_Book_09')
   return spell,textureID
  end
- local function draw()
+ local draw
+ if isScenario then
+  list=CreateFrame('Frame',nil,book);list:SetAllPoints(book);list:Hide()
+  local function text(owner,size,width)
+   local fs=owner:CreateFontString(nil,'OVERLAY','GameFontNormal')
+   fs:SetFont('Fonts\\FRIZQT__.TTF',size,'');fs:SetShadowColor(0,0,0,0)
+   fs:SetWidth(width);fs:SetTextColor(ink[1],ink[2],ink[3]);fs:SetJustifyH('LEFT');fs:SetWordWrap(true)
+   return fs
+  end
+  local function rule(owner,alpha,height)
+   local texture=owner:CreateTexture(nil,'ARTWORK')
+   texture:SetColorTexture(.41,.235,.105,alpha);texture:SetSize(574,height)
+   return texture
+  end
+  list.intro=text(list,13,574);list.intro:SetPoint('TOPLEFT',47,-18)
+  rule(list,.7,2):SetPoint('TOPLEFT',47,-40)
+  list.endRule=rule(list,.7,1)
+  list.avoid=text(list,12,574)
+  list.rows={}
+  for i=1,12 do
+   local row=CreateFrame('Button',nil,list)
+   row:SetSize(583,31)
+   local glow=row:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(row);glow:SetColorTexture(1,.94,.78,.38)
+   row.number=text(row,15,22);row.number:SetPoint('LEFT',2,0);row.number:SetJustifyH('CENTER');row.number:SetTextColor(.49,.23,.07)
+   local frame=row:CreateTexture(nil,'BORDER');frame:SetColorTexture(.49,.29,.12,1);frame:SetSize(24,24);frame:SetPoint('LEFT',28,0)
+   row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(22,22);row.icon:SetPoint('LEFT',29,0);row.icon:SetTexCoord(.06,.94,.06,.94)
+   row.name=text(row,15,150);row.name:SetPoint('LEFT',61,0)
+   row.when=text(row,13,362);row.when:SetPoint('LEFT',217,0)
+   row.line=rule(row,.28,1);row.line:SetPoint('BOTTOMLEFT',4,0)
+   row:SetScript('OnClick',function(self)listOpen=false;index=self.step;draw()end)
+   list.rows[i]=row
+  end
+  back=theme:NewButton(book,'Back to the list',126)
+  back:SetPoint('BOTTOMLEFT',47,14);back:Hide()
+  back:SetScript('OnClick',function()listOpen=true;draw()end)
+ end
+ local function drawList()
+  local locale=FC.Localization
+  local sources=FC.LearnSourceMessages or {}
+  local function line(message)return locale and locale:Text(sources[message] or message) or message end
+  for _,widget in ipairs({icon,iconBorder,whenTitle,when,actionTitle,action,effect,actionRule,sourceLink}) do widget:Hide() end
+  for _,row in ipairs(alternatives) do row.icon:Hide();row.title:Hide();row.body:Hide() end
+  local scenario=chosenScenario or {}
+  local first={single=true,cleave=true,aoe=true,execute=true}
+  list.intro:SetText(scenario.mode=='Sequence' and 'Do these in order.'
+   or first[scenario.id] and 'Use the first one that fits, then start again from the top.' or 'Pick the one that fits.')
+  local avoid=scenario.avoid~=nil and scenario.avoid~=''
+  list.avoid:SetText(avoid and '|cff8a1c0c'..line('Watch out:')..'|r '..line(scenario.avoid) or '')
+  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
+  -- Measure each step first: the text decides how tall its row must be.
+  local heights,need,probe={},0,list.rows[1]
+  local function fill(row,entry)
+   local step=entry.step
+   row.number:SetText(tostring(entry.number))
+   local _,spellID=setSpellIcon(row.icon,entry.item,catalog)
+   local tip=step.spell==nil
+   row.name:SetFont('Fonts\\FRIZQT__.TTF',tip and 13 or 15,'');row.name:SetWidth(tip and 518 or 150)
+   if tip then row.name:SetText(line(scenarioAction(step) or step.when or ''))
+   elseif spellID and locale and locale.GameName then row.name:SetText(locale:GameName('spell',spellID,entry.item.name))
+   else row.name:SetText(entry.item.name) end
+   row.when:SetShown(not tip)
+   row.when:SetText(not tip and (step.whenKey or sources[step.when] or step.when) or '')
+   for size=13,11,-1 do
+    row.when:SetFont('Fonts\\FRIZQT__.TTF',size,'')
+    if tip or row.when:GetStringHeight()<=size*2+4 then break end
+   end
+   return math.max(row.name:GetStringHeight(),tip and 0 or row.when:GetStringHeight())
+  end
+  for i,entry in ipairs(pages) do
+   heights[i]=fill(probe,entry);need=need+math.max(26,heights[i]+6)
+  end
+  local height=book:GetHeight()
+  if not height or height<100 then height=343 end
+  local below=avoid and list.avoid:GetStringHeight()+12 or 0
+  local free=height-47-below-14
+  local starts,used={1},0
+  if need>free or #pages>#list.rows then
+   for i=1,#pages do
+    local tall=math.max(31,heights[i]+10)
+    if used>0 and (used+tall>free-24 or i-starts[#starts]>=#list.rows) then starts[#starts+1]=i;used=0 end
+    used=used+tall
+   end
+  end
+  listCount=#starts;listPage=math.max(1,math.min(listPage,listCount))
+  local from=starts[listPage]
+  local to=(starts[listPage+1] or #pages+1)-1
+  local spare=listCount==1 and math.max(0,(free-need)/#pages) or 4
+  local top=47
+  for i,row in ipairs(list.rows) do
+   local entry=i<=to-from+1 and pages[from+i-1]
+   if entry then
+    local textHeight=fill(row,entry)
+    local tall=math.min(math.max(31,textHeight+10),math.max(26,textHeight+6)+spare)
+    row.step=from+i-1
+    row:ClearAllPoints();row:SetPoint('TOPLEFT',43,-top);row:SetHeight(tall)
+    row.line:SetShown(i<=to-from)
+    row:Show()
+    top=top+tall
+   else row:Hide() end
+  end
+  list.endRule:ClearAllPoints();list.endRule:SetPoint('TOPLEFT',47,-top-3);list.endRule:SetShown(avoid)
+  list.avoid:ClearAllPoints();list.avoid:SetPoint('TOPLEFT',47,-top-9);list.avoid:SetShown(avoid)
+  counter:SetShown(listCount>1)
+  if FC.Localization and counter.SetMessage then
+   counter:SetMessage('Page {current} / {total}',{current=listPage,total=listCount})
+  else counter:SetText('Page '..listPage..' / '..listCount) end
+  previous:SetShown(listPage>1);nextPage:SetShown(listPage<listCount)
+ end
+ draw=function()
   local audit=not isScenario and FC.Localization
   if audit then audit:BeginBodyAudit('Learn') end
+  if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(spellTooltip) then GameTooltip:Hide() end
   spellTooltip:Hide()
+  if list then
+   local listing=listOpen and not sourcesOpen and #pages>0
+   list:SetShown(listing);back:SetShown(not listing and not sourcesOpen and #pages>0)
+   for _,widget in ipairs({chapter,situation,rule,name}) do widget:SetShown(not listing) end
+   counter:Show()
+   if listing then drawList();return end
+  end
   local entry=pages[index]
   local rotationPage=entry and entry.rotationPage
   local page=rotationPage or entry
@@ -822,13 +974,15 @@ local function buildLessonBook(owner,parent,mode)
    local hasAction=step.action~=nil or step.actionKey~=nil
    actionTitle:SetShown(hasAction);action:SetShown(hasAction)
    action:SetText(scenarioAction(step) or '')
-   local details={explanation or ''}
-   for _,alternative in ipairs(page.alternatives or {}) do
-    local parts={line(alternative.whenKey or sources[alternative.when] or alternative.when or ''),scenarioAction(alternative) or '',line(alternative.whyKey or sources[alternative.why] or alternative.why or '')}
-    if alternative.talent then parts[#parts+1]=talentRequirement(alternative.talent) end
-    details[#details+1]=table.concat(parts,'\n')
+   effect:SetText(explanation or '')
+   -- A long reason (German) gets a smaller font, so it ends above the Back button.
+   if back then
+    for size=13,11,-1 do
+     effect:SetFont('Fonts\\FRIZQT__.TTF',size,'')
+     local low,top=effect:GetBottom(),back:GetTop()
+     if not (low and top) or low>=top then break end
+    end
    end
-   effect:SetText(table.concat(details,'\n\n'))
    return
   end
   local override=not isScenario and (live and live.effect or step and step.learnEffect)
@@ -876,11 +1030,15 @@ local function buildLessonBook(owner,parent,mode)
   previous.arrow:Show();nextPage.arrow:Show()
  end
  local function turn(target)
-  if turning or target<1 or target>#pages or target==index then return end
+  local current,count=position()
+  if turning or target<1 or target>count or target==current then return end
+  local listing=list and list:IsShown()
+  local function apply() if listing then listPage=target else index=target end;draw() end
+  if ForeverCoachingDB and ForeverCoachingDB.instantPages then apply();return end
   turning=true
   previous.arrow:Hide();nextPage.arrow:Hide()
   local elapsed,changed=0,false
-  local forward=target>index
+  local forward=target>current
   local function animate(progress)
    -- The visible back of the sheet spreads from the near edge, then rolls
    -- off the opposite edge. Taper and shade its curved leading edge.
@@ -911,13 +1069,13 @@ local function buildLessonBook(owner,parent,mode)
    elapsed=elapsed+delta
    local fraction=math.min(1,elapsed/.52)
    animate(fraction)
-   if fraction>=.5 and not changed then index=target;changed=true;draw() end
+   if fraction>=.5 and not changed then changed=true;apply() end
    if fraction>=1 then cancelTurn() end
   end)
  end
  book:HookScript('OnHide',cancelTurn)
- previous:SetScript('OnClick',function()turn(index-1)end)
- nextPage:SetScript('OnClick',function()turn(index+1)end)
+ previous:SetScript('OnClick',function()turn((position())-1)end)
+ nextPage:SetScript('OnClick',function()turn((position())+1)end)
  local sourceButton=theme:NewButton(parent,isScenario and 'Sources' or 'learn.ui.sources',76)
  local currentButton
  local useCurrent=false
@@ -946,7 +1104,7 @@ local function buildLessonBook(owner,parent,mode)
     if #entries==0 then return end
     local style=scenarioStyle[scenario.id]
     options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
-    if value==selectedScenario or not selectedValue then selectedPages=entries;selectedValue=value end
+    if value==selectedScenario or not selectedValue then selectedPages=entries;selectedValue=value;chosenScenario=scenario end
    end
    for i,scenario in ipairs(model and model.scenarios or {}) do add(scenario,scenario.id or i) end
    for _,scenario in ipairs(model and model.rotationChapters or {}) do add(scenario,scenario.id) end
@@ -972,6 +1130,7 @@ local function buildLessonBook(owner,parent,mode)
   else
    pages,sourceNote=FC:GetLearnReferencePages(class,build,category)
   end
+  if reset then listOpen,listPage=isScenario,1 end
   index=reset and 1 or math.max(1,math.min(index,#pages))
   if destination and destination.latestSpell and not isScenario then
    destination=nil
@@ -1011,7 +1170,20 @@ local function buildLessonBook(owner,parent,mode)
    onOpened()
   end
  end
- local _,toolbar=owner:BuildGuideSelectors(parent,function()
+ local tabs
+ local function healerBuild()
+  local _,build=FC.GuideBrowser:GetContext()
+  return build~=nil and build.role=='healer'
+ end
+ -- Healers start on the helpful spells.
+ local function openChapter(healer)
+  category=healer and 'utility' or 'rotation';tabs:Select(healer and 2 or 1)
+ end
+ local syncSelectors,toolbar=owner:BuildGuideSelectors(parent,function()
+  if tabs then
+   local healer=healerBuild()
+   if healer~=(healing==true) then openChapter(healer) end
+  end
   selectedScenario=nil
   useCurrent=false
   if currentButton then theme:SetSelected(currentButton,false) end
@@ -1036,15 +1208,35 @@ local function buildLessonBook(owner,parent,mode)
   end)
   toolbar:Add(currentButton,8)
  else
-  local tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
+  tabs=theme:Segmented(parent,{labels.rotation,labels.utility},function(chapterIndex)
    sourcesOpen=false;category=chapterIndex==1 and 'rotation' or 'utility';refresh(true)
   end)
-  toolbar:Add(tabs,10);tabs:Select(1)
+  toolbar:Add(tabs,10);openChapter(healerBuild())
  end
  sourceButton:SetScript('OnClick',function()sourcesOpen=not sourcesOpen;refresh(true)end)
  toolbar:Add(sourceButton,8)
+ if not isScenario then
+  local instant=theme:NewButton(book,'Instant pages',100)
+  theme:SetSelected(instant,ForeverCoachingDB and ForeverCoachingDB.instantPages==true)
+  instant:SetScript('OnClick',function()
+   ForeverCoachingDB=ForeverCoachingDB or {}
+   ForeverCoachingDB.instantPages=not ForeverCoachingDB.instantPages or nil
+   theme:SetSelected(instant,ForeverCoachingDB.instantPages==true)
+  end)
+  instant:SetPoint('BOTTOMRIGHT',-42,16)
+ end
  refresh(true)
  parent.refreshLanguage=function()refresh(false)end
+ parent.reopen=function(to)
+  destination=to
+  selectedScenario=to and to.scenario
+  if selectedScenario=='preparation' then selectedScenario='single' end
+  sourcesOpen,useCurrent=false,false
+  if currentButton then theme:SetSelected(currentButton,false) end
+  syncSelectors()
+  if tabs then openChapter(healerBuild()) end
+  refresh(true)
+ end
  local listener=CreateFrame('Frame',nil,parent)
  for _,event in ipairs({'PLAYER_LEVEL_UP','PLAYER_TALENT_UPDATE','TRAIT_CONFIG_UPDATED','ACTIVE_TALENT_GROUP_CHANGED','PLAYER_SPECIALIZATION_CHANGED','SPELLS_CHANGED'}) do pcall(listener.RegisterEvent,listener,event) end
  listener:SetScript('OnEvent',function()if parent:IsShown() then refresh(false) end end)

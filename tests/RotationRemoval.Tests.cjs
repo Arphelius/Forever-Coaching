@@ -24,7 +24,7 @@ assert(context.activeTalents and context.activeTalents['Talent 1'],'Review conte
 local recorder=fc.FightRecorder
 recorder:Begin();recorder:Record('cast_succeeded',{unit='player',spellID=403})
 local fight=recorder:Finish()
-assert(fight and #fight.events>0 and recorder:GetLatest()==fight)
-assert(recorder:Export(),'Fight export survives removal')`);
+assert(fight and #fight.events>0 and recorder.last==fight)
+ForeverCoachingDB.fightTimelines={fight};assert(recorder:Export(),'Fight export survives removal')`);
 lua.lua_close(L);
 console.log('PASS: addon manifests, removed rotation UI/command, talent context and fight recording/export without rotation engines.');

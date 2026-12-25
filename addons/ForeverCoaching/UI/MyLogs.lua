@@ -212,13 +212,22 @@ function FC:BuildMyLogsPage(parent)
    document:Finish()
    return
   end
-  local model=FC.MyLogs:GetModel(indexReady);view.model=model;document:Reset()
+  local model=FC.MyLogs:GetModel(indexReady)
+  local waiting=model.needsReports and FC.WarcraftLogs:NeedReports(parent,view.refresh)
+  -- Loaded at once or not installed: build the page with what there is.
+  if model.needsReports and not waiting then model=FC.MyLogs:GetModel(indexReady) end
+  view.waiting=waiting~=nil
+  if waiting then model.message=waiting end
+  view.model=model;document:Reset()
   if FC.RecordJourneyDungeonReview and reviewing and model.ready and not model.loading and model.fight and not model.fight.native and parent:IsVisible() then
    FC:RecordJourneyDungeonReview(model)
   end
   fight:SetOptions(model.fights,model.selectedFight,'Choose an instance review');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   if view.notice then document:Line(view.notice,false,'caution')end
-  if not (model.fight and model.fight.native) then document:Line(model.message,false,'muted') end
+  if not (model.fight and model.fight.native) then
+   document:Line(model.message,false,'muted')
+   if FC.WarcraftLogs.reportsMissing then document:Line(FC.WarcraftLogs.REPORTS_MISSING,false,'caution') end
+  end
   if model.ready then
    local run=model.fight
    spec:SetShown(not run.native)
@@ -330,12 +339,15 @@ function FC:BuildMyLogsPage(parent)
   if not ok then view.notice=message;view.refresh()end
  end)
  logging:SetScript('OnClick',function()local ok,message=FC.WarcraftLogs:SetLogging(not FC.WarcraftLogs:GetLogging());view.notice=not ok and message or nil;view.refresh()end)
- if parent.journeyDestination and parent.journeyDestination.review then
-  local ok,message=FC.MyLogs:OpenLatestSavedReview()
-  if not ok then view.notice=message end
- else
-  FC.MyLogs:OpenNativeReview()
+ local function openReview(to)
+  if to and to.review then
+   local ok,message=FC.MyLogs:OpenLatestSavedReview()
+   if not ok then view.notice=message end
+  else
+   FC.MyLogs:OpenNativeReview()
+  end
  end
+ openReview(parent.journeyDestination)
  if FC.RecordJourneyDungeonReview then
   parent:HookScript('OnShow',function()
    local model=view.model
@@ -344,5 +356,11 @@ function FC:BuildMyLogsPage(parent)
  end
  view.refresh()
  parent.refreshLanguage=view.refresh
+ parent.reopen=function(to)
+  view.notice,view.shared,view.transfer=nil,nil,nil
+  scope,attemptScope,showExample='overall',nil,false
+  openReview(to);view.refresh()
+ end
+ parent:HookScript('OnShow',function()if view.waiting then view.refresh()end end)
  return view
 end

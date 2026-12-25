@@ -15,7 +15,7 @@ function S:Begin()
  self.started=clock();self.windows={};self.open={};self.flags={};self.previousDistances={};self.truncated=false;self.active=true;self.checklists={};self.burstIDs={}
  local _,class=read(UnitClass,'player')
  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
- for _,name in ipairs({'Combustion','Arcane Power','Icy Veins','Adrenaline Rush','Blade Flurry','Recklessness','Death Wish','Bestial Wrath','Rapid Fire','Avenging Wrath','Power Infusion','Elemental Mastery','Shifting Power'}) do
+ for _,name in ipairs({'Combustion','Arcane Power','Adrenaline Rush','Blade Flurry','Recklessness','Death Wish','Bestial Wrath','Rapid Fire','Power Infusion','Elemental Mastery','Shifting Power'}) do
   local spell=catalog and (catalog.spells[name] or (catalog.talents or {})[name])
   for _,id in ipairs(spell and spell.ids or {}) do self.burstIDs[id]=name end
  end
@@ -173,5 +173,3 @@ function S:Summarize(result,identity)
  end end
  return table.concat(good,'\n\n'),table.concat(wrong,'\n\n'),table.concat(nextSteps,'\n\n')
 end
-local frame=CreateFrame('Frame')
-frame:SetScript('OnUpdate',function(_,dt)S.elapsed=S.elapsed+dt;if S.elapsed<.25 then return end;S.elapsed=0;if S.active then pcall(S.Sample,S) end end)

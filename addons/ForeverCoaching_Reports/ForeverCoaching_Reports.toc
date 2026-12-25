@@ -1,0 +1,13 @@
+## Interface: 16001
+## Version: 1.2.0
+## X-Website: https://github.com/Arphelius/Forever-Coaching
+## Title: Forever Coaching Reports
+## IconTexture: Interface\AddOns\ForeverCoaching\Media\ForeverCoachingIcon.tga
+## Notes: Example runs for Optimization and My Logs. Loaded when you open them.
+## Author: Forever Coaching
+## Dependencies: ForeverCoaching
+## LoadOnDemand: 1
+
+Data\PublicReportCatalog.lua
+Data\PublicRaidReports.lua
+Data\VerifiedDungeonRuns.lua

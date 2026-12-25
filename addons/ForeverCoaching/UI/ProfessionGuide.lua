@@ -61,11 +61,10 @@ function FC:BuildProfessionGuidePage(parent)
  local goalPicker,professionPicker,views
  local progressControls=CreateFrame('Frame',nil,document.content)
  progressControls:SetHeight(26)
- local openProfession=CreateFrame('Button',nil,progressControls,'UIPanelButtonTemplate,SecureActionButtonTemplate')
+ -- An ordinary button: a secure one would protect the whole addon window in combat.
+ local openProfession=theme:NewButton(progressControls,'Open Profession',144)
  openProfession:SetSize(144,26)
  openProfession:SetPoint('LEFT')
- openProfession:SetText('Open Profession')
- if openProfession.RegisterForClicks then openProfession:RegisterForClicks('AnyUp','AnyDown') end
  local training=theme:NewButton(progressControls,"What's Training?",142)
  training:SetPoint('LEFT',openProfession,'RIGHT',8,0)
  local selectRecipe=theme:NewButton(progressControls,'Select Recipe',120)
@@ -81,15 +80,6 @@ function FC:BuildProfessionGuidePage(parent)
   box:SetScript('OnEscapePressed',function(self)self:ClearFocus()end)
   links[i]=box
  end
- local crafted=theme:NewButton(parent,'Crafted items: On',130)
- local function updateCrafted()
-  crafted:SetText(FC.CraftedItems and FC.CraftedItems:IsEnabled() and 'Crafted items: On' or 'Crafted items: Off')
- end
- crafted:SetScript('OnClick',function()
-  if FC.CraftedItems then FC.CraftedItems:SetEnabled(not FC.CraftedItems:IsEnabled()) end
-  updateCrafted()
- end)
- updateCrafted()
 
  local function drawProgress()
   local learned=FC.ReadProfessions and FC.ReadProfessions(true) or {}
@@ -108,17 +98,19 @@ function FC:BuildProfessionGuidePage(parent)
   bar:SetMinMaxValues(0,math.max(chosen.rank,chosen.cap or 300));bar:SetValue(chosen.rank)
   bar:Show();document:AddWidget(bar,11)
   local spell=FC.ProfessionProgress and FC.ProfessionProgress:ProfessionSpell(chosen.name)
-  if openProfession.SetAttribute and not (InCombatLockdown and InCombatLockdown()) then
-   openProfession:SetAttribute('type',spell and 'spell' or nil)
-   openProfession:SetAttribute('spell',spell)
-   openProfession:SetShown(spell~=nil)
-  else openProfession:Hide() end
+  local skill=professionSkills[chosen.name] or FC.SecondaryProfessionSkills[chosen.name]
+  local canOpen=spell~=nil and skill~=nil and C_TradeSkillUI~=nil and C_TradeSkillUI.OpenTradeSkill~=nil
+  openProfession:SetShown(canOpen)
+  openProfession:SetScript('OnClick',function()
+   if not canOpen or InCombatLockdown and InCombatLockdown() then return end
+   pcall(C_TradeSkillUI.OpenTradeSkill,skill[1])
+  end)
   local canTrain=FC.OpenProfessionTraining and SlashCmdList and type(SlashCmdList.WHATSTRAINING)=='function'
   training:SetShown(canTrain==true)
   training:SetScript('OnClick',function()FC:OpenProfessionTraining(plan and plan.recipe and plan.recipe.name)end)
   selectRecipe:SetShown(plan and plan.live and plan.observed and plan.observed.index~=nil or false)
   selectRecipe:SetScript('OnClick',function()FC.ProfessionProgress:SelectObserved(plan and plan.observed)end)
-  if spell or canTrain then progressControls:Show();document:AddWidget(progressControls,32) end
+  if canOpen or canTrain then progressControls:Show();document:AddWidget(progressControls,32) end
   local coach=FC.EncounterCoach
   local context=coach and coach.GetCombatContext and coach:GetCombatContext()
   local recipes=FC.ProfessionProgress and FC.ProfessionProgress:RareRecipes(chosen.name,context) or {}
@@ -285,7 +277,7 @@ function FC:BuildProfessionGuidePage(parent)
   document:Finish()
  end
 
- local _,toolbar=self:BuildGuideSelectors(parent,draw,175)
+ local syncSelectors,toolbar=self:BuildGuideSelectors(parent,draw,175)
  local function layoutToolbar()
   local isGuide=views.selected==2 or views.selected==4
   local isRankings=views.selected==1
@@ -295,7 +287,6 @@ function FC:BuildProfessionGuidePage(parent)
   if isGuide then
    professionPicker:ClearAllPoints();professionPicker:SetPoint('TOPLEFT',goalPicker,'TOPLEFT',0,0)
   end
-  crafted:ClearAllPoints();crafted:SetPoint('TOPLEFT',isRankings and goalPicker or professionPicker,'TOPRIGHT',6,0)
  end
  local function turnPapyrus()
   layoutToolbar()
@@ -308,11 +299,14 @@ function FC:BuildProfessionGuidePage(parent)
  professionPicker=self:GuidePicker(parent,0,0,160,function(value)
   profession=value;if views.selected~=4 then views:Select(2) end;turnPapyrus()
  end)
- toolbar:Add(goalPicker);toolbar:Add(professionPicker);toolbar:Add(crafted)
+ toolbar:Add(goalPicker);toolbar:Add(professionPicker)
  views=theme:Segmented(parent,{'Rankings','Profession guide','Preparation','My Progress'},turnPapyrus,true,{height=28,fontSize=13,padding=24})
  views:SetPoint('TOPLEFT',theme.METRICS.pagePadding,theme.METRICS.documentTop)
- views:Select(destination and destination.professionView=='progress' and 4 or
-  destination and destination.professionView=='preparation' and 3 or profession and 2 or 1)
+ local function destinationView()
+  return destination and destination.professionView=='progress' and 4 or
+   destination and destination.professionView=='preparation' and 3 or profession and 2 or 1
+ end
+ views:Select(destinationView())
  local watcher=CreateFrame('Frame',nil,parent)
  local events={'BAG_UPDATE_DELAYED','SKILL_LINES_CHANGED','PLAYER_LEVEL_UP','TRADE_SKILL_SHOW','TRADE_SKILL_UPDATE',
   'TRADE_SKILL_CLOSE','TRADE_SKILL_LIST_UPDATE','CRAFT_SHOW','CRAFT_UPDATE','CRAFT_CLOSE','NEW_RECIPE_LEARNED','GET_ITEM_INFO_RECEIVED'}
@@ -335,4 +329,9 @@ function FC:BuildProfessionGuidePage(parent)
  layoutToolbar()
  document:OpenPapyrus(draw)
  parent.refreshLanguage=draw
+ parent.reopen=function(to)
+  destination=to;goal,profession=to and to.goal or 'leveling',to and to.profession
+  goalPicker:SetOptions(provider.goals,goal);views:Select(destinationView())
+  syncSelectors();layoutToolbar();draw()
+ end
 end

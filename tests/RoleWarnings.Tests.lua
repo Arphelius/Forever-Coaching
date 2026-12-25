@@ -32,17 +32,13 @@ FC.EncounterCoach.currentOffers={{key='heal',kind='healing',unit='party1',name='
  {key='dispel',kind='dispel',unit='party1',reason='Alice: Poison can be removed.',expires=12,status='observed'},
  {key='kick',kind='interrupt',reason='Use your kick on Enemy.',expires=12,status='observed'}}
 W:Sample();assert(#W.alerts==0,'Routine heal, dispel and interrupt opportunities do not produce warnings')
-state.health=15;FC.EncounterCoach.currentOffers[2].emergency=true;FC.EncounterCoach.currentOffers[3].detail={emergency=true}
-W:Sample();assert(has('healing').message:find('Alice',1,true) and has('dispel') and has('interrupt'),'Critical healing and explicitly dangerous interrupt/dispel opportunities warn')
+state.health=15
+W:Sample();assert(has('healing').message:find('Alice',1,true) and not has('dispel') and not has('interrupt'),'Only critical healing warns from opportunities')
 for _,alert in ipairs(W.alerts)do assert(alert.emergency==true,'Every emitted warning carries emergency evidence')end
 FC.EncounterCoach.currentOffers[1].status='responded';W:Sample();assert(not has('healing'),'Resolved prompts disappear')
 state.health=100;FC.EncounterCoach.currentOffers={}
-W:RegisterMechanic({id='test-ground',spellID=9001,trigger='playerAura',action='move',message='MOVE OUT — test ground effect.',source='test fixture only',instanceID=7})
-W:RegisterMechanic({id='test-reflect',spellID=9002,trigger='targetAura',action='stop',message='STOP DPS — test reflect.',source='test fixture only',instanceID=7})
-state.auras.player=9001;W:Sample();assert(W.alerts[1].kind=='move' and W:GetBlockingRecommendation().blocksRotation,'Observed known movement mechanic outranks throughput')
-state.auras.player=nil;state.auras.target=9002;W:Sample();assert(has('stop') and W:GetBlockingRecommendation(),'Known target buff triggers stop DPS')
-state.instance=8;W:Sample();assert(not has('stop'),'A rule cannot fire in another encounter instance')
-state.instance=7;state.hiddenAura=true;W:Sample();assert(not has('stop'),'Hidden aura does not invent a mechanic');state.hiddenAura=nil
-assert(not pcall(W.RegisterMechanic,W,{id='invented'}),'Mechanic rules require evidence and scope')
-state.auras={};state.combat=false;W:Sample();assert(#W.alerts==0 and not W:GetBlockingRecommendation(),'Warnings clear when their triggers end')
-print('PASS: role-specific alerts, healer mana, threat, urgency, deduplication, scoped mechanics, hidden data and rotation suppression.')
+state.combat=false;W:Sample();assert(#W.alerts==0 and not W:GetBlockingRecommendation(),'Warnings clear when their triggers end')
+local role=W.Role;W.Role=function()return 'healer'end
+local looked=0;local health=UnitHealth;UnitHealth=function(u)looked=looked+1;return health(u)end
+W:Sample();assert(looked==0,'Out of combat with no alerts, nothing is read');W.Role=role;UnitHealth=health
+print('PASS: role-specific alerts, healer mana, threat, urgency, deduplication, idle skip, hidden data and rotation suppression.')

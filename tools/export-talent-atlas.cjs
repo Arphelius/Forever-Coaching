@@ -17,8 +17,9 @@ const source=process.argv[2],target=process.argv[3];
 if(!source||!target)throw Error('Usage: export-talent-atlas.cjs source-directory target.tga');
 const frames=Number(process.argv[4]||36),columns=Number(process.argv[5]||8);
 if(!Number.isInteger(frames)||frames<1||frames>256||![8,16].includes(columns))throw Error('Invalid frame count or columns');
-const rows=Math.max(8,2**Math.ceil(Math.log2(Math.ceil(frames/columns))));
-const atlasWidth=columns*128,atlasHeight=rows*128;
+// A single frame is a still border: one 128 px cell, not a mostly empty atlas.
+const rows=frames===1?1:Math.max(8,2**Math.ceil(Math.log2(Math.ceil(frames/columns))));
+const atlasWidth=frames===1?128:columns*128,atlasHeight=rows*128;
 const atlas=Buffer.alloc(18+atlasWidth*atlasHeight*4);Buffer.from([0,0,2,0,0,0,0,0,0,0,0,0,0,4,0,4,32,40]).copy(atlas);
 atlas.writeUInt16LE(atlasWidth,12);atlas.writeUInt16LE(atlasHeight,14);
 for(let frame=0;frame<frames;frame++){

@@ -40,15 +40,15 @@ assert(#fight.events>5 and fight.duration==5)
 local matched=false;local deaths=0
 for _,e in ipairs(fight.events)do if e.kind=='cast_succeeded' then assert(e.targetName=='Enemy');matched=true end;if e.kind=='death' and e.unit=='player' then deaths=deaths+1 end end
 assert(matched and deaths==1,'Cast targets must persist; player death must be deduplicated')
-assert(summary.investigate:find('1 failed',1,true))
+assert(R.last==fight and not R:GetLatest(),'Timelines are not saved')
+ForeverCoachingDB.fightTimelines={fight} -- a recording saved by an earlier version still opens
 assert(R:GetLatest().id==fight.id and R:Find(fight.id))
 local export=R:Export();assert(export:find('ForeverCoachingFight-v1',1,true));FixtureRecordingJSON=export
-R.limit=2;TestNow=20;R:Begin();R:Record('extra',{});R:Record('extra',{});assert(R.active.truncated);R:Finish()
-for i=1,6 do TestNow=20+i;R:Begin();R:Finish() end
-assert(#ForeverCoachingDB.fightTimelines==R.keep,'Saved recordings must be bounded')
+R.limit=2;TestNow=20;R:Begin();for i=1,3 do R:Record('cast_succeeded',{unit='player',spellID=i})end;assert(R.active.truncated);R:Finish()
+assert(#ForeverCoachingDB.fightTimelines==1,'Saved recordings are left alone')
 fc.EncounterCoach={GetBuildContext=function()return {class='SHAMAN',id=nil}end}
 fc:BuildGearGuidePage(UIParent);fc:OpenFightTimeline()
-print('PASS: build-specific gear, hybrid stats, healer limits, live events, targets, state changes, secret omission, bounded history and timeline UI.')
+print('PASS: build-specific gear, hybrid stats, healer limits, live events, targets, state changes, secret omission, bounded rows and timeline UI.')
 `;
 if(lauxlib.luaL_dostring(L,to_luastring(test))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));
 lua.lua_getglobal(L,to_luastring('FixtureRecordingJSON'));const exported=to_jsstring(lua.lua_tostring(L,-1));const recording=JSON.parse(exported);assert.equal(recording.format,'ForeverCoachingFight-v1');assert(Array.isArray(recording.fight.events));lua.lua_close(L);

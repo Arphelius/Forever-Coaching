@@ -45,7 +45,7 @@ function FC:CreateTalentThemeArt(owner)
     art.totemPieces=totemPieces;art.enhancementRear=rear
     local simpleBorder=owner:CreateTexture(nil,"OVERLAY",nil,7)
     simpleBorder:SetTexture("Interface\\AddOns\\ForeverCoaching\\Media\\TalentEffects\\ArmsBorder.tga")
-    simpleBorder:SetTexCoord(.5/1024,127.5/1024,.5/1024,127.5/1024)
+    simpleBorder:SetTexCoord(.5/128,127.5/128,.5/128,127.5/128)
     simpleBorder:SetBlendMode("BLEND");simpleBorder:Hide()
     function art:ShowSimpleBorder(width,height,keepAnimation)
         if not keepAnimation then
@@ -60,7 +60,9 @@ function FC:CreateTalentThemeArt(owner)
         if self.simpleBorderKind~=self.kind then
             simpleBorder:SetTexture("Interface\\AddOns\\ForeverCoaching\\Media\\TalentEffects\\"..style.file..".tga")
             local col,row=style.frame%8,math.floor(style.frame/8)
-            simpleBorder:SetTexCoord((col*128+.5)/1024,((col+1)*128-.5)/1024,(row*128+.5)/1024,((row+1)*128-.5)/1024)
+            -- Only SimpleBorders is an atlas; the other border files are one 128 px cell.
+            local size=style.file=='SimpleBorders' and 1024 or 128
+            simpleBorder:SetTexCoord((col*128+.5)/size,((col+1)*128-.5)/size,(row*128+.5)/size,((row+1)*128-.5)/size)
             self.simpleBorderKind=self.kind
         end
         local scale=(width-6)/width*1024/406
@@ -221,7 +223,7 @@ function FC:CreateTalentThemeArt(owner)
         simpleBorder:Hide()
         if self.kind=="feral-dps" then
             simpleBorder:SetTexture("Interface\\AddOns\\ForeverCoaching\\Media\\TalentEffects\\FeralFangs.tga")
-            simpleBorder:SetTexCoord(.5/1024,127.5/1024,.5/1024,127.5/1024)
+            simpleBorder:SetTexCoord(.5/128,127.5/128,.5/128,127.5/128)
             simpleBorder:SetSize((width-6)*1024/406,(height-6)*1024/406)
             simpleBorder:ClearAllPoints();simpleBorder:SetPoint("CENTER",owner,"CENTER",0,0)
             simpleBorder:Show();self.simpleBorderKind=nil
