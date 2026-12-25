@@ -167,7 +167,7 @@ do
   for _,talent in pairs(talents) do if talent.requires==old then talent.requires=new end end
  end
  local starfire=talents['Improved Starfire']
- if starfire then starfire.maxRank=2;for rank=3,5 do starfire.effects[tostring(rank)]=nil end end
+ if starfire then starfire.maxRank=2;for rank=3,5 do starfire.effects[tostring(rank)],starfire.ranks[tostring(rank)]=nil,nil end end
 end
 -- Written into the loaded catalog, so lessons, guides and talent tooltips all read the corrected text.
 for class,texts in pairs(corrections) do
