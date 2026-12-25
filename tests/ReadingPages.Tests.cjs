@@ -206,9 +206,9 @@ for _,frame in ipairs(TestFrames)do if frame.text=='Mage' and frame.scripts.OnCl
 assert(selected and fc.GuideBrowser.class=='MAGE' and pickers[1].text=='Mage','Class menu must browse the requested class without a v suffix')
 assert(pickers[2].text:find('MAGE specialization') and pickers[3].text:find('First scenario'),'Class changes must refresh spec and scenario selections')
 pickers[3].scripts.OnClick(pickers[3]);selected=false
-for _,frame in ipairs(TestFrames)do
- assert(frame.text~='Generic advice only' or not frame:IsShown(),'Action-only scenarios stay out of the menu')
-end
+local adviceOnly=false
+for _,frame in ipairs(TestFrames)do if frame.text=='Generic advice only' and frame:IsShown() then adviceOnly=true end end
+assert(adviceOnly,'A scenario made of tips still has pages')
 for _,frame in ipairs(TestFrames)do if frame.text=='Second scenario' and frame.scripts.OnClick and frame:IsShown() then
  assert(frame.icon:IsShown() and frame.icon.texture:find('Spell_Fire_Fireball',1,true) and frame.height==28,'Scenario rows share the icon picker style')
  frame.scripts.OnClick(frame);selected=true;break
@@ -231,7 +231,7 @@ scenarioBook.scripts.OnUpdate(scenarioBook,.35)
 assert(back:IsShown() and back.arrow:IsShown() and not scenarioBook.scripts.OnUpdate,'The animation finishes and shows the previous arrow')
 local actionVisible=false
 for _,widget in ipairs(TestFrames)do
- if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Second action' then actionVisible=true;break end
+ if widget.parent==scenarioBook and widget:IsShown() and widget.text=='Open with the test spell' then actionVisible=true;break end
 end
 assert(actionVisible,'A scenario steps through its actions one page at a time')
 local originalLearn=fc.GetLearnSpellbookPages
@@ -253,9 +253,11 @@ local function hasBookText(text)
  for _,widget in ipairs(TestFrames)do if widget.parent==scenarioBook and widget:IsShown() and widget.text==text then return true end end
 end
 clickScenario('Second scenario')
-assert(hasBookText('1. Test spell') and hasBookText('Sequence') and hasBookText('Open with the test spell'),'Scenarios start on the authored first action')
-turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52)
-assert(hasBookText('2. Other spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Priority pages number unique spells only')
+assert(hasBookText('1. Tip') and hasBookText('Sequence') and hasBookText('Move away') and hasBookText('What to do'),'Scenarios start on the authored first step, a tip included')
+local function nextPage() turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52) end
+nextPage();assert(hasBookText('2. Test spell') and hasBookText('Open with the test spell') and hasBookText('What to press'))
+nextPage();assert(hasBookText('3. Test spell') and hasBookText('Alternate action'),'A repeated spell keeps its own page')
+nextPage();assert(hasBookText('4. Other spell') and hasBookText('Second action') and not hasBookText('Shared area action'),'Page numbers follow the priority')
 pickers[3].scripts.OnClick(pickers[3])
 for _,widget in ipairs(TestFrames)do
  assert(not ((widget.text=='Normal pull rotation' or widget.text=='Pre-combat preparation') and widget:IsShown()),
@@ -344,20 +346,15 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local scenarios=fc.SpecScenarios:ForPreview(class,build)
   assert(scenarios.available and #scenarios.scenarios==11,class..' / '..build.title..' needs all scenario walkthroughs')
   for _,scenario in ipairs(scenarios.scenarios) do
-   local ids,names={},{}
-   for index,page in ipairs(fc:GetScenarioBookPages(scenario,class)) do
-    assert(not page.number or page.number==index,'Scenario page numbering must be consecutive')
-    local name=page.step.spell
-    assert(name and next(page.item.spellIDs),'Every scenario page must resolve to an ability')
-    local spell=name and fc.ForeverSpellCatalog.classes[class].spells[name]
-    if name then
-     assert(not names[name],class..' / '..build.title..' / '..scenario.id..' repeats '..name)
-     names[name]=true
-    end
-    for _,id in ipairs(spell and spell.ids or {}) do
-     assert(not ids[id],'A spell rank family must only get one page')
-     ids[id]=true
-    end
+   local pages=fc:GetScenarioBookPages(scenario,class)
+   assert(#pages==#scenario.steps,class..' / '..build.title..' / '..scenario.id..' needs one page per step')
+   for index,page in ipairs(pages) do
+    assert(page.number==index and page.step==scenario.steps[index],'Scenario pages keep the step order and its numbers')
+    if page.step.spell then assert(page.item.name==page.step.spell)
+    else assert(page.item.name=='Tip' and page.heading=='What to do' and not next(page.item.spellIDs) and page.item.icon,'A tip gets its own page') end
+   end
+   for _,chapter in ipairs(scenarios.rotationChapters) do
+    assert(#fc:GetScenarioBookPages(chapter,class)==#chapter.steps,class..' / '..build.title..' / '..chapter.id..' needs one page per step')
    end
    if class=='WARLOCK' and (scenario.id=='single' or scenario.id=='cleave' or scenario.id=='aoe' or scenario.id=='burst') then
     for _,step in ipairs(scenario.steps) do assert(step.spell~='Drain Soul','Drain Soul must stay out of combat priorities') end

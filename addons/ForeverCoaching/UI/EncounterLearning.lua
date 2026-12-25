@@ -544,30 +544,17 @@ function FC:GetScenarioBookPages(scenario,class)
  local pages={}
  if not scenario then return pages end
  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[class]
- local byID,byName={},{}
+ -- One page per step, in order: the list is a priority, so repeats and tips stay.
  for _,step in ipairs(scenario.steps or {}) do
   local name=canonicalSpellName(step.spell)
-  if name and name~='' and name~='Action' and name~='Attack' and name~='Auto Attack' and name~='Auto-Attack' then
-   local spell=catalog and catalog.spells[name]
-   local info=not spell and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
-   local ids=spell and spell.ids or info and info.spellID and {info.spellID}
-   if ids and #ids>0 then
-    local page=byName[name]
-    for _,id in ipairs(ids) do if byID[id] then page=byID[id];break end end
-    if not page then
-     page={item={name=step.spell,spellIDs={},icon=info and info.iconID
-      or spell and spell.icon and ('Interface\\Icons\\'..spell.icon)},number=#pages+1,step=step,
-      situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
-     pages[#pages+1]=page
-    elseif step.when~=page.step.when or step.action~=page.step.action or step.why~=page.step.why
-     or step.talent~=page.step.talent or step.kind~=page.step.kind then
-     page.alternatives=page.alternatives or {}
-     page.alternatives[#page.alternatives+1]=step
-    end
-    byName[name]=page
-    for _,id in ipairs(ids) do byID[id]=page;page.item.spellIDs[id]=true end
-   end
-  end
+  local spell=name and catalog and catalog.spells[name]
+  local info=name and not spell and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+  local spellIDs={}
+  for _,id in ipairs(spell and spell.ids or info and {info.spellID} or {}) do spellIDs[id]=true end
+  pages[#pages+1]={item={name=step.spell or 'Tip',spellIDs=spellIDs,icon=info and info.iconID
+    or 'Interface\\Icons\\'..(spell and spell.icon or step.icon or 'INV_Misc_Book_09')},number=#pages+1,step=step,
+   heading=not step.spell and 'What to do' or nil,
+   situation=(scenario.mode or 'Priority')..(step.kind and ' / '..step.kind or '')}
  end
  return pages
 end
@@ -717,6 +704,7 @@ local function buildLessonBook(owner,parent,mode)
  local function draw()
   local audit=not isScenario and FC.Localization
   if audit then audit:BeginBodyAudit('Learn') end
+  if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(spellTooltip) then GameTooltip:Hide() end
   spellTooltip:Hide()
   local entry=pages[index]
   local rotationPage=entry and entry.rotationPage
@@ -823,13 +811,7 @@ local function buildLessonBook(owner,parent,mode)
    local hasAction=step.action~=nil or step.actionKey~=nil
    actionTitle:SetShown(hasAction);action:SetShown(hasAction)
    action:SetText(scenarioAction(step) or '')
-   local details={explanation or ''}
-   for _,alternative in ipairs(page.alternatives or {}) do
-    local parts={line(alternative.whenKey or sources[alternative.when] or alternative.when or ''),scenarioAction(alternative) or '',line(alternative.whyKey or sources[alternative.why] or alternative.why or '')}
-    if alternative.talent then parts[#parts+1]=talentRequirement(alternative.talent) end
-    details[#details+1]=table.concat(parts,'\n')
-   end
-   effect:SetText(table.concat(details,'\n\n'))
+   effect:SetText(explanation or '')
    return
   end
   local override=not isScenario and (live and live.effect or step and step.learnEffect)
