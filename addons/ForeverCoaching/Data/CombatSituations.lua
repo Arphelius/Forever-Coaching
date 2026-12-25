@@ -118,6 +118,8 @@ function A:Situations(class,index,role,base)
   elseif extra[class] then table.insert(cleave,1,extra[class]) end
   result.cleave=recipe('Keep one primary kill target. Only add damage to the second enemy when that enemy may be hit.',cleave,'Do not abandon priority-target damage or break control just because two enemies are present.')
  end
+ -- A written two-target guide replaces the one derived from the single-target list.
+ if base.cleave then result.cleave=base.cleave end
  local pvp=copySteps(pvpControl[class])
  if role~='tank' then for _,s in ipairs(base.single.steps) do pvp[#pvp+1]=s end end
  result.pvp=recipe('Agree the kill target and off-target control with your team. Check range, line of sight and active control immunity before committing.',pvp,'Do not break your team\'s control, overlap a stop without a reason, or keep hard-casting while a melee opponent can connect.')

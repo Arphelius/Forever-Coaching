@@ -2429,13 +2429,13 @@ end
 
 -- For companion addons (SimGear Forever): opens the window on a page ("Talents", "Learn", "MyLogs", ...),
 -- with the guides on that class token and talent tree (1-3) when given. Returns whether it opened.
-function FC:OpenPage(tabName, class, tree)
+function FC:OpenPage(tabName, class, tree, role)
     if guidedTab or not pages[tabName] then return false end
     local browser = FC.GuideBrowser
     if class and browser and FC.BuildPlanner then
         local activity = (UnitLevel("player") or 60) < 60 and "leveling" or "raids"
         for _, choice in ipairs(FC.BuildPlanner:GetVisibleSpecBuilds(class, activity, 60)) do
-            if choice.build and choice.specIndex == tree then
+            if choice.build and choice.specIndex == tree and (not role or choice.build.role == role) then
                 browser.class, browser.buildID, browser.activity = class, choice.build.id, activity
                 break
             end

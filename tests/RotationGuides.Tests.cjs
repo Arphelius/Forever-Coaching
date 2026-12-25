@@ -1,0 +1,43 @@
+const fs=require('fs');const {lua,lauxlib,lualib,to_luastring,to_jsstring}=require('../tools/preview-runtime/node_modules/fengari');const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);function run(s){if(lauxlib.luaL_dostring(L,to_luastring(s))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));}
+const root='addons/ForeverCoaching/';
+for(const toc of ['ForeverCoaching','ForeverCoaching_Camelot','ForeverCoaching_Forever'])if(!fs.readFileSync(root+toc+'.toc','utf8').includes('Data\\RotationGuides.lua'))throw Error(toc+'.toc must load the rotation guides');
+for(const file of ['Data/LevelingBuilds.lua','Data/Level60Builds.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua'])run(fs.readFileSync(root+file,'utf8'));
+// Catch a misspelled or removed spell before reconciliation silently drops its step.
+run(`local fc=ForeverCoaching;UNKNOWN={};local keep=fc.ReconcileForeverScenario
+fc.ReconcileForeverScenario=function(class,value)
+ local function scan(v,seen) if type(v)~='table' or seen[v] then return end;seen[v]=true
+  if v.kind=='Guide' and v.spell then
+   local c=fc.ForeverSpellCatalog.classes[class]
+   if not c.spells[v.spell] then UNKNOWN[#UNKNOWN+1]=class..': spell '..v.spell end
+   if v.talent and not c.talents[v.talent] then UNKNOWN[#UNKNOWN+1]=class..': talent '..v.talent end
+   for _,name in ipairs(v.requires or v.requiresAny or {}) do if not c.spells[name] then UNKNOWN[#UNKNOWN+1]=class..': requires '..name end end
+  end
+  for _,x in pairs(v) do scan(x,seen) end
+ end
+ scan(value,{});return keep(class,value)
+end`);
+run(fs.readFileSync(root+'Data/RotationGuides.lua','utf8'));run(fs.readFileSync(root+'Core/SpecScenarios.lua','utf8'));
+run(`assert(#UNKNOWN==0,table.concat(UNKNOWN,'\\n'))
+local fc=ForeverCoaching;local count,problems=0,{}
+for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.BuildPlanner:GetBuilds(class)) do
+ local r=fc.SpecScenarios:ForPreview(class,build);local by={}
+ local function bad(what) problems[#problems+1]=class..' '..tostring(build.title)..' ('..tostring(build.role)..'): '..what end
+ for _,list in ipairs({r.rotationChapters,r.scenarios}) do for _,c in ipairs(list) do by[c.id]=c end end
+ for _,id in ipairs({'opener','single','cleave','aoe','burst','movement','heal','resources','utility','kite','pvp'}) do
+  local c=by[id]
+  if not c then bad('no '..id) else
+   if #c.steps<2 then bad(id..' has '..#c.steps..' steps') end
+   if #c.steps>12 then bad(id..' has '..#c.steps..' steps, too long to read') end
+   for _,s in ipairs(c.steps) do
+    if s.kind~='Guide' then bad(id..' is not from the rotation guide') break end
+    if #s.when>170 then bad(id..' condition too long: '..s.when) end
+   end
+   if #(c.prepare or '')==0 or #(c.avoid or '')==0 then bad(id..' lacks a start or avoid line') end
+  end
+ end
+ if by.interrupt.steps[1] and by.interrupt.steps[1].kind~='Guide' then bad('interrupts are not from the guide') end
+ for _,c in pairs(by) do for _,s in ipairs(c.steps) do if (s.when..s.why..s.action..(s.spell or '')):find('Lava Burst') then bad('Lava Burst is not in Forever') end end end
+ count=count+1
+end end
+assert(count>30,'Cover every supported build');assert(#problems==0,#problems..' problems\\n'..table.concat(problems,'\\n'))
+print('PASS: rotation guides for '..count..' builds.')`);

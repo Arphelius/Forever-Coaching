@@ -27,6 +27,7 @@ function state(params){
     run(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Core/CustomBuilds.lua'),'utf8'));
     run(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Core/GuideSources.lua'),'utf8'));
     run(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Data/WowheadGuideNotes.lua'),'utf8'));
+    run(fs.readFileSync(path.join(root,'addons/ForeverCoaching/Data/RotationGuides.lua'),'utf8'));
     for(const file of ['Data/WowheadTalentLayouts.lua','Core/WowheadBuilds.lua','Core/ProfessionGuide.lua'])run(fs.readFileSync(path.join(root,'addons/ForeverCoaching',file),'utf8'));
     const effects=fs.readFileSync(path.join(root,'addons/ForeverCoaching/UI/BlizzardTalentGuide.lua'),'utf8');
     // Read the actual effect palettes and spec mapping, without creating WoW frames.

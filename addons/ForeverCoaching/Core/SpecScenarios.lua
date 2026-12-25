@@ -81,6 +81,7 @@ function S:ApplyActions(result,talents,current,buildTitle)
  if not profile then result.available=false;result.notice='An exact action checklist has not been authored for this specialization.';return result end
  local ranks={};for _,talent in pairs(talents or {}) do if (talent.rank or 0)>0 then ranks[talent.name]=true end end
  if profile.withoutWrack and not ranks.Wrack then profile=profile.withoutWrack end
+ if profile.ranged and not ranks['Strider Kick'] then profile=profile.ranged end
  if actionData.Situations then profile=actionData:Situations(result.class,result.treeIndex,result.role,profile) end
  local known={};for _,lesson in ipairs(FC.EncounterCoach and FC.EncounterCoach.lessons or {}) do known[lesson.name]=true;if lesson.canonicalName then known[lesson.canonicalName]=true end end
  local function isKnown(name,pet)
@@ -120,7 +121,11 @@ function S:ApplyActions(result,talents,current,buildTitle)
      end
     end
    end
-   if talentAllowed and spellAllowed and dependenciesAllowed then steps[#steps+1]=instruction
+   -- A stand-in until a better ability is learned: a preview counts trained spells as learned, talents as allocated.
+   local better=instruction.unless
+   local replaced=better and (ranks[better] or (current and isKnown(better)) or (not current and not FC.ForeverSpellCatalog.classes[result.class].talents[better]))
+   if replaced then -- not missing, so not reported as unavailable either
+   elseif talentAllowed and spellAllowed and dependenciesAllowed then steps[#steps+1]=instruction
    elseif instruction.spell then unavailable[#unavailable+1]=instruction.spell end
   end
   local lines={};for i,instruction in ipairs(steps) do lines[#lines+1]=i..'. '..instruction.when..'\n'..instruction.action..'\nWhy: '..instruction.why end
