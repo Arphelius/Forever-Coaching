@@ -673,6 +673,13 @@ local function buildLessonBook(owner,parent,mode)
  local selectedScenario=destination and destination.scenario
  if selectedScenario=='preparation' then selectedScenario='single' end
  local turning=false
+ -- Scenarios open on the whole rotation as one numbered list; a row opens that step.
+ local listOpen,listPage,listCount,chosenScenario=isScenario,1,1,nil
+ local list,back
+ local function position()
+  if list and list:IsShown() then return listPage,listCount end
+  return index,#pages
+ end
  local function edgeButton(direction)
   local button=CreateFrame('Button',nil,book)
   button.pageTurnDirection=direction
@@ -742,11 +749,126 @@ local function buildLessonBook(owner,parent,mode)
   texture:SetTexture(image or item.icon or 'Interface\\Icons\\INV_Misc_Book_09')
   return spell,textureID
  end
- local function draw()
+ local draw
+ if isScenario then
+  list=CreateFrame('Frame',nil,book);list:SetAllPoints(book);list:Hide()
+  local function text(owner,size,width)
+   local fs=owner:CreateFontString(nil,'OVERLAY','GameFontNormal')
+   fs:SetFont('Fonts\\FRIZQT__.TTF',size,'');fs:SetShadowColor(0,0,0,0)
+   fs:SetWidth(width);fs:SetTextColor(ink[1],ink[2],ink[3]);fs:SetJustifyH('LEFT');fs:SetWordWrap(true)
+   return fs
+  end
+  local function rule(owner,alpha,height)
+   local texture=owner:CreateTexture(nil,'ARTWORK')
+   texture:SetColorTexture(.41,.235,.105,alpha);texture:SetSize(574,height)
+   return texture
+  end
+  list.intro=text(list,13,574);list.intro:SetPoint('TOPLEFT',47,-18)
+  rule(list,.7,2):SetPoint('TOPLEFT',47,-40)
+  list.endRule=rule(list,.7,1)
+  list.avoid=text(list,12,574)
+  list.rows={}
+  for i=1,12 do
+   local row=CreateFrame('Button',nil,list)
+   row:SetSize(583,31)
+   local glow=row:CreateTexture(nil,'HIGHLIGHT');glow:SetAllPoints(row);glow:SetColorTexture(1,.94,.78,.38)
+   row.number=text(row,15,22);row.number:SetPoint('LEFT',2,0);row.number:SetJustifyH('CENTER');row.number:SetTextColor(.49,.23,.07)
+   local frame=row:CreateTexture(nil,'BORDER');frame:SetColorTexture(.49,.29,.12,1);frame:SetSize(24,24);frame:SetPoint('LEFT',28,0)
+   row.icon=row:CreateTexture(nil,'ARTWORK');row.icon:SetSize(22,22);row.icon:SetPoint('LEFT',29,0);row.icon:SetTexCoord(.06,.94,.06,.94)
+   row.name=text(row,15,150);row.name:SetPoint('LEFT',61,0)
+   row.when=text(row,13,362);row.when:SetPoint('LEFT',217,0)
+   row.line=rule(row,.28,1);row.line:SetPoint('BOTTOMLEFT',4,0)
+   row:SetScript('OnClick',function(self)listOpen=false;index=self.step;draw()end)
+   list.rows[i]=row
+  end
+  back=theme:NewButton(book,'Back to the list',126)
+  back:SetPoint('BOTTOMLEFT',47,14);back:Hide()
+  back:SetScript('OnClick',function()listOpen=true;draw()end)
+ end
+ local function drawList()
+  local locale=FC.Localization
+  local sources=FC.LearnSourceMessages or {}
+  local function line(message)return locale and locale:Text(sources[message] or message) or message end
+  for _,widget in ipairs({icon,iconBorder,whenTitle,when,actionTitle,action,effect,actionRule,sourceLink}) do widget:Hide() end
+  for _,row in ipairs(alternatives) do row.icon:Hide();row.title:Hide();row.body:Hide() end
+  local scenario=chosenScenario or {}
+  local first={single=true,cleave=true,aoe=true,execute=true}
+  list.intro:SetText(scenario.mode=='Sequence' and 'Do these in order.'
+   or first[scenario.id] and 'Use the first one that fits, then start again from the top.' or 'Pick the one that fits.')
+  local avoid=scenario.avoid~=nil and scenario.avoid~=''
+  list.avoid:SetText(avoid and '|cff8a1c0c'..line('Watch out:')..'|r '..line(scenario.avoid) or '')
+  local catalog=FC.ForeverSpellCatalog and FC.ForeverSpellCatalog.classes[activeClass]
+  -- Measure each step first: the text decides how tall its row must be.
+  local heights,need,probe={},0,list.rows[1]
+  local function fill(row,entry)
+   local step=entry.step
+   row.number:SetText(tostring(entry.number))
+   local _,spellID=setSpellIcon(row.icon,entry.item,catalog)
+   local tip=step.spell==nil
+   row.name:SetFont('Fonts\\FRIZQT__.TTF',tip and 13 or 15,'');row.name:SetWidth(tip and 518 or 150)
+   if tip then row.name:SetText(line(scenarioAction(step) or step.when or ''))
+   elseif spellID and locale and locale.GameName then row.name:SetText(locale:GameName('spell',spellID,entry.item.name))
+   else row.name:SetText(entry.item.name) end
+   row.when:SetShown(not tip)
+   row.when:SetText(not tip and (step.whenKey or sources[step.when] or step.when) or '')
+   for size=13,11,-1 do
+    row.when:SetFont('Fonts\\FRIZQT__.TTF',size,'')
+    if tip or row.when:GetStringHeight()<=size*2+4 then break end
+   end
+   return math.max(row.name:GetStringHeight(),tip and 0 or row.when:GetStringHeight())
+  end
+  for i,entry in ipairs(pages) do
+   heights[i]=fill(probe,entry);need=need+math.max(26,heights[i]+6)
+  end
+  local height=book:GetHeight()
+  if not height or height<100 then height=343 end
+  local below=avoid and list.avoid:GetStringHeight()+12 or 0
+  local free=height-47-below-14
+  local starts,used={1},0
+  if need>free or #pages>#list.rows then
+   for i=1,#pages do
+    local tall=math.max(31,heights[i]+10)
+    if used>0 and (used+tall>free-24 or i-starts[#starts]>=#list.rows) then starts[#starts+1]=i;used=0 end
+    used=used+tall
+   end
+  end
+  listCount=#starts;listPage=math.max(1,math.min(listPage,listCount))
+  local from=starts[listPage]
+  local to=(starts[listPage+1] or #pages+1)-1
+  local spare=listCount==1 and math.max(0,(free-need)/#pages) or 4
+  local top=47
+  for i,row in ipairs(list.rows) do
+   local entry=i<=to-from+1 and pages[from+i-1]
+   if entry then
+    local textHeight=fill(row,entry)
+    local tall=math.min(math.max(31,textHeight+10),math.max(26,textHeight+6)+spare)
+    row.step=from+i-1
+    row:ClearAllPoints();row:SetPoint('TOPLEFT',43,-top);row:SetHeight(tall)
+    row.line:SetShown(i<=to-from)
+    row:Show()
+    top=top+tall
+   else row:Hide() end
+  end
+  list.endRule:ClearAllPoints();list.endRule:SetPoint('TOPLEFT',47,-top-3);list.endRule:SetShown(avoid)
+  list.avoid:ClearAllPoints();list.avoid:SetPoint('TOPLEFT',47,-top-9);list.avoid:SetShown(avoid)
+  counter:SetShown(listCount>1)
+  if FC.Localization and counter.SetMessage then
+   counter:SetMessage('Page {current} / {total}',{current=listPage,total=listCount})
+  else counter:SetText('Page '..listPage..' / '..listCount) end
+  previous:SetShown(listPage>1);nextPage:SetShown(listPage<listCount)
+ end
+ draw=function()
   local audit=not isScenario and FC.Localization
   if audit then audit:BeginBodyAudit('Learn') end
   if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(spellTooltip) then GameTooltip:Hide() end
   spellTooltip:Hide()
+  if list then
+   local listing=listOpen and not sourcesOpen and #pages>0
+   list:SetShown(listing);back:SetShown(not listing and not sourcesOpen and #pages>0)
+   for _,widget in ipairs({chapter,situation,rule,name}) do widget:SetShown(not listing) end
+   counter:Show()
+   if listing then drawList();return end
+  end
   local entry=pages[index]
   local rotationPage=entry and entry.rotationPage
   local page=rotationPage or entry
@@ -853,6 +975,14 @@ local function buildLessonBook(owner,parent,mode)
    actionTitle:SetShown(hasAction);action:SetShown(hasAction)
    action:SetText(scenarioAction(step) or '')
    effect:SetText(explanation or '')
+   -- A long reason (German) gets a smaller font, so it ends above the Back button.
+   if back then
+    for size=13,11,-1 do
+     effect:SetFont('Fonts\\FRIZQT__.TTF',size,'')
+     local low,top=effect:GetBottom(),back:GetTop()
+     if not (low and top) or low>=top then break end
+    end
+   end
    return
   end
   local override=not isScenario and (live and live.effect or step and step.learnEffect)
@@ -900,12 +1030,15 @@ local function buildLessonBook(owner,parent,mode)
   previous.arrow:Show();nextPage.arrow:Show()
  end
  local function turn(target)
-  if turning or target<1 or target>#pages or target==index then return end
-  if ForeverCoachingDB and ForeverCoachingDB.instantPages then index=target;draw();return end
+  local current,count=position()
+  if turning or target<1 or target>count or target==current then return end
+  local listing=list and list:IsShown()
+  local function apply() if listing then listPage=target else index=target end;draw() end
+  if ForeverCoachingDB and ForeverCoachingDB.instantPages then apply();return end
   turning=true
   previous.arrow:Hide();nextPage.arrow:Hide()
   local elapsed,changed=0,false
-  local forward=target>index
+  local forward=target>current
   local function animate(progress)
    -- The visible back of the sheet spreads from the near edge, then rolls
    -- off the opposite edge. Taper and shade its curved leading edge.
@@ -936,13 +1069,13 @@ local function buildLessonBook(owner,parent,mode)
    elapsed=elapsed+delta
    local fraction=math.min(1,elapsed/.52)
    animate(fraction)
-   if fraction>=.5 and not changed then index=target;changed=true;draw() end
+   if fraction>=.5 and not changed then changed=true;apply() end
    if fraction>=1 then cancelTurn() end
   end)
  end
  book:HookScript('OnHide',cancelTurn)
- previous:SetScript('OnClick',function()turn(index-1)end)
- nextPage:SetScript('OnClick',function()turn(index+1)end)
+ previous:SetScript('OnClick',function()turn((position())-1)end)
+ nextPage:SetScript('OnClick',function()turn((position())+1)end)
  local sourceButton=theme:NewButton(parent,isScenario and 'Sources' or 'learn.ui.sources',76)
  local currentButton
  local useCurrent=false
@@ -971,7 +1104,7 @@ local function buildLessonBook(owner,parent,mode)
     if #entries==0 then return end
     local style=scenarioStyle[scenario.id]
     options[#options+1]={value=value,label=scenario.title,icon=style and ('Interface\\Icons\\'..style[1]),color=style}
-    if value==selectedScenario or not selectedValue then selectedPages=entries;selectedValue=value end
+    if value==selectedScenario or not selectedValue then selectedPages=entries;selectedValue=value;chosenScenario=scenario end
    end
    for i,scenario in ipairs(model and model.scenarios or {}) do add(scenario,scenario.id or i) end
    for _,scenario in ipairs(model and model.rotationChapters or {}) do add(scenario,scenario.id) end
@@ -997,6 +1130,7 @@ local function buildLessonBook(owner,parent,mode)
   else
    pages,sourceNote=FC:GetLearnReferencePages(class,build,category)
   end
+  if reset then listOpen,listPage=isScenario,1 end
   index=reset and 1 or math.max(1,math.min(index,#pages))
   if destination and destination.latestSpell and not isScenario then
    destination=nil

@@ -35,6 +35,15 @@ assert(shown('Shaman')and not shown('Mage'))
 fc.GuideBrowser.class,fc.GuideBrowser.buildID='MAGE',nil
 open('Learn');assert(shown('Mage')and not shown('Shaman'),'Kept Learn page must show the class picked while it was hidden')
 
+-- Opening Scenarios shows the list again after a step was open.
+local function listRow()
+ for _,widget in ipairs(TestFrames)do if widget.step==1 and widget:IsShown() and widget.scripts.OnClick then return widget end end
+end
+open('Scenarios');assert(listRow(),'Scenarios open on the list').scripts.OnClick(listRow())
+assert(not listRow()or not listRow().parent:IsShown());local count=#TestFrames
+open('Gear');open('Scenarios')
+assert(listRow():IsShown() and listRow().parent:IsShown() and #TestFrames==count,'Scenarios must reopen on the list without new frames')
+
 -- The tour ends when the player closes the dashboard or a page is opened for them.
 local function tour()
  fc:OpenSetupTutorial();assert(ForeverCoachingSetupTutorial:IsShown())

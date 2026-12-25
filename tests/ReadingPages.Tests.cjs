@@ -221,6 +221,14 @@ for _,widget in ipairs(TestFrames) do
  end
 end
 local scenarioBook=assert(turn).parent;scenarioBook:SetWidth(586)
+local function row(number)
+ for _,widget in ipairs(TestFrames)do
+  if widget.step==number and widget.parent.parent==scenarioBook and widget:IsShown() then return widget end
+ end
+end
+local function openStep(number) assert(row(number),'The list has no row '..number).scripts.OnClick(row(number)) end
+assert(row(1) and not turn:IsShown(),'Scenarios open on the list')
+openStep(1)
 assert(turn:IsShown() and not back:IsShown() and turn.arrow:IsShown(),'The first page shows the right arrow before hover')
 turn.scripts.OnEnter(turn);assert(turn.arrow:IsShown())
 turn.scripts.OnLeave(turn);assert(turn.arrow:IsShown(),'Leaving the edge keeps the arrow visible')
@@ -253,6 +261,18 @@ local function hasBookText(text)
  for _,widget in ipairs(TestFrames)do if widget.parent==scenarioBook and widget:IsShown() and widget.text==text then return true end end
 end
 clickScenario('Second scenario')
+-- The list: every step in order under the line that fits an ordered chapter, the tip with its action text.
+assert(row(1).name.text=='Move away' and not row(1).when:IsShown(),'A tip row shows its action text')
+assert(row(2).name.text=='Test spell' and row(3).when.text=='Alternative condition' and row(4).name.text=='Other spell' and not row(5),'The list follows the guide order')
+assert(row(1).parent.intro.text=='Do these in order.' and row(1).parent.avoid.text:find('Avoid second',1,true))
+openStep(4)
+assert(hasBookText('4. Other spell') and hasBookText('Second action') and not row(4),'A row opens its own step')
+local backToList
+for _,widget in ipairs(TestFrames)do if widget.text=='Back to the list' and widget.parent==scenarioBook and widget:IsShown() then backToList=widget end end
+local before=#TestFrames
+assert(backToList).scripts.OnClick(backToList)
+assert(row(4) and not hasBookText('Second action') and not backToList:IsShown() and #TestFrames==before,'Back returns to the list without new frames')
+openStep(1)
 assert(hasBookText('1. Tip') and hasBookText('Sequence') and hasBookText('Move away') and hasBookText('What to do'),'Scenarios start on the authored first step, a tip included')
 local function nextPage() turn.scripts.OnClick(turn);scenarioBook.scripts.OnUpdate(scenarioBook,.52) end
 nextPage();assert(hasBookText('2. Test spell') and hasBookText('Open with the test spell') and hasBookText('What to press'))
@@ -265,6 +285,7 @@ for _,widget in ipairs(TestFrames)do
 end
 pickers[3].scripts.OnClick(pickers[3])
 clickScenario('First scenario')
+openStep(1)
 assert(hasBookText('First action') and hasBookText('Priority') and not hasBookText('Shared single action'),'Single target retains its authored priority independently of Learn')
 local opened=0
 for _,destination in ipairs({'aoe','missing','preparation'}) do
@@ -1476,6 +1497,9 @@ for _,widget in ipairs(TestFrames) do
  if widget.pageTurnDirection==1 and widget.parent.parent==parent then nextPage=widget;break end
 end
 local book=assert(nextPage).parent
+for _,widget in ipairs(TestFrames)do
+ if widget.step==1 and widget.parent.parent==book and widget:IsShown() then widget.scripts.OnClick(widget);break end
+end
 local function displayedSpellIcon(panel)
  for _,widget in ipairs(TestFrames) do
   if widget.parent==panel and widget.width==30 and widget.height==30 and widget.texture and widget:IsShown()
@@ -1901,6 +1925,9 @@ for _,widget in ipairs(TestFrames) do
  if widget.pageTurnDirection==1 and widget.parent.parent==scenarioPanel then scenarioNext=widget;break end
 end
 assert(scenarioNext,'Scenarios needs a page-turn control')
+for _,widget in ipairs(TestFrames)do
+ if widget.step==1 and widget.parent.parent==scenarioNext.parent and widget:IsShown() then widget.scripts.OnClick(widget);break end
+end
 local function displayedTalent()
  for _,widget in ipairs(TestFrames) do
   if widget.parent==scenarioNext.parent and widget:IsShown() and
