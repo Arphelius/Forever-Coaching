@@ -13,7 +13,9 @@ local function s(spell,when,why,opts)
  return {spell=spell,when=when,why=why,action=opts.action or 'Use '..spell..'.',actionKey=not opts.action and 'scenario.action.use' or nil,
   talent=opts.talent,requires=opts.requires,requiresAny=opts.requiresAny,unless=opts.unless,kind='Guide'}
 end
-local function tip(when,action,why) return {when=when,action=action,why=why,kind='Guide'} end
+-- icon: a file in Interface\\Icons, for steps that are not a spell.
+local function tip(when,action,why,icon) return {when=when,action=action,why=why,kind='Guide',icon=icon or 'INV_Misc_Book_09'} end
+local function gated(step,talent) step.talent=talent;return step end
 local function guide(prepare,steps,avoid) return A.recipe(prepare,steps,avoid) end
 local TITLE={opener='Opener',execute='Low health'}
 -- Replaces the chapters given; the others (movement, interrupts, recovery, PvP) keep their existing advice.
@@ -23,7 +25,7 @@ local function write(profile,chapters)
   profile[kind]=recipe
  end
 end
-local wand=tip('You are questing, and Mana is under 30% or the enemy is nearly dead.','Finish it with your wand.','Wanding lets Mana recover, so you drink less often.')
+local wand=tip('You are questing, and Mana is under 30% or the enemy is nearly dead.','Finish it with your wand.','Wanding lets Mana recover, so you drink less often.','INV_Wand_01')
 local FEAR='Do not stand in damage to finish a cast. A dead player deals no damage.'
 
 ---------------------------------------------------------------- WARRIOR
@@ -43,7 +45,8 @@ write(P.WARRIOR[1],{
   shout,arms.rend,arms.mortal,
   s('Death Wish','The tank has the target and it will live 30 seconds.','20% more physical damage from the start, and it can be ready again later in a long fight.','Death Wish')},
   'Do not charge a boss before the tank has it.'),
- single=guide('Stay in Battle Stance behind the target. Rend and Overpower need it.',{shout,arms.rend,arms.over,arms.mortal,spear,arms.slam,arms.heroic,bloodrage},
+ single=guide('Stay in Battle Stance behind the target. Rend and Overpower need it.',{shout,arms.rend,arms.over,arms.mortal,spear,arms.slam,arms.heroic,
+  s('Hamstring','You have over 60 Rage and nothing else is ready.','A cheap extra hit. With Bloodthrill it can open up Overpower.'),bloodrage},
   'Do not press Heroic Strike below 40 Rage: it starves Mortal Strike.'),
  cleave=guide('Stand so both enemies are in front of you and close together.',{
   s('Sweeping Strikes','Both enemies are in reach.','Your next 5 attacks also hit the second enemy. Use it first so your big hits count twice.','Sweeping Strikes'),
@@ -80,7 +83,7 @@ write(P.WARRIOR[2],{
   'Do not charge a boss before the tank has it.'),
  single=guide('Berserker Stance, behind the target, both weapons swinging.',{
   shout,s('Sunder Armor','The target lacks Sunder and it is your job.','One use refreshes all stacks.'),fury.blood,fury.whirl,
-  s('Overpower','The target dodged, Bloodthirst and Whirlwind are not ready, and you have 40 Rage or less.','Worth a quick trip to Battle Stance. With more Rage you would lose too much of it.'),
+  s('Overpower','Optional: the target dodged, Bloodthirst and Whirlwind are not ready, and you have 25 Rage or less.','Needs a trip to Battle Stance, which costs Rage. Most top players rarely do it, so learn the rest first.'),
   fury.heroic,s('Hamstring','You have over 80 Rage and nothing else is ready.','A cheap extra hit that can trigger weapon effects and Flurry.'),bloodrage},
   'Do not queue Heroic Strike when it would leave you short for Bloodthirst.'),
  cleave=guide('Stand where both enemies are within 8 yards.',{
@@ -114,13 +117,13 @@ write(P.WARRIOR[3],{
   s('Thunder Clap','The target is on you.','Slows its attacks by 20%.'),
   s('Demoralizing Shout','No other warrior or druid is keeping this up.','Takes 204 attack power from everything near you.')},
   'Turn a boss away from your group before you settle in.'),
- single=guide('Defensive Stance. Face the target away from your group.',{prot.slam,prot.block,prot.revenge,
+ single=guide('Defensive Stance. Face the target away from your group.',{prot.block,prot.revenge,prot.slam,
   s('Thunder Clap','The slow is missing.','20% slower attacks mean less damage on you.'),prot.sunder,
   s('Demoralizing Shout','It is missing and no one else keeps it.','Softer hits on you.'),
   s('Heroic Strike','You have 45 Rage or more.','Adds threat with Rage you would lose.')},
   'Never drop the shield abilities to press Heroic Strike.'),
  cleave=guide('Mark which enemy dies first. Hold both in front of you.',{
-  s('Thunder Clap','Both enemies are close.','Threat on both and slower attacks.'),prot.slam,prot.block,prot.revenge,
+  s('Thunder Clap','Both enemies are close.','Threat on both and slower attacks.'),prot.block,prot.revenge,prot.slam,
   s('Sunder Armor','The second enemy is getting loose.','Swap targets now and then and Sunder the one your group is not hitting.'),
   s('Cleave','You have 45 Rage or more.','Threat on both for one swing.')},
   'You cannot block or dodge attacks from behind, so do not turn your back on either.'),
@@ -135,7 +138,8 @@ write(P.WARRIOR[3],{
  burst=guide('Use a defensive before the big hit, not after it.',{
   s('Shield Wall','A very dangerous moment is coming. Needs a shield and Defensive Stance.','60% less damage for 12 seconds.'),
   s('Last Stand','You are low and a heal will not land in time.','30% more health for 20 seconds, but it goes away afterwards.','Last Stand'),
-  s('Shield Block','Normal hits hurt.','Your everyday defence.')},
+  s('Shield Block','Normal hits hurt.','Your everyday defence.'),
+  s('Retaliation','Many melee enemies hit you from the front and you are healthy. Needs Battle Stance, so go back to Defensive Stance at once.','Not a defence: you hit back up to 30 times in 15 seconds, for damage and threat.')},
   'Do not use Shield Wall and Last Stand at the same time.')})
 write(V.WARRIOR.furyprot,{opener=P.WARRIOR[3].opener,burst=P.WARRIOR[3].burst,cleave=P.WARRIOR[3].cleave,
  single=guide('Defensive Stance with a shield, or two weapons if the healer is comfortable.',{prot.block,fury.blood,prot.revenge,prot.sunder,
@@ -159,7 +163,7 @@ write(P.PALADIN[3],{
   s('Judgement','You are in range.','Opens the fight while you walk in.'),command,righteous,strike},
   'On a boss, start with Seal of Command and wait for the tank.'),
  single=guide('Stay behind the target and never stop swinging. Keep one eye on your seal timer.',{command,righteous,judge,twist,wrath,strike,undead,
-  s('Consecration','Mana is above 70%.','Small extra damage. It costs a lot, so drop it first when Mana gets low.')},
+  s('Consecration','Every time it is ready, while your Mana lasts. When questing, only above 70% Mana.','Good steady damage on a boss. It costs a lot, so drop it first when Mana gets low.')},
   'Do not let your seal run out: without it, swings and Judgement lose their Holy damage.'),
  cleave=guide('Pull the second enemy onto the first.',{command,righteous,
   s('Consecration','Both enemies will stay in it.','Full damage on both, since it is strongest on the first 4 enemies.'),
@@ -170,10 +174,10 @@ write(P.PALADIN[3],{
   s('Holy Wrath','The pack is Undead or Demons.','Damage and a 2 second stun on all of them.'),command,righteous,strike,judge},
   'Do not follow a moving pack with Consecration. Wait until it stops.'),
  execute=guide('Starts at 20% health.',{wrath,command,righteous,judge,strike},'Do not start Hammer of Wrath if you must move in the next second.'),
- burst=guide('You have few cooldowns: your strength is steady hits.',{
-  tip('A boss is pulled or nearly dead.','Use your trinkets and potions together with a fresh Judgement.','Vengeance builds up to 5 stacks from critical strikes, so short pauses cost you more than a late cooldown.'),
-  s('Divine Shield','You will die otherwise.','12 seconds of safety, but you deal half damage and cannot protect yourself again for a minute.')},
-  'Do not use Divine Shield just to keep hitting.')})
+ burst=guide('You have no real damage cooldown: your strength is steady hits. Your protections are under Staying alive.',{
+  tip('A boss is pulled or nearly dead.','Use your trinkets and potions together with a fresh Judgement.','Vengeance builds up to 5 stacks from critical strikes, so short pauses cost you more than a late cooldown.','INV_Jewelry_Talisman_07'),
+  twist,wrath,judge},
+  'Do not use Divine Shield to keep hitting: you deal half damage in it.')})
 write(V.PALADIN.shockadin,{opener=P.PALADIN[3].opener,
  burst=guide('Line these up while you can stay on the target.',{
   s('Divine Favor','Holy Shock is ready.','Makes that Holy Shock a critical strike.','Divine Favor'),
@@ -183,9 +187,12 @@ write(V.PALADIN.shockadin,{opener=P.PALADIN[3].opener,
  group=guide('Let the tank have the pack first.',{s('Consecration','The pack is standing still.','Your main pack damage.'),
   s('Holy Wrath','They are Undead or Demons.','Hits all of them.'),s('Holy Shock','The kill target is in range.','Focus damage on the one that should die first.','Holy Shock'),judge,strike},
   'Keep Consecration away from sheeped or trapped enemies.')})
-local fury_=s('Righteous Fury','It is missing. It lasts 30 minutes.','Without it your Holy threat is far too low to tank.')
-local furySeal=s('Seal of Fury','No seal is active.','The tank seal: extra Holy damage per swing, and with a shield each hit also absorbs damage.')
+local fury_=s('Righteous Fury','It must be on all the time. It lasts 30 minutes and is gone after a death.','33% more threat, and 90% more on top from Holy attacks. Without it you cannot hold anything.')
+local furySeal=s('Seal of Fury','Always on while you tank. Renew it before its 30 seconds are over.','Extra Holy damage per swing, with a shield each hit also absorbs damage, and Judgement taunts the target for 3 seconds.')
 local tankRight=s('Seal of Righteousness','No seal is active and you have not learned Seal of Fury.','Holy damage on each hit is threat.',{unless='Seal of Fury'})
+local swiftJudge=s('Swift Judgement','Judgement is not ready and the target is safe on you, or it is running away.','A second Judgement with its own cooldown. With Seal of Fury it is a second taunt.','Swift Judgement')
+local tankStrike=s('Holy Strike','Every time it is ready.','Strong Holy threat. With Iron Creed it also lowers the damage you take by 6% for 6 seconds.')
+local tankCon=s('Consecration','Every time it is ready, while your Mana lasts.','Steady threat you do not have to aim.')
 local holyShield=s('Holy Shield','Enemies are hitting you and it is not active.','30% more block for 4 blocks, and every block deals Holy damage.','Holy Shield')
 write(P.PALADIN[2],{
  opener=guide('Righteous Fury on, shield in hand, full Mana.',{fury_,furySeal,tankRight,
@@ -193,40 +200,42 @@ write(P.PALADIN[2],{
   s('Judgement','You are in range.','Your fastest way to grab the first target.'),
   s('Consecration','The enemies have reached you.','Holds everything that stands in it.')},
   'Check Righteous Fury after every death.'),
- single=guide('Face the target and keep it turned away from your group.',{fury_,holyShield,judge,furySeal,tankRight,
-  s('Consecration','You have the Mana.','Steady threat you do not have to aim.'),
-  s('Holy Strike','Judgement and Holy Shield are not ready.','Fills the gaps with Holy threat.'),undead},
-  'When Mana is low, drop Consecration first and Holy Shield last.'),
+ single=guide('Face the target and keep it turned away from your group.',{fury_,holyShield,furySeal,tankRight,judge,tankStrike,tankCon,swiftJudge,undead},
+  'If another tank has the boss, switch to Seal of Righteousness: judging Seal of Fury would taunt it off them.'),
  cleave=guide('Keep both in front of you: you cannot block from behind.',{holyShield,
   s('Consecration','Both stand in it.','Threat on both.'),
-  s('Hammer of the Righteous','Both are close. Needs a one-handed weapon.','Hits up to 4 enemies based on your weapon.',{requires={'Hammer of the Righteous'}}),judge,furySeal,tankRight,strike},
+  s('Hammer of the Righteous','Both are close. Needs a one-handed weapon.','Hits up to 4 enemies based on your weapon.',{requires={'Hammer of the Righteous'}}),furySeal,tankRight,judge,tankStrike,swiftJudge},
   'Use Judgement on the one your group is not hitting if it starts to turn.'),
- group=guide('You are the best at this. Pull big, but drink first.',{fury_,holyShield,
-  s('Consecration','The pack is on you.','Holds everything inside. Renew it as soon as it ends.'),
+ group=guide('You are the best at this. Pull big, but drink first.',{fury_,
+  s('Consecration','The pack is on you.','Holds everything inside. Renew it as soon as it ends.'),holyShield,
   s('Hammer of the Righteous','Every time it is ready. Needs a one-handed weapon.','Hits 4 enemies at once.',{requires={'Hammer of the Righteous'}}),
-  s('Holy Wrath','They are Undead or Demons.','Threat on all, plus a 2 second stun.'),judge,furySeal,tankRight,strike},
+  s('Holy Wrath','They are Undead or Demons.','Threat on all, plus a 2 second stun.'),furySeal,tankRight,judge,tankStrike,swiftJudge},
   'Casters stay outside Consecration. Pull them behind a corner or use Judgement on them.'),
- burst=guide('Use a defensive before the big hit.',{
-  s("Templar's Bulwark",'A very dangerous hit is coming.','Absorbs damage equal to your full health for 8 seconds.',"Templar's Bulwark"),
-  s('Lay on Hands','You are about to die and no heal will land in time.','A full heal, but it takes all your Mana. Turning into an empty tank is still better than dying.'),
-  s('Divine Protection','You must survive and someone else can hold the enemies.','Nothing can hurt you for 8 seconds, but enemies may leave you.')},
-  'These protections share a one minute lockout (Forbearance), so you only get one.')})
+ burst=guide("Templar's Bulwark is the one you can use and keep the enemies. Use it before the big hit.",{
+  s("Templar's Bulwark",'A very dangerous hit is coming.','Absorbs damage equal to your full health for 8 seconds, and enemies stay on you.',"Templar's Bulwark"),
+  holyShield,
+  s('Lay on Hands','You are about to die and no heal will land in time.','A full heal, but it takes all your Mana. An empty tank is still better than a dead one.'),
+  s('Divine Shield','You lose aggro. Only as a last resort or to clear stacking debuffs: cancel it at once, then Judgement with Seal of Fury.','Enemies leave you for your group while nothing can hurt you. It also halves your damage.'),
+  s('Divine Protection','You lose aggro. Only when another tank can take over.','8 seconds in which nothing hurts you, but you cannot attack.')},
+  "Templar's Bulwark, Divine Shield and Divine Protection share a one minute lockout (Forbearance): you get one of them.")})
 for _,id in ipairs({'holyprot','retprot'}) do
  local shock=s('Holy Shock','The kill target is in range and it is ready.','A strong burst of Holy threat, and it works at range.','Holy Shock')
- write(V.PALADIN[id],{opener=P.PALADIN[2].opener,burst=P.PALADIN[2].burst,single=guide('Righteous Fury on and a shield in hand.',{fury_,shock,judge,furySeal,tankRight,strike,
-   s('Consecration','You have the Mana.','Steady threat.')},'You block less than a Protection paladin: keep your health topped up before big hits.'),
-  group=guide('Pull smaller packs than a Protection paladin would.',{fury_,s('Consecration','The pack is on you.','Holds everything inside.'),shock,judge,furySeal,tankRight,strike},
+ write(V.PALADIN[id],{opener=P.PALADIN[2].opener,burst=P.PALADIN[2].burst,single=guide('Righteous Fury on and a shield in hand.',{fury_,furySeal,tankRight,shock,judge,tankStrike,tankCon},'You block less than a Protection paladin: keep your health topped up before big hits.'),
+  group=guide('Pull smaller packs than a Protection paladin would.',{fury_,s('Consecration','The pack is on you.','Holds everything inside.'),furySeal,tankRight,shock,judge,tankStrike},
    'Do not keep Consecration going if it leaves you without Mana for the next pull.')})
 end
 local flash=s('Flash of Light','An ally has taken light or medium damage.','Fast and cheap. It is your normal heal.')
 local holyLight=s('Holy Light','An ally is badly hurt and will survive the cast.','Your big heal. With Infusion of Light, a critical Flash of Light or Holy Shock makes the next one 1 second faster.')
-local shockHeal=s('Holy Shock','Someone needs healing right now, or you are moving.','Instant.','Holy Shock')
+local shockHeal=s('Holy Shock','Someone cannot wait for a cast, or you are moving.','Instant, but it costs a lot of Mana for what it heals.','Holy Shock')
+local infusion=s('Holy Light','Infusion of Light is active and someone misses enough health to use it all.','Your big heal, 1 second faster. Do not waste it on a small wound.','Infusion of Light')
 write(P.PALADIN[1],{
  opener=guide('Bless everyone, set your aura, and stay within 40 yards of the tank.',{
+  s('Seal of Wisdom','Before the pull.','Judge it on the boss as your first action: everyone who hits it can get Mana back.'),
+  s('Judgement','You can get within 10 yards of the boss safely.','Puts Seal of Wisdom on it for 40 seconds.'),
   s('Oath of Light','The tank does not have it.','Your heals on that ally get stronger. It lasts 5 minutes.','Oath of Light'),
   s("Light's Vigil",'Group damage is coming.','Mark a party member now and you can heal the whole party at once.',"Light's Vigil"),flash},
   'Do not wait for someone to be nearly dead before your first heal.'),
- single=guide('Watch the tank and start the next heal before the hit lands.',{shockHeal,holyLight,flash,
+ single=guide('Watch the tank and start the next heal before the hit lands.',{shockHeal,infusion,flash,holyLight,
   s('Lay on Hands','The tank will die before any heal lands.','A full heal. It takes all your Mana.'),
   s('Cleanse','They have a harmful poison, disease or magic effect.','Removing it is often better than healing through it.')},
   'Do not use Holy Light on someone missing only a little health.'),
@@ -280,7 +289,7 @@ write(P.HUNTER[2],{
   s('Arcane Shot','You are moving or finishing one off.','Instant.')},'Volley can draw the whole pack to you. Give the tank a few seconds.'),
  burst=guide('Stand still for the full 15 seconds.',{rapid,
   s('Aimed Shot','Rapid Fire is active.','Get as many Aimed Shots into the window as you can.'),
-  tip('Rapid Killing is active.','Use your hardest shot next.','It makes the next shot 20% stronger, so do not spend it on Arcane Shot.')},
+  tip('Rapid Killing is active.','Use your hardest shot next.','It makes the next shot 20% stronger, so do not spend it on Arcane Shot.','Ability_Hunter_RapidKilling')},
   'Do not start Rapid Fire just before you have to run.')})
 local raptor=s('Raptor Strike','Every time it is ready.','It rides on your next swing. Keep it going all the time.')
 local mongoose=s('Mongoose Bite','It lights up after you dodge, or from Expose Prey on a marked target.','Strong and free of your other timers. Use it at once.')
@@ -292,6 +301,7 @@ write(P.HUNTER[3],{
   s('Aimed Shot','You have time for one shot.','A strong hit before melee.'),raptor},
   'Do not stay at medium range, where you can neither shoot nor hit.'),
  single=guide('Fight in melee with your best two-hander. Your pet attacks with you.',{mark,mongoose,raptor,kick,
+  s('Counterattack','It lights up after you parry.','A strong extra hit that also holds the enemy in place.','Counterattack'),
   s('Summon Hawk','You have learned it and the target will live a while.','Damage that keeps going while you fight.','Summon Hawk'),
   s('Immolation Trap','No one needs a Freezing Trap.','Works in combat too: drop it at your feet.'),
   s('Serpent Sting','Strider Kick carried you out of melee and it is missing.','One quick Sting, then go back in.',{requires={'Strider Kick'}}),
@@ -308,7 +318,8 @@ local ranged={};for key,value in pairs(P.HUNTER[3]) do ranged[key]=value end
 write(ranged,{
  opener=guide(hunterOpen,{mark,pull,sting,arcane},'On a boss, wait until the tank has it.'),
  single=guide('Stand still and let Auto Shot run.',{mark,aimed,sting,arcane,
-  s('Mongoose Bite','You are caught in melee and it lights up.','Use it while you get away.')},tooClose),
+  s('Raptor Strike','You can step in between two shots and it is ready.','Top Survival hunters weave melee hits in. Learn it once the shots are easy.'),
+  s('Mongoose Bite','You are in melee and it lights up, from a dodge or Expose Prey.','Strong and free of your other timers. It does not stack, so use it at once.')},tooClose),
  cleave=guide('Make sure nothing nearby is sheeped or trapped.',{mark,multi,sting,s('Serpent Sting','The second enemy will also live 15 seconds.','Put one on each.'),arcane},'Multi-Shot can break crowd control.'),
  group=guide('Your traps hit harder than those of other hunters.',{fireTrap,s('Volley','Three or more enemies are close together.','Your best damage from range.'),multi,arcane},'Give the tank a few seconds before Volley.'),
  burst=guide('Stand still for the full 15 seconds.',{rapid,s('Aimed Shot','Rapid Fire is active.','Your hardest shot, more often.')},'Do not start it just before you have to run.')})
@@ -324,7 +335,7 @@ local noControl='Do not hit an enemy that is sapped, blinded or sheeped.'
 local finish=guide('When the target has only a few seconds left.',{
  s('Eviscerate','The target dies soon and you have any combo points.','Points left on a dead target are lost.'),
  s('Slice and Dice','Another enemy is next and Slice and Dice is about to end.','Take the speed with you to the next one.')},
- 'Do not start Rupture or a fresh Slice and Dice on something about to die.')
+ 'Do not start Rupture on something about to die.')
 write(P.ROGUE[1],{
  opener=guide('Stealth, behind the target, poisons on.',{
   s('Ambush','You are stealthed behind it with a dagger.','Your biggest single hit.'),
@@ -344,7 +355,7 @@ write(P.ROGUE[1],{
  execute=finish,
  burst=guide('Get Slice and Dice up first.',{slice,
   s('Cold Blood','You have 5 combo points.','A sure critical Eviscerate.','Cold Blood'),
-  s('Vanish','You have threat, or want another Ambush.','Drops you out of the fight for a moment.')},'Do not use cooldowns while you run to the target.')})
+  s('Vanish','You have threat, or the target will live 18 seconds and has no Garrote.','Drops you out of the fight and gives you another Garrote or Ambush.')},'Do not use cooldowns while you run to the target.')})
 write(P.ROGUE[2],{
  opener=guide('Stealth, behind the target, poisons on.',{
   s('Cheap Shot','You are alone and it can be stunned.','4 seconds of peace and 2 combo points.'),
@@ -365,24 +376,27 @@ write(P.ROGUE[2],{
  execute=finish,
  burst=guide('Get Slice and Dice up, then use both together.',{slice,
   s('Adrenaline Rush','Your Energy is under 60.','Double Energy for 15 seconds. With a full bar you would waste it.','Adrenaline Rush'),
-  s('Blade Flurry','Any target, but two is best.','20% faster attacks even against one enemy.','Blade Flurry')},'Do not start them if you must leave melee soon.')})
+  s('Blade Flurry','Any target, but two is best.','20% faster attacks even against one enemy.','Blade Flurry'),
+  s('Cold Blood','You have 5 combo points.','A sure critical Eviscerate.','Cold Blood'),
+  s('Vanish','The target will live 18 seconds and has no Garrote.','Lets you use Garrote again in the middle of the fight.')},'Do not start them if you must leave melee soon.')})
+local subSlice=s('Slice and Dice','Rupture is running, Death Mark is not ready, and you have points to spend.','30% faster attacks. Most top Subtlety rogues rarely use it: their points go to Rupture and Death Mark.')
 local mark6=s('Death Mark','You have 5 combo points, your bleeds are on, and the target will live over 6 seconds.','Stores the damage you deal and releases it after 6 seconds. Garrote and Rupture count twice.','Death Mark')
 local rupture=s('Rupture','It is not running, you have 3 or more combo points, and the target will live 8 seconds.','Your bleeds are a big part of your damage, and Hemorrhage makes them 15% stronger.')
 write(P.ROGUE[3],{
  opener=guide('Stealth, behind the target, poisons on.',{
   s('Premeditation','You are stealthed and in range.','2 free combo points.','Premeditation'),
   s('Garrote','You are behind it, with any weapon.','A long bleed that Death Mark counts twice.'),
-  s('Ambush','You use a dagger and want one big hit.','Best on short fights.'),slice,
-  s('Hemorrhage','You are visible now.','Makes your bleeds stronger.','Hemorrhage')},'On a boss, let the tank get a few hits in first.'),
- single=guide(rogueRest..' Keep three things going: Slice and Dice, Rupture and Hemorrhage.',{slice,rupture,mark6,evis,
+  s('Ambush','You use a dagger and want one big hit.','Best on short fights.'),
+  s('Hemorrhage','You are visible now.','Makes your bleeds stronger.','Hemorrhage'),rupture,mark6},'On a boss, let the tank get a few hits in first.'),
+ single=guide(rogueRest..' Keep Garrote, Rupture and Hemorrhage on the target, then spend points on Death Mark.',{rupture,mark6,
   s('Ghostly Strike','Hemorrhage is on the target and you have fewer than 5 points.','A strong hit, and for 7 seconds Ambush and Garrote work without stealth.','Ghostly Strike'),
-  s('Garrote','Ghostly Strike or Vanish lets you use it and the old one has ended.','Keeps the second bleed going.'),shank,
+  s('Garrote','Ghostly Strike or Vanish lets you use it and the old one has ended.','Keeps the second bleed going.'),shank,subSlice,evis,
   s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),s('Sinister Strike','You have not learned Hemorrhage.','Your builder until then.',{unless='Hemorrhage'})},
   'Do not renew Rupture early: you throw away what is left of it.'),
- cleave=guide('Bleed both, then kill one.',{slice,rupture,
+ cleave=guide('Bleed both, then kill one.',{rupture,
   s('Rupture','The second enemy will live 8 seconds or more.','Leave it bleeding and go back.'),
-  s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),evis,shank},noControl),
- group=guide('Pick the most dangerous enemy and take it out.',{slice,s('Kidney Shot','A dangerous enemy must stop.','Up to 6 seconds of stun.'),rupture,evis,
+  mark6,s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),shank,evis},noControl),
+ group=guide('Pick the most dangerous enemy and take it out.',{s('Kidney Shot','A dangerous enemy must stop.','Up to 6 seconds of stun.'),rupture,mark6,evis,
   s('Hemorrhage','You need combo points.','Your builder.','Hemorrhage'),shank},noControl),
  execute=finish,
  burst=guide('Bleeds on first, then Death Mark, then hit as hard as you can for 6 seconds.',{rupture,mark6,
@@ -398,12 +412,13 @@ local flashHeal=s('Flash Heal','Someone will die before a slow heal lands.','Fas
 local great=s('Greater Heal','An ally is badly hurt and will survive the cast.','Your biggest heal for the Mana.')
 local heal=s('Heal','An ally is moderately hurt and safe for now.','Cheap. Use it when there is time.')
 local poh=s('Prayer of Healing','Three or more in the same party are hurt.','Heals the whole party. Stand still for the cast.')
-local mend=s('Prayer of Mending','Someone is about to be hit, usually the tank.','Heals when they are hit and jumps on, up to 5 times.','Prayer of Mending')
+local mend=s('Prayer of Mending','Every time it is ready, usually on the tank.','Heals when they are hit and jumps on, up to 5 times.','Prayer of Mending')
 local priestOut='Do not heal someone who is nearly full. You will need that Mana later.'
 local healOpen='Fortitude and Spirit on everyone, Inner Fire on yourself, full Mana.'
 local innerFocus=s('Inner Focus','Your next heal is a big one.','That heal is free and more likely to be critical.','Inner Focus')
 write(P.PRIEST[1],{
- opener=guide(healOpen,{shield,mend,renew,penHeal},'Do not shield a warrior or bear tank before the first hit if they need Rage. Ask them.'),
+ opener=guide(healOpen,{mend,s('Power Word: Shield','The tank has taken the first hit.','A shield before it can cost a warrior or bear tank their first Rage.'),penHeal,
+  s('Renew','The tank has the enemies.','Earlier, its healing can turn them to you.')},'Do not put Renew on before the pull.'),
  single=guide('Shield before the damage, Penance after it.',{shield,penHeal,flashHeal,great,mend,renew,heal},priestOut),
  cleave=guide('Shield the one who will be hit next. Heal the one who already was.',{shield,penHeal,flashHeal,s('Binding Heal','You and one ally are both hurt.','Heals both with one cast.'),renew},'Do not forget yourself.'),
  group=guide('Shield people before the group damage lands if you see it coming.',{poh,shield,mend,penHeal,
@@ -412,10 +427,11 @@ write(P.PRIEST[1],{
   s('Power Infusion','A caster or healer is about to do their most.','20% more spell damage and healing for 15 seconds.','Power Infusion'),innerFocus,
   s('Desperate Prayer','You are about to die.','An instant heal on yourself.')},'Do not give Power Infusion to a warrior or rogue: it only helps spells.')})
 write(P.PRIEST[2],{
- opener=guide(healOpen,{mend,renew,s('Contingency Plan','The tank may drop low suddenly.','A safety net: it shields and heals at 35% health.'),great},'Stand far enough back that enemies do not reach you.'),
+ opener=guide(healOpen,{mend,s('Contingency Plan','The tank may drop low suddenly.','A safety net: it shields and heals at 35% health.'),
+  s('Renew','The tank has the enemies.','Earlier, its healing can turn them to you.'),great},'Stand far enough back that enemies do not reach you.'),
  single=guide('Start a Greater Heal before the tank is low. Cancel it if the damage does not come.',{
   s('Divine Grace','The ally is below half health and in danger.','An instant big heal that also lets you shield them again.'),
-  flashHeal,great,mend,renew,heal,shield},priestOut),
+  flashHeal,mend,great,renew,heal,shield},priestOut),
  cleave=guide('Renew on both, then big heals on the lower one.',{renew,mend,flashHeal,great,s('Binding Heal','You and one ally are both hurt.','Heals both with one cast.')},priestOut),
  group=guide('Know which party each person is in. Your prayers heal one party.',{poh,mend,
   s('Holy Nova','Everyone is close to you and you must move.','Instant, but it reaches only 10 yards.','Holy Nova'),renew,flashHeal},'Do not start Prayer of Healing if one person will die during it. Save that one first.'),
@@ -424,7 +440,7 @@ write(P.PRIEST[2],{
 local swp=s('Shadow Word: Pain','It is missing and the target will live 10 seconds.','Cheap damage that keeps going while you cast. Let it run out before you renew it.')
 local plague=s('Devouring Plague','It is missing and the target will live long enough.','Strong damage over 24 seconds, and it heals you.')
 local blast=s('Mind Blast','Every time it is ready.','Your hardest direct hit. It draws a lot of threat.')
-local death=s('Shadow Word: Death','Mind Blast is not ready and you have plenty of health.','Instant damage. If the target survives, you lose 30% of your health.')
+local death=s('Shadow Word: Death','Every time it is ready, if you can spare the health.','Instant damage. If the target survives, you lose 30% of your health.')
 local flay=s('Mind Flay','Everything else is running or not ready.','Your filler, and it slows. Let it finish: with Improved Mind Flay each tick hits harder than the last.','Mind Flay')
 local embrace=s('Vampiric Embrace','Your party is taking damage.','Heals your party for 20% of your Shadow damage for 30 seconds.','Vampiric Embrace')
 write(P.PRIEST[3],{
@@ -432,7 +448,8 @@ write(P.PRIEST[3],{
   s('Shadowform','You are not in it.','10% more Shadow damage and half the Mana cost.','Shadowform'),blast,swp,plague,embrace,flay},'Do not lead with Mind Blast before the tank has a few hits in. Its threat is high.'),
  single=guide('Shadowform on. Shadow Weaving builds to 5 stacks as you go, so stay on one target.',{swp,plague,blast,death,embrace,flay,
   s('Smite','You have not learned Mind Flay.','Your filler until then.',{unless='Mind Flay'}),wand},'Do not cut Mind Flay short to renew a spell that still has time left.'),
- cleave=guide('Keep Shadow Word: Pain on both. Do the rest on one.',{swp,s('Shadow Word: Pain','The second enemy will live 10 seconds or more.','Put it on both.'),blast,plague,flay},'Do not switch your main target often: your stacks are on the old one.'),
+ cleave=guide('Keep Shadow Word: Pain on both. Do the rest on one.',{swp,s('Shadow Word: Pain','The second enemy will live 10 seconds or more.','Put it on both.'),blast,
+  s('Devouring Plague','You have Devouring Contagion: put it on the enemy that dies first.','When that one dies it jumps to 2 others nearby.','Devouring Contagion'),plague,death,flay},'Do not switch your main target often: your stacks are on the old one.'),
  group=guide('You are a damage-over-time caster. Spread it, then focus.',{
   s('Shadow Word: Pain','Each enemy that will live 10 seconds or more.','Go through the pack one by one. This is most of your damage here.'),
   s('Mind Blast','The tank has had 5 seconds with the pack.','On the kill target.'),flay,embrace},'If the pack dies in a few seconds, skip the spreading and just use Mind Blast and Mind Flay.'),
@@ -466,7 +483,7 @@ write(P.SHAMAN[1],{
   s('Lightning Bolt','The tank is about to pull.','Cast early so it lands right after the first hit.'),flame,
   s('Lightning Mastery','The tank has the target.','15 seconds of faster Lightning Bolts and no Chain Lightning cooldown.','Lightning Mastery'),bolt},'Do not put a Magma Totem next to enemies that are not yet in the fight.'),
  single=guide('Stand still, within reach of your totem\'s target (20 yards).',{searing,flame,
-  s('Chain Lightning','Clearcasting is active, or you have far more Mana than you need.','It hits a little harder than its cost is worth, so take it when it is free.'),bolt,wand},interruptNote),
+  s('Chain Lightning','Clearcasting is active, or your Mana will last the fight.','More damage than Lightning Bolt for much more Mana. Leave it out on a long fight.'),bolt,wand},interruptNote),
  cleave=guide('Drop the totem between them.',{magma,flame,s('Chain Lightning','Every time it is ready.','Hits both, the second for 30% less.'),nova,bolt},'Chain Lightning can jump to a sheeped enemy. Check first.'),
  group=guide('Walk in, drop the totem at the tank\'s feet, then walk out.',{magma,
   s('Chain Lightning','Every time it is ready.','Hits 3 enemies.'),nova,flame,bolt},'Your totem dies to a single hit: put it down again if it is gone.'),
@@ -478,13 +495,13 @@ local storm=s('Stormstrike','Every time it is ready.','150% weapon damage, and y
 local earth=s('Earth Shock','Flame Shock is already running.','Best right after Stormstrike, for the 20% bonus. It draws a lot of threat.')
 local maelstrom=s('Lightning Bolt','You have 5 stacks of Maelstrom Weapon.','At 5 stacks it is instant and free. With fewer it costs you weapon swings.','Maelstrom Weapon')
 local lshield=s('Lightning Shield','It is missing and you are being hit.','Hurts attackers. Lasts 10 minutes or 3 hits.')
-local enhStart='Imbue your weapons: Windfury in the main hand. Totems down where you will fight.'
+local enhStart='Windfury on your weapons. Totems down where you will fight.'
 write(P.SHAMAN[2],{
  opener=guide(enhStart,{soe,s('Grace of Air Totem','Your group fights in melee and has no better air totem.','Agility for the group.'),
   s('Magma Totem','The target will stay in one place.','Also lets you use Fire Nova.'),lshield,
   s('Flame Shock','You run in.','Instant, so it costs you nothing on the way.'),storm},'Do not use Earth Shock in the first seconds: its threat is high.'),
- single=guide('Stay behind the target and never stop swinging.',{soe,storm,flame,earth,maelstrom,
-  s('Fire Nova','You have Mana to spare and your fire totem is beside the target.','Extra damage. Drop it first when Mana runs low.',{requiresAny={'Magma Totem','Searing Totem'}}),
+ single=guide('Stay behind the target and never stop swinging.',{soe,storm,maelstrom,flame,earth,
+  s('Fire Nova','Every time it is ready and your fire totem is beside the target, while your Mana lasts.','Top players press it as often as Stormstrike. Drop it first when Mana runs low.',{requiresAny={'Magma Totem','Searing Totem'}}),
   s('Magma Totem','You have no fire totem and the target will live 20 seconds.','It hits a single target as well.'),
   s('Searing Totem','The target moves around, or you have not learned Magma Totem.','Shoots by itself up to 20 yards.'),lshield},interruptNote),
  cleave=guide('Bring both next to your fire totem.',{magma,storm,flame,nova,earth,maelstrom},'Do not cast Chain Lightning by hand: it costs you weapon swings.'),
@@ -548,28 +565,31 @@ write(P.MAGE[1],{
   s('Arcane Blast','Arcane Power is active.','High stacks and 30% more damage together.')},'Do not use Arcane Power when you are nearly out of Mana.')})
 local scorch=s('Scorch','You have Improved Scorch and the target has fewer than 5 stacks, or they end in 5 seconds.','15% more Fire damage from you. Five casts at the start, then one now and then.','Improved Scorch')
 local fblast=s('Fire Blast','Every time it is ready.','Instant, and its critical strikes build Heating Up.')
-local fball=s('Fireball','None of the above.','Your filler.')
+local fball=s('Fireball','You have not learned Improved Scorch.','Your filler until then.',{unless='Improved Scorch'})
+local scorchFill=s('Scorch','None of the above.','Your filler: short casts mean more critical strikes, and those build Heating Up. Most top Fire mages fill with it, not with Fireball.','Improved Scorch')
+local oneBlast=s('Arcane Blast','Heating Up is at 3 and you have no Arcane Blast stack.','One stack adds 12% of your Intellect as spell damage for the Pyroblast that follows.')
 write(P.MAGE[2],{
  opener=guide('Arcane Intellect on, full Mana, long range.',{
   s('Pyroblast','You are pulling for yourself, or the tank gives a countdown.','A long cast costs nothing before the fight.','Pyroblast'),scorch,
-  s('Combustion','The target has 5 stacks.','More critical strikes, and each one builds Heating Up.','Combustion'),fblast,fball},'On a boss, let the tank get a few hits in first.'),
- single=guide('Critical strikes build Heating Up. Three of them make Pyroblast very fast.',{pyro3,scorch,fblast,missiles,evo,fball,wand},
+  s('Combustion','The target has 5 stacks.','More critical strikes, and each one builds Heating Up.','Combustion'),fblast,scorchFill,fball},'On a boss, let the tank get a few hits in first.'),
+ single=guide('Critical strikes build Heating Up. Three of them make Pyroblast very fast.',{oneBlast,pyro3,scorch,fblast,missiles,evo,scorchFill,fball,wand},
   'Do not cast a slow Pyroblast with fewer than 3 stacks, unless they are about to run out.'),
  cleave=guide('Burn one down and let the area spells catch the other.',{pyro3,scorch,
   s('Blast Wave','Both are close to you.','Instant, hits both and slows them.','Blast Wave'),fblast,
-  s('Flamestrike','Both will stay in place for 8 seconds.','Only just worth the cast with two.'),fball},sheep),
+  s('Flamestrike','Both will stay in place for 8 seconds.','Only just worth the cast with two.'),scorchFill,fball},sheep),
  group=guide(mageGroup,{fstrike,s('Blast Wave','You can step next to the pack safely.','Instant, and slows them all.','Blast Wave'),
   s('Cone of Cold','You are close already.','Another instant hit.'),explosion,pyro3,fblast},'Flamestrike, step in, Blast Wave, step out. Do not stay among them.'),
  execute=guide('When the target has a few seconds left.',{s('Pyroblast','You have 2 or more Heating Up stacks.','Use them now. They are lost when the target dies.','Heating Up'),fblast,
   s('Scorch','There is no time for a Fireball.','A short cast.')},'Do not start a Fireball that will land on a dead target.'),
  burst=guide('Five Scorch stacks first.',{scorch,
-  s('Combustion','The target has 5 stacks of Fire Vulnerability.','10% more critical strike with every hit until you have had 3.','Combustion'),pyro3,fblast,fball},FEAR)})
+  s('Combustion','The target has 5 stacks of Fire Vulnerability.','10% more critical strike with every hit until you have had 3.','Combustion'),pyro3,fblast,scorchFill,fball},FEAR)})
 write(V.MAGE.frostfire,{
  opener=guide('Arcane Intellect on, full Mana, long range.',{s('Pyroblast','You are pulling for yourself, or the tank gives a countdown.','A long cast costs nothing before the fight.','Pyroblast'),
   s('Frostfire Bolt','The tank is about to pull.','Lands right after the first hit.'),fblast},'On a boss, let the tank get a few hits in first.'),
  burst=guide('Save it for when you can stand still.',{s('Combustion','You are about to cast several spells in a row.','10% more critical strike with every Fire hit until you have had 3.','Combustion'),
   s('Cold Snap','Cone of Cold has a long cooldown left and you can use it at once.','Resets your other Frost spells.','Cold Snap'),pyro3,fblast,s('Frostfire Bolt','None of the above.','Your filler.')},FEAR),
- single=guide('Frostfire Bolt works with your Fire and your Frost talents.',{pyro3,missiles,fblast,s('Frostfire Bolt','None of the above.','Your filler, and it slows.'),evo,wand},'Do not mix in Fireball or Frostbolt.'),
+ single=guide('Frostfire Bolt works with your Fire and your Frost talents.',{pyro3,scorch,missiles,
+  s('Ice Lance','You have Fingers of Frost and are moving.','Instant, and the target counts as frozen.','Fingers of Frost'),fblast,s('Frostfire Bolt','None of the above.','Your filler, and it slows. Fingers of Frost makes it count as hitting a frozen target.'),evo,wand},'Do not mix in Fireball or Frostbolt.'),
  group=guide(mageGroup,{fstrike,s('Blast Wave','You can step next to the pack safely.','Instant, and slows them all.','Blast Wave'),s('Cone of Cold','You are close already.','An instant hit that slows.'),explosion,blizzard},sheep)})
 local barrier=s('Ice Barrier','It is missing or about to end.','More than a shield: your Frost damage goes up 15%, and 5% more while it holds.','Ice Barrier')
 local lance=s('Ice Lance','You have Fingers of Frost. With one charge left, cast it just as your Frostbolt leaves your hand.','Counts as hitting a frozen target, so it deals 300% more. That way both spells use the last charge.')
@@ -595,7 +615,7 @@ local agonyAff=s('Bane of Agony','It is missing and the target will live 20 seco
 local doom=s('Bane of Doom','The target will live a full minute.','One big hit after 60 seconds. If the target dies earlier you get nothing.')
 local elements=s('Curse of the Elements','No other warlock has it on the target.','10% more magic damage for the whole group. Ask who does it.')
 local siphon=s('Siphon Life','It is missing and the target will live 20 seconds or more.','Damage and healing over 30 seconds.','Siphon Life')
-local tap=s('Life Tap','You are low on Mana and have over half your health.','Turns health into Mana. Best while you move, since you lose no cast.')
+local tap=s('Life Tap','You are under 30% Mana and have over half your health. Not in the last minute if your Mana will last.','Turns health into Mana. Best while you move, since you lose no cast.')
 local immo=s('Immolate','It is missing and the target will live long enough.','A burn, and other Fire spells build on it.')
 local sbolt=s('Shadow Bolt','Everything above is running.','Your filler. Its critical strikes raise your Shadow damage with Improved Shadow Bolt.')
 local trance=s('Shadow Bolt','Shadow Trance is active.','Instant. Use it before it runs out.','Nightfall')
@@ -628,8 +648,8 @@ write(P.WARLOCK[2],{
  opener=guide(lockOpen..' Send the demon in when the tank has the target.',{elements,doom,agony,corr,immo,brand},'Set your demon to follow, not to attack anything it likes.'),
  single=guide('Your demon is a big part of your damage. Keep it alive and on your target.',{elements,brand,doom,agony,corr,immo,
   s('Soul Fire','Decimation is active: the target is under 35% health and you just hit it.','A very fast Soul Fire. Use every one.','Decimation'),tap,
-  s('Shadow Bolt','You play with a Succubus or have Shadow talents.','Your Shadow filler.'),
-  s('Searing Pain','You play with an Imp or have Fire talents.','Your Fire filler, and it keeps the brand up.'),wand},'Do not let the demon stand in fire: move it with you.'),
+  s('Searing Pain','You play with an Imp, or gave up a Succubus for Fire damage.','Your Fire filler, and it keeps the brand up. Most top Demonology warlocks use it.'),
+  s('Shadow Bolt','You play with a Succubus, or gave up an Imp for Shadow damage.','Your Shadow filler.'),wand},'Do not let the demon stand in fire: move it with you.'),
  cleave=guide('Demon on the kill target.',{corr,s('Corruption','The second enemy will live long enough.','On both.'),agony,immo,brand,sbolt},'Do not touch a sheeped enemy with damage over time.'),
  group=guide(mageGroup,{hell,rain,s('Corruption','Enemies that will live 10 seconds or more.','Spread it if you cannot use Hellfire.'),sbolt},lockCare),
  execute=guide('Starts at 35% health with Decimation.',{s('Soul Fire','Decimation is active.','Your best spell in this part.','Decimation'),
@@ -641,7 +661,8 @@ local burn=s('Shadowburn','Every time it is ready and you have a Soul Shard.','I
 local incin=s('Incinerate','Immolate is on the target.','Your filler. It deals 25% more while Immolate burns.',{requires={'Incinerate'}})
 write(P.WARLOCK[3],{
  opener=guide(lockOpen,{s('Incinerate','The tank is about to pull.','Lands right after the first hit.',{requires={'Incinerate'}}),elements,immo,doom,conf,burn},'You can pull threat easily. Give the tank a few seconds.'),
- single=guide('Immolate is the base for everything else. Never let it drop.',{elements,immo,doom,agony,conf,burn,corr,tap,incin,
+ single=guide('Immolate is the base for everything else. Never let it drop.',{elements,immo,doom,agony,conf,burn,
+  s('Corruption','It is missing, the target will live long and your Mana lasts.','A small gain. Most top players leave it out.'),tap,incin,
   s('Shadow Bolt','You have not learned Incinerate.','Your filler until then.',{unless='Incinerate'}),wand},'Do not cast Conflagrate just before Immolate ends if it uses Immolate up.'),
  cleave=guide('Bane of Havoc makes you strong on two targets.',{
   s('Bane of Havoc','The second enemy will live a while.','15% of all damage you do to others also hits it. Put it on the one you are not attacking.','Bane of Havoc'),
@@ -673,12 +694,12 @@ write(P.DRUID[1],{
  burst=guide('You have few cooldowns: keep casting.',{
   s("Nature's Swiftness",'You must move, or someone needs an instant heal.','One instant Nature spell.',"Nature's Swiftness"),moonfire,swarm,setup,starfire},FEAR)})
 local rake=s('Rake','It is missing, you have fewer than 5 combo points and the target will live 6 seconds.','A bleed that also gives a combo point.')
-local rip=s('Rip','You have 5 combo points, it is missing and the target will live 12 seconds.','Your best finisher on lasting targets.')
-local bite=s('Ferocious Bite','You have 5 combo points and Rip is running.','Turns spare points into damage. It eats extra Energy, so use it when Energy is low.')
-local shred=s('Shred','You are behind the target.','Your best builder. With Clearcasting it is free.')
+local rip=s('Rip','You have 5 combo points (4 rather than leaving a gap), it is missing and the target will live 12 seconds.','Your best finisher on lasting targets.')
+local bite=s('Ferocious Bite','You have 5 combo points and Rip has more than 3 seconds left.','Turns spare points into damage. It eats extra Energy, so use it when Energy is low.')
+local shred=s('Shred','You are behind the target. Always when Clearcasting is active.','Your best builder, and free with Clearcasting.')
 local claw=s('Claw','You cannot get behind the target.','Your builder from the front.')
 local ff=s('Faerie Fire','It is missing and no one else keeps it.','505 less armor for 40 seconds.')
-local shift=s('Shifting Power','Energy is very low: 10 or less on a boss, 50 or less in short fights.','40 Energy for some Mana. In a long fight, save the Mana for when you are empty.')
+local shift=s('Shifting Power','You have 55 Energy or less. In a long fight wait until 10 or less, so your Mana lasts.','40 Energy for some Mana. Above 60 you would waste some of it.')
 write(P.DRUID[2],{
  opener=guide('Cat Form and Prowl, behind the target.',{ff,s('Ravage','You are prowling behind it.','A huge first hit.'),
   s('Pounce','You are alone and want a stun.','2 seconds of stun and a bleed.'),rake,shred},'On a boss, let the tank get a few hits in first.'),
@@ -694,7 +715,7 @@ local primal=s('Primal Bite','Every time it is ready.','Your strongest threat.',
 local lac=s('Lacerate','It has fewer than 5 stacks, or it ends in under 5 seconds.','A stacking bleed with high threat. Get to 5 quickly.')
 local lacFill=s('Lacerate','You are at 5 stacks and nothing else is ready.','Still good threat.')
 local swipe=s('Swipe','Three or more enemies are in front of you.','Hits 3 enemies.')
-local maul=s('Maul','You have 25 Rage or more after your other attacks.','Replaces your next swing with a harder one.')
+local maul=s('Maul','You have 35 Rage or more.','Replaces your next swing with a harder one.')
 local roar=s('Demoralizing Roar','It is missing.','Takes 204 attack power from everything near you.')
 write(A.bear,{
  opener=guide('Bear Form, full health, enemies turned away from the group.',{
@@ -713,7 +734,7 @@ local rejuv=s('Rejuvenation','An ally is taking damage and does not have it.','I
 local regrow=s('Regrowth','An ally took a bigger hit.','A quick heal now and more over 21 seconds. It also makes Swiftmend possible.')
 local mendNow=s('Swiftmend','Someone with Rejuvenation or Regrowth needs healing now.','Instant. It uses up that spell, so put it back after.','Swiftmend')
 local touch=s('Healing Touch','An ally is badly hurt but safe for the length of the cast.','Your biggest heal, and slow.')
-local growth=s('Wild Growth','Three or more in the same party are hurt.','Heals the whole party, most of it early.','Wild Growth')
+local growth=s('Wild Growth','Three or more in the same party are hurt. Best when Clearcasting makes it free.','Heals the whole party, most of it early.','Wild Growth')
 write(P.DRUID[3],{
  opener=guide('Mark of the Wild on everyone, Thorns on the tank, full Mana.',{
   s('Rejuvenation','On the tank just before or after the first hit.','It is ticking when the damage starts.'),regrow,mendNow},'Too early a Rejuvenation can turn enemies to you. Wait for the first hit if the tank is new.'),
@@ -731,10 +752,15 @@ write(P.DRUID[3],{
 
 ---------------------------------------------------------------- The other situations, per class
 -- role / tree on a step: only for that role or talent tree. PvP lists control first; the kill itself is the one-target list.
-local function only(step,limits) step.role,step.tree,step.notRole=limits.role,limits.tree,limits.notRole;return step end
-local kill=tip('The kill target cannot act or escape.','Play your one-target list with your big cooldowns first.','Everything above is there to give you this window.')
-local bandage=tip('The enemy is dead, stunned or busy with your group.','Use a bandage, or eat between pulls.','It saves your potions and your healer\'s Mana.')
-local potion=tip('You are under a third of your health and nothing else is ready.','Drink a healing potion or use a Healthstone.','Take it early enough to matter. Potions share a cooldown.')
+local function only(step,limits)
+ local copy={};for key,value in pairs(step) do copy[key]=value end
+ copy.role,copy.tree,copy.notRole,copy.notTree=limits.role,limits.tree,limits.notRole,limits.notTree;return copy
+end
+-- Poisons are items made with a skill, so a live character never "knows" them as spells.
+local function poison(name,when,why) local step=s(name,when,why,{action='Put '..name..' on the weapon.'});step.item=true;return step end
+local kill=tip('The kill target cannot act or escape.','Play your one-target list with your big cooldowns first.','Everything above is there to give you this window.','Ability_DualWield')
+local bandage=tip('The enemy is dead, stunned or busy with your group.','Use a bandage, or eat between pulls.','It saves your potions and your healer\'s Mana.','INV_Misc_Bandage_12')
+local potion=tip('You are under a third of your health and nothing else is ready.','Drink a healing potion or use a Healthstone.','Take it early enough to matter. Potions share a cooldown.','INV_Potion_54')
 local PULL='Move early and in short steps. Do your instant spells while you walk.'
 local STOP='Find out which cast must be stopped, and who does it.'
 local STOPNOT='Do not use it on the first cast you see. Bosses usually cannot be stunned.'
@@ -746,6 +772,16 @@ local PVP='Agree on the kill target. Slow it, stop its heals, then kill it.'
 local PVPNOT='Do not break your team\'s crowd control. Repeated stuns and fears on one player get shorter.'
 local situations={
  WARRIOR={
+  setup=guide('Your stance decides what you can press and how much threat you make.',{
+   s('Battle Shout','Always. Renew it every 3 minutes.','More attack power for everyone within 20 yards.'),
+   only(s('Defensive Stance','Always while you tank.','80% more threat and 10% less damage taken. Leave it only for a moment.'),{role='tank'}),
+   only(tip('You tank.','Wear a shield.','Shield Block, Shield Slam and Shield Wall need one, and Defiance gives 20% more threat with it.','INV_Shield_05'),{role='tank'}),
+   only(s('Battle Stance','Your normal stance as Arms.','Rend, Overpower and Sweeping Strikes need it.'),{tree=1,notRole='tank'}),
+   only(s('Berserker Stance','Your normal stance as Fury.','3% more critical strikes, and Whirlwind needs it. You take 10% more damage.'),{tree=2,notRole='tank'}),
+   only(s('Berserker Stance','For Whirlwind, then go back.','You take 10% more damage in it.'),{tree=1,notRole='tank'}),
+   s('Sunder Armor','You tank, or were asked to keep it up.','Five stacks, then one use before they run out.'),
+   s('Demoralizing Shout','You tank, or were asked to keep it up.','Enemies near you hit softer for 45 seconds.'),
+   s('Thunder Clap','You tank, or were asked to keep it up.','20% slower attacks for 30 seconds.')},'Do not change stance with a full Rage bar: you lose most of it.'),
   movement=guide(PULL,{
    s('Charge','You are out of combat and in Battle Stance.','Gets you there with Rage.'),
    s('Intercept','You are in combat, in Berserker Stance, with 10 Rage.','Closes the gap and stuns for 3 seconds.'),
@@ -766,7 +802,7 @@ local situations={
    s('Bloodrage','You need Rage and your health is safe.','20 Rage over 10 seconds. Good just before a pull.'),
    s('Berserker Rage','You are being hit, or have Improved Berserker Rage.','More Rage from damage taken.'),
    s('Heroic Strike','You are about to reach 100 Rage.','Rage over 100 is lost.'),
-   tip('You want to change stance.','Spend your Rage down first.','You keep only a small part of it, more with Tactical Mastery.')},'Do not sit at full Rage, and do not run dry just before Execute.'),
+   tip('You want to change stance.','Spend your Rage down first.','You keep only a small part of it, more with Tactical Mastery.','Ability_Warrior_OffensiveStance')},'Do not sit at full Rage, and do not run dry just before Execute.'),
   utility=guide('Small things that make your group safer.',{
    only(s('Taunt','An enemy leaves you for someone else.','Brings it back. Hit it hard straight after, or it will leave again.'),{role='tank'}),
    s('Battle Shout','It is missing on the melee players.','Everyone within 20 yards gets it.'),
@@ -789,29 +825,48 @@ local situations={
    s('Berserker Rage','A fear is coming.','You are immune for 10 seconds.'),
    s('Intimidating Shout','A healer or second enemy must be out of the fight.','8 seconds of fear.'),kill},PVPNOT)},
  PALADIN={
+  setup=guide('One aura, one seal and one blessing per player. With several paladins, each takes a different aura and blessing.',{
+   only(fury_,{role='tank'}),
+   only(furySeal,{role='tank'}),
+   only(s('Seal of Righteousness','Another tank has the boss.','Judging Seal of Fury would taunt the boss off them.'),{role='tank'}),
+   only(s('Righteous Fury','Turn it off if you are not the tank.','It would turn enemies to you.',{action='Turn Righteous Fury off.'}),{notRole='tank'}),
+   only(command,{role='damage'}),
+   only(s('Seal of Wisdom','Always, and judge it once on the boss.','Mana for you, and for everyone who hits the boss.'),{role='healer'}),
+   s('Devotion Aura','More armor for your party. Use it in the tank\'s party, or when you are not sure.','735 armor at level 60. The safe choice.'),
+   s('Retribution Aura','Every enemy that hits your party takes Holy damage. Use it when tanking packs or questing.','20 damage per hit at level 60. The more enemies hit you, the better.'),
+   s('Concentration Aura','Hits interrupt your party\'s casts less often. Use it for healers and casters, and in PvP.','35% chance to ignore each interruption.'),
+   s('Fire Resistance Aura','60 Fire resistance for the whole raid. Use it against Fire bosses, and the Frost or Shadow one against theirs.','One paladin is enough for these. The other auras reach only your party.'),
+   s('Blessing of Kings','On everyone, if you are the only paladin.','10% more of every stat. One blessing per paladin on each player.'),
+   s('Blessing of Might','On melee players, if Kings is taken.','More melee attack power.'),
+   s('Blessing of Wisdom','On healers and casters, if Kings is taken.','40 Mana every 5 seconds.')},'Do not run the same aura as another paladin in your party.'),
   movement=guide(PULL,{
    only(s('Holy Shock','Someone needs a heal, or the target is in range.','Instant.','Holy Shock'),{tree=1}),
    s('Judgement','You are within 10 yards.','Instant and works on the run.'),
    s('Blessing of Freedom','You or a friend are slowed or rooted.','10 seconds in which nothing can slow you.'),
    s('Cleanse','You have a moment out of reach.','Instant, and always useful.'),
-   tip('Your seal is about to run out.','Renew it while you walk.','You lose no swing for it.')},'You have no charge. Start walking before the others.'),
+   tip('Your seal is about to run out.','Renew it while you walk.','You lose no swing for it.','Spell_Holy_HolySmite')},'You have no charge. Start walking before the others.'),
   interrupt=guide(STOP..' You have a stun but no real interrupt.',{
    s('Hammer of Justice','The caster can be stunned.','6 seconds.'),
    s('Repentance','It is a humanoid and no one will hit it.','Up to 6 seconds.','Repentance')},'Tell your group early that you cannot stop a boss\'s cast.'),
   heal=guide(LIVE,{
    only(s('Holy Shield','Enemies hit you.','30% more block.','Holy Shield'),{role='tank'}),
-   s('Divine Shield','You are about to die.','12 seconds of safety. Heal yourself in it. Enemies will go for someone else.'),
+   s("Templar's Bulwark",'A dangerous hit is coming.','Absorbs damage equal to your full health for 8 seconds. Enemies stay on you.',"Templar's Bulwark"),
+   only(s('Divine Shield','You are about to die.','12 seconds of safety. Heal yourself in it. Enemies will go for someone else.'),{notRole='tank'}),
+   only(s('Divine Shield','You lose aggro. Only when nothing else is left.','Enemies go for your group. Cancel it and use Judgement with Seal of Fury to get them back.'),{role='tank'}),
    s('Lay on Hands','You or the tank are about to die.','A full heal for all your Mana.'),
    s('Hammer of Justice','One enemy is beating you.','6 seconds is enough for two heals.'),
    s('Holy Light','You have two safe seconds.','Your big heal.'),
    s('Flash of Light','You have a short moment.','Quick and cheap.'),potion},'After one of the protections you cannot use another for a minute.'),
   resources=guide('You have a small Mana pool. Spend it on what matters for your job.',{
+   s('Seal of Wisdom','Mana is getting low, or nobody has it on the boss yet.','Your swings can bring back 90 Mana each. Switch back to your normal seal when you are safe.'),
+   s('Judgement','Seal of Wisdom is on you and the target does not have it.','For 40 seconds everyone who hits the target can get Mana back. Your swings keep it going.'),
    s('Blessing of Wisdom','No other blessing helps you more.','40 Mana every 5 seconds.'),
-   s('Seal of Wisdom','You are questing and low on Mana, or no one has judged it on the boss.','Your swings bring back Mana.'),
    only(s('Flash of Light','The damage is light.','Your cheapest healing for the Mana.'),{role='healer'}),
-   tip('Mana gets low.','Drop Consecration first.','It is your most expensive habit.'),
-   tip('The fight is over.','Drink before the next pull.','Do not wait until you are empty.')},'Do not enter a boss fight with half your Mana.'),
+   tip('Mana gets low.','Drop Consecration first.','It is your most expensive habit.','Spell_Holy_InnerFire'),
+   tip('The fight is over.','Drink before the next pull.','Do not wait until you are empty.','INV_Drink_07')},'Do not enter a boss fight with half your Mana.'),
   utility=guide('Few classes can save a friend as well as you.',{
+   only(s('Judgement','An enemy leaves you. Seal of Fury must be on.','This is your taunt: 3 seconds on you. Hit it hard straight after.'),{role='tank'}),
+   only(s('Swift Judgement','It leaves you and Judgement is not ready.','A second taunt with Seal of Fury on.','Swift Judgement'),{role='tank'}),
    s('Blessing of Protection','A healer or caster is being hit.','No physical damage for 10 seconds, and most enemies leave. Never on the tank.'),
    s('Cleanse','A friend has poison, disease or a harmful magic effect.','Removes one of each.'),
    s('Purify','You have not learned Cleanse.','Poison and disease.',{unless='Cleanse'}),
@@ -826,19 +881,30 @@ local situations={
    s('Divine Shield','You will not make it.','12 seconds to get away or to heal.')},RUNNOT),
   pvp=guide(PVP,{
    s('Blessing of Freedom','They slow or root you.','Use it when they do, not before.'),
+   s('Seal of Justice','You are on the target and want to hold it there.','Each swing can stun for 2 seconds. Judge it and they cannot run for 10 seconds.'),
    s('Hammer of Justice','The target is about to heal, or is low.','6 seconds without an answer.'),
    s('Repentance','A second enemy must stay out.','Up to 6 seconds.','Repentance'),
-   s('Seal of Justice','The target keeps running away.','Its hits can stun.'),
    s('Voice of Truth','They want to stop your heal.','6 seconds in which they cannot.'),
    s('Blessing of Protection','A warrior or rogue is on your healer.','10 seconds of peace.'),
    s('Cleanse','A friend is slowed or feared by magic.','Frees them.'),kill},PVPNOT)},
  HUNTER={
+  setup=guide('One aspect at a time. Change it when what you do changes.',{
+   s('Aspect of the Hawk','You shoot. This is your normal one.','More ranged attack power.'),
+   s('Aspect of the Beast','You fight in melee.','More melee attack power.'),
+   s('Aspect of the Monkey','Enemies hit you and you cannot get away.','8% more dodge, but less damage.'),
+   s('Aspect of the Pack','You travel with a group and nothing attacks.','30% faster for all, but any hit dazes. Turn it off before the pull.'),
+   s('Aspect of the Wild','The boss deals a lot of Nature damage.','60 Nature resistance for the whole raid. One hunter is enough.'),
+   s('Trueshot Aura','Always.','More ranged attack power for the raid. It lasts 30 minutes.'),
+   s("Hunter's Mark",'On the boss or kill target, one hunter is enough.','More ranged attack power against it for all.'),
+   s('Track Beasts','You have Improved Tracking: track the kind of creature you fight, not only beasts.','5% more damage to that kind, only while you track it.',{talent='Improved Tracking',action='Track the kind of creature you fight.'}),
+   s('Feed Pet','Your pet is not happy.','A happy pet deals more damage. Feed it between pulls.'),
+   gated(tip('You have Lone Wolf.','Fight without a pet.','20% more damage while no pet is out.','Ability_Hunter_BeastCall'),'Lone Wolf')},'Never fight in Aspect of the Cheetah or the Pack.'),
   movement=guide('Move between shots: Auto Shot needs you to stand still for a moment.',{
    s('Arcane Shot','You are in range.','Instant.'),
    s('Serpent Sting','It is missing.','Instant.'),
    s('Summon Hawk','It is ready.','Instant, and the hawk keeps attacking.','Summon Hawk'),
    s('Aspect of the Cheetah','You have a long way to go and nothing is hitting you.','30% faster. A hit will daze you, so switch back in time.'),
-   tip('You only need a few steps.','Fire Auto Shot, step, stop, fire again.','You lose no shot when you step right after one.')},'Do not cancel an Aimed Shot for a step you could take after it.'),
+   tip('You only need a few steps.','Fire Auto Shot, step, stop, fire again.','You lose no shot when you step right after one.','Ability_Hunter_RunningShot')},'Do not cancel an Aimed Shot for a step you could take after it.'),
   interrupt=guide(STOP..' You have no real interrupt.',{
    s('Scatter Shot','The caster is close and can be disoriented.','4 seconds.','Scatter Shot'),
    s('Intimidation','Your pet is on the caster.','A 3 second stun.','Intimidation'),
@@ -850,9 +916,9 @@ local situations={
    s('Freezing Trap','One enemy is on you.','Drop it at your feet and walk away.'),
    s('Mend Pet','Your pet holds the enemy and is getting low.','While it lives, you are safe.'),bandage,potion},LIVENOT),
   resources=guide('Shots cost Mana, Auto Shot does not. It is most of your damage.',{
-   tip('Mana is under 30%.','Drop Arcane Shot first, then Serpent Sting. Keep Aimed Shot.','You lose the least damage in that order.'),
+   tip('Mana is under 30%.','Drop Arcane Shot first, then Serpent Sting. Keep Aimed Shot.','You lose the least damage in that order.','INV_Potion_76'),
    s('Feign Death','You are out of Mana in a long fight.','You may leave combat and can drink a few seconds.'),
-   tip('You are questing.','Use Serpent Sting and Auto Shot, and little more.','Your pet and bow do the rest, and you never have to drink.')},'Do not start a boss with little ammunition or a hungry pet.'),
+   tip('You are questing.','Use Serpent Sting and Auto Shot, and little more.','Your pet and bow do the rest, and you never have to drink.','INV_Weapon_Bow_07')},'Do not start a boss with little ammunition or a hungry pet.'),
   utility=guide('Your traps and shots solve problems for the group.',{
    s('Freezing Trap','The group wants one enemy out of the fight.','Up to 20 seconds. Place it before the pull and lead the enemy in.'),
    s('Tranquilizing Shot','A boss goes into a frenzy.','Removes it. Agree on an order with other hunters.'),
@@ -877,10 +943,19 @@ local situations={
    s('Intimidation','They start a heal.','A 3 second stun.','Intimidation'),
    s('Flare','A rogue or druid is around.','Put it at your feet.'),kill},PVPNOT)},
  ROGUE={
+  setup=guide('Both weapons need poison before every dungeon and boss. It lasts 30 minutes.',{
+   poison('Instant Poison','On one weapon, from level 20.','Extra damage on many of your hits.'),
+   poison('Deadly Poison','On the other weapon, from level 30.','Stacks up to 5 times on enemies that live longer.'),
+   only(s('Slice and Dice','Always in a fight.','30% faster attacks, so more poison and more Energy effects.'),{tree=1}),
+   only(s('Slice and Dice','Always in a fight.','30% faster attacks, so more poison and more Energy effects.'),{tree=2}),
+   only(s('Rupture','Always on a boss.','Your bleeds are your damage. Hemorrhage makes them 15% stronger.'),{tree=3}),
+   poison('Crippling Poison','PvP, or enemies that run away.','Slows them by half or more.'),
+   poison('Wound Poison','PvP against a healer.','Heals on the target do less.'),
+   poison('Mind-numbing Poison','PvP against a caster.','Their casts take longer.')},'Check your poisons after a wipe or a long run: charges run out.'),
   movement=guide(PULL,{
    s('Sprint','You have a long way to go, or must get back quickly.','70% faster for 15 seconds.'),
    s('Slice and Dice','You have points and must leave soon.','Do not let your points rot.'),
-   tip('You will be away for a few seconds.','Let your Energy fill, but leave melee with little of it.','At full Energy you lose what comes in.')},'Do not Sprint into the enemy before the tank.'),
+   tip('You will be away for a few seconds.','Let your Energy fill, but leave melee with little of it.','At full Energy you lose what comes in.','Spell_Shadow_ShadowWordDominate')},'Do not Sprint into the enemy before the tank.'),
   interrupt=guide(STOP..' You are the best at this.',{
    s('Kick','Your cast is coming. Keep 25 Energy.','Blocks that magic school for 5 seconds.'),
    s('Kidney Shot','Kick is not ready and the enemy can be stunned.','2 to 6 seconds.'),
@@ -895,8 +970,8 @@ local situations={
   resources=guide('Energy comes back by itself. Your job is never to be full.',{
    s('Shank','You have 75 Energy or less.','25 Energy back, and it hits.'),
    s('Adrenaline Rush','You are low on Energy.','Double Energy for 15 seconds.','Adrenaline Rush'),
-   tip('Slice and Dice is safe and no Kick is coming.','Wait until you have 60 Energy or more before you spend.','You react faster with something in the bar.'),
-   tip('You have 5 combo points.','Use a finisher.','Further points are lost.')},'Do not press buttons as soon as they light up if Slice and Dice is about to end.'),
+   tip('Slice and Dice is safe and no Kick is coming.','Wait until you have 60 Energy or more before you spend.','You react faster with something in the bar.','Spell_Shadow_ShadowWordDominate'),
+   tip('You have 5 combo points.','Use a finisher.','Further points are lost.','Ability_Rogue_Eviscerate')},'Do not press buttons as soon as they light up if Slice and Dice is about to end.'),
   utility=guide('Much of your value happens before the pull.',{
    s('Sap','It is a humanoid that is not fighting yet.','Up to 45 seconds out of the fight.'),
    s('Expose Armor','No warrior keeps Sunder up and the group is mostly physical.','Up to 2250 less armor with 5 points. It does not add to Sunder.'),
@@ -919,6 +994,13 @@ local situations={
    s('Blind','You want to start over, or stop a healer.','Up to 10 seconds.'),
    s('Vanish','You are losing, or want another opener.','Starts the whole list again.'),kill},PVPNOT)},
  PRIEST={
+  setup=guide('Buff before the pull, not during it. Drink after buffing.',{
+   s('Power Word: Fortitude','Everyone, always.','More Stamina for an hour.'),
+   s('Divine Spirit','Everyone who uses Mana.','More Spirit, so more Mana back.'),
+   s('Inner Fire','Yourself, always. It ends after 20 hits.','Much more armor.'),
+   s('Shadowform','You are Shadow. Leave it only to heal in an emergency.','More Shadow damage for half the Mana, and 15% less physical damage taken.'),
+   s('Shadow Protection','The enemies deal Shadow damage.','60 Shadow resistance.'),
+   s('Fear Ward','A boss will fear. Put it on the tank before the pull.','The next fear fails. It lasts 3 minutes.')},'Do not buff in the middle of a fight unless someone was just brought back.'),
   movement=guide(PULL,{
    only(s('Prayer of Mending','It is not on anyone.','Instant.','Prayer of Mending'),{role='healer'}),
    s('Power Word: Shield','You or a friend will be hit.','Instant.'),
@@ -939,10 +1021,11 @@ local situations={
    s('Flash Heal','The shield is up.','Quick. In Shadowform you must leave the form first.'),potion},'Run toward the tank, not away from it.'),
   resources=guide('Five seconds after your last spell, Spirit brings your Mana back faster.',{
    s('Inner Focus','Your next spell is an expensive one.','That one is free. Use it whenever it is ready.','Inner Focus'),
-   only(tip('Nobody is in danger.','Stop casting for a few seconds.','You get more Mana from a pause than you save with small heals.'),{role='healer'}),
+   only(tip('Nobody is in danger.','Stop casting for a few seconds. Cancel a heal nobody needs.','You get more Mana from a pause than you save with small heals.','INV_Drink_07'),{role='healer'}),
    only(s('Heal','There is time.','More healing for your Mana than Flash Heal.'),{role='healer'}),
+   only(s('Greater Heal','The wound is smaller than the heal.','Use a lower rank from your spellbook: it costs much less Mana.'),{role='healer'}),
    s('Shadowform','You are not in it.','Shadow spells cost half.','Shadowform'),
-   tip('You are questing.','Kill with your wand when the enemy is low.','You hardly ever need to drink.')},'Do not drink your Mana potion last: use it as soon as you miss that much Mana.'),
+   tip('You are questing.','Kill with your wand when the enemy is low.','You hardly ever need to drink.','INV_Wand_01')},'Do not drink your Mana potion last: use it as soon as you miss that much Mana.'),
   utility=guide('Look at your group\'s debuffs, not only at health bars.',{
    s('Dispel Magic','A friend has a harmful magic effect, or an enemy a good one.','Removes 2.'),
    s('Abolish Disease','A friend is diseased.','Keeps curing for 20 seconds.'),
@@ -965,13 +1048,25 @@ local situations={
    s('Mind Control','They stand near an edge.','Up to a minute.'),
    only(s('Penance','You or a friend are low.','Fast healing.','Penance'),{role='healer'}),kill},PVPNOT)},
  SHAMAN={
+  setup=guide('One totem of each element, one shield on you, one imbue per weapon.',{
+   only(s('Windfury Weapon','On your weapons, always. It lasts an hour.','20% chance for 2 extra attacks.'),{tree=2}),
+   only(s('Rockbiter Weapon','You have not learned Windfury Weapon.','More attack power, but also more threat.',{unless='Windfury Weapon'}),{tree=2}),
+   only(lshield,{tree=2}),
+   s('Water Shield','Always. It has 3 charges.','Mana when you are hit and from your critical spells.'),
+   only(s('Lightning Shield','You have not learned Water Shield.','Hurts attackers.',{unless='Water Shield'}),{tree=1}),
+   s('Strength of Earth Totem','Earth, normally, if someone fights in melee.','Strength for everyone near it.'),
+   s('Tremor Totem','Earth, when a fear, charm or sleep is coming.','Frees your party again and again.'),
+   s('Windfury Totem','Air, if other players in your group fight in melee.','Extra attacks for them. It does nothing for you with Windfury on your weapon.'),
+   s('Grace of Air Totem','Air, if there are rogues, hunters or cats, or you are the only melee.','More Agility.'),
+   s('Mana Spring Totem','Water, normally.','Mana for your party.'),
+   only(s('Searing Totem','Fire, on one target.','Shoots by itself. Use Magma Totem for more enemies.'),{notRole='healer'})},'Totems do not follow you. Put them down again when the fight moves.'),
   movement=guide(PULL,{
    s('Flame Shock','It is missing.','Instant.'),
    s('Earth Shock','You do not need it for an interrupt.','Instant.'),
    only(s('Riptide','Someone is hurt.','Instant.','Riptide'),{tree=3}),
    s('Lightning Bolt','You have 5 stacks of Maelstrom Weapon.','Instant then.','Maelstrom Weapon'),
    s('Ghost Wolf','You are outdoors and have a long way.','40% faster.'),
-   tip('The group moves on.','Put your totems down again at the new place.','They reach only about 20 to 30 yards.')},'Do not leave your totems behind and forget them.'),
+   tip('The group moves on.','Put your totems down again at the new place.','They reach only about 20 to 30 yards.','Spell_Nature_StoneSkinTotem')},'Do not leave your totems behind and forget them.'),
   interrupt=guide(STOP..' You can do it from range.',{
    s('Earth Shock','It is your cast. Do not use other shocks shortly before.','Blocks that magic school for 2 seconds. All shocks share a cooldown.'),
    s('Grounding Totem','A single-target spell is coming at your party.','The totem takes it instead.')},'The block lasts only 2 seconds, so be ready for the next cast.'),
@@ -987,7 +1082,7 @@ local situations={
    s('Mana Spring Totem','Your party has Mana users.','Mana for everyone.'),
    s('Mana Tide Totem','You are under about 70% Mana.','A lot in 12 seconds. Then put Mana Spring back.','Mana Tide Totem'),
    only(s('Stormstrike','Every time it is ready.','With Improved Stormstrike, half your Mana regeneration goes on while casting.','Stormstrike'),{tree=2}),
-   only(tip('Mana is low.','Leave out Fire Nova and Chain Lightning first.','They give the least damage for their Mana.'),{notRole='healer'})},'Do not renew totems that still have minutes to go.'),
+   only(tip('Mana is low.','Leave out Fire Nova and Chain Lightning first.','They give the least damage for their Mana.','INV_Potion_76'),{notRole='healer'})},'Do not renew totems that still have minutes to go.'),
   utility=guide('Pick totems for the people around you.',{
    s('Windfury Totem','Your party has warriors or other melee.','Extra attacks for them.'),
    s('Strength of Earth Totem','Your party fights in melee.','Strength.'),
@@ -1011,6 +1106,14 @@ local situations={
    s('Tremor Totem','They can fear.','Place it before.'),
    s("Nature's Swiftness",'You are about to die.','An instant Healing Wave.',"Nature's Swiftness"),kill},PVPNOT)},
  MAGE={
+  setup=guide('One armor at a time. Everything here is done before the pull.',{
+   s('Arcane Intellect','Everyone who uses Mana, always.','More Mana and spell critical strikes.'),
+   s('Mage Armor','Your normal armor in groups.','Half your Mana regeneration goes on while you cast.'),
+   s('Ice Armor','Enemies hit you: questing or PvP.','More armor, and attackers are slowed.'),
+   s('Frost Armor','You have not learned Ice Armor.','More armor, and attackers are slowed.',{unless='Ice Armor'}),
+   s('Ice Barrier','Just before the pull, then whenever it is missing.','Your Frost damage goes up 15% with it.'),
+   tip('Before a dungeon, and after each use.','Conjure your best mana gem.','Extra Mana you can use at once in a fight.','INV_Misc_Gem_Ruby_01'),
+   s('Conjure Water','Before the dungeon.','Enough for you and the healer.')},'Do not go into a boss fight in Ice Armor if Mana is your problem.'),
   movement=guide(PULL,{
    s('Fire Blast','It is ready.','Instant.'),
    s('Ice Lance','You have Fingers of Frost.','Instant.','Fingers of Frost'),
@@ -1030,7 +1133,7 @@ local situations={
    s('Fire Ward','Fire damage is coming.','Absorbs 913.'),
    s('Frost Ward','Frost damage is coming.','Absorbs 1004.'),bandage,potion},'Stop casting when an enemy turns to you. Your threat keeps it there.'),
   resources=guide('Mana is your fight length. Plan Evocation and your gem.',{
-   tip('You miss as much Mana as your gem gives.','Use your mana gem.','Early, so it can be ready again in a long fight. Conjure a new one after.'),
+   tip('You miss as much Mana as your gem gives.','Use your mana gem.','Early, so it can be ready again in a long fight. Conjure a new one after.','INV_Misc_Gem_Ruby_01'),
    s('Evocation','You are under 20% Mana and can stand still for 8 seconds.','Most of your Mana back.'),
    s('Mage Armor','You run out of Mana in fights.','Half your regeneration goes on while casting.'),
    only(s('Arcane Missiles','You have Arcane Blast stacks and Mana is short.','Lets the stacks run out.'),{tree=1}),
@@ -1058,6 +1161,19 @@ local situations={
    s('Presence of Mind','They are low.','An instant finish.','Presence of Mind'),
    s('Ice Block','All of them are on you.','10 seconds.','Ice Block'),kill},PVPNOT)},
  WARLOCK={
+  setup=guide('Choose your demon before the pull. A new one takes a long cast and a Soul Shard.',{
+   s('Demon Armor','Always.','More armor, Shadow resistance and health back.'),
+   s('Demon Skin','You have not learned Demon Armor.','More armor and health back.',{unless='Demon Armor'}),
+   only(s('Demonic Sacrifice','You have Demonic Pact: sacrifice one demon, then summon another and keep both bonuses.','A sacrificed Succubus gives 15% more Fire damage, an Imp 15% more Shadow damage.',{talent='Demonic Pact'}),{tree=2}),
+   only(s('Demonic Sacrifice','Before the fight: sacrifice a Succubus.','15% more Fire damage for 2 hours. Summoning a new demon ends it.'),{tree=3}),
+   s('Summon Succubus','Dungeons and raids, for damage. She can also seduce a humanoid.','Watch where she stands: she goes into melee.'),
+   s('Summon Imp','You play Fire Demonology, or want a demon that stays at range.','He shoots from where you are and dies less.'),
+   s('Summon Felhunter','Casters must be stopped, or PvP.','Spell Lock is your only interrupt.'),
+   s('Summon Voidwalker','You are questing.','He holds the enemy while you cast.'),
+   s('Soul Link','Always, after summoning.','Your demon takes 30% of your damage, and both of you deal 3% more.'),
+   only(s('Create Spellstone','On your weapon, as Affliction.','2% faster casts and more Shadow damage.'),{tree=1}),
+   only(s('Create Firestone','On your weapon, if your filler is a Fire spell.','2% more critical strikes and more Fire damage.'),{notTree=1}),
+   s('Curse of the Elements','On the boss, if no other warlock has it.','10% more magic damage for the whole raid.')},'Do not pull before your demon, your stones and the curse plan are ready.'),
   movement=guide(PULL..' You are good at this: most of your spells are instant.',{
    s('Corruption','It is missing.','Instant with Improved Corruption.'),
    s('Bane of Agony','It is missing and you use it.','Instant.'),
@@ -1072,7 +1188,7 @@ local situations={
    s('Curse of Tongues','No one can stop the casts.','Casts take 60% longer.'),
    s('Fear','The caster can be feared and no other pack is near.','It cannot cast while it runs.')},'In a dungeon, a fear may bring the next pack.'),
   heal=guide(LIVE,{
-   tip('You are under half your health.','Use your Healthstone.','It shares no cooldown with your spells. Make a new one after.'),
+   tip('You are under half your health.','Use your Healthstone.','It shares no cooldown with your spells. Make a new one after.','INV_Stone_04'),
    s('Sacrifice','Your Voidwalker is out and you are in trouble.','Absorbs up to 1931 damage.'),
    s('Death Coil','An enemy is on you.','Sends it away for 3 seconds and heals you.'),
    s('Drain Life','You have 5 quiet seconds.','Steady healing while you deal damage.'),
@@ -1109,6 +1225,15 @@ local situations={
    s('Howl of Terror','Two or more are on you.','They all run.'),
    s('Drain Mana','A healer has been left alone.','It runs dry.'),kill},PVPNOT)},
  DRUID={
+  setup=guide('Your form is your stance, armor and weapon. Buff before you shift.',{
+   s('Mark of the Wild','Everyone, always.','More armor, stats and resistances for an hour.'),
+   s('Thorns','The tank, always. It lasts 10 minutes.','Hurts every attacker, which also helps the tank\'s threat.'),
+   only(s('Moonkin Form','Always in a fight.','3% critical strikes for the raid, more Clearcasting and a lot of armor.'),{tree=1}),
+   only(s('Cat Form','Always in a fight, behind the target.','Your damage form.'),{tree=2,role='damage'}),
+   only(s('Dire Bear Form','Always while you tank.','Health and armor. You hold nothing outside it.'),{role='tank'}),
+   only(s('Bear Form','You have not learned Dire Bear Form.','Health and armor. You hold nothing outside it.',{unless='Dire Bear Form'}),{role='tank'}),
+   s('Faerie Fire','On the boss, if no one else has it up.','505 less armor for 40 seconds.'),
+   only(s('Demoralizing Roar','On every enemy you tank.','They hit softer.'),{role='tank'})},'Leaving your form as a tank means you die or lose the enemies. Do it only when you hold nothing.'),
   movement=guide(PULL,{
    only(s('Moonfire','It is missing.','Instant.'),{tree=1}),
    only(s('Insect Swarm','It is missing.','Instant.','Insect Swarm'),{tree=1}),
@@ -1133,8 +1258,9 @@ local situations={
    s('Innervate','You or a healer are under about 40% Mana.','Use it early, so it can be ready again.'),
    only(s('Shifting Power','You are in Cat Form with little Energy.','Energy for Mana.'),{tree=2}),
    only(s('Enrage','You are about to pull as a bear.','30 Rage, but less armor for 10 seconds.'),{role='tank'}),
-   tip('Clearcasting is active.','Use your most expensive spell or attack.','It is free.'),
-   only(tip('Nobody is in danger.','Let your heals over time work and stop casting.','Your Mana comes back faster after 5 seconds.'),{role='healer'})},'Do not change forms so often that no Mana is left.'),
+   tip('Clearcasting is active.','Use your most expensive spell or attack: Regrowth or Wild Growth, Starfire, Shred.','It is free.','Spell_Shadow_ManaBurn'),
+   only(s('Wrath','Nobody needs healing. Use rank 1.','Almost free, and each cast can bring Clearcasting for your next big heal.'),{role='healer'}),
+   only(tip('Nobody is in danger.','Let your heals over time work and stop casting.','Your Mana comes back faster after 5 seconds.','INV_Drink_07'),{role='healer'})},'Do not change forms so often that no Mana is left.'),
   utility=guide('You can do a little of everything. Do it before it is urgent.',{
    only(s('Growl','An enemy leaves you.','Brings it back. Hit it straight after.'),{role='tank'}),
    s('Rebirth','A tank or healer died in the fight.','Only you can do this in combat.'),
@@ -1166,14 +1292,22 @@ function A:Situations(class,index,role,base)
  for kind,recipe in pairs(situations[class] or {}) do
   local steps={}
   for _,step in ipairs(recipe.steps) do
-   if (not step.role or step.role==role) and (not step.tree or step.tree==index) and step.notRole~=role then steps[#steps+1]=step end
+   if (not step.role or step.role==role) and (not step.tree or step.tree==index) and step.notRole~=role and step.notTree~=index then steps[#steps+1]=step end
   end
   result[kind]=A.recipe(recipe.prepare,steps,recipe.avoid)
  end
  return result
 end
 
+-- A spell that comes from a talent is only shown with that talent, also where the list does not say so.
+local function gate(class,value,seen)
+ if type(value)~='table' or seen[value] then return end;seen[value]=true
+ if value.kind=='Guide' and value.spell and not value.talent and FC.ForeverSpellCatalog.classes[class].talents[value.spell] then value.talent=value.spell end
+ for _,child in pairs(value) do gate(class,child,seen) end
+end
+gate('DRUID',A.bear,{});gate('PRIEST',A.disciplineDamage,{})
 for class in pairs(FC.ForeverSpellCatalog.classes) do
+ for _,lists in ipairs({situations[class] or {},P[class] or {},V[class] or {}}) do gate(class,lists,{}) end
  FC.ReconcileForeverScenario(class,situations[class]);FC.ReconcileForeverScenario(class,P[class]);FC.ReconcileForeverScenario(class,V[class])
 end
 FC.ReconcileForeverScenario('DRUID',A.bear);FC.ReconcileForeverScenario('PRIEST',A.disciplineDamage)

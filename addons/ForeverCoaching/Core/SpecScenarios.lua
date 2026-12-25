@@ -90,14 +90,15 @@ function S:ApplyActions(result,talents,current,buildTitle)
   local id=info and safe(function() return info.spellID end)
   return id and ((not pet and safe(IsPlayerSpell,id)==true) or safe(IsSpellKnown,id,pet==true)==true or (not pet and C_SpellBook and safe(C_SpellBook.IsSpellKnown,id))==true) or false
  end
- local titles={single='Single target (ST)',cleave='Cleave (two targets)',aoe='Area damage / group pressure (AoE)',pvp='PvP: control and kill sequence',kite='Kiting: create distance',heal='Healing: save an ally or yourself',interrupt='Interrupts: stop the cast',burst='Burst and cooldown windows',movement='Movement and positioning',utility='Dispels and group utility',resources='Resource pressure and next pull'}
+ local titles={single='Single target (ST)',cleave='Cleave (two targets)',aoe='Area damage / group pressure (AoE)',pvp='PvP: control and kill sequence',kite='Kiting: create distance',heal='Healing: save an ally or yourself',interrupt='Interrupts: stop the cast',burst='Burst and cooldown windows',movement='Movement and positioning',utility='Dispels and group utility',resources='Resource pressure and next pull',setup='Always on: buffs, forms and stances'}
+ if result.role=='damage' then titles.burst='Damage cooldowns' end
  local triggers={single='One enemy is the damage priority, or one ally needs focused healing. No urgent interrupt, escape or lifesaving action takes priority.',cleave=result.role=='healer' and 'Two enemies are creating pressure on your assigned allies; maintain focused recovery and handle a second injured ally.' or 'Exactly two permitted enemies can be damaged. Keep a primary kill target.',aoe=result.role=='healer' and 'Several allies are taking damage and more than one can benefit from group recovery.' or 'Three or more attackable enemies are grouped and area damage will not break control.',pvp='You are fighting enemy players. Coordinate the kill target, off-target control and interrupts.',kite='A pursuer will overwhelm you if you stay in place. Create distance; tanks use the agreed route rather than abandoning the group.',heal=result.role=='healer' and 'An assigned ally needs recovery before the next dangerous hit.' or 'You need self-recovery, or an ally will die before another healer can act and you can safely provide a confirmed heal.',interrupt='The enemy begins the dangerous interruptible cast assigned to you. Stop your optional damage sequence.',burst='The agreed damage or healing window begins and the required targets are available.',movement='A mechanic requires a different position. Move before committing another hard cast.',utility='A specific assigned dispel, control or support action is required.',resources='Your remaining resource will not cover the next required action, or the group is preparing another pull.'}
  if result.role=='healer' then
-  titles.single='Focused healing';titles.cleave='Healing two allies';titles.aoe='Group healing'
+  titles.single='Focused healing';titles.cleave='Healing two allies';titles.aoe='Group healing';titles.burst='Healing cooldowns'
   triggers.single='One ally needs focused recovery before the next dangerous hit.'
   triggers.cleave='Two allies need recovery. Check whether a group heal can reach both before casting it.'
  elseif result.role=='tank' then
-  titles.single='Hold one enemy';titles.cleave='Hold two enemies';titles.aoe='Hold a pack'
+  titles.single='Hold one enemy';titles.cleave='Hold two enemies';titles.aoe='Hold a pack';titles.burst='Defensive cooldowns'
   triggers.single='One enemy is your tank assignment. Establish threat and face it away from other players.'
   triggers.cleave='Exactly two enemies are assigned to you. Keep both controlled as the group deals damage.'
   triggers.aoe='Three or more enemies are assigned to you. Establish threat without hitting controlled targets.'
@@ -108,7 +109,7 @@ function S:ApplyActions(result,talents,current,buildTitle)
   local steps,unavailable={},{}
   for _,instruction in ipairs(recipe.steps) do
    local talentAllowed=not instruction.talent or ranks[instruction.talent] or (current and isKnown(instruction.talent))
-   local spellAllowed=not instruction.spell or not current or isKnown(instruction.spell,instruction.pet)
+   local spellAllowed=not instruction.spell or instruction.item or not current or isKnown(instruction.spell,instruction.pet)
    local dependenciesAllowed=true
    if current then
     for _,spell in ipairs(instruction.requires or {}) do
@@ -138,7 +139,7 @@ function S:ApplyActions(result,talents,current,buildTitle)
   result.scenarios[#result.scenarios+1]=scenario(kind,profile[kind])
  end
  result.rotationChapters={}
- for _,kind in ipairs({'opener','execute'}) do
+ for _,kind in ipairs({'setup','opener','execute'}) do
   if profile[kind] then result.rotationChapters[#result.rotationChapters+1]=scenario(kind,profile[kind]) end
  end
  return result

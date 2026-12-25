@@ -23,7 +23,7 @@ for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.Build
  local r=fc.SpecScenarios:ForPreview(class,build);local by={}
  local function bad(what) problems[#problems+1]=class..' '..tostring(build.title)..' ('..tostring(build.role)..'): '..what end
  for _,list in ipairs({r.rotationChapters,r.scenarios}) do for _,c in ipairs(list) do by[c.id]=c end end
- for _,id in ipairs({'opener','single','cleave','aoe','burst','movement','heal','resources','utility','kite','pvp'}) do
+ for _,id in ipairs({'setup','opener','single','cleave','aoe','burst','movement','heal','resources','utility','kite','pvp'}) do
   local c=by[id]
   if not c then bad('no '..id) else
    if #c.steps<2 then bad(id..' has '..#c.steps..' steps') end
@@ -37,6 +37,23 @@ for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.Build
  end
  if by.interrupt.steps[1] and by.interrupt.steps[1].kind~='Guide' then bad('interrupts are not from the guide') end
  for _,c in pairs(by) do for _,s in ipairs(c.steps) do if (s.when..s.why..s.action..(s.spell or '')):find('Lava Burst') then bad('Lava Burst is not in Forever') end end end
+ -- What the owner found missing in play, 2026-12-25: auras, Righteous Fury, the price of Divine Shield, icons.
+ local function has(id,spell,text) for _,s in ipairs((by[id] or {}).steps or {}) do if s.spell==spell and (not text or (s.when..s.why):find(text)) then return true end end end
+ if class=='PALADIN' then
+  for _,aura in ipairs({'Devotion Aura','Retribution Aura','Concentration Aura','Fire Resistance Aura'}) do if not has('setup',aura) then bad('no '..aura) end end
+  if not has('resources','Seal of Wisdom') then bad('no Seal of Wisdom for Mana') end
+  if not has('pvp','Seal of Justice') then bad('no Seal of Justice in PvP') end
+  if build.role=='tank' then
+   if not has('setup','Righteous Fury','threat') or not has('single','Righteous Fury') then bad('no Righteous Fury') end
+   if not has('burst','Divine Shield','lose aggro') then bad('Divine Shield without its aggro warning') end
+   if not has('utility','Judgement','taunt') then bad('no taunt') end
+  end
+ end
+ local ranks={};for _,t in pairs(build.talents or {}) do if (t.rank or 0)>0 then ranks[t.name]=true end end
+ for id,c in pairs(by) do for _,s in ipairs(c.steps) do
+  if s.spell and fc.ForeverSpellCatalog.classes[class].talents[s.spell] and not ranks[s.spell] and not (s.talent and ranks[s.talent]) then bad(id..' shows '..s.spell..' without the talent') end
+  if not s.spell and not s.icon then bad(id..' has a step without spell or icon: '..s.action) end
+ end end
  count=count+1
 end end
 assert(count>30,'Cover every supported build');assert(#problems==0,#problems..' problems\\n'..table.concat(problems,'\\n'))

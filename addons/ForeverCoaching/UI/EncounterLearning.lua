@@ -538,6 +538,7 @@ local scenarioStyle={
  movement={'Ability_Rogue_Sprint',r=.80,g=.92,b=.66},
  utility={'Spell_Holy_DispelMagic',r=.79,g=.83,b=1},
  resources={'INV_Potion_76',r=.75,g=.88,b=1},
+ setup={'Spell_Holy_DevotionAura',r=.95,g=.90,b=.70},
 }
 function FC:GetScenarioBookPages(scenario,class)
  local pages={}
