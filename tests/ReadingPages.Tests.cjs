@@ -319,12 +319,22 @@ for _,class in ipairs(fc.BuildPlanner.classes) do
   local harmful=fc:GetLearnReferencePages(class,build,'rotation')
   assert(#harmful>0 or build.role=='healer',class..' / '..build.title..' needs a harmful spell reference')
   local catalog=fc.ForeverSpellCatalog.classes[class]
-  local previousName=''
+  local model,position,count=fc.SpecScenarios:ForPreview(class,build),{},0
+  local chapters={}
+  for _,list in ipairs({model.scenarios,model.rotationChapters}) do for _,c in ipairs(list) do chapters[c.id]=c end end
+  for _,id in ipairs({'single','cleave','aoe','burst','opener','execute','setup'}) do
+   for _,s in ipairs(chapters[id] and chapters[id].steps or {}) do
+    local spell=s.spell=='Judgment' and 'Judgement' or s.spell=='Swipe (Bear)' and 'Swipe' or s.spell
+    if spell and not position[spell] then count=count+1;position[spell]=count end
+   end
+  end
+  local previousName,previousPlace='',0
   for _,page in ipairs(harmful) do
    local name=page.item.name
-   assert(catalog.spells[name] and page.step.when and name>previousName,'Harmful spell references are alphabetical and explain when to use each spell')
+   local place=position[name] or math.huge
+   assert(catalog.spells[name] and page.step.when and (place>previousPlace or place==previousPlace and name>previousName),'Harmful spell references follow the guide order and explain when to use each spell')
    assert(name~='Healing Wave' and name~='Flash Heal' and name~='Battle Shout','Healing and support buffs do not belong in Harmful spells')
-   previousName=name
+   previousName,previousPlace=name,place
   end
   if class=='WARLOCK' then
    for _,page in ipairs(harmful) do assert(page.item.name~='Drain Soul','Drain Soul is outside the standard rotations') end

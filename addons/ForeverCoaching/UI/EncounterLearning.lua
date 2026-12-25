@@ -483,13 +483,23 @@ function FC:GetLearnReferencePages(class,build,category)
    end
   end
  end
+ -- Opener, execute and setup steps are part of the rotation too.
+ local chapters={}
+ for _,scenario in ipairs(model and model.rotationChapters or {}) do
+  for _,step in ipairs(scenario.steps or {}) do
+   if step.spell then
+    local name=canonicalSpellName(step.spell)
+    if not chapters[name] then chapters[name]=step end
+   end
+  end
+ end
  for _,use in ipairs(uses) do
   if not use[3] or restrictions[use[3]] then
    for name in use[1]:gmatch('[^|]+') do
     local spell=catalog.spells[name]
     if spell and (not catalog.talents[name] or talents[name]) then
      harmfulNames[name]=true
-     local main=rotation[name]
+     local main=rotation[name] or chapters[name]
      if (category=='rotation')==(main~=nil) then
       local step=main or situational[name] or {when=use[2],why='This spell is outside the standard rotation for this build.'}
       pages[#pages+1]={item={name=name},step=step,phase=pullPhase[name],
@@ -501,8 +511,20 @@ function FC:GetLearnReferencePages(class,build,category)
   end
  end
  if category=='utility' then
+  -- A healer's own heals belong here even when they are also in the rotation.
+  if build.role=='healer' then
+   for _,scenario in ipairs(model and model.scenarios or {}) do
+    for _,step in ipairs(scenario.id=='heal' and scenario.steps or {}) do
+     local name=step.spell and canonicalSpellName(step.spell)
+     if name and catalog.spells[name] and not added[name] then
+      pages[#pages+1]={item={name=name},step=step}
+      added[name]=true
+     end
+    end
+   end
+  end
   for name,step in pairs(situational) do
-   if not added[name] and not rotation[name] then
+   if not added[name] and not rotation[name] and not (chapters[name] and harmfulNames[name]) then
     pages[#pages+1]={item={name=name},step=step}
     added[name]=true
    end
@@ -511,14 +533,37 @@ function FC:GetLearnReferencePages(class,build,category)
    for _,page in ipairs(self:GetLearnSpellbookPages(class,build,kind)) do
     local name=page.item.name
     local canonical=canonicalSpellName(name)
-    if not added[canonical] and not (rotation[canonical] and harmfulNames[canonical]) then
+    if not added[canonical] and not ((rotation[canonical] or chapters[canonical]) and harmfulNames[canonical]) then
      pages[#pages+1]=page
      added[canonical]=true
     end
    end
   end
  end
- table.sort(pages,function(left,right)return (left.title or left.item.name)<(right.title or right.item.name)end)
+ -- Pages follow the guide: a healer's heals first, then each chapter in turn, then the rest by name.
+ local byID={}
+ for _,list in ipairs({model and model.scenarios or {},model and model.rotationChapters or {}}) do
+  for _,scenario in ipairs(list) do byID[scenario.id]=scenario end
+ end
+ local order={'single','cleave','aoe','burst','opener','execute','setup'}
+ if category=='utility' and build.role=='healer' then table.insert(order,1,'heal') end
+ local position,count={},0
+ for _,id in ipairs(order) do
+  for _,step in ipairs(byID[id] and byID[id].steps or {}) do
+   local name=step.spell and canonicalSpellName(step.spell)
+   if name and not position[name] then count=count+1;position[name]=count end
+  end
+ end
+ local function place(page)
+  local best=math.huge
+  for _,choice in ipairs(page.choices or {page}) do best=math.min(best,position[canonicalSpellName(choice.item.name)] or best) end
+  return best
+ end
+ table.sort(pages,function(left,right)
+  local a,b=place(left),place(right)
+  if a~=b then return a<b end
+  return (left.title or left.item.name)<(right.title or right.item.name)
+ end)
  return pages
 end
 

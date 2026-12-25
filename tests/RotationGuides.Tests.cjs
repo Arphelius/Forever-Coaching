@@ -114,3 +114,26 @@ table.sort(bad)
 assert(pages>1000,'Cover every class, build and page')
 assert(#bad==0,#bad..' spells that are not in the class spellbook\\n'..table.concat(bad,'\\n'))
 print('PASS: every shown spell is in its class spellbook.')`);
+// Learn pages follow the guide order; opener and execute spells are part of the rotation.
+run(`local fc=ForeverCoaching;local healers=0
+local function names(class,build,category) local out={};for _,p in ipairs(fc:GetLearnReferencePages(class,build,category)) do out[#out+1]=p.title or p.item.name end return out end
+for _,class in ipairs(fc.BuildPlanner.classes) do for _,build in ipairs(fc.BuildPlanner:GetBuilds(class)) do
+ local m=fc.SpecScenarios:ForPreview(class,build);local by={}
+ for _,list in ipairs({m.scenarios,m.rotationChapters}) do for _,c in ipairs(list) do by[c.id]=c end end
+ for _,category in ipairs({'rotation','utility'}) do
+  for _,p in ipairs(fc:GetLearnReferencePages(class,build,category)) do
+   assert(not (p.step and p.step.why=='This spell is outside the standard rotation for this build.' and (function()
+    for _,c in ipairs(m.rotationChapters) do for _,s in ipairs(c.steps) do if s.spell==p.item.name then return true end end end end)()),class..' '..p.item.name..' is in the opener or execute chapter')
+  end
+ end
+ if build.role=='healer' then
+  healers=healers+1;local got=names(class,build,'utility');local seen,want={},{}
+  for _,s in ipairs(by.heal.steps) do if s.spell and not seen[s.spell] then seen[s.spell]=true;want[#want+1]=s.spell end end
+  for i,spell in ipairs(want) do assert(got[i]==spell,class..' healer page '..i..' is '..tostring(got[i])..', the heal chapter says '..spell) end
+ end
+end end
+assert(healers>0)
+local arms;for _,b in ipairs(fc.BuildPlanner:GetBuilds('WARRIOR')) do if b.id=='arms-warrior' then arms=b end end
+local got=names('WARRIOR',arms,'rotation');local at={};for i,n in ipairs(got) do at[n]=i end
+assert(got[1]=='Rend' and at.Overpower==2 and at['Mortal Strike']==3 and at.Execute,'Guide order, not the alphabet: '..table.concat(got,', '))
+print('PASS: Learn pages follow the guide order.')`);
