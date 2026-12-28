@@ -1380,7 +1380,7 @@ function M:FightLink(report,attempt,result)
  if #token>250 then parts[4]=hex('?');token=table.concat(parts,':') end
  if #token<=250 and self:ReadFightLink(token) then return token end
 end
-function M:ReadFightLink(token)
+function M:ReadFightLink(token,withLabel)
  if type(token)~='string' or #token>250 or not token:match('^FCF1:[%w:%-]+$') then return end
  local p={}
  for s in (token..':'):gmatch('([^:]*):') do p[#p+1]=s end
@@ -1406,6 +1406,12 @@ function M:ReadFightLink(token)
   end
   lines[#lines+1]='Shared percentiles  /  '..table.concat(scores,'    ')
   lines[#lines+1]='https://forever.warcraftlogs.com/reports/'..p[21]..'#fight='..p[22]
+ end
+ if withLabel then
+  -- Keep untrusted markup, brackets and oversized names out of chat labels.
+  local boss=#p[3]<=48 and p[3]:match("^[%w][%w '.,%-]*$") or 'Fight'
+  local attempt=p[8] and p[8]>=1 and p[8]<=999 and (' #'..p[8]) or ''
+  return lines,'[FC · '..boss..attempt..']'
  end
  return lines
 end
