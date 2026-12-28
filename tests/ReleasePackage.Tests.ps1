@@ -23,7 +23,14 @@ try {
    if (-not $zip.GetEntry('ForeverCoaching/'+$line.Trim().Replace('\','/'))) { throw "Missing loaded file: $line" }
   }
  }
+ $reports=@('ForeverCoaching_Reports.toc','ForeverCoaching_Reports_Forever.toc','ForeverCoaching_Reports_Camelot.toc',
+            'Data/PublicReportCatalog.lua','Data/PublicRaidReports.lua','Data/VerifiedDungeonRuns.lua') |
+   ForEach-Object { 'ForeverCoaching_Reports/'+$_ }
+ foreach ($path in $reports) {
+  if (-not $zip.GetEntry($path)) { throw "Missing packaged report file: $path" }
+ }
  foreach ($entry in $zip.Entries) {
+  if ($reports -ccontains $entry.FullName) { continue }
   if (-not $entry.FullName.StartsWith('ForeverCoaching/') -or $entry.FullName -match '\.local/|\.backup\.|/Companion/|LiveRotation\.lua|RotationCoach\.lua|CombatHUD\.lua|RotationSettings\.lua') { throw "Unexpected release entry: $($entry.FullName)" }
  }
  if ((Read-Entry 'Data/ForeverLogsReview.lua') -notmatch 'ForeverLogsReview=nil') { throw 'Personal review was not excluded.' }
