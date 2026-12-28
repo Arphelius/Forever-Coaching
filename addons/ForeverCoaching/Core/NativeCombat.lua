@@ -558,6 +558,66 @@ local function noteMeterEvent(active, id, elapsed, owned)
     events[#events + 1] = { id = id, first = elapsed, last = elapsed, count = 1, owned = owned or nil }
 end
 
+-- Freeze learned actions and actual talent ranks. Browsing a build later
+-- must never change the advice for this pull.
+local controlTools={
+    ['Concussion Blow']=true,['Hammer of Justice']=true,Repentance=true,['Scatter Shot']=true,
+    Intimidation=true,['Freezing Trap']=true,['Kidney Shot']=true,Gouge=true,Blind=true,
+    Silence=true,['Psychic Scream']=true,['Shackle Undead']=true,Polymorph=true,
+    ['Death Coil']=true,Fear=true,Bash=true,Hibernate=true,
+}
+function Engine:ReviewProfile(fight)
+    local b=fight.build
+    if not b or b.identitySource~='detected' or not b.class then return end
+    local profile={role=fight.specRole or b.role,actions={},conditions={}}
+    local ranks={}
+    for id,t in pairs(b.activeTalents or {}) do
+        if type(t.rank)=='number' and t.rank>0 then
+            ranks[#ranks+1]=tostring(t.spellID or t.name or id)..'='..t.rank
+        end
+    end
+    table.sort(ranks)
+    if #ranks>0 then profile.talents=table.concat(ranks,',') end
+    if b.talentMatch=='Matches selected allocation' and profile.talents then profile.title=b.selectedTitle end
+    local context={class=b.class,role=b.role,activeTalents=b.activeTalents,title=profile.title,talentMatch=b.talentMatch}
+    local scenarios=FC.SpecScenarios
+    local ok,spec=pcall(function() return scenarios:ForCurrent(context) end)
+    if ok and spec and spec.available and spec.treeIndex==b.tree then
+        for _,list in ipairs(spec.scenarios or {}) do
+            if list.id=='single' or list.id=='burst' or list.id=='interrupt' then
+                for _,step in ipairs(list.steps or {}) do
+                    if step.spell and not step.item then
+                        if list.id=='interrupt' then
+                            if not profile.control and controlTools[step.spell] then
+                                profile.control=step.spell
+                                profile.controlWhen=step.when
+                            end
+                        elseif not profile.actions[step.spell] then
+                            profile.actions[step.spell]=list.id
+                            profile.conditions[step.spell]=step.when
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for _,lesson in ipairs(FC.EncounterCoach and FC.EncounterCoach.lessons or {}) do
+        local name=lesson.canonicalName or lesson.name
+        if name and lesson.name and profile.actions[name] then
+            profile.actions[lesson.name]=profile.actions[name]
+            profile.conditions[lesson.name]=profile.conditions[name]
+        end
+        if name and profile.control==name then profile.control=lesson.name or name end
+        if name and lesson.name and (lesson.kind=='cc' or name=='Earthbind Totem') and name~='Sap' then
+            if not profile.control then
+                profile.control=lesson.name
+                profile.controlWhen=name=='Earthbind Totem' and 'Slow adds for kiting. This does not interrupt a cast.' or lesson.when
+            end
+        end
+    end
+    return profile
+end
+
 function Engine:Begin(fight)
     local trace = self.meterTrace
     if trace and not trace.started then
@@ -581,6 +641,10 @@ function Engine:Begin(fight)
     if self.encounter and self.encounter.instanceID == observed.id then encounters[1] = self.encounter.key end
     self.active = {fight=fight, instance=observed, guid=guid, visit=visit, epoch=self.epoch,
         encounters=encounters, class=fight.class or class}
+    if visit then
+        local ok,profile=pcall(self.ReviewProfile,self,fight)
+        if ok then self.active.reviewProfile=profile end
+    end
     local opening = self.earlyOpening
     self.earlyOpening = nil
     if opening and GetTime() - opening.at <= 1 then
@@ -866,6 +930,10 @@ function Engine:Finish(fight)
                 recordID=record.id, recordedAt=record.recordedAt, start=record.start, finish=record.finish,
                 archiveState=self.lastArchiveState, events=active.meterEvents, eventsTruncated=active.meterEventsTruncated,
             }}
+        if boss then
+            row.reviewProfile=active.reviewProfile
+            row.stops=active.stops
+        end
         row.timeline,row.timelineLimited=strip(fight)
         fight.nativePeriodID=record.id
         active.visit.periods[#active.visit.periods + 1] = row
