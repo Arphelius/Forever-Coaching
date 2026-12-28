@@ -178,9 +178,24 @@ function Coach:Sample()
    local cast,_,_,startTime,endTime,_,castID,notInterruptible,enemySpell=read(UnitCastingInfo,unit)
    if not cast then local name,_,_,start,ending,_,blocked,id=read(UnitChannelInfo,unit);cast,startTime,endTime,notInterruptible,enemySpell=name,start,ending,blocked,id end
    if cast and notInterruptible==false and type(endTime)=='number' and endTime/1000>now() then
+    local kick
     for _,lesson in ipairs(self.lessons)do if lesson.kind=='interrupt' and ready(lesson.spellID,unit)then
+     kick=lesson
      offer('interrupt:'..guid..':'..tostring(startTime),'interrupt',unit,lesson,(read(UnitName,unit) or unit)..' is casting '..cast..'. Use '..lesson.name..' if assigned; check teammates before duplicating a kick.',endTime/1000,{enemySpellID=enemySpell,castID=castID});break
     end end
+    -- Keep only bounded, readable combat observations. A ready kick does
+    -- not tell us who was assigned or whether a teammate stopped the cast.
+    local a=FC.NativeCombat and FC.NativeCombat.active
+    if a and a.reviewProfile and (kick or a.reviewProfile.control) and read(UnitAffectingCombat,unit)==true then
+     local key=guid..':'..tostring(startTime)..':'..cast
+     a.stops=a.stops or {}
+     a.stopKeys=a.stopKeys or {}
+     if not a.stopKeys[key] and #a.stops<32 then
+      local item={at=now(),spell=cast,kick=kick and kick.name}
+      a.stops[#a.stops+1]=item
+      a.stopKeys[key]=item
+     elseif kick and a.stopKeys[key] then a.stopKeys[key].kick=kick.name end
+    end
    end
   end
  end
