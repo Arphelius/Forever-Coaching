@@ -1048,6 +1048,60 @@ function M:CompareBoss(current)
  return results
 end
 
+-- Only the selected boss window supplies evidence. Never infer idle time,
+-- a missed cooldown or a cause of death from a sparse timeline.
+function M:BossFocus(report)
+ local b=report and report.native and report.boss
+ if not b or not finite(b.seconds) or b.seconds<=0 then return end
+ local last,death,interrupt,gap,opening
+ local stopped,moved=false,false
+ for _,e in ipairs(report.events or {}) do
+  if finite(e.at) and e.at>=0 and e.at<b.seconds then
+   if last and (not e.pull or last.pull~=e.pull or e.at<last.at) then
+    last,stopped,moved=nil,false,false
+   end
+   if e.kind=='death' then
+    if not death then
+     death=('Death at %.1fs.'):format(e.at)
+     if last and not report.incompleteTiming and e.at-last.at<=10 then
+      death=death..(' Last recorded cast before death was %s at %.1fs.'):format(last.name,last.at)
+     end
+     death=death..' Check which defensive or escape you could use before that point.'
+    end
+    last,stopped,moved=nil,false,false
+   elseif e.kind=='cast_interrupted' then
+    stopped=true
+    if not interrupt then
+     local spell=e.spellID and nativeSpell(e.spellID) or 'Cast'
+     interrupt=('%s interrupted at %.1fs. Check whether you needed to move or could safely retry.'):format(spell,e.at)
+    end
+   elseif e.kind=='movement_start' then
+    moved=true
+   elseif e.kind=='cast' and e.name then
+    if last and not stopped and not report.limited and not report.incompleteTiming then
+     local seconds=e.at-last.at
+     if seconds>=4 and (not gap or seconds>gap.seconds) then
+      gap={seconds=seconds,first=last,second=e,moved=moved}
+     end
+     if not opening and seconds>0 then opening={last,e} end
+    end
+    last,stopped,moved=e,false,false
+   end
+  end
+ end
+ if death or interrupt then return death or interrupt end
+ if gap then
+  local prompt=gap.moved and 'Movement started in this interval. Could you reposition earlier?'
+   or 'Check for a channel, mechanic or unavailable target before changing your timing.'
+  return ('%.1fs between recorded casts of %s (%.1fs) and %s (%.1fs). %s'):format(
+   gap.seconds,gap.first.name,gap.first.at,gap.second.name,gap.second.at,prompt)
+ end
+ if opening then
+  return ('You cast %s at %.1fs, then %s at %.1fs. Compare that pair with your planned rotation in Scenarios.'):format(
+   opening[1].name,opening[1].at,opening[2].name,opening[2].at)
+ end
+end
+
 local markerNames={movement_start='Moving',movement_stop='Stationary',death='Player death',cast_interrupted='Cast interrupted'}
 function M:NativeAnalysis(run,scope)
  if not run.data then self:NativeOptions(run) end
@@ -1122,7 +1176,10 @@ function M:NativeAnalysis(run,scope)
    if not origin and not encounter then origin=start end
    if origin and start then pull.start=math.max(0,start-origin) end
    local function timed(at,id,kind,context,target,health)
-    if not finite(at) or at<0 or not start or not origin then return end
+    if not finite(at) or at<0 or not start or not origin then
+     if encounter then report.incompleteTiming=true end
+     return
+    end
     local absolute=start+at
     if p.diagnostic.finish and absolute>p.diagnostic.finish then return end
     if encounter and (not encounter.finish or absolute<encounter.start or absolute>=encounter.finish) then return end
@@ -1156,7 +1213,8 @@ function M:NativeAnalysis(run,scope)
      if report.events[i].kind=='cast' then report.timed=report.timed+1;break end
     end
     if p.row.timelineLimited or samples and samples.truncated then report.limited=true end
-   elseif not encounter and p.row.usage then
+   elseif encounter then report.incompleteTiming=true
+   elseif p.row.usage then
     for id,n in pairs(p.row.usage.counts) do counts[id]=(counts[id] or 0)+n end
    end
   end
