@@ -34,8 +34,10 @@ local filter=ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_
 if filter and EventRegistry and EventRegistry.RegisterCallback then
  local function linkify(_,_,message,...)
   if issecretvalue and issecretvalue(message) then return false end
-  if type(message)~='string' or message:sub(1,5)~='FCF1:' or not FC.MyLogs:ReadFightLink(message) then return false end
-  return false,'|cff66ccff|Haddon:ForeverCoaching:'..message..'|h[ForeverCoaching fight]|h|r',...
+  if type(message)~='string' or message:sub(1,5)~='FCF1:' then return false end
+  local _,label=FC.MyLogs:ReadFightLink(message,true)
+  if not label then return false end
+  return false,'|cff66ccff|Haddon:ForeverCoaching:'..message..'|h'..label..'|h|r',...
  end
  for _,channel in ipairs({'PARTY','PARTY_LEADER','RAID','RAID_LEADER','GUILD','WHISPER','INSTANCE_CHAT','INSTANCE_CHAT_LEADER'}) do
   pcall(filter,'CHAT_MSG_'..channel,linkify)
@@ -57,6 +59,12 @@ local function bossSummary(doc,report,result)
   '  /  '..(b.seconds and ('%.1fs'):format(b.seconds) or 'Duration unavailable')..'  /  '..(b.spec or 'Spec unavailable'))
  if report.linkedMeter then doc:Line(report.note,false,'muted')
  elseif #casts>0 then doc:Line('First recorded casts  /  '..table.concat(casts,'  >  ')) end
+ if b.outcome=='success' and b.spec then report.comparison=report.comparison or FC.MyLogs:CompareBoss(b) end
+ local focus=FC.MyLogs:BossFocus(report)
+ if focus then
+  doc:Line('Next pull')
+  for _,line in ipairs(focus) do doc:Line(line) end
+ end
  local scores=result and (result.scores or {[result.metric]=result.percentile})
  if scores then
   local fields={}
@@ -66,7 +74,6 @@ local function bossSummary(doc,report,result)
   doc:Line('Imported WCL  /  '..table.concat(fields,'    '))
  end
  if b.outcome~='success' or not b.spec then return end
- report.comparison=report.comparison or FC.MyLogs:CompareBoss(b)
  local fields={}
  for i,key in ipairs({'dps','hps','seconds'}) do
   local c=report.comparison[key]

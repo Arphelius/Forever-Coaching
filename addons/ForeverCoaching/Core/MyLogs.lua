@@ -975,14 +975,75 @@ local function singleSession(data,e)
  return match
 end
 
+-- Only compare one complete, clock-aligned personal period per kill.
+local function castSample(p,e,s)
+ if not p or not p.row.timeline or p.row.timelineLimited or p.diagnostic.eventsTruncated then return end
+ local counts,damage={},{}
+ for _,event in ipairs(p.row.timeline) do
+  if not finite(event[1]) or event[1]<0 then return end
+  local t=p.diagnostic.start+event[1]
+  if not event[3] and event[2] and event[2]>0 and t>=e.start and t<e.finish and t<=p.diagnostic.finish then
+   local name=nativeSpell(event[2])
+   counts[name]=(counts[name] or 0)+1
+  end
+ end
+ if not next(counts) then return end
+ local breakdown=s.breakdowns and s.breakdowns.damage
+ if breakdown and breakdown.meterDuration==s.metrics.damage.meterDuration then
+  for _,spell in ipairs(breakdown.value or {}) do
+   if spell.spellID and finite(spell.amount) and spell.amount>0 then damage[nativeSpell(spell.spellID)]=true end
+  end
+ end
+ return {counts=counts,damage=damage,profile=p.row.reviewProfile}
+end
+
+local function comparable(b,peer)
+ if not b.dps or not peer.dps or not b.casts or not peer.casts or not b.guid or peer.guid~=b.guid
+  or peer.start>=b.start or math.abs(peer.seconds-b.seconds)>b.seconds*.2 then return false end
+ local a,c=b.casts.profile,peer.casts.profile
+ if (a and a.role)~=(c and c.role) or (a and a.talents)~=(c and c.talents) then return false end
+ return not (a and a.role=='healer' or b.healer)
+end
+
+local function damageAdvice(b,peer)
+ if not peer or peer.dps<=b.dps or peer.dps<=0 then return end
+ local profile=b.casts.profile
+ local basis=profile and profile.talents and (profile.title and plain(profile.title) or 'same talent ranks') or 'same spec, build unknown'
+ local lines={('Linked DPS %.0f vs %.0f (%.1f%% lower). Your run vs a similar earlier kill • %s • %.1fs vs %.1fs.'):format(
+  b.dps,peer.dps,100*(peer.dps-b.dps)/peer.dps,basis,b.seconds,peer.seconds)}
+ local changes={}
+ for name,n in pairs(peer.casts.counts) do
+  local count=b.casts.counts[name] or 0
+  local action=profile and profile.actions[name]
+  local eligible=profile and (action=='single' or action=='burst') or not profile and peer.casts.damage[name]
+  if eligible and name~='Attack' and name~='Auto Shot' and name~='Melee' and count<n and count/b.seconds<n/peer.seconds then
+   changes[#changes+1]={name=name,n=n,count=count,delta=n/peer.seconds-count/b.seconds}
+  end
+ end
+ table.sort(changes,function(x,y) if x.delta==y.delta then return x.name<y.name end return x.delta>y.delta end)
+ for i=1,math.min(2,#changes) do
+  local c=changes[i]
+  lines[#lines+1]=('%s • %s vs %d casts (%.1f vs %.1f/min).'):format(c.name,c.count==0 and 'none recorded' or tostring(c.count),c.n,
+   60*c.count/b.seconds,60*c.n/peer.seconds)
+ end
+ if changes[1] then
+  local name=changes[1].name
+  local condition=profile and profile.conditions and profile.conditions[name]
+  lines[#lines+1]=profile and (name..' • '..(condition and plain(condition) or 'Review its priority in Scenarios.')..' Mechanics and adds can change DPS.')
+   or 'Compare both cast sequences. These differences alone cannot explain the DPS change.'
+ end
+ return lines
+end
+
 local function performance(data,e,s)
  local sample={id=e.id,difficulty=e.difficulty,start=e.recordedAt,outcome=e.outcome,name=e.name}
  if e.start and e.finish and e.finish>e.start then sample.seconds=e.finish-e.start end
- local identity,aligned
+ local identity,aligned,source
  for _,period in ipairs(data.periods) do
   for _,key in ipairs(period.row.encounterKeys or {}) do
    if key==e.key then
     local d=period.diagnostic
+    source=period
     aligned=aligned==nil and sample.seconds and d.start and d.finish
      and math.abs(d.start-e.start)<=1 and math.abs(d.finish-e.finish)<=1 or false
     local r=period.record or period.row
@@ -1007,6 +1068,11 @@ local function performance(data,e,s)
    sample[metric]=tmp.rates[field] and tmp.rates[field].low
   end
  end
+ if sample.dps then
+  sample.guid=e.guid
+  sample.healer=role(source.row.class,source.row.spec)=='healer' and not source.row.reviewProfile
+  sample.casts=castSample(source,e,s)
+ end
  return sample
 end
 
@@ -1016,6 +1082,7 @@ function M:CompareBoss(current)
  if not current or current.outcome~='success' or not current.spec or not current.id
   or not current.difficulty or not current.start or not current.seconds then return results end
  local db=ForeverCoachingDB.nativeCombat
+ local closest
  local seen={}
  for _,visits in ipairs({db.visits or {},db.raidVisits or {}}) do
   for _,v in ipairs(visits) do
@@ -1028,6 +1095,13 @@ function M:CompareBoss(current)
      local key=tostring(v.guid)..'/'..e.recordedAt
      if peer and peer.seconds and peer.spec==current.spec and not seen[key] then
       seen[key]=true
+      if comparable(current,peer) then
+       local delta=math.abs(current.seconds-peer.seconds)
+       if not closest or delta<closest.delta or delta==closest.delta and peer.start>closest.start then
+        closest=peer
+        closest.delta=delta
+       end
+      end
       for _,k in ipairs({'dps','hps','seconds'}) do
        if current[k] and peer[k] then
         local c=counts[k] or {n=0,below=0}
@@ -1042,10 +1116,34 @@ function M:CompareBoss(current)
    end
   end
  end
+ current.advice=damageAdvice(current,closest)
  for key,c in pairs(counts) do
   results[key]={n=c.n,percentile=c.n>=3 and 100*c.below/c.n or nil}
  end
  return results
+end
+
+-- An observed enemy cast is different from the player's own interrupted cast.
+function M:BossFocus(report)
+ local b=report and report.native and report.boss
+ if not b or not b.spec or not b.seconds or report.limited or report.incompleteTiming then return end
+ local lines={}
+ for _,line in ipairs(b.advice or {}) do lines[#lines+1]=line end
+ local o=report.stop
+ if o and report.hasTimeline and not (report.interrupts and report.interrupts>0) then
+  local used={}
+  for _,event in ipairs(report.events) do
+   if event.kind=='cast' then used[event.name]=true end
+  end
+  if o.kick and not used[o.kick] then
+   lines[#lines+1]=('%s at %.1fs • No %s cast recorded. If assigned, save it for this cast and coordinate with your group.'):format(
+    plain(o.spell),o.at,plain(o.kick))
+  end
+  if o.control and not used[o.control] and not (o.kick and used[o.kick]) then
+   lines[#lines+1]=('For susceptible adds only, consider %s if safe. %s'):format(plain(o.control),o.controlWhen and plain(o.controlWhen) or 'Check immunity and avoid breaking other control.')
+  end
+ end
+ if #lines>0 then return lines end
 end
 
 local markerNames={movement_start='Moving',movement_stop='Stationary',death='Player death',cast_interrupted='Cast interrupted'}
@@ -1115,6 +1213,13 @@ function M:NativeAnalysis(run,scope)
    for _,k in ipairs(p.row.encounterKeys or {}) do if k==encounter.key then selected=true end end
   end
   if selected then
+   if encounter and encounter.start and encounter.finish and p.row.reviewProfile then
+    for _,o in ipairs(p.row.stops or {}) do
+     if finite(o.at) and o.at>=encounter.start and o.at<encounter.finish and (not report.stop or o.kick and not report.stop.kick) then
+      report.stop={spell=o.spell,kick=o.kick,control=p.row.reviewProfile.control,controlWhen=p.row.reviewProfile.controlWhen,at=o.at-encounter.start}
+     end
+    end
+   end
    report.periods=report.periods+1
    local start=p.diagnostic.start
    pull={id=p.row.id}
@@ -1122,7 +1227,10 @@ function M:NativeAnalysis(run,scope)
    if not origin and not encounter then origin=start end
    if origin and start then pull.start=math.max(0,start-origin) end
    local function timed(at,id,kind,context,target,health)
-    if not finite(at) or at<0 or not start or not origin then return end
+    if not finite(at) or at<0 or not start or not origin then
+     if encounter then report.incompleteTiming=true end
+     return
+    end
     local absolute=start+at
     if p.diagnostic.finish and absolute>p.diagnostic.finish then return end
     if encounter and (not encounter.finish or absolute<encounter.start or absolute>=encounter.finish) then return end
@@ -1156,7 +1264,8 @@ function M:NativeAnalysis(run,scope)
      if report.events[i].kind=='cast' then report.timed=report.timed+1;break end
     end
     if p.row.timelineLimited or samples and samples.truncated then report.limited=true end
-   elseif not encounter and p.row.usage then
+   elseif encounter then report.incompleteTiming=true
+   elseif p.row.usage then
     for id,n in pairs(p.row.usage.counts) do counts[id]=(counts[id] or 0)+n end
    end
   end
@@ -1380,7 +1489,7 @@ function M:FightLink(report,attempt,result)
  if #token>250 then parts[4]=hex('?');token=table.concat(parts,':') end
  if #token<=250 and self:ReadFightLink(token) then return token end
 end
-function M:ReadFightLink(token)
+function M:ReadFightLink(token,withLabel)
  if type(token)~='string' or #token>250 or not token:match('^FCF1:[%w:%-]+$') then return end
  local p={}
  for s in (token..':'):gmatch('([^:]*):') do p[#p+1]=s end
@@ -1406,6 +1515,12 @@ function M:ReadFightLink(token)
   end
   lines[#lines+1]='Shared percentiles  /  '..table.concat(scores,'    ')
   lines[#lines+1]='https://forever.warcraftlogs.com/reports/'..p[21]..'#fight='..p[22]
+ end
+ if withLabel then
+  -- Keep untrusted markup, brackets and oversized names out of chat labels.
+  local boss=#p[3]<=48 and p[3]:match("^[%w][%w '.,%-]*$") or 'Fight'
+  local attempt=p[8] and p[8]>=1 and p[8]<=999 and (' #'..p[8]) or ''
+  return lines,'[FC · '..boss..attempt..']'
  end
  return lines
 end
