@@ -59,6 +59,8 @@ local function bossSummary(doc,report,result)
   '  /  '..(b.seconds and ('%.1fs'):format(b.seconds) or 'Duration unavailable')..'  /  '..(b.spec or 'Spec unavailable'))
  if report.linkedMeter then doc:Line(report.note,false,'muted')
  elseif #casts>0 then doc:Line('First recorded casts  /  '..table.concat(casts,'  >  ')) end
+ local focus=FC.MyLogs:BossFocus(report)
+ if focus then doc:Line('Next pull  /  '..focus) end
  local scores=result and (result.scores or {[result.metric]=result.percentile})
  if scores then
   local fields={}
