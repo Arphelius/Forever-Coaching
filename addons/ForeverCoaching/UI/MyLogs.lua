@@ -59,8 +59,12 @@ local function bossSummary(doc,report,result)
   '  /  '..(b.seconds and ('%.1fs'):format(b.seconds) or 'Duration unavailable')..'  /  '..(b.spec or 'Spec unavailable'))
  if report.linkedMeter then doc:Line(report.note,false,'muted')
  elseif #casts>0 then doc:Line('First recorded casts  /  '..table.concat(casts,'  >  ')) end
+ if b.outcome=='success' and b.spec then report.comparison=report.comparison or FC.MyLogs:CompareBoss(b) end
  local focus=FC.MyLogs:BossFocus(report)
- if focus then doc:Line('Next pull  /  '..focus) end
+ if focus then
+  doc:Line('Next pull')
+  for _,line in ipairs(focus) do doc:Line(line) end
+ end
  local scores=result and (result.scores or {[result.metric]=result.percentile})
  if scores then
   local fields={}
@@ -70,7 +74,6 @@ local function bossSummary(doc,report,result)
   doc:Line('Imported WCL  /  '..table.concat(fields,'    '))
  end
  if b.outcome~='success' or not b.spec then return end
- report.comparison=report.comparison or FC.MyLogs:CompareBoss(b)
  local fields={}
  for i,key in ipairs({'dps','hps','seconds'}) do
   local c=report.comparison[key]
