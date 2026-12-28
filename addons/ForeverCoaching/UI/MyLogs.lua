@@ -34,8 +34,10 @@ local filter=ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_
 if filter and EventRegistry and EventRegistry.RegisterCallback then
  local function linkify(_,_,message,...)
   if issecretvalue and issecretvalue(message) then return false end
-  if type(message)~='string' or message:sub(1,5)~='FCF1:' or not FC.MyLogs:ReadFightLink(message) then return false end
-  return false,'|cff66ccff|Haddon:ForeverCoaching:'..message..'|h[ForeverCoaching fight]|h|r',...
+  if type(message)~='string' or message:sub(1,5)~='FCF1:' then return false end
+  local _,label=FC.MyLogs:ReadFightLink(message,true)
+  if not label then return false end
+  return false,'|cff66ccff|Haddon:ForeverCoaching:'..message..'|h'..label..'|h|r',...
  end
  for _,channel in ipairs({'PARTY','PARTY_LEADER','RAID','RAID_LEADER','GUILD','WHISPER','INSTANCE_CHAT','INSTANCE_CHAT_LEADER'}) do
   pcall(filter,'CHAT_MSG_'..channel,linkify)
