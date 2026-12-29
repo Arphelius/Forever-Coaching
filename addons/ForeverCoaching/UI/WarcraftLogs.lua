@@ -708,6 +708,34 @@ function FC:GetReviewEncounterOptions(run,reference)
   end
   return options
  end
+ if run.raid and run.raid.attempts then
+  local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
+   {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+  local groups={}
+  -- Attempts include pulls without personal events. Never match by ordinal.
+  for i,a in ipairs(run.raid.attempts) do
+   local id=a.id or a.name
+   local group=groups[id]
+   if not group then
+    group=raidBossOption(run.raid.name,clean(a.name),a.id,'unmatched:'..i)
+    group.attempts={}
+    groups[id]=group
+    options[#options+1]=group
+   end
+   local match
+   for j,part in ipairs(run.segments or {}) do
+    if part.kind=='boss' and part.name==a.name and part.started==a.start and part.kill==a.kill
+     and math.abs(part.duration*1000-(a['end']-a.start))<1 then
+     if match then match=nil;break end
+     match=j
+    end
+   end
+   group.value=match and 'pull:'..match or 'unmatched:'..i
+   local n=#group.attempts+1
+   group.attempts[n]={value=group.value,label=('Attempt %d - %s'):format(n,a.kill and 'Kill' or 'Wipe'),fight=a}
+  end
+  return options
+ end
  if run.raid then
   for _,zone in ipairs(self.PublicRaidReports and self.PublicRaidReports.zones or {}) do
    if zone.id==run.raid.zoneID then return {raidBossOption(zone.name,run.raid.name,run.raid.encounterID,'overall')} end
