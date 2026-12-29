@@ -769,16 +769,24 @@ local function SimGearStatus()
     return "Install addon"
 end
 
-local function GearMilestones(create)
+local function MilestoneRecord(create, field)
     local guid = UnitGUID("player")
     if (issecretvalue and issecretvalue(guid)) or not guid or not ForeverCoachingDB then return end
-    local records = ForeverCoachingDB.journeyGearReviews
+    local records = ForeverCoachingDB[field]
     if not records and create then
         records = {}
-        ForeverCoachingDB.journeyGearReviews = records
+        ForeverCoachingDB[field] = records
     end
     if records and create and not records[guid] then records[guid] = {} end
     return records and records[guid]
+end
+
+local function GearMilestones(create)
+    return MilestoneRecord(create, "journeyGearReviews")
+end
+
+local function ReviewMilestones(create)
+    return MilestoneRecord(create, "journeyManualReviews")
 end
 
 function FC:CheckJourneyRecipeMilestone()
@@ -1384,11 +1392,12 @@ local function JourneyPointTotals(level, learned)
     if gear.bisStatsLevel then awards["gear:stats"] = journeyCoreAwards["gear:stats"] end
     if gear.bisGearAt60 then awards["gear:equipped"] = journeyCoreAwards["gear:equipped"] end
     if gear.almostAt60 or awards["gear:equipped"] then awards["gear:almost"] = journeyCoreAwards["gear:almost"] end
+    local reviews = (ReviewMilestones() or {}).manual or {}
     local earned, total = 0, 0
     for key, rarity in pairs(catalog) do
         local points = JourneyReward(key, rarity)
         total = total + points
-        if awards[key] or gear.manual and gear.manual[key] then earned = earned + points end
+        if awards[key] or reviews[key] or gear.manual and gear.manual[key] then earned = earned + points end
     end
     return earned, total
 end
@@ -1685,8 +1694,11 @@ local function BuildJourneyPage(parent)
         end
         if category == "Dungeon reviews" then
             local goals, awards = {}, JourneyAwards() or {}
+            local manual = (ReviewMilestones() or {}).manual or {}
             for i, goal in ipairs(journeyDungeonGoals) do
-                goals[i] = {goal.title, goal.detail, nil, awards[goal.key] and "Reached" or "Upcoming", rarity=journeyCoreAwards[goal.key]}
+                local earned = awards[goal.key] ~= nil
+                goals[i] = {goal.title, goal.detail, nil, (earned or manual[goal.key]) and "Reached" or "Upcoming",
+                    reviewKey=goal.key, minimumLevel=1, previouslyEarned=earned, rarity=journeyCoreAwards[goal.key]}
             end
             return goals
         end
@@ -1774,7 +1786,8 @@ local function BuildJourneyPage(parent)
             row[2]:ClearAllPoints()
             row[2]:SetPoint("TOPLEFT", 43, -7)
             row[4]:ClearAllPoints()
-            if goal.gearKey then
+            local manualKey = goal.gearKey or goal.reviewKey
+            if manualKey then
                 row[2]:SetPoint("TOPRIGHT", row[1], "TOPRIGHT", -144, -7)
                 row[3]:SetWordWrap(true)
                 row[1]:SetHeight(math.max(76, 43 + row[2]:GetStringHeight() + row[3]:GetStringHeight()))
@@ -1790,12 +1803,12 @@ local function BuildJourneyPage(parent)
                 checkbox:Show()
                 checkbox:SetScript("OnClick", function(self)
                     if eligible and not goal.previouslyEarned then
-                        local record = GearMilestones(true)
+                        local record = (goal.reviewKey and ReviewMilestones or GearMilestones)(true)
                         if record then
                             record.manual = record.manual or {}
-                            record.manual[goal.gearKey] = self:GetChecked() and true or nil
-                            if record.manual[goal.gearKey] then
-                                AnnounceJourneyMilestone(goal.gearKey, goal[1], "INV_Chest_Chain_05")
+                            record.manual[manualKey] = self:GetChecked() and true or nil
+                            if record.manual[manualKey] then
+                                AnnounceJourneyMilestone(manualKey, goal[1], goal.reviewKey and "INV_Misc_Spyglass_03" or "INV_Chest_Chain_05")
                             end
                         end
                     end
@@ -1813,7 +1826,7 @@ local function BuildJourneyPage(parent)
             row[5]:SetPoint("LEFT",9,0)
             row[5]:SetTexture(goal[5] or categoryIcons[category])
             row[5]:SetDesaturated(completed)
-            row[8]:SetShown(completed and not goal.gearKey)
+            row[8]:SetShown(completed and not manualKey)
             row[8]:SetVertexColor(.85,.85,.85)
             local color = completed and TEXT or theme.MUTED
             row[4]:SetTextColor(color[1], color[2], color[3])
