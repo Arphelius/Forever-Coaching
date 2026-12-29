@@ -204,11 +204,18 @@ for _,case in ipairs(cases)do
   widget.selectTestValue=choose
   return widget
  end
+ local firstRaidFrame=#TestFrames+1
  view=fc:BuildMyLogsPage(parent)
  fc.GuidePicker=pick
  assert(view.model.fight==fight and not view.model.reference)
+ assert(not view.specPicker:IsShown() and view.options[1].label=='Overall' and view.options[2].label=='Trash')
+ assert(#view.options==3 and view.options[3].label=='Fixture','One boss picker entry for both pulls')
  local found=false
- for _,widget in ipairs(TestFrames) do
+ for i=firstRaidFrame,#TestFrames do
+  local widget=TestFrames[i]
+  local label=tostring(widget.text)
+  assert(not label:find('Imported raid combat log',1,true) and not label:find('Optimization reference',1,true))
+  assert(not label:find('Fixture • Wipe',1,true) and not label:find('Fixture • Kill',1,true),'Keep attempt details in the picker')
   if type(widget.text)=='string' and widget.text:find('2 attempts • 1 kill • 1 wipe',1,true) then found=true end
  end
  assert(found,'Imported raid attempts should appear without a public reference')
