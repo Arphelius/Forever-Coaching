@@ -61,9 +61,16 @@ local function bossSummary(doc,report,result)
  elseif #casts>0 then doc:Line('First recorded casts  /  '..table.concat(casts,'  >  ')) end
  if b.outcome=='success' and b.spec then report.comparison=report.comparison or FC.MyLogs:CompareBoss(b) end
  local focus=FC.MyLogs:BossFocus(report)
+ doc:Line('Next pull')
  if focus then
-  doc:Line('Next pull')
   for _,line in ipairs(focus) do doc:Line(line) end
+ else
+  local reason=not b.spec and 'Specialization was not recorded for this attempt.'
+   or (not b.seconds or report.limited or report.incompleteTiming) and 'This attempt has incomplete timing or event data.'
+   or b.outcome~='success' and 'Damage comparisons require a kill. No interrupt or control tip is available for this attempt.'
+   or not b.dps and 'No reliable DPS was recorded for this boss. No interrupt or control tip is available.'
+   or 'No specific tip for this attempt. Damage advice requires lower DPS than a comparable earlier kill.'
+  doc:Line(reason,false,'muted')
  end
  local scores=result and (result.scores or {[result.metric]=result.percentile})
  if scores then
@@ -243,7 +250,18 @@ function FC:BuildMyLogsPage(parent)
   if FC.RecordJourneyDungeonReview and reviewing and model.ready and not model.loading and model.fight and not model.fight.native and parent:IsVisible() then
    FC:RecordJourneyDungeonReview(model)
   end
-  fight:SetOptions(model.fights,model.selectedFight,'Choose an instance review');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
+  -- Keep the compact instance/date caption, identify native runs in the open list.
+  local choices,caption,hasNative={},nil,false
+  for i,entry in ipairs(model.fights) do
+   if entry.value==model.selectedFight then caption=entry.label end
+   if entry.native then
+    hasNative=true
+    choices[i]={value=entry.value,label='Native • '..entry.label,tooltip=entry.tooltip}
+   else choices[i]=entry end
+  end
+  fight:SetOptions(choices,model.selectedFight,'Choose an instance review')
+  if caption then fight:SetText(caption) end
+  spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   if view.notice then document:Line(view.notice,false,'caution')end
   local current=model.fight
   local importedRaid=current and current.raid and current.raid.attempts
@@ -303,7 +321,8 @@ function FC:BuildMyLogsPage(parent)
     if view.analysis then transferRow(run,selected.label,number) end
     document:ReportHeading(selected.label)
     if run.native then
-     bossSummary(document,view.analysis,view.linkedResult)
+     if attempts and view.analysis then bossSummary(document,view.analysis,view.linkedResult)
+     else document:Line(#view.options>2 and 'Native recording • Select a boss for Next pull coaching.' or 'Native recording • No boss attempts were saved.',false,'muted') end
     elseif number and attempts[number].fight then
      local a=attempts[number].fight
      document:Line(('Attempt %d • %s • %.1fs'):format(number,a.kill and 'Kill' or 'Wipe',(a['end']-a.start)/1000))
@@ -312,6 +331,11 @@ function FC:BuildMyLogsPage(parent)
      for _,a in ipairs(importedRaid) do if a.kill then kills=kills+1 end end
      local function count(n,label) return n..' '..label..(n==1 and '' or 's') end
      document:Line(count(#importedRaid,'attempt')..' • '..count(kills,'kill')..' • '..count(#importedRaid-kills,'wipe')..'. Overall rates include downtime.',false,'muted')
+    end
+    if importedRaid then
+     if attempts then document:Line('Next pull') end
+     document:Line(hasNative and 'Imported log • For coaching, choose a run marked Native in the left menu and select a boss.'
+      or 'Imported log • No native runs saved for this character. Use /fcnative health to check recording.',false,'muted')
     end
     if view.analysis then report:Draw(view.analysis,selected.label)
     else document:Line('No matching personal combat segment for this selection.',false,'muted') end
