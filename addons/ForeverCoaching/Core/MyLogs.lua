@@ -1319,7 +1319,7 @@ local function recordingOption(fight,zone)
   or fight.reportRole and 'Imported report' or 'Imported combat log'
  local id=fight.native and fight.visit.id or fight.id
  local label=plain(zone or fight.name or 'Recording')
- return {value=fight.id,label=label..(shortDate and ' — '..shortDate or ''),
+ return {value=fight.id,native=fight.native==true,label=label..(shortDate and ' — '..shortDate or ''),
   tooltip={label,source..' #'..plain(id),stamp or 'Start time unavailable'}}
 end
 
