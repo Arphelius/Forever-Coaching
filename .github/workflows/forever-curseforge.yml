@@ -1,0 +1,60 @@
+name: Publish ForeverCoaching to CurseForge
+on:
+  push:
+    branches: [main]
+    paths: ['releases/curseforge/*.md']
+permissions:
+  contents: read
+concurrency:
+  group: forevercoaching-curseforge
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Identify a newly added release note
+        id: release
+        shell: pwsh
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          $added = @(git diff --no-renames --diff-filter=A --name-only $env:BEFORE HEAD -- 'releases/curseforge/*.md')
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify new release notes' }
+          if (!$added.Count) { exit 0 }
+          if ($added.Count -ne 1 -or $added[0] -cnotmatch '^releases/curseforge/([0-9]+\.[0-9]+\.[0-9]+)\.md$') { throw 'Expected one new versioned changelog' }
+          $version = $Matches[1]
+          if ($env:GITHUB_RUN_ATTEMPT -ne '1') { throw 'Check CurseForge for an existing submission before retrying manually' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build both addons and verify privacy and package layout
+        if: steps.release.outputs.version != ''
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          ./tools/Package-ForeverRelease.ps1 -Version $env:VERSION
+          ./tests/ReleasePackage.Tests.ps1 -ZipPath "dist/ForeverCoaching-$env:VERSION-forever.zip"
+      - name: Submit verified archive to project 1784319
+        if: steps.release.outputs.version != ''
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          CF_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+        run: |
+          if (!$env:CF_TOKEN) { throw 'Configure CURSEFORGE_API_TOKEN in Actions secrets' }
+          $api = 'https://wow.curseforge.com/api'
+          $headers = @{'X-Api-Token'=$env:CF_TOKEN}
+          $versions = Invoke-RestMethod "$api/game/versions" -Headers $headers -MaximumRedirection 0
+          $game = @($versions | Where-Object { $_.name -eq '1.60.1' })
+          if ($game.Count -ne 1 -or !$game[0].id) { throw 'Confirm WoW Forever game version' }
+          $notes = Get-Content "releases/curseforge/$env:VERSION.md" -Raw
+          if (!$notes.Trim()) { throw 'Empty release notes' }
+          $display = $env:VERSION -replace '\.0$',''
+          $meta = @{displayName="ForeverCoaching $display"; changelog=$notes; changelogType='markdown'; releaseType='release'; gameVersions=@([int]$game[0].id)} | ConvertTo-Json -Compress
+          $file = Get-Item "dist/ForeverCoaching-$env:VERSION-forever.zip"
+          $result = Invoke-RestMethod "$api/projects/1784319/upload-file" -Method Post -Headers $headers -Form @{metadata=$meta;file=$file} -MaximumRedirection 0
+          if (!$result.id) { throw 'Unconfirmed upload. Check the author dashboard before retrying.' }
+          "Submitted ForeverCoaching $display. CurseForge file ID $($result.id). Check moderation status." >> $env:GITHUB_STEP_SUMMARY
