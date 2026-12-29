@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1
+
+### My Logs
+- Open the recording menu to find runs marked **Native**. Select a boss to see **Next pull** advice or why no tip is available.
+- Imported raid reviews now use the same layout as native runs. Choose a boss and switch between attempts without scrolling through a long list.
+
+### My Journey
+- You can now mark all three Dungeon reviews milestones complete per character. Undo a manual check at any time. Automatically earned milestones stay checked, and points count only once.
+
 ## 1.3.0
 
 ### My Logs
