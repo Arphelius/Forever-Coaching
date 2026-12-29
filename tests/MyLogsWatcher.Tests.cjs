@@ -52,6 +52,16 @@ async function main(){
  assert.equal(run.damage[0].amount,600);
  assert.equal(run.exitedAt,undefined);
  assert.equal(await poll(),false,'The kill is published only once');
+ fs.appendFileSync(dalaran,[
+  log(30,'ZONE_CHANGE,2981,"Hyjal Summit",242'),
+  log(31,'ENCOUNTER_START,3343,"Tracker Stillwind",242,20,2981'),
+  log(32,'SPELL_DAMAGE,Player-1-OWNER,"Fixture",0x511,0,Creature-1-NPC,"Enemy",0x10a48,0,133,"Fireball",4,200,200,0'),
+  log(33,'ENCOUNTER_END,3343,"Tracker Stillwind",242,20,1')
+ ].join('\n')+'\n');
+ fs.utimesSync(dalaran,new Date(),new Date(Date.now()+2000));
+ assert.equal(await poll(),true);
+ assert.equal(updates[2].runs.at(-1).raid.attempts[0].id,3343);
+ assert.equal(await poll(),false);
  console.log('PASS: watcher detects appended dungeon exits, ignores incomplete writes and preserves the last review.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>fs.rmSync(root,{recursive:true,force:true}));

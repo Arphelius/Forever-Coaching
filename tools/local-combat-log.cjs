@@ -1,6 +1,7 @@
 const fs=require('fs'),readline=require('readline');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
 const reentryWindow=5*60*1000;
+const hyjalSummit={key:'hyjal-summit',finalEncounterID:3343};
 function csv(text){
  const fields=[];let value='',quoted=false,depth=0;
  for(let i=0;i<text.length;i++){const c=text[i];
@@ -35,8 +36,11 @@ function logParser(){
   const p=csv(line.slice(split+2)),type=p[0];
   if(type==='COMBAT_LOG_VERSION'){if(zone)zoneSerial++;closeZone();version=Number(p[1]);advanced=p[3]==='1';if(version!==22)throw Error(`Combat log version ${version} is not supported; no private data was delivered.`);return;}
   if(type==='ZONE_CHANGE'){
+   // Hyjal's interior subzones emit ZONE_CHANGE even in the middle of a boss.
+   const hyjal=p[1]==='2981'&&Number(p[3])>0;
+   if(hyjal&&zone?.key==='hyjal-summit'&&zoneDifficulty===Number(p[3]))return;
    if(zone)visits.get(zoneSerial).exitedAt=at;
-   closeZone();zone=resolveDungeon(p[2]);zoneDifficulty=Number(p[3])||0;
+   closeZone();zone=hyjal?hyjalSummit:resolveDungeon(p[2]);zoneDifficulty=Number(p[3])||0;
    if(zone){
     const visit=visits.get(zoneSerial);
     if(zone.finalEncounterID&&visit?.dungeonKey===zone.key&&visit.difficulty===zoneDifficulty&&
@@ -44,16 +48,20 @@ function logParser(){
      delete visit.exitedAt;
     }else{
      zoneSerial++;
-     visits.set(zoneSerial,{dungeonKey:zone.key,zoneName:p[2],difficulty:zoneDifficulty,finalEncounterID:zone.finalEncounterID});
+     visits.set(zoneSerial,{dungeonKey:zone.key,zoneName:hyjal?'Hyjal Summit':p[2],difficulty:zoneDifficulty,finalEncounterID:zone.finalEncounterID});
     }
    }
    return;
   }
   if(!zone)return;
-  if(type==='ENCOUNTER_START'){closeTrash();if(boss)close(boss,at,false);boss=segment('boss',at,p[2],Number(p[3]));return;}
+  if(type==='ENCOUNTER_START'){closeTrash();if(boss)close(boss,at,false);boss=segment('boss',at,p[2],Number(p[3]));boss.encounterID=Number(p[1]);return;}
   if(type==='ENCOUNTER_END'){
-   if(boss&&boss.name===p[2]){
+   if(boss&&boss.name===p[2]&&boss.encounterID===Number(p[1])){
     const kill=p[5]==='1';
+    if(zone.key==='hyjal-summit'&&(kill||p[5]==='0')){
+     const visit=visits.get(zoneSerial);
+     (visit.attempts??=[]).push({id:boss.encounterID,name:boss.name,start:boss.start,end:at,kill});
+    }
     close(boss,at,kill);boss=null;
     if(kill&&Number(p[1])===zone.finalEncounterID)visits.get(zoneSerial).completedAt=at;
    }
@@ -140,7 +148,8 @@ function logParser(){
     const visit=visits.get(s.zoneSerial);
     if(visit.bossEnd&&s.end<=visit.bossEnd){
      if(!runs.has(key))runs.set(key,{id:'run-' + s.zoneSerial,guid,character:identities.get(guid),dungeonKey:s.dungeonKey,kind:'run',
-      name:'Overall dungeon',zoneName:visit.zoneName,difficulty:visit.difficulty,started:s.start,exitedAt:visit.exitedAt,completedAt:visit.completedAt,
+      ...(s.dungeonKey==='hyjal-summit'?{name:'Hyjal Summit',raid:{name:'Hyjal Summit',difficulty:visit.difficulty,attempts:visit.attempts}}:{name:'Overall dungeon'}),
+      zoneName:visit.zoneName,difficulty:visit.difficulty,started:s.start,exitedAt:visit.exitedAt,completedAt:visit.completedAt,
       startedLocal:new Date(s.start).toISOString().slice(0,19),endedLocal:new Date(visit.bossEnd).toISOString().slice(0,19),
       duration:(visit.bossEnd-s.start)/1000,kill:true,deaths:0,healing:0,damage:new Map(),casts:new Map(),segments:[]});
      const run=runs.get(key);run.deaths+=stats.deaths;run.healing+=stats.healing;
@@ -165,4 +174,4 @@ function logParser(){
  return {consume,finish};
 }
 async function parseLog(file,{end}={}){const parser=logParser();for await(const line of readline.createInterface({input:fs.createReadStream(file,{encoding:'utf8',end}),crlfDelay:Infinity}))parser.consume(line);return parser.finish();}
-module.exports={csv,timestamp,logParser,parseLog};
+module.exports={csv,timestamp,logParser,parseLog,hyjalSummit};

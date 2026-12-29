@@ -6,6 +6,24 @@ const f=require('../tools/preview-runtime/node_modules/fengari');
 assert.deepEqual(csv('1,"quoted,name",[(1,2),(3,4)],last'),['1','quoted,name','[(1,2),(3,4)]','last']);
 const guid='Player-1-OWNER',other='Player-1-OTHER',enemy='Creature-1-ENEMY';
 const event=(type,source=guid,flags='0x511',tail=[])=>[type,source,'"Fixture"',flags,'0',enemy,'"Enemy"','0x10a48','0',...tail].join(',');
+{
+ const parser=logParser(),line=(t,s)=>parser.consume('12/28/2026 21:00:'+t+'.0000  '+s);
+ line(10,'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,0');
+ line(11,'ZONE_CHANGE,2981,"Hyjal Summit",242');
+ line(12,'ENCOUNTER_START,3338,"First",242,20,2981');
+ line(13,'ENCOUNTER_END,3338,"First",242,20,0');
+ line(14,'ZONE_CHANGE,1,"Mount Hyjal",0');
+ line(17,'ZONE_CHANGE,2981,"The Rootspire",242');
+ line(18,'ENCOUNTER_START,3343,"Last",242,20,2981');
+ line(19,event('SPELL_CAST_SUCCESS',guid,'0x511',[403,'"Lightning Bolt"',8]));
+ line(20,'ZONE_CHANGE,2981,"Hyjal Summit",242');
+ line(21,'ENCOUNTER_END,3343,"Last",242,20,1');
+ const {runs}=parser.finish();
+ assert.equal(runs.length,1);
+ assert.deepEqual(runs[0].raid.attempts.map(a=>a.kill),[false,true]);
+ assert.equal(runs[0].segments.length,1);
+ assert.equal(runs[0].segments[0].duration,3);
+}
 function sample(advanced){
  const parser=logParser(),line=(time,body)=>parser.consume('11/8/2026 15:00:'+String(time).padStart(2,'0')+'.0000  '+body);
  line(0,`COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,${advanced?1:0}`);line(0,'ZONE_CHANGE,48,"Blackfathom Deeps",1');
@@ -176,6 +194,16 @@ for _,case in ipairs(cases)do
  assert(view.categories.buttons[2]:GetText()=='Check latest review')
  view.categories.buttons[2]:GetScript('OnClick')()
  assert(view.model.ready and view.fightPicker:IsShown() and not view.loadLatestButton:GetParent():IsShown())
+ fight.raid={name='Hyjal Summit',attempts={{name='First',start=1000,['end']=2000,kill=false},
+  {name='Last',start=3000,['end']=5000,kill=true}}}
+ view.refresh()
+ assert(view.model.fight==fight and not view.model.reference)
+ local found=false
+ for _,widget in ipairs(TestFrames) do
+  if type(widget.text)=='string' and widget.text:find('Attempts 2 • Kills 1',1,true) then found=true end
+ end
+ assert(found,'Imported raid attempts should appear without a public reference')
+ fight.raid=nil
  fc.MyLogs:CloseReview();view.refresh()
  assert(view.model==nil and view.loadLatestButton:GetParent():IsShown(),'Closing a review restores the import landing page')
 end

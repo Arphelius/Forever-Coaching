@@ -319,6 +319,14 @@ function FC:BuildMyLogsPage(parent)
    report:Draw(view.analysis,selected.label)
    if run.raid then
     if model.missing then document:Line(model.missing,false,'muted') end
+    if run.raid.attempts then
+     local kills=0
+     for _,attempt in ipairs(run.raid.attempts) do if attempt.kill then kills=kills+1 end end
+     document:Line(('Combat log • Attempts %d • Kills %d. Personal statistics cover observed actions only.'):format(#run.raid.attempts,kills))
+     for _,attempt in ipairs(run.raid.attempts) do
+      document:Line(('%s • %s • %.1fs'):format(attempt.name:gsub('|','||'),attempt.kill and 'Kill' or 'Wipe',(attempt['end']-attempt.start)/1000))
+     end
+    end
     document:Line(run.quickReview and 'In-game raid review. Detailed report data is available in Archon.'
      or 'Imported raid summary. Phase, target and assignment differences can affect throughput.',false,'muted')
    elseif not showExample then

@@ -39,8 +39,20 @@ function R:Record(kind,fields)
  end
  fight.events[#fight.events+1]=event
 end
+local function fault(stage,err)
+ if FC.NativeCombat and FC.NativeCombat.Fault then FC.NativeCombat:Fault(stage,err)
+ else print('ForeverCoaching recording warning: '..stage) end
+end
+local function sample(self)
+ local ok,err=pcall(self.Sample,self)
+ if not ok then
+  if not self.active.missing.samples then fault('sampling',err) end
+  self.active.missing.samples=true
+ end
+end
 function R:Begin()
  if self.active then return end
+ self.pendingEnd=nil
  self.sequence=(self.sequence or 0)+1
  self.active={id=tostring(time and time() or 0)..'-'..self.sequence,character=identity(),player=read(UnitName,'player'),started=clock(),events={},missing={},coverage='Readable unit events and state changes. Raw combat-log access is not assumed. Health changes do not identify damage/healing sources. Restricted fields are omitted.'}
  self.states={};self.auras={};self.abilities={};self.sent={};self.deaths={};self.elapsed=0
@@ -54,8 +66,8 @@ function R:Begin()
    end
   end
  end
- if FC.NativeCombat then FC.NativeCombat:Begin(self.active) end
- self:Sample()
+ if FC.NativeCombat then FC.NativeCombat:Begin(self.active) else fault('NativeCombat missing') end
+ sample(self)
 end
 -- Read just the requested return. Optional secret returns must not hide a public first value.
 local function probe(fight,key,fn,...)
@@ -169,7 +181,7 @@ function R:Sample()
 end
 function R:Finish()
  local fight=self.active;if not fight then return end
- self:Sample();fight.ended=clock();fight.duration=math.max(0,fight.ended-fight.started)
+ sample(self);fight.ended=clock();fight.duration=math.max(0,fight.ended-fight.started)
  -- Not saved: no page shows timelines. Old saved ones stay on disk.
  self.active=nil;self.last=fight
  if FC.NativeCombat then FC.NativeCombat:Finish(fight) end
@@ -204,9 +216,18 @@ local function json(value)
 end
 function R:Export()local fight=self:GetLatest();if not fight then return nil end;return json({format='ForeverCoachingFight-v1',fight=fight})end
 local events=CreateFrame('Frame')
-for _,event in ipairs({'PLAYER_ENTERING_WORLD','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','PLAYER_DEAD','PLAYER_STARTED_MOVING','PLAYER_STOPPED_MOVING','UNIT_HEALTH','UNIT_POWER_UPDATE','UNIT_AURA','UNIT_SPELLCAST_SENT','UNIT_SPELLCAST_SUCCEEDED','UNIT_SPELLCAST_INTERRUPTED'}) do pcall(events.RegisterEvent,events,event) end
-events:SetScript('OnEvent',function(_,event,...)
- if event=='PLAYER_ENTERING_WORLD' then identity();return elseif event=='PLAYER_REGEN_DISABLED' then R:Begin();return elseif event=='PLAYER_REGEN_ENABLED' then R:Finish();return end
+R.registered={}
+for _,event in ipairs({'PLAYER_ENTERING_WORLD','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','PLAYER_DEAD','PLAYER_STARTED_MOVING','PLAYER_STOPPED_MOVING','UNIT_HEALTH','UNIT_POWER_UPDATE','UNIT_AURA','UNIT_SPELLCAST_SENT','UNIT_SPELLCAST_SUCCEEDED','UNIT_SPELLCAST_INTERRUPTED'}) do
+ local ok,result=pcall(events.RegisterEvent,events,event)
+ R.registered[event]=ok and result~=false
+end
+local function handleEvent(_,event,...)
+ if event=='PLAYER_ENTERING_WORLD' then
+  identity()
+  for name,ok in pairs(R.registered) do if not ok then fault('registration '..name) end end
+  if not FC.NativeCombat then fault('NativeCombat missing') end
+  return
+ elseif event=='PLAYER_REGEN_DISABLED' then R:Begin();return elseif event=='PLAYER_REGEN_ENABLED' then R:Finish();return end
  if not R.active then return end
  local args={...};for _,value in pairs(args) do if issecretvalue and issecretvalue(value) then R.active.missing.events=true;return end end
  local unit=args[1]
@@ -223,5 +244,33 @@ events:SetScript('OnEvent',function(_,event,...)
   R:Record(event:lower():gsub('unit_spellcast_','cast_'),{unit=unit,unitGUID=read(UnitGUID,unit),unitName=read(UnitName,unit),castGUID=castGUID,spellID=spellID,spellName=spellID and spell(spellID),targetName=castGUID and R.sent[castGUID]})
   if castGUID then R.sent[castGUID]=nil end
  end
+end
+local function dispatch(_,event,...)
+ local ok,err=pcall(handleEvent,_,event,...)
+ if not ok then
+  if event=='PLAYER_REGEN_DISABLED' then R.active=nil end
+  fault(event,err)
+ end
+end
+events:SetScript('OnEvent',dispatch)
+events:SetScript('OnUpdate',function(_,elapsed)
+ R.elapsed=R.elapsed+elapsed
+ if R.elapsed<1 then return end
+ R.elapsed=0
+ -- Recover missed edges (including loading mid-pull). Unknown is never "out".
+ local combat=read(UnitAffectingCombat,'player')
+ if combat==true and not R.active then
+  fault('missed combat start')
+  dispatch(nil,'PLAYER_REGEN_DISABLED')
+  if R.active then R.active.truncated=true end
+ elseif combat==false and R.active and read(InCombatLockdown)~=true then
+  if R.pendingEnd then
+   R.active.truncated=true
+   fault('missed combat end')
+   dispatch(nil,'PLAYER_REGEN_ENABLED')
+  end
+  R.pendingEnd=true
+  return
+ elseif R.active then sample(R) end
+ R.pendingEnd=nil
 end)
-events:SetScript('OnUpdate',function(_,elapsed)R.elapsed=R.elapsed+elapsed;if R.elapsed<1 then return end;R.elapsed=0;if R.active then local ok=pcall(R.Sample,R);if not ok then R.active.missing.samples=true end end end)

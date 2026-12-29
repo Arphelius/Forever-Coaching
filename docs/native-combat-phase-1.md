@@ -1,5 +1,30 @@
 # Native Combat Engine, Phase 1
 
+## Checking recording health
+
+Run `/fcnative health` after entering a raid and after the first pull. Check the
+instance type, player identity, visit number, last period and registration
+warnings. A visit starts on the first observed activity. The last period
+should advance after combat ends. A missing meter can still leave a personal
+timeline. Times are server timestamps in seconds.
+
+The recorder checks combat state once a second. If it misses an edge, it
+marks the recovered period incomplete. The latest fault, its timestamp and
+the failure count are kept in `ForeverCoachingDB.nativeCombat.health`.
+These diagnostics summarize the account. The active recorder and current
+visit belong to the current session.
+
+Use `/reload` out of combat or log out normally after a raid. Changes in
+memory can be lost if the client terminates before saving. A logout event
+does not confirm that the file reached disk.
+
+With combat logging enabled, the local importer can also read a completed
+Hyjal Summit run from a version 22 log. It groups subzones by instance 2981
+and recognizes Tracker Stillwind as the final encounter. My Logs lists
+observed attempts even when there were no personal actions on a pull.
+Keep the original log because later imports can replace the private import
+file. Imported runs do not reconstruct native meter sessions or talent ranks.
+
 ## SavedVariables schema 2
 
 `ForeverCoachingDB.nativeCombat` contains three independent record types.

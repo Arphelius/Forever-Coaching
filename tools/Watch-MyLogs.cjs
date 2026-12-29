@@ -1,9 +1,10 @@
 const fs=require('node:fs'),path=require('node:path'),readline=require('node:readline');
 const {setTimeout:delay}=require('node:timers/promises');
-const {csv,parseLog,timestamp}=require('./local-combat-log.cjs');
+const {csv,parseLog,timestamp,hyjalSummit}=require('./local-combat-log.cjs');
 const {dungeons}=require('./forever-dungeons.cjs');
 const {newestLog,personalLogDestination,writePersonalLog}=require('./Import-MyCombatLogs.cjs');
 const finalEncounters=new Set(dungeons.map(d=>d.finalEncounterID).filter(Number.isInteger));
+finalEncounters.add(hyjalSummit.finalEncounterID);
 function lastCompleteByte(file,size){
  const tail=Buffer.alloc(Math.min(size,65536)),start=size-tail.length;
  const fd=fs.openSync(file,'r');
@@ -56,7 +57,7 @@ function createWatcher(gameRoot,{publish=writePersonalLog,onReady=()=>{}}={}){
 async function main(){
  const [option,root]=process.argv.slice(2);
  if(option!=='--game-root'||!root||process.argv.length!==4)throw Error('Use --game-root GAME_FOLDER.');
- const poll=createWatcher(root,{onReady:()=>console.log('Dungeon review prepared. In WoW, choose Import logs in My Logs.')});
+ const poll=createWatcher(root,{onReady:()=>console.log('Combat review prepared. In WoW, choose Import logs in My Logs.')});
  console.log('Watching the WoW combat log. Keep this window open while you play.');
  let lastError;
  for(;;){

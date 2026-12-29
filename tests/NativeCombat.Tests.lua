@@ -283,7 +283,7 @@ assert(session(163)==s163 and s163.metrics.damage.value==500)
 local output, originalPrint = {}, print
 print = function(message) output[#output+1] = message end
 SlashCmdList.FOREVERCOACHINGNATIVE("summary dungeon")
-assert(output[1]:find("1.2-dev-coach.5",1,true))
+assert(output[1]:find("1.2-dev-coach.6",1,true))
 assert(output[2]:find("Meter sessions retained",1,true))
 assert(output[3]:find("Personal combat periods",1,true))
 assert(output[4]:find("Verified links",1,true))
@@ -518,4 +518,53 @@ do
     recorder:Record("death",{unit="player"})
     finish(1)
     assert(not engine.lastVisitPeriod.timeline[1].health)
+end
+
+-- A raid can load during combat. Recover both missed edges without turning a
+-- restricted combat state into a false ending or a sampling error into a lost pull.
+do
+    local tick
+    for _,frame in ipairs(TestFrames) do
+        if frame.events.PLAYER_REGEN_DISABLED then tick=frame:GetScript("OnUpdate") end
+    end
+    GetInstanceInfo=function() return "Test raid",nil,242,nil,nil,nil,nil,2981 end
+    IsInInstance=function() return true,"raid" end
+    local owner=guid
+    UnitGUID=function() return owner end
+    fire("PLAYER_ENTERING_WORLD",false,false)
+    UnitGUID=function() return secret end
+    UnitAffectingCombat=function() return true end
+    tick(nil,1)
+    assert(engine.active.visit.kind=="raid" and engine.active.guid==owner)
+    fire("ENCOUNTER_START",3343,"Final",242,20)
+    UnitAffectingCombat=function() return secret end
+    tick(nil,1);tick(nil,1)
+    assert(recorder.active)
+    fire("ENCOUNTER_END",3343,"Final",242,20,1)
+    inCombat=false
+    UnitAffectingCombat=function() return false end
+    local sample=recorder.Sample
+    recorder.Sample=function() error("sample fixture") end
+    now=now+5
+    tick(nil,1);tick(nil,1)
+    recorder.Sample=sample
+    local n=ForeverCoachingDB.nativeCombat
+    assert(not recorder.active and n.health.lastPeriod==n.records[1].id)
+    assert(n.records[1].scope=="raid-boss" and n.raidVisits[1].periods[1].timelineLimited)
+    assert(n.health.lastFailure=="sampling" and n.health.failures>=3)
+    local lines={}
+    print=function(line) lines[#lines+1]=line end
+    SlashCmdList.FOREVERCOACHINGNATIVE("health")
+    print=originalPrint
+    assert(table.concat(lines):find("sample fixture",1,true))
+    UnitGUID=function() return owner end
+    fire("PLAYER_REGEN_DISABLED")
+    local previous=n.nextID
+    now=now+2
+    fire("PLAYER_LOGOUT")
+    assert(n.nextID==previous+1 and not recorder.active and n.raidVisits[1].periods[2].timelineLimited)
+    recorder.registered.PLAYER_REGEN_DISABLED=false
+    fire("PLAYER_ENTERING_WORLD",false,false)
+    assert(n.health.lastFailure=="registration PLAYER_REGEN_DISABLED")
+    recorder.registered.PLAYER_REGEN_DISABLED=true
 end

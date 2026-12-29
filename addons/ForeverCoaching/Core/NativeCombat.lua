@@ -1,6 +1,6 @@
 local FC = ForeverCoaching or {}
 ForeverCoaching = FC
-local recorderBuild = "1.2-dev-coach.5"
+local recorderBuild = "1.2-dev-coach.6"
 local Engine = { keep = 40, observationLimit = 400, breakdownLimit = 200,
     sessionLimit = 80, encounterLimit = 160, archiveEvidence = {}, signals = {} }
 FC.NativeCombat = Engine
@@ -54,9 +54,38 @@ local function storage()
     return db
 end
 
+local function health()
+    local db=storage()
+    db.health=db.health or {}
+    return db.health
+end
+
+function Engine:Fault(stage,err)
+    local h=health()
+    h.failures=(h.failures or 0)+1
+    h.lastFailure=stage
+    h.failedAt=safe(call(GetServerTime or time),"number")
+    h.detail=(safe(err,"string") or "unavailable"):sub(1,180)
+    if self.lastWarning~=stage then
+        self.lastWarning=stage
+        print("ForeverCoaching recording warning: "..stage..". Check /fcnative health.")
+    end
+end
+
+local function playerGUID()
+    local guid=safe(call(UnitGUID,"player"),"string")
+    if guid then Engine.playerGUID=guid end
+    return guid or Engine.playerGUID
+end
+
 local function instance()
     local ok, name, kind, difficulty, _, _, _, _, id = pcall(GetInstanceInfo)
-    if not ok then return {} end
+    if not ok then name,kind,difficulty,id=nil,nil,nil,nil end
+    kind=safe(kind,"string")
+    if not kind or kind=="none" then
+        local read,inside,zone=pcall(IsInInstance)
+        if read and safe(inside,"boolean") then kind=safe(zone,"string") or kind end
+    end
     return { name = safe(name, "string"), kind = safe(kind, "string"),
         difficulty = safe(difficulty, "number"), id = safe(id, "number") }
 end
@@ -330,6 +359,10 @@ function Engine:VisitFor(location, guid)
     self.visit = { id=db.nextVisitID, instanceID=location.id, name=location.name, kind=location.kind,
         difficulty=location.difficulty, guid=guid, periods={}, enteredAt=safe(call(GetServerTime or time),"number") }
     boundedInsert(db[bucket], self.visit, location.kind == "raid" and 12 or 5)
+    if location.kind=="raid" then
+        health().lastRaid=self.visit.id
+        print("ForeverCoaching raid visit #"..self.visit.id.." started. /fcnative health for status. Log out normally or /reload after the raid to save.")
+    end
     return self.visit
 end
 
@@ -482,7 +515,7 @@ function Engine:Reconcile()
 
     local now, due = GetTime(), {}
     local locked = self.active or safe(call(InCombatLockdown), "boolean") == true
-    local observed, guid = instance(), safe(call(UnitGUID, "player"), "string")
+    local observed, guid = instance(), playerGUID()
     for id, row in pairs(current or {}) do
         if not self.archiveBaseline[id] and not (self.reloadIDs and self.reloadIDs[id])
             and (self.archiveEvidence[id] or not self.retiredMeterID or id > self.retiredMeterID) then
@@ -536,7 +569,8 @@ function Engine:ScheduleCapture()
     C_Timer.After(1, function()
         if self.captureTimer ~= marker then return end
         self.captureTimer = nil
-        local more = self:Reconcile()
+        local ok,more = pcall(self.Reconcile,self)
+        if not ok then self:Fault("meter reconciliation",more); return end
         if self.active or safe(call(InCombatLockdown), "boolean") == true then return end
         if more or self.captureWindow and GetTime() < self.captureWindow then self:ScheduleCapture() end
     end)
@@ -630,8 +664,10 @@ function Engine:Begin(fight)
         local baseline = sessions()
         self:SeedArchive(baseline)
     end
-    local observed, guid = instance(), safe(call(UnitGUID, "player"), "string")
+    local observed, guid = instance(), playerGUID()
     local visit = self:VisitFor(observed, guid)
+    if not guid or not observed.kind then self:Fault("pull identity or instance unavailable") end
+    health().lastBegin=safe(call(GetServerTime or time),"number")
     local class
     if UnitClass then
         local ok, _, token = pcall(UnitClass, "player")
@@ -900,7 +936,10 @@ end
 
 function Engine:Finish(fight)
     local active = self.active
-    if not active or active.fight ~= fight then return end
+    if not active or active.fight ~= fight then
+        self:Fault("combat ended without matching native start")
+        return
+    end
     self.active = nil
     local db = storage()
     db.nextID = db.nextID + 1
@@ -944,6 +983,8 @@ function Engine:Finish(fight)
         self.lastVisitPeriod = row
     end
     boundedInsert(db.records, record, self.keep)
+    health().lastSaved=record.recordedAt
+    health().lastPeriod=record.id
     for _, event in ipairs(active.meterEvents or {}) do
         local evidence = self.archiveEvidence[event.id]
         if evidence and evidence.record then linkSession(evidence.record, period, active.meterEvents) end
@@ -974,8 +1015,10 @@ end
 
 local function newEncounter(engine, id, name, difficulty, size, started)
     local db = storage()
-    local observed, guid = instance(), safe(call(UnitGUID, "player"), "string")
+    local observed, guid = instance(), playerGUID()
     local visit = engine:VisitFor(observed, guid)
+    if not visit then engine:Fault("encounter without a visit") end
+    health().lastEncounter=id
     db.nextEncounterID = (db.nextEncounterID or 0) + 1
     local encounter = {
         key=db.nextEncounterID, id=id, name=safe(name, "string"), guid=guid, instance=observed,
@@ -1026,14 +1069,22 @@ end
 
 local events, registered = CreateFrame("Frame"), {}
 for _, event in ipairs({
-    "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "DAMAGE_METER_RESET",
+    "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "DAMAGE_METER_RESET",
     "DAMAGE_METER_COMBAT_SESSION_UPDATED", "DAMAGE_METER_CURRENT_SESSION_UPDATED",
 }) do
-    registered[event] = pcall(events.RegisterEvent, events, event)
+    local ok,result=pcall(events.RegisterEvent, events, event)
+    registered[event] = ok and result~=false
 end
-events:SetScript("OnEvent", function(_, event, ...)
+local function handleEvent(_, event, ...)
     if event:sub(1, 13) == "DAMAGE_METER_" then markMeterEvent(Engine.meterTrace, event, ...) end
-    if event == "ENCOUNTER_START" then
+    if event=="PLAYER_LOGOUT" then
+        health().logout=safe(call(GetServerTime or time),"number")
+        local recorder=FC.FightRecorder
+        if recorder and recorder.active then
+            recorder.active.truncated=true
+            recorder:Finish()
+        end
+    elseif event == "ENCOUNTER_START" then
         Engine:EncounterStart(...)
     elseif event == "ENCOUNTER_END" then
         Engine:EncounterEnd(...)
@@ -1043,6 +1094,12 @@ events:SetScript("OnEvent", function(_, event, ...)
         if event == "DAMAGE_METER_RESET" then storage().meterEpochFloor = Engine.epoch end
         Engine:SeedArchive(sessions())
     elseif event == "PLAYER_ENTERING_WORLD" then
+        Engine.playerGUID=nil
+        playerGUID()
+        local h=health()
+        h.world=safe(call(GetServerTime or time),"number")
+        for key,ok in pairs(registered) do if not ok then Engine:Fault("registration "..key) end end
+        if not FC.FightRecorder then Engine:Fault("FightRecorder missing") end
         Engine.encounter, Engine.visit, Engine.lastVisitPeriod, Engine.earlyOpening = nil, nil, nil, nil
         if not Engine.archiveBaseline then Engine:SeedArchive(sessions()) end
         local initialLogin, reloading = ...
@@ -1065,7 +1122,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         local signal = Engine.signals[id]
         if not signal then
             local location = active and active.instance or instance()
-            local guid = active and active.guid or safe(call(UnitGUID, "player"), "string")
+            local guid = active and active.guid or playerGUID()
             signal = { first=now, instance=location, guid=guid, visit=active and active.visit or Engine:VisitFor(location, guid) }
             Engine.signals[id] = signal
             Engine:ScheduleCapture()
@@ -1093,6 +1150,10 @@ events:SetScript("OnEvent", function(_, event, ...)
         end
         if not active then Engine:ScheduleCapture() end
     end
+end
+events:SetScript("OnEvent", function(_,event,...)
+    local ok,err=pcall(handleEvent,_,event,...)
+    if not ok then Engine:Fault(event,err) end
 end)
 
 local function formatArchive(sample)
@@ -1713,6 +1774,19 @@ SlashCmdList.FOREVERCOACHINGNATIVERAID = function(command) printRaidSummary(comm
 
 SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
     command = commandText(command)
+    if command=="health" then
+        local h,loc,r=health(),instance(),FC.FightRecorder
+        print("FC "..recorderBuild.." | "..(loc.name or "?").." ("..(loc.kind or "?")..") | player "..(playerGUID() and "known" or "missing")
+            .." | recorder "..(r and (r.active and "active" or "idle") or "missing").." | visit "..tostring(Engine.visit and Engine.visit.id))
+        for _,list in ipairs({registered,r and r.registered or {}}) do
+            for name,ok in pairs(list) do if not ok then print("Unregistered: "..name) end end
+        end
+        print("World "..tostring(h.world).." | begin "..tostring(h.lastBegin).." | last period "..tostring(h.lastPeriod).." at "..tostring(h.lastSaved).." | encounter "..tostring(h.lastEncounter))
+        print("Last raid #"..tostring(h.lastRaid).." | last logout event "..tostring(h.logout).." | meter "..tostring(Engine.lastArchiveState))
+        print("Failures "..(h.failures or 0).." | "..(h.lastFailure or "none").." at "..tostring(h.failedAt).." "..(h.detail or ""))
+        print("In-memory status only. Use /reload out of combat or log out normally to persist recordings.")
+        return
+    end
     local coachID = command:match("^coach (%d+)$")
     if command == "coach" or coachID then printCastReview(tonumber(coachID), true); return end
     if command == "casts" then printCastReview(); return end
@@ -1729,7 +1803,7 @@ SlashCmdList.FOREVERCOACHINGNATIVE = function(command)
     local filter = command:match("^summary dungeon%s+(.+)$")
     if filter then printSummary(filter); return end
     if command ~= "" then
-        print("FC native [" .. recorderBuild .. "] | Use /fcnative coach [period ID], /fcnative casts [period ID], /fcnative summary, /fcnativedungeon, /fcnativeraid [name or visit ID], or /fcnative session [ID].")
+        print("FC native [" .. recorderBuild .. "] | Use /fcnative health, /fcnative coach [period ID], /fcnative casts [period ID], /fcnative summary, /fcnativedungeon, /fcnativeraid [name or visit ID], or /fcnative session [ID].")
         return
     end
     print("ForeverCoaching native combat [" .. recorderBuild .. "] | session event: " .. tostring(registered.DAMAGE_METER_COMBAT_SESSION_UPDATED)

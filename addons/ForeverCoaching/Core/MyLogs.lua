@@ -1346,6 +1346,10 @@ function M:GetModel(onIndexReady)
   model.message='Native recording. Only what the game shared is shown.'
   return model
  end
+ if selected.raid and selected.raid.attempts then
+  model.message='Imported raid combat log. Native meter and build data are unavailable.'
+  return model
+ end
  if source and source.ReportsNeeded and source:ReportsNeeded() then
   model.needsReports=true;model.loading=true
   return model
