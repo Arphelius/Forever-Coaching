@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0
+
+### My Logs
+- Open an imported Hyjal Summit run and select Overall, Trash or a boss. Switch between wipes and kills to review each attempt separately. Overall rates include downtime.
+- Compare your DPS and ability use with a similar earlier boss kill on the same character, difficulty and specialization. New recordings can also match talent ranks when available.
+- Review interrupt opportunities and crowd control suggestions based on learned abilities and recorded enemy casts.
+- Shared fight links now show the boss and attempt number when available.
+
+### Recording and class guides
+- Improved recovery when the game misses a combat start or end event. Use `/fcnative health` to check recording status.
+- Scenarios now shows numbered rotation steps. Learn opens on your specialization.
+- Example reports load when needed to reduce memory use at login.
+
+**Installation**  Keep both ForeverCoaching and ForeverCoaching_Reports enabled. Restart WoW after updating so it discovers both folders.
+
 ## 1.2.0
 
 - Scenarios opens each combat situation as one numbered list. Click a row for the details.
