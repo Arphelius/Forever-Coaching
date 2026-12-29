@@ -57,4 +57,5 @@ jobs:
           $file = Get-Item "dist/ForeverCoaching-$env:VERSION-forever.zip"
           $result = Invoke-RestMethod "$api/projects/1784319/upload-file" -Method Post -Headers $headers -Form @{metadata=$meta;file=$file} -MaximumRedirection 0
           if (!$result.id) { throw 'Unconfirmed upload. Check the author dashboard before retrying.' }
+          Write-Host "CurseForge submission ID $($result.id)"
           "Submitted ForeverCoaching $display. CurseForge file ID $($result.id). Check moderation status." >> $env:GITHUB_STEP_SUMMARY
