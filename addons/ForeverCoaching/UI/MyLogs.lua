@@ -81,6 +81,20 @@ local function bossSummary(doc,report,result)
  end
  if #fields>0 then doc:Line('Local same-spec percentiles  /  '..table.concat(fields,'    '),false,'muted') end
 end
+-- Keep this check independent of the TOC version for partial installations.
+if SlashCmdList then
+ SLASH_FOREVERCOACHINGLOGSBUILD1='/fclogsbuild'
+ SlashCmdList.FOREVERCOACHINGLOGSBUILD=function()
+  local view=FC.myLogsView
+  local run=view and view.model and view.model.fight
+  local raid=run and run.raid
+  local attempts=raid and raid.attempts
+  print(('FC My Logs • unified 1 • %s • %d attempts • %d choices'):format(
+   not run and 'no selection' or run.native and 'native' or attempts and 'imported raid' or 'comparison',
+   attempts and #attempts or 0,run and view.options and #view.options or 0))
+ end
+end
+
 function FC:BuildMyLogsPage(parent)
  local Theme=self.ClassicTheme;local M=Theme.METRICS
  local document=Theme:Document(parent,M.documentTop-32,'report')
@@ -231,14 +245,21 @@ function FC:BuildMyLogsPage(parent)
   end
   fight:SetOptions(model.fights,model.selectedFight,'Choose an instance review');spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   if view.notice then document:Line(view.notice,false,'caution')end
-  if not (model.fight and model.fight.native) then
+  local current=model.fight
+  local importedRaid=current and current.raid and current.raid.attempts
+  local personal=current and (current.native or type(importedRaid)=='table')
+  if not personal then
    document:Line(model.message,false,'muted')
    if FC.WarcraftLogs.reportsMissing then document:Line(FC.WarcraftLogs.REPORTS_MISSING,false,'caution') end
   end
   if model.ready then
    local run=model.fight
-   local importedRaid=run.raid and run.raid.attempts
-   spec:SetShown(not run.native and not importedRaid)
+   spec:SetShown(not personal)
+   -- The toolbar allocates space even for a hidden picker.
+   encounter:ClearAllPoints()
+   encounter:SetPoint('LEFT',personal and fight or spec,'RIGHT',8,0)
+   attempt:ClearAllPoints()
+   attempt:SetPoint('LEFT',encounter,'RIGHT',8,0)
    if run.quickReview then
     document:Line('In-game capture. The Overall rate uses the span between the first and last captured pulls. Detailed events may be unavailable.',false,'muted')
    end
@@ -270,7 +291,7 @@ function FC:BuildMyLogsPage(parent)
    link:SetShown(FC.MyLogs:CanLinkParse(run,analysisScope))
    if view.transferRun~=run.id or view.transferScope~=analysisScope then view.transfer=nil;view.notice=nil end
    view.transferRun,view.transferScope=run.id,analysisScope
-   if importedRaid then
+   if personal then
     if view.lastScope~=analysisScope then
      view.analysis=FC:BuildReportAnalysis(run,analysisScope,false)
      view.lastScope=analysisScope
@@ -278,40 +299,22 @@ function FC:BuildMyLogsPage(parent)
     view.yourAnalysis=view.analysis
     view.referenceRun,view.referenceAnalysis=nil,nil
     export:SetShown(view.analysis~=nil)
-    local number=attempts and (attemptNumber or 1)
+    local number=attemptNumber or (importedRaid and attempts and 1 or nil)
     if view.analysis then transferRow(run,selected.label,number) end
     document:ReportHeading(selected.label)
-    if number then
+    if run.native then
+     bossSummary(document,view.analysis,view.linkedResult)
+    elseif number and attempts[number].fight then
      local a=attempts[number].fight
      document:Line(('Attempt %d • %s • %.1fs'):format(number,a.kill and 'Kill' or 'Wipe',(a['end']-a.start)/1000))
     elseif scope=='overall' then
      local kills=0
      for _,a in ipairs(importedRaid) do if a.kill then kills=kills+1 end end
      local function count(n,label) return n..' '..label..(n==1 and '' or 's') end
-     document:Line(count(#importedRaid,'attempt')..' • '..count(kills,'kill')..' • '..count(#importedRaid-kills,'wipe')..'. Overall rates include downtime.')
+     document:Line(count(#importedRaid,'attempt')..' • '..count(kills,'kill')..' • '..count(#importedRaid-kills,'wipe')..'. Overall rates include downtime.',false,'muted')
     end
     if view.analysis then report:Draw(view.analysis,selected.label)
     else document:Line('No matching personal combat segment for this selection.',false,'muted') end
-    if scope=='overall' then
-     for _,a in ipairs(importedRaid) do
-      document:Line(('%s • %s • %.1fs'):format(a.name:gsub('|','||'),a.kill and 'Kill' or 'Wipe',(a['end']-a.start)/1000))
-     end
-    end
-    document:Finish()
-    return
-   end
-   if run.native then
-    if view.lastScope~=analysisScope then
-     view.analysis=FC:BuildReportAnalysis(run,analysisScope,false)
-     view.lastScope=analysisScope
-    end
-    view.yourAnalysis=view.analysis
-    view.referenceRun,view.referenceAnalysis=nil,nil
-    transferRow(run,selected.label,attemptNumber)
-    document:ReportHeading(selected.label)
-    bossSummary(document,view.analysis,view.linkedResult)
-
-    report:Draw(view.analysis,selected.label)
     document:Finish()
     return
    end
