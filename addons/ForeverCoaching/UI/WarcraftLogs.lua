@@ -89,6 +89,9 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
   if selected and (not public or type(part.start)=='number' and type(part['end'])=='number') then
    local duration=public and part['end']-part.start or part.duration
    local offset=public and part.start or (part.started-run.started)/1000
+   -- A single pull already has an exact elapsed duration. Subtracting two
+   -- run-relative timestamps can move DPS across a rounding boundary.
+   if not public and scope=='pull:'..index then report.duration=duration end
    ranges[#ranges+1]={offset,offset+duration}
    addSpells('damage',part.damage)
    addMetric('damage',sum(part.damage))
@@ -115,9 +118,11 @@ function FC:BuildReportAnalysis(run,scope,public,bossKeys)
  end
  table.sort(ranges,function(a,b)return a[1]<b[1]end)
  local previousEnd=0
- for _,range in ipairs(ranges) do
-  report.duration=report.duration+math.max(0,range[2]-math.max(range[1],previousEnd))
-  previousEnd=math.max(previousEnd,range[2])
+ if public or scope:sub(1,5)~='pull:' then
+  for _,range in ipairs(ranges) do
+   report.duration=report.duration+math.max(0,range[2]-math.max(range[1],previousEnd))
+   previousEnd=math.max(previousEnd,range[2])
+  end
  end
  report.timelineStart=scope~='overall' and ranges[1] and ranges[1][1] or 0
  if castTimeline then
@@ -678,6 +683,10 @@ function FC:SetJournalArtwork(texture, art, coords, maxWidth, maxHeight)
  texture:SetTexture(art or 'Interface\\Icons\\INV_Misc_Map_01')
  texture:SetTexCoord(unpack(crop))
 end
+-- The journal indexes these Hyjal encounters by the portrait NPC's name.
+local raidPortraitNames={
+ [3337]='Bandalar',[3340]='Sylvestris Dusksong',[3341]='Anara Chillwind',[3342]='Elder Minderel',
+}
 local function raidBossOption(raidName,bossName,id,value)
  local option={value=value,label=bossName,id=id,icon='Interface\\Icons\\INV_Misc_QuestionMark'}
  local journal,lookup=journalIndex()
@@ -685,9 +694,9 @@ local function raidBossOption(raidName,bossName,id,value)
  local zone=mapped and mapped[1] or raidName
  local record,_,_,page=journalEntry(journal,lookup,{name=zone,aliases={((zone or ''):gsub('^The ',''))}})
  if record and journal.SetBossPortrait then
-  local wanted=id==3337 and 'bandalar' or key(mapped and mapped[2] or bossName)
+  local wanted=key(mapped and mapped[2] or raidPortraitNames[id] or bossName)
   for _,boss in ipairs(record.bosses or {}) do
-   local matches=key(boss.name)==wanted
+   local matches=key(boss.name)==wanted or key(boss.name)==key(bossName)
    for _,alias in ipairs(boss.aliases or {}) do if key(alias)==wanted then matches=true end end
    if matches and not boss.trash then
     option.portrait=function(texture)return journal.SetBossPortrait(texture,page,boss) end
@@ -705,6 +714,34 @@ function FC:GetReviewEncounterOptions(run,reference)
     local boss=raidBossOption(run.visit.name,entry.label,entry.id,entry.value)
     entry.icon,entry.portrait=boss.icon,boss.portrait
    end
+  end
+  return options
+ end
+ if run.raid and run.raid.attempts then
+  local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
+   {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
+  local groups={}
+  -- Attempts include pulls without personal events. Never match by ordinal.
+  for i,a in ipairs(run.raid.attempts) do
+   local id=a.id or a.name
+   local group=groups[id]
+   if not group then
+    group=raidBossOption(run.raid.name,clean(a.name),a.id,'unmatched:'..i)
+    group.attempts={}
+    groups[id]=group
+    options[#options+1]=group
+   end
+   local match
+   for j,part in ipairs(run.segments or {}) do
+    if part.kind=='boss' and part.name==a.name and part.started==a.start and part.kill==a.kill
+     and math.abs(part.duration*1000-(a['end']-a.start))<1 then
+     if match then match=nil;break end
+     match=j
+    end
+   end
+   group.value=match and 'pull:'..match or 'unmatched:'..i
+   local n=#group.attempts+1
+   group.attempts[n]={value=group.value,label=('Attempt %d - %s'):format(n,a.kill and 'Kill' or 'Wipe'),fight=a}
   end
   return options
  end

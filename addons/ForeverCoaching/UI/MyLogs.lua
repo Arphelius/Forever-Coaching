@@ -237,7 +237,8 @@ function FC:BuildMyLogsPage(parent)
   end
   if model.ready then
    local run=model.fight
-   spec:SetShown(not run.native)
+   local importedRaid=run.raid and run.raid.attempts
+   spec:SetShown(not run.native and not importedRaid)
    if run.quickReview then
     document:Line('In-game capture. The Overall rate uses the span between the first and last captured pulls. Detailed events may be unavailable.',false,'muted')
    end
@@ -269,6 +270,36 @@ function FC:BuildMyLogsPage(parent)
    link:SetShown(FC.MyLogs:CanLinkParse(run,analysisScope))
    if view.transferRun~=run.id or view.transferScope~=analysisScope then view.transfer=nil;view.notice=nil end
    view.transferRun,view.transferScope=run.id,analysisScope
+   if importedRaid then
+    if view.lastScope~=analysisScope then
+     view.analysis=FC:BuildReportAnalysis(run,analysisScope,false)
+     view.lastScope=analysisScope
+    end
+    view.yourAnalysis=view.analysis
+    view.referenceRun,view.referenceAnalysis=nil,nil
+    export:SetShown(view.analysis~=nil)
+    local number=attempts and (attemptNumber or 1)
+    if view.analysis then transferRow(run,selected.label,number) end
+    document:ReportHeading(selected.label)
+    if number then
+     local a=attempts[number].fight
+     document:Line(('Attempt %d • %s • %.1fs'):format(number,a.kill and 'Kill' or 'Wipe',(a['end']-a.start)/1000))
+    elseif scope=='overall' then
+     local kills=0
+     for _,a in ipairs(importedRaid) do if a.kill then kills=kills+1 end end
+     local function count(n,label) return n..' '..label..(n==1 and '' or 's') end
+     document:Line(count(#importedRaid,'attempt')..' • '..count(kills,'kill')..' • '..count(#importedRaid-kills,'wipe')..'. Overall rates include downtime.')
+    end
+    if view.analysis then report:Draw(view.analysis,selected.label)
+    else document:Line('No matching personal combat segment for this selection.',false,'muted') end
+    if scope=='overall' then
+     for _,a in ipairs(importedRaid) do
+      document:Line(('%s • %s • %.1fs'):format(a.name:gsub('|','||'),a.kill and 'Kill' or 'Wipe',(a['end']-a.start)/1000))
+     end
+    end
+    document:Finish()
+    return
+   end
    if run.native then
     if view.lastScope~=analysisScope then
      view.analysis=FC:BuildReportAnalysis(run,analysisScope,false)
@@ -319,14 +350,6 @@ function FC:BuildMyLogsPage(parent)
    report:Draw(view.analysis,selected.label)
    if run.raid then
     if model.missing then document:Line(model.missing,false,'muted') end
-    if run.raid.attempts then
-     local kills=0
-     for _,attempt in ipairs(run.raid.attempts) do if attempt.kill then kills=kills+1 end end
-     document:Line(('Combat log • Attempts %d • Kills %d. Personal statistics cover observed actions only.'):format(#run.raid.attempts,kills))
-     for _,attempt in ipairs(run.raid.attempts) do
-      document:Line(('%s • %s • %.1fs'):format(attempt.name:gsub('|','||'),attempt.kill and 'Kill' or 'Wipe',(attempt['end']-attempt.start)/1000))
-     end
-    end
     document:Line(run.quickReview and 'In-game raid review. Detailed report data is available in Archon.'
      or 'Imported raid summary. Phase, target and assignment differences can affect throughput.',false,'muted')
    elseif not showExample then

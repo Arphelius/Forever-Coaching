@@ -194,15 +194,33 @@ for _,case in ipairs(cases)do
  assert(view.categories.buttons[2]:GetText()=='Check latest review')
  view.categories.buttons[2]:GetScript('OnClick')()
  assert(view.model.ready and view.fightPicker:IsShown() and not view.loadLatestButton:GetParent():IsShown())
- fight.raid={name='Hyjal Summit',attempts={{name='First',start=1000,['end']=2000,kill=false},
-  {name='Last',start=3000,['end']=5000,kill=true}}}
- view.refresh()
+ fight.raid={name='Hyjal Summit',attempts={{name='Fixture',start=1000,['end']=2000,kill=false},
+  {name='Fixture',start=3000,['end']=5000,kill=true}}}
+ fight.segments={{kind='boss',name='Fixture',started=3000,duration=2,kill=true,
+  damage={{spellID=1,name='Fixture class ability',amount=600}},events={{kind='cast',spellID=1,name='Fixture class ability',at=0.25}}}}
+ local pick=fc.GuidePicker
+ function fc:GuidePicker(p,x,y,w,choose,...)
+  local widget=pick(self,p,x,y,w,choose,...)
+  widget.selectTestValue=choose
+  return widget
+ end
+ view=fc:BuildMyLogsPage(parent)
+ fc.GuidePicker=pick
  assert(view.model.fight==fight and not view.model.reference)
  local found=false
  for _,widget in ipairs(TestFrames) do
-  if type(widget.text)=='string' and widget.text:find('Attempts 2 • Kills 1',1,true) then found=true end
+  if type(widget.text)=='string' and widget.text:find('2 attempts • 1 kill • 1 wipe',1,true) then found=true end
  end
  assert(found,'Imported raid attempts should appear without a public reference')
+ view.sectionPicker.selectTestValue(view.options[3].value)
+ assert(view.analysis.damage/view.analysis.duration==300 and view.attemptPicker:IsShown())
+ view.reportControls.sectionPicker.buttons[3]:GetScript('OnClick')()
+ local timeline=view.reportControls.timeline
+ assert(#timeline.events==1 and math.abs(timeline.events[1].at-timeline.origin-0.25)<0.00001)
+ view.attemptPicker.selectTestValue('unmatched:1')
+ assert(not view.analysis and not timeline:IsShown(),'An unmatched wipe must clear the kill timeline')
+ view.attemptPicker.selectTestValue('pull:1')
+ assert(view.analysis.damage==600 and timeline:IsShown())
  fight.raid=nil
  fc.MyLogs:CloseReview();view.refresh()
  assert(view.model==nil and view.loadLatestButton:GetParent():IsShown(),'Closing a review restores the import landing page')

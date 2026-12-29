@@ -19,6 +19,7 @@ async function install(name,version){
   ['tests/CombatReviewHarness.lua','addons/ForeverCoaching/Core/NativeCombat.lua','addons/ForeverCoaching/Core/MyLogs.lua','addons/ForeverCoaching/UI/GuideSelectors.lua','addons/ForeverCoaching/UI/ClassicTheme.lua','addons/ForeverCoaching/UI/WarcraftLogs.lua','addons/ForeverCoaching/UI/MyLogs.lua','addons/ForeverCoaching/ForeverCoaching.lua','tests/CombatAnalysis.Tests.lua'],
   ['tests/BossFocus.Tests.lua'],
   ['tests/FightChat.Tests.lua'],
+  ['tests/ImportedRaidAttempts.Tests.lua'],
  ];
  for(const files of (process.argv.includes('--native-only')?suites.slice(2):process.argv.includes('--combat-only')?suites.slice(0,1):suites)){
  const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);
