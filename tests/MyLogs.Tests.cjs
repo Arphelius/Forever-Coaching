@@ -204,6 +204,11 @@ for _,case in ipairs(cases)do
   widget.selectTestValue=choose
   return widget
  end
+ local function reviewText(start,needle)
+  for i=start,#TestFrames do
+   if tostring(TestFrames[i].text):find(needle,1,true) then return true end
+  end
+ end
  local firstRaidFrame=#TestFrames+1
  view=fc:BuildMyLogsPage(parent)
  fc.GuidePicker=pick
@@ -228,6 +233,17 @@ for _,case in ipairs(cases)do
  assert(not view.analysis and not timeline:IsShown(),'An unmatched wipe must clear the kill timeline')
  view.attemptPicker.selectTestValue('pull:1')
  assert(view.analysis.damage==600 and timeline:IsShown())
+ assert(reviewText(firstRaidFrame,'No native runs saved for this character'))
+ assert(reviewText(firstRaidFrame,'Next pull'))
+ local oldNative=fc.NativeCombat
+ fc.NativeCombat={}
+ ForeverCoachingDB.nativeCombat={visits={{id=78,guid='target-fixture',name='Native fixture',periods={{id=1}}}}}
+ fc.MyLogs:SetFight(fight.id)
+ view.fightPicker:GetScript('OnClick')()
+ assert(reviewText(firstRaidFrame,'Native • Native fixture'))
+ assert(reviewText(firstRaidFrame,'choose a run marked Native'))
+ fc.NativeCombat=oldNative
+ ForeverCoachingDB.nativeCombat=nil
  fight.raid=nil
  fc.MyLogs:CloseReview();view.refresh()
  assert(view.model==nil and view.loadLatestButton:GetParent():IsShown(),'Closing a review restores the import landing page')
