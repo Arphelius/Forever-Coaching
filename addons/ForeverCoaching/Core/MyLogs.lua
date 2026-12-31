@@ -35,11 +35,21 @@ local function nativeVisits(guid)
  end
  for _,bucket in ipairs({db.visits or {},db.raidVisits or {}}) do
   for _,visit in ipairs(bucket) do
-   if visit.guid==guid and (#visit.periods>0 or active[visit.id]) then
+   if visit.guid==guid and (#visit.periods>0 or active[visit.id] or visit.recoveredLog
+    or next(visit.savedMeters or {}) or next(visit.bossSessions or {}) or next(visit.savedEncounters or {})) then
     local source=FC.WarcraftLogs
     local dungeon=visit.kind~='raid' and source and source.ResolvePublicDungeon and source:ResolvePublicDungeon(visit.name)
     local run={guid=guid,id='native:'..visit.id,native=true,visit=visit,aliases={},quickParts={},
      started=(visit.enteredAt or 0)*1000.0,dungeonKey=dungeon and dungeon.key,zoneName=visit.name}
+    if visit.kind=='party' and visit.difficulty==0 and visit.enteredAt then
+     for _,other in ipairs(db.visits or {}) do
+      if other.guid==guid and other.instanceID==visit.instanceID and (other.difficulty or 0)>0
+       and other.enteredAt and other.enteredAt>=visit.enteredAt and other.enteredAt-visit.enteredAt<=30 then
+       run.entryFragment=true
+       break
+      end
+     end
+    end
     runs[#runs+1]=run
     for _,p in ipairs(visit.periods) do if p.id then periods[p.id]=run end end
    end
@@ -106,6 +116,92 @@ end
 local function importKey(run)
  return table.concat({run.id,run.dungeonKey or '',tostring(run.started or ''),run.startedLocal or '',tostring(run.duration)},':')
 end
+local function trim(rows,limit)
+ local count=0
+ for i,row in ipairs(rows) do
+  if not row.favorite then
+   count=count+1
+   if count>limit then return table.remove(rows,i) end
+  end
+ end
+end
+
+local function validImport(run,guid)
+ return type(run)=='table' and run.guid==guid and run.kind=='run' and run.kill and type(run.id)=='string'
+  and finite(run.duration) and run.duration>0 and finite(run.difficulty) and type(run.damage)=='table'
+  and type(run.casts)=='table' and (not run.startedLocal or type(run.startedLocal)=='string')
+  and (not run.dungeonKey or type(run.dungeonKey)=='string')
+end
+
+-- The helper reuses run numbers across files. Keep the original identity
+-- separate from the unique picker ID. Store only runs, never the fights index.
+function M:MigrateImports()
+ local saved,guid=state()
+ local catalog=FC.PersonalCombatLog
+ if not guid or not catalog or catalog.schema~=1 or type(catalog.runs)~='table' then return end
+ local rows=saved.imports or {}
+ local known,ids={},{}
+ for _,row in ipairs(rows) do known[row.importIdentity]=row;ids[row.id]=true end
+ for _,run in ipairs(catalog.runs) do
+  if validImport(run,guid) then
+   -- A different file can assign a different zone serial to the same visit.
+   local key=finite(run.started) and table.concat({run.dungeonKey or '',run.difficulty,run.started,run.duration},':')
+    or importKey(run)
+   if not known[key] and not (saved.removedImports or {})[key] then
+    local id=run.id
+    if ids[id] then id='import:'..key end
+    run.id=id;run.importIdentity=key
+    ids[id]=true;known[key]=run
+    rows[#rows+1]=run
+   end
+  end
+ end
+ saved.imports=rows
+ table.sort(rows,function(a,b)return (tonumber(a.started) or 0)>(tonumber(b.started) or 0) end)
+ saved.removedImports=saved.removedImports or {}
+ while true do
+  local expired=trim(rows,20)
+  if not expired then break end
+  saved.removedImports[expired.importIdentity]=true
+ end
+ -- Release duplicate fight data after login. The file remains private staging.
+ FC.PersonalCombatLog={}
+end
+
+local function manage(run,remove)
+ local saved,guid=state()
+ if not guid or not run or run.guid~=guid then return end
+ local target=run.visit or run
+ local favorite=not target.favorite
+ local function update(rows,match)
+  for i=#rows,1,-1 do
+   local row=rows[i]
+   if row.guid==guid and match(row) then
+    if remove then table.remove(rows,i) else row.favorite=favorite or nil end
+   end
+  end
+ end
+ if run.native then
+  local db=ForeverCoachingDB.nativeCombat
+  if remove and FC.NativeCombat.visit==target then return false,'Leave the instance before deleting this visit.' end
+  for _,rows in ipairs({db.visits or {},db.raidVisits or {},db.sessions or {},db.records or {},db.encounters or {}}) do
+   update(rows,function(row)
+    return row==target or row.visitID==target.id or row.meterContext and row.meterContext.visitID==target.id
+   end)
+  end
+  update(saved.quickRuns or {},function(row)return run.aliases[row.id] end)
+ else
+  for _,rows in ipairs({saved.imports or {},saved.quickRuns or {},saved.archonRuns or {}}) do
+   update(rows,function(row)return row==run end)
+  end
+  if remove and run.importIdentity then saved.removedImports[run.importIdentity]=true end
+ end
+ if remove then saved.fight=nil;saved.dungeonReview=nil end
+ return true
+end
+function M:ToggleFavorite(run)return manage(run,false)end
+function M:DeleteRecording(run)return manage(run,true)end
+
 local function availableRuns(saved,guid,withNative)
  local catalog=FC.PersonalCombatLog
  local runs={}
@@ -118,6 +214,7 @@ local function availableRuns(saved,guid,withNative)
   runs[#runs+1]=run
  end
  for _,run in ipairs(saved.archonRuns or {})do if run.guid==guid then addImport(run) end end
+ for _,run in ipairs(saved.imports or {}) do if run.guid==guid then addImport(run) end end
  local periods={}
  if withNative then
   local visits
@@ -129,7 +226,7 @@ local function availableRuns(saved,guid,withNative)
  end
  if catalog and catalog.schema==1 and type(catalog.runs)=='table' then
   for _,run in ipairs(catalog.runs)do
-   if run.guid==guid and run.kind=='run' and run.kill and type(run.id)=='string' and finite(run.duration) and run.duration>0 and finite(run.difficulty) and type(run.damage)=='table' and type(run.casts)=='table'then
+   if validImport(run,guid) then
     addImport(run)
    end
   end
@@ -210,11 +307,14 @@ function M:ImportReport(text)
  end
  local id=code..':'..fight..':'..actor
  local reports=saved.archonRuns or {}
- for i=#reports,1,-1 do if reports[i].id==id then table.remove(reports,i)end end
- table.insert(reports,1,{id=id,guid=guid,character=character,dungeonKey=dungeon,kind='run',name='Warcraft Logs run',
+ local favorite
+ for i=#reports,1,-1 do
+  if reports[i].id==id then favorite=reports[i].favorite;table.remove(reports,i) end
+ end
+ table.insert(reports,1,{id=id,favorite=favorite,guid=guid,character=character,dungeonKey=dungeon,kind='run',name='Warcraft Logs run',
   started=started,duration=duration/1000,difficulty=10,kill=true,damage={},casts=casts,deaths=deaths,
   reportSpec=spec,reportRole=recordedRole,reportTotal=total,raid=raidInfo})
- while #reports>10 do table.remove(reports)end
+ trim(reports,10)
  saved.archonRuns=reports;saved.fight=id;saved.dungeonReview=nil
  self:CheckJourneyRunHistory()
  self.reviewOpen=true
@@ -263,7 +363,7 @@ local function completeQuickReview(visit)
   kill=true,damage={},casts={},segments=parts,quickReview=true}
  saved.quickRuns=saved.quickRuns or {}
  table.insert(saved.quickRuns,1,run)
- while #saved.quickRuns>10 do table.remove(saved.quickRuns) end
+ trim(saved.quickRuns,10)
  saved.fight=id;saved.dungeonReview=nil
  if visit.spec then saved.spec=visit.spec end
  ready(run)
@@ -334,7 +434,7 @@ function M:CaptureQuickRaid(encounter,session,timeline,healing,spellName)
   kill=true,casts={},segments={part},quickReview=true,
   raid={name=encounter.name,encounterID=encounter.id,difficulty=encounter.difficulty,size=encounter.size},
   reportSpec=encounter.spec,reportRole=encounter.role})
- while #saved.quickRuns>10 do table.remove(saved.quickRuns) end
+ trim(saved.quickRuns,10)
  saved.fight=id;saved.dungeonReview=nil
 end
 function M:OpenLatestSavedReview(dungeon)
@@ -860,9 +960,76 @@ function M:AttachParse(run,scope,input)
  return true,'Imported Warcraft Logs result for this kill.'
 end
 
+-- A recovery made before logout may extend into a later native visit.
+-- Compare elapsed wall time from a linked encounter, independent of time zone.
+-- Project a report view only. Keep the original recovery intact.
+local function visitRecovery(log,byKey)
+ local db=ForeverCoachingDB and ForeverCoachingDB.nativeCombat
+ if not log.incomplete or not db or not db.encounters then return log end
+ local function matches(a,e)
+  return e.guid==log.guid and e.instanceID==log.instanceID and e.difficulty==log.difficulty
+   and e.id==a.id and e.outcome==(a.kill and 'success' or 'wipe')
+   and e.recordedAt and e.finish and e.start and a['end'] and a.start
+   and math.abs(e.finish-e.start-(a['end']-a.start)/1000)<2
+ end
+ local offset
+ for _,a in ipairs(log.attempts) do
+  local boss=byKey[a.nativeKey]
+  if boss and matches(a,boss.encounter) then
+   local delta=a.start/1000-boss.encounter.recordedAt
+   if offset and math.abs(offset-delta)>=2 then return log end
+   offset=delta
+  end
+ end
+ if not offset then return log end
+ local excluded={}
+ for _,a in ipairs(log.attempts) do
+  if not a.nativeKey then
+   local owner
+   for _,e in ipairs(db.encounters) do
+    if matches(a,e) and math.abs(a.start/1000-offset-e.recordedAt)<2 then
+     if owner then return log end
+     owner=e.visitID
+    end
+   end
+   if owner and owner~=log.visitID then excluded[a.start]=true end
+  end
+ end
+ if not next(excluded) then return log end
+ local view={}
+ for k,v in pairs(log) do view[k]=v end
+ view.attempts,view.segments={},{}
+ for _,a in ipairs(log.attempts) do
+  if not excluded[a.start] then table.insert(view.attempts,a) end
+ end
+ for _,part in ipairs(log.segments) do
+  local keep=#part.attempts==0
+  for _,at in ipairs(part.attempts) do if not excluded[at] then keep=true end end
+  if keep then table.insert(view.segments,part) end
+ end
+ return view
+end
+
 function M:NativeOptions(run)
  local data=FC.NativeCombat:GetDungeonAnalysis(run.guid,run.visit.id)
  run.data=data
+ -- Verified local recovery uses wall-clock encounter windows. Keep the
+ -- original native rows intact, including split starts/ends from old clients.
+ local log=run.visit.recoveredLog
+ if log and log.guid==run.guid and log.instanceID==run.visit.instanceID and log.visitID==run.visit.id
+  and log.enteredAt==run.visit.enteredAt and log.difficulty==run.visit.difficulty then
+  local byKey={}
+  for _,boss in ipairs(data.bosses) do byKey[boss.encounter.key]=boss end
+  log=visitRecovery(log,byKey)
+  data.recovery=log
+  data.bosses={}
+  for i=#log.attempts,1,-1 do
+   local a=log.attempts[i]
+   local boss=byKey[a.nativeKey] or {name=a.name,encounter=a}
+   boss.window=a
+   data.bosses[#data.bosses+1]=boss
+  end
+ end
  local options={{value='overall',label='Overall',icon='Interface\\Icons\\INV_Misc_Book_09'},
   {value='trash',label='Trash',icon='Interface\\Icons\\Ability_Warrior_Cleave'}}
  local groups={}
@@ -1147,12 +1314,40 @@ function M:BossFocus(report)
 end
 
 local markerNames={movement_start='Moving',movement_stop='Stationary',death='Player death',cast_interrupted='Cast interrupted'}
+local function recoveredAnalysis(log,scope,attempt)
+ local parts={}
+ local origin=attempt and attempt.start or log.started
+ for _,part in ipairs(log.segments) do
+  local selected=scope=='overall' or scope=='trash' and part.kind=='trash'
+  if attempt then
+   for _,at in ipairs(part.attempts) do if at==origin then selected=true end end
+  end
+  if selected then parts[#parts+1]=part end
+ end
+ -- Each interval occurs once in Overall even when two encounters overlap.
+ -- Never add native meter totals to a second source for the same interval.
+ local report=FC:BuildReportAnalysis({segments=parts,started=origin,quickReview=true},'overall',false)
+ report.recovered=true
+ report.partial=report.partial or log.incomplete or #parts==0
+ if attempt then
+  report.duration=(attempt['end']-origin)/1000
+  report.boss={name=attempt.name,outcome=attempt.kill and 'success' or 'wipe',
+   seconds=report.duration}
+ elseif scope=='overall' then
+  report.duration=(log['end']-origin)/1000
+ end
+ return report
+end
+
 function M:NativeAnalysis(run,scope)
  if not run.data then self:NativeOptions(run) end
  local data=run.data
  local period=data.periods[tonumber(scope:match('^period:(%d+)$'))]
  local boss=data.bosses[tonumber(scope:match('^nativeBoss:(%d+)$'))]
  local encounter=boss and boss.encounter
+ if data.recovery and (encounter or scope=='overall' or scope=='trash') then
+  return recoveredAnalysis(data.recovery,scope,boss and boss.window)
+ end
  local sessions=scope=='overall' and data.sessions or scope=='trash' and data.trashSessions or {}
  local candidate=encounter and singleSession(data,encounter)
  local linked=candidate and candidate.phase=='settled' and candidate or nil
@@ -1318,7 +1513,9 @@ local function recordingOption(fight,zone)
  local source=fight.native and 'Native recording' or fight.quickReview and 'In-game review'
   or fight.reportRole and 'Imported report' or 'Imported combat log'
  local id=fight.native and fight.visit.id or fight.id
- local label=plain(zone or fight.name or 'Recording')
+ local label=((fight.visit or fight).favorite and "[Favorite] " or "")..plain(zone or fight.name or 'Recording')
+ if fight.native and fight.visit.recoveredLog then label=label..' (log recovered)'
+ elseif fight.entryFragment then label=label..' (entry fragment)' end
  return {value=fight.id,native=fight.native==true,label=label..(shortDate and ' — '..shortDate or ''),
   tooltip={label,source..' #'..plain(id),stamp or 'Start time unavailable'}}
 end

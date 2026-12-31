@@ -374,4 +374,40 @@ assert(pool.visits[5].bossSessions[1]==displaced)
 assert(#engine:GetDungeonAnalysis(guid,5).sessions==1)
 table.insert(pool.sessions,displaced)
 assert(#engine:GetDungeonAnalysis(guid,5).sessions==1,'Never count the same archived meter twice')
+-- Trash-only visits survive global session eviction without turning a
+-- missing field into zero or depending on any retained encounter.
+local empty={id=6,guid=guid,periods={{id=6,encounterKeys={},diagnostic={}}}}
+table.insert(pool.visits,empty)
+local trash={key="trash6",guid=guid,visitID=6,scope="unclassified",periodLinks={[6]={}},
+ encounterLinks={},phase="settled",metrics={damage={status="recorded",value=45},
+ healing={status="recorded",value=0},meterDuration={value=4}},breakdowns={}}
+table.insert(pool.sessions,trash)
+engine.sessionLimit=#pool.sessions
+engine.epoch=42
+engine:CaptureSession(90211,{guid=guid,instance={id=0},firstSeen=1,lastSeen=2},2)
+engine.sessionLimit,engine.epoch=limit,oldEpoch
+local only={native=true,quickParts={},guid=guid,visit=empty}
+assert(#logs:NativeOptions(only)==2 and empty.savedMeters[1]==trash)
+local totals=logs:NativeAnalysis(only,'overall')
+assert(totals.damage==45 and totals.healing==0 and totals.dispels==nil)
+assert(logs:NativeAnalysis(only,'trash').damage==45)
+-- Recovered windows: a shared interval belongs to each overlapping boss,
+-- but is counted only once in the visit.
+empty.instanceID,empty.enteredAt,empty.difficulty=109,10,1
+local function segment(kind,at,keys,total)
+ return {kind=kind,started=at,duration=1,attempts=keys,damage={{name='Hit',spellID=55,amount=total}},
+  healing=0,damageTaken=5,dispels=0,interrupts=0,deaths=0,events={{kind='cast',name='Hit',spellID=55,at=0}}}
+end
+empty.recoveredLog={visitID=6,instanceID=109,difficulty=1,enteredAt=10,guid=guid,started=1000,['end']=4000,
+ attempts={{name='First',id=1,start=2000,['end']=4000,kill=false},{name='Second',id=2,start=3000,['end']=4000,kill=true}},
+ segments={segment('trash',1000,{},5),segment('boss',2000,{2000},15),segment('boss',3000,{2000,3000},20)}}
+local choices=logs:NativeOptions(only)
+assert(#choices==4 and logs:NativeAnalysis(only,choices[3].value).damage==35)
+assert(logs:NativeAnalysis(only,choices[4].value).damage==20)
+local recovered=logs:NativeAnalysis(only,'overall')
+assert(recovered.damage==40 and recovered.damageTaken==15 and #recovered.events==3)
+assert(logs:NativeAnalysis(only,'trash').damage==5)
+for _,section in ipairs({'damage','healing','cast','damageTaken','deaths','dispels','interrupts'}) do draw(recovered,section) end
+empty.recoveredLog.guid='another'
+assert(#logs:NativeOptions(only)==2 and logs:NativeAnalysis(only,'overall').damage==45)
 ForeverCoachingDB.nativeCombat=oldDB

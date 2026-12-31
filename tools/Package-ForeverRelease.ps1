@@ -44,6 +44,7 @@ try {
   $relative=$file.FullName.Substring($source.Length+1).Replace('\','/')
   if($relative.StartsWith('Companion/')){continue}
   if($relative.StartsWith('Helpers/')){continue}
+  if($relative -like 'Data/PersonalCombatLog*' -and $relative -ne 'Data/PersonalCombatLog.lua'){continue}
   if($relative -eq 'Data/PersonalCombatLog.lua'){
    $entry=$zip.CreateEntry('ForeverCoaching/'+$relative);$writer=New-Object IO.StreamWriter($entry.Open())
    try{$writer.Write("-- Private logs are excluded from releases.`nForeverCoaching=ForeverCoaching or {}`nForeverCoaching.PersonalCombatLog={}`n")}finally{$writer.Dispose()}

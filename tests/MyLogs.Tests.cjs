@@ -440,5 +440,29 @@ fc.WarcraftLogs.PublicRuns=function()return {}end
 model=fc.MyLogs:GetModel()
 assert(model.missing and model.next:find('Fel Ancient',1,true) and model.rotationGuideURL:find('wowhead.com/forever',1,true),'The Wowhead baseline still works without the example')
 `);
+run(`
+ local fc=ForeverCoaching
+ local m=fc.MyLogs
+ local guid=UnitGUID('player')
+ local saved=ForeverCoachingDB.myLogs[guid]
+ local function stage(start,owner,id)
+  fc.PersonalCombatLog={schema=1,runs={{id=id or 'run-1',guid=owner or guid,kind='run',kill=true,
+   started=start,duration=15,difficulty=1,damage={},casts={},segments={{casts={{name='test'}}}}}}}
+  m:MigrateImports()
+ end
+ stage(1,'other')
+ assert(#saved.imports==0)
+ stage(1);stage(1);stage(1,guid,'run-42')
+ assert(#saved.imports==1)
+ local first=saved.imports[1]
+ m:ToggleFavorite(first)
+ for i=2,25 do stage(i) end
+ assert(#saved.imports==21 and saved.imports[21]==first)
+ assert(first.segments[1].casts[1].name=='test')
+ local ids={}
+ for _,r in ipairs(saved.imports) do assert(not ids[r.id]);ids[r.id]=true end
+ m:DeleteRecording(first);stage(1)
+ assert(#saved.imports==20 and not saved.imports[20].favorite)
+`);
 f.lua.lua_close(L);
 console.log('PASS: local version-22 standard/advanced combat parsing, owner isolation, overkill/duplicate prevention, boss/trash segmentation, effective healing, safe delivery, nine-class comparisons, context/spec disclosure, coaching and real My Logs UI. Synthetic fixtures only.');

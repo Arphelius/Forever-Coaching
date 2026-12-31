@@ -66,6 +66,7 @@ for(const row of keyedRows){
 loadKeyed('keyed-messages.tsv');
 loadKeyed('shared-content.tsv');
 loadKeyed('scenario-actions.tsv');
+loadKeyed('combat-quiz.tsv');
 loadKeyed('gear-ro.tsv');
 loadKeyed('tab-body.tsv');
 loadKeyed('learn-professions.tsv');
@@ -240,7 +241,7 @@ for(const [section,locations] of Object.entries(sections)){
  lines.push('| '+section+' | '+messages.size+' | '+counts.join(' | ')+' |');
 }
 lines.push('','The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.','');
-lines.push('For Learn and Professions, the dedicated catalog adds a talent rank template, nine My Progress and crafting templates, nine primary profession summaries, and six profession-pair explanations. Quiz prompts and feedback reuse their scenario keys where these exist. The remaining gaps include individual spell and talent lessons, quiz distractors, class-specific profession recommendations, preparation, leveling steps, and recipe acquisition prose.','');
+lines.push('For Learn and Professions, the dedicated catalog adds a talent rank template, nine My Progress and crafting templates, nine primary profession summaries, and six profession-pair explanations. The combat quiz uses dedicated keys for two prompts and one explanation per ability. Answer labels use game spell names where available. The remaining gaps include individual spell and talent lessons, class-specific profession recommendations, preparation, leveling steps, and recipe acquisition prose.','');
 lines.push('## Romanian Learn gap inventory','','Run `node tools/Build-Localization.cjs --learn-ro-audit` for the individual missing Learn and quiz entries in `.local/learn-ro-missing.json`. This is the static set. Dynamic lessons, generated questions and tooltips require runtime checking. Learn matches registered catalog effects against the complete original description, so localized damage, range and duration belong to the same rank.','');
 fs.writeFileSync('docs/localization-coverage.md',lines.join('\n'));
 console.log(lines.filter(line=>line.startsWith('| ')).join('\n'));

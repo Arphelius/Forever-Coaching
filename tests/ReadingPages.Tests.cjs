@@ -309,7 +309,7 @@ assert(ForeverCoachingDB.activeTalentBuilds.player=='keep-active','Guide browsin
 print('PASS: interactive class/spec/scenario menus, direct scenario selection, refreshed content and isolated live build state.')`);
 run(`unpack=unpack or table.unpack;ForeverCoaching.IsTalentVFXEnabled=function()return false end`);
 run('function ForeverCoaching:GetDungeonsForLevel() return {} end');
-for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/ProgressionState.lua','Core/CharacterAdvisor.lua','Core/JourneyGear.lua','UI/NextSteps.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
+for(const file of ['Data/LocaleMessages.lua','Core/Localization.lua','Data/LevelingBuilds.lua','Data/Level60Builds.lua','Data/WowheadTalentLayouts.lua','Core/BuildPlanner.lua','Core/GuideSources.lua','Data/AbilityLessons.lua','Data/ForeverSpellCatalog.lua','Data/TalentLessonEffects.lua','Core/TalentLessons.lua','Data/SpecScenarios.lua','Data/ScenarioActions.lua','Data/CombatSituations.lua','Data/CombatQuiz.lua','Data/ForeverSpellGuidance.lua','Data/WowheadGuideNotes.lua','Core/SpecScenarios.lua','Core/GearGuide.lua','Core/ProfessionGuide.lua','Core/ProfessionProgress.lua','Data/ProfessionItems.lua','Core/ProfessionItems.lua','UI/BuildsWindow.lua','Core/CombatReview.lua','Core/ProgressionState.lua','Core/CharacterAdvisor.lua','Core/JourneyGear.lua','UI/NextSteps.lua','ForeverCoaching.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 for(const file of ['Core/WarcraftLogs.lua','UI/WarcraftLogs.lua','Core/MyLogs.lua','UI/MyLogs.lua'])run(fs.readFileSync('addons/ForeverCoaching/'+file,'utf8'));
 run(fs.readFileSync('addons/ForeverCoaching/Data/RecordedAbilityEvidence.lua','utf8'));
 run(`local fc=ForeverCoaching;local specs,builds={},0
@@ -1091,7 +1091,7 @@ local realScenarios=journeyFC.SpecScenarios.ForCurrent
 journeyFC.SpecScenarios.ForCurrent=function(self,context,...)
  if context.class~='WARLOCK' then return {scenarios={}} end
  return {scenarios={{id='aoe',title='Area damage',steps={{spell='Hellfire',when='A short-lived pack surrounds you.',action='Channel Hellfire.',why='The pack is close.'}}},
-  {id='resources',title='Mana',steps={{spell='Life Tap',when='You are low on mana and safe.',action='Use Life Tap.',why='Recover mana safely.'}}}}}
+  {id='resources',title='Mana',steps={{spell='Fear'},{spell='Death Coil'},{spell='Life Tap',when='You are low on mana and safe.',action='Use Life Tap.',why='Recover mana safely.'}}}}}
 end
 local awardsBeforeQuiz = ForeverCoachingDB.journeyAwards
 ForeverCoachingDB.journeyAwards = {}
@@ -1111,23 +1111,38 @@ for _, button in ipairs(quiz.options) do
  assert(button:GetHeight() == 84, 'The caption height determines the answer button height')
 end
 local firstPrompt=quiz.prompt.text
-assert(firstPrompt:find('short-lived pack',1,true) and not firstPrompt:find('Hellfire',1,true))
-for question=1,2 do
-  local expected=question==1 and 'Channel Hellfire.' or 'Use Life Tap.'
+assert(firstPrompt:find('What should you do?',1,true))
+for question=1,8 do
+  local expected,labels=nil,{}
+  for name,card in pairs(journeyFC.CombatQuizCards) do
+   if quiz.prompt.text:find(card[2],1,true) or quiz.prompt.text:find(card[3],1,true) then expected=name end
+  end
+  for _,button in ipairs(quiz.options) do
+   local label=button.text:sub(4)
+   assert(journeyFC.CombatQuizCards[label] and not labels[label])
+   assert(not quiz.prompt.text:find(label,1,true))
+   labels[label]=true
+  end
   local correct
   for _,button in ipairs(quiz.options) do if button.text:sub(4)==expected then correct=button end end
  correct.scripts.OnClick(correct)
  assert(quiz.feedback.text:find('Correct.',1,true))
+ assert(quiz.feedback.text:find(journeyFC.CombatQuizCards[expected][4],1,true))
  if question==1 then
   local locale=journeyFC.Localization
-  assert(locale:SetLanguage('es'))
+  local originalPrompt,originalFeedback=quiz.prompt.text,quiz.feedback.text
+  for _,language in ipairs({'es','ro','fr','de','pt','it','zhcn','ru','da','nb','sv','ja','ar'}) do
+  assert(locale:SetLanguage(language))
+  assert(quiz.prompt.text~=originalPrompt and quiz.feedback.text~=originalFeedback)
   assert(quiz.prompt.text:find(locale:Text('quiz.what_to_do'),1,true))
   assert(quiz.feedback.text:find(locale:Text('quiz.correct'),1,true))
   for _, button in ipairs(quiz.options) do
    assert(button:GetFontString():GetText() == button:GetText() and button:GetText() ~= '')
   end
   assert(quiz.advance:IsShown(),'Switching languages preserves the answered state')
+  end
   assert(locale:SetLanguage('en'))
+  assert(quiz.prompt.text==originalPrompt and quiz.feedback.text==originalFeedback)
  end
  quiz.advance.scripts.OnClick(quiz.advance)
 end

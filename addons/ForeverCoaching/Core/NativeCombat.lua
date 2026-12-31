@@ -344,14 +344,37 @@ function Engine:ReadMeter(record)
 end
 
 local function boundedInsert(rows, record, limit)
+    -- Meter data may arrive after the player favorites a visit.
+    local visitID = record.visitID or record.meterContext and record.meterContext.visitID
+    if visitID then
+        local db = storage()
+        for _, bucket in ipairs({db.visits or {}, db.raidVisits or {}}) do
+            for _, visit in ipairs(bucket) do
+                if visit.id == visitID and visit.guid == record.guid and visit.favorite then
+                    record.favorite = true
+                end
+            end
+        end
+    end
     table.insert(rows, 1, record)
-    if #rows > limit then return table.remove(rows) end
+    if #rows <= limit then return end
+    local count = 0
+    for i, row in ipairs(rows) do
+        if not row.favorite then
+            count = count + 1
+            if count > limit then return table.remove(rows, i) end
+        end
+    end
 end
 
 function Engine:VisitFor(location, guid)
     if not guid or (location.kind ~= "party" and location.kind ~= "raid") then return end
     if self.visit and self.visit.kind == location.kind and self.visit.instanceID == location.id
-        and self.visit.difficulty == location.difficulty and self.visit.guid == guid then return self.visit end
+        and self.visit.guid == guid then
+        -- Forever can report difficulty zero during the loading transition.
+        if (self.visit.difficulty or 0)==0 then self.visit.difficulty=location.difficulty end
+        if self.visit.difficulty==location.difficulty or (location.difficulty or 0)==0 then return self.visit end
+    end
     local db = storage()
     db.nextVisitID = (db.nextVisitID or 0) + 1
     local bucket = location.kind == "raid" and "raidVisits" or "visits"
@@ -388,13 +411,16 @@ local function sessionKey(epoch, id)
 end
 
 local function linkSession(session, period, events)
+    -- Meter IDs restart on login/reset. Old records in the global ring
+    -- cannot establish overlap (or contamination) in this epoch.
+    if period.epoch ~= session.epoch then return end
     local event
     for _, sample in ipairs(events or {}) do
         if sample.id == session.meterID then event = sample; break end
     end
     if not event then return end
     local links = session.periodLinks
-    if period.epoch ~= session.epoch or period.guid ~= session.guid
+    if period.guid ~= session.guid
         or period.visitID ~= session.visitID or period.instanceID ~= session.instance.id then
         session.scope = "cross-context"
         return
@@ -427,18 +453,19 @@ function Engine:LinkVisitPeriods(session, visit)
     end
 end
 
--- A long dungeon can rotate the entire global meter buffer. Keep a bounded
--- set of displaced boss sessions with the visit, without copying live rows.
-local function retainBossSession(db, session)
-    if not session.visitID or session.scope=="cross-context" or not next(session.encounterLinks or {}) then return end
+-- Once a row leaves the shared ring its owning visit keeps it. Trash and
+-- unclassified meters contribute to Overall even without an encounter.
+local function retainRow(db, session, field, limit)
+    if not session.visitID or session.scope=="cross-context" then return end
     for _, visits in ipairs({db.visits or {}, db.raidVisits or {}}) do
         for _, visit in ipairs(visits) do
             if visit.id==session.visitID and visit.guid==session.guid then
-                visit.bossSessions=visit.bossSessions or {}
-                local lost=boundedInsert(visit.bossSessions, session, 16)
+                visit[field]=visit[field] or {}
+                local lost=boundedInsert(visit[field], session, limit)
                 if lost then
+                    visit.truncated=true
                     visit.incompleteBossMeters=visit.incompleteBossMeters or {}
-                    for key in pairs(lost.encounterLinks) do visit.incompleteBossMeters[key]=true end
+                    for key in pairs(lost.encounterLinks or {}) do visit.incompleteBossMeters[key]=true end
                 end
                 return
             end
@@ -473,7 +500,10 @@ function Engine:CaptureSession(id, evidence, now)
         record.metrics.dps, record.metrics.hps = field("unavailable"), field("unavailable")
         evidence.record = record
         local retired = boundedInsert(storage().sessions, record, self.sessionLimit)
-        if retired then retainBossSession(storage(), retired) end
+        if retired then
+            local field=next(retired.encounterLinks or {}) and "bossSessions" or "savedMeters"
+            retainRow(storage(), retired, field, 64)
+        end
         if retired and retired.epoch == self.epoch then
             self.retiredMeterID = math.max(self.retiredMeterID or 0, retired.meterID)
         end
@@ -674,7 +704,9 @@ function Engine:Begin(fight)
         if ok then class = safe(token, "string") end
     end
     local encounters = {}
-    if self.encounter and self.encounter.instanceID == observed.id then encounters[1] = self.encounter.key end
+    for _,e in pairs(self.openEncounters or {}) do
+        if visit and e.visitID==visit.id and e.guid==guid then encounters[#encounters+1]=e.key end
+    end
     self.active = {fight=fight, instance=observed, guid=guid, visit=visit, epoch=self.epoch,
         encounters=encounters, class=fight.class or class}
     if visit then
@@ -813,7 +845,13 @@ function Engine:GetDungeonAnalysis(guid, visitID)
             records[record.id]=record
         end
     end
-    for _,enc in ipairs(db.encounters) do
+    local attempts={}
+    for _,rows in ipairs({db.encounters,visit.savedEncounters or {}}) do
+        for _,enc in ipairs(rows) do
+            if enc.guid==guid and enc.visitID==visit.id then attempts[#attempts+1]=enc end
+        end
+    end
+    for _,enc in ipairs(attempts) do
         if enc.guid==guid and enc.visitID==visit.id and enc.key then
             local b=bucket(enc.name or "Unknown boss")
             b.encounter=enc
@@ -846,10 +884,11 @@ function Engine:GetDungeonAnalysis(guid, visitID)
         end
     end
     local sessions=db.sessions
-    if visit.bossSessions then
+    if visit.bossSessions or visit.savedMeters then
         sessions={}
         for _,row in ipairs(db.sessions) do sessions[#sessions+1]=row end
-        for _,row in ipairs(visit.bossSessions) do sessions[#sessions+1]=row end
+        for _,row in ipairs(visit.bossSessions or {}) do sessions[#sessions+1]=row end
+        for _,row in ipairs(visit.savedMeters or {}) do sessions[#sessions+1]=row end
     end
     for _,session in ipairs(sessions) do
         if session.guid==guid and session.visitID==visit.id then
@@ -1026,16 +1065,19 @@ local function newEncounter(engine, id, name, difficulty, size, started)
         instanceID=observed.id, visitID=visit and visit.id, start=started,
         recordedAt=safe(call(GetServerTime or time), "number"), outcome="unknown",
     }
-    boundedInsert(db.encounters, encounter, engine.encounterLimit)
+    local retired=boundedInsert(db.encounters, encounter, engine.encounterLimit)
+    if retired then retainRow(db, retired, "savedEncounters", 128) end
     return encounter
 end
 
 function Engine:EncounterStart(id, name, difficulty, size)
     id = safe(id, "number")
     if not id then return end
-    self.encounter = newEncounter(self, id, name, difficulty, size, GetTime())
-    if self.active and self.active.instance.id == self.encounter.instanceID and #self.active.encounters < linkLimit then
-        self.active.encounters[#self.active.encounters + 1] = self.encounter.key
+    self.openEncounters=self.openEncounters or {}
+    local encounter=newEncounter(self, id, name, difficulty, size, GetTime())
+    self.openEncounters[id]=encounter
+    if self.active and self.active.instance.id == encounter.instanceID and #self.active.encounters < linkLimit then
+        self.active.encounters[#self.active.encounters + 1] = encounter.key
     end
 end
 
@@ -1044,9 +1086,9 @@ function Engine:EncounterEnd(id, name, difficulty, size, success)
     if not id then return end
     success = safe(success, "number")
     local outcome = success == 1 and "success" or success == 0 and "wipe" or "unknown"
-    local encounter = self.encounter
-    if encounter and encounter.id == id then
-        self.encounter = nil
+    local encounter = self.openEncounters and self.openEncounters[id]
+    if encounter and encounter.guid==playerGUID() and encounter.instanceID==instance().id then
+        self.openEncounters[id] = nil
     else
         local latest = storage().encounters[1]
         if latest and latest.id == id and latest.finish and latest.outcome == outcome
@@ -1079,6 +1121,9 @@ local function handleEvent(_, event, ...)
     if event:sub(1, 13) == "DAMAGE_METER_" then markMeterEvent(Engine.meterTrace, event, ...) end
     if event=="PLAYER_LOGOUT" then
         health().logout=safe(call(GetServerTime or time),"number")
+        health().reloadVisit=Engine.visit and Engine.visit.id
+        health().reloadEncounters={}
+        for id,e in pairs(Engine.openEncounters or {}) do health().reloadEncounters[id]=e.key end
         local recorder=FC.FightRecorder
         if recorder and recorder.active then
             recorder.active.truncated=true
@@ -1100,12 +1145,36 @@ local function handleEvent(_, event, ...)
         h.world=safe(call(GetServerTime or time),"number")
         for key,ok in pairs(registered) do if not ok then Engine:Fault("registration "..key) end end
         if not FC.FightRecorder then Engine:Fault("FightRecorder missing") end
-        Engine.encounter, Engine.visit, Engine.lastVisitPeriod, Engine.earlyOpening = nil, nil, nil, nil
+        local previous=Engine.visit
+        Engine.openEncounters, Engine.visit, Engine.lastVisitPeriod, Engine.earlyOpening = nil, nil, nil, nil
         if not Engine.archiveBaseline then Engine:SeedArchive(sessions()) end
         local initialLogin, reloading = ...
+        if previous and previous.kind=="party" and previous.difficulty==0 and previous.enteredAt and h.world
+            and h.world>=previous.enteredAt and h.world-previous.enteredAt<=30 then
+            local here=instance()
+            if here.id==previous.instanceID and here.kind=="party" and previous.guid==playerGUID()
+                and (here.difficulty or 0)>0 then
+                previous.difficulty=here.difficulty
+                Engine.visit=previous
+            end
+        end
         local db = storage()
         if safe(reloading, "boolean") == true then
             local guid = safe(call(UnitGUID, "player"), "string")
+            local here=instance()
+            for _,v in ipairs((here.kind=="raid" and db.raidVisits or db.visits) or {}) do
+                if h.reloadVisit and v.id==h.reloadVisit and v.guid==guid and v.kind==here.kind
+                    and v.instanceID==here.id and (v.difficulty==here.difficulty or here.difficulty==0) then
+                    Engine.visit=v
+                    for _,e in ipairs(db.encounters) do
+                        if e.guid==guid and e.visitID==v.id and e.start and not e.finish and e.id
+                            and (h.reloadEncounters or {})[e.id]==e.key then
+                            Engine.openEncounters=Engine.openEncounters or {}
+                            Engine.openEncounters[e.id]=Engine.openEncounters[e.id] or e
+                        end
+                    end
+                end
+            end
             Engine.reloadIDs = {}
             for _, session in ipairs(db.sessions) do
                 if session.guid == guid and session.epoch >= db.meterEpochFloor and session.epoch < Engine.epoch then

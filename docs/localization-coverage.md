@@ -6,20 +6,20 @@ The build checks UTF-8, invalid characters, empty entries in complete catalogs, 
 
 | Locale | Translated | Identical to English | Missing | Coverage |
 | --- | ---: | ---: | ---: | ---: |
-| en | 2597 | 0 | 0 | 100.0% |
-| ro | 1141 | 5 | 1451 | 43.9% |
-| es | 674 | 3 | 1920 | 26.0% |
-| fr | 671 | 6 | 1920 | 25.8% |
-| de | 670 | 7 | 1920 | 25.8% |
-| pt | 672 | 5 | 1920 | 25.9% |
-| zhcn | 342 | 0 | 2255 | 13.2% |
-| ru | 349 | 0 | 2248 | 13.4% |
-| da | 340 | 2 | 2255 | 13.1% |
-| nb | 341 | 1 | 2255 | 13.1% |
-| sv | 341 | 1 | 2255 | 13.1% |
-| ja | 342 | 0 | 2255 | 13.2% |
-| ar | 342 | 0 | 2255 | 13.2% |
-| it | 357 | 3 | 2237 | 13.7% |
+| en | 3119 | 0 | 0 | 100.0% |
+| ro | 1642 | 5 | 1472 | 52.6% |
+| es | 1175 | 3 | 1941 | 37.7% |
+| fr | 1172 | 6 | 1941 | 37.6% |
+| de | 1171 | 7 | 1941 | 37.5% |
+| pt | 1173 | 5 | 1941 | 37.6% |
+| zhcn | 843 | 0 | 2276 | 27.0% |
+| ru | 850 | 0 | 2269 | 27.3% |
+| da | 841 | 2 | 2276 | 27.0% |
+| nb | 842 | 1 | 2276 | 27.0% |
+| sv | 842 | 1 | 2276 | 27.0% |
+| ja | 843 | 0 | 2276 | 27.0% |
+| ar | 843 | 0 | 2276 | 27.0% |
+| it | 858 | 3 | 2258 | 27.5% |
 
 Identical values include common abbreviations and proper names. They do not earn coverage credit. Missing keys retain the original English text.
 
@@ -50,23 +50,23 @@ Percentage of the extracted messages with a distinct translation. The denominato
 
 | Section | Extracted | en | ro | es | fr | de | pt | zhcn | ru | da | nb | sv | ja | ar | it |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Talent Builds | 565 | 100.0% | 1.6% | 1.6% | 1.4% | 1.4% | 1.6% | 0.9% | 0.9% | 0.7% | 0.9% | 0.9% | 0.9% | 0.9% | 0.9% |
-| Learn | 590 | 100.0% | 32.5% | 20.0% | 19.8% | 20.0% | 20.0% | 8.8% | 8.8% | 8.8% | 8.8% | 8.8% | 8.8% | 8.8% | 8.8% |
-| Scenarios | 1280 | 100.0% | 1.1% | 1.1% | 1.1% | 1.1% | 1.0% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% |
-| Optimization | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 58.3% |
-| My Logs | 17 | 100.0% | 29.4% | 23.5% | 23.5% | 23.5% | 23.5% | 35.3% | 41.2% | 35.3% | 29.4% | 35.3% | 35.3% | 35.3% | 35.3% |
+| Talent Builds | 566 | 100.0% | 1.6% | 1.6% | 1.4% | 1.4% | 1.6% | 0.9% | 0.9% | 0.7% | 0.9% | 0.9% | 0.9% | 0.9% | 0.9% |
+| Learn | 612 | 100.0% | 31.2% | 19.1% | 19.0% | 19.1% | 19.1% | 8.7% | 8.7% | 8.7% | 8.7% | 8.7% | 8.7% | 8.7% | 8.7% |
+| Scenarios | 1276 | 100.0% | 1.1% | 1.1% | 1.1% | 1.1% | 1.0% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% | 1.1% |
+| Optimization | 38 | 100.0% | 26.3% | 26.3% | 26.3% | 26.3% | 26.3% | 31.6% | 31.6% | 31.6% | 31.6% | 31.6% | 31.6% | 31.6% | 36.8% |
+| My Logs | 51 | 100.0% | 7.8% | 5.9% | 5.9% | 5.9% | 5.9% | 13.7% | 15.7% | 13.7% | 11.8% | 13.7% | 13.7% | 13.7% | 13.7% |
 | Gear | 386 | 100.0% | 65.0% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% | 4.4% |
-| Professions | 277 | 100.0% | 19.1% | 13.0% | 12.6% | 12.3% | 13.0% | 12.6% | 12.6% | 12.3% | 12.6% | 12.6% | 12.6% | 12.6% | 12.6% |
+| Professions | 276 | 100.0% | 18.8% | 12.7% | 12.3% | 12.0% | 12.7% | 12.7% | 12.7% | 12.3% | 12.7% | 12.7% | 12.7% | 12.7% | 12.7% |
 | Resources | 13 | 100.0% | 84.6% | 84.6% | 84.6% | 84.6% | 84.6% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% | 92.3% |
-| Tutorial | 24 | 100.0% | 41.7% | 41.7% | 41.7% | 41.7% | 41.7% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 54.2% | 41.7% |
+| Tutorial | 20 | 100.0% | 35.0% | 35.0% | 35.0% | 35.0% | 35.0% | 45.0% | 45.0% | 45.0% | 45.0% | 45.0% | 45.0% | 45.0% | 35.0% |
 | My Journey | 51 | 100.0% | 76.5% | 72.5% | 74.5% | 74.5% | 74.5% | 78.4% | 78.4% | 78.4% | 78.4% | 78.4% | 78.4% | 78.4% | 72.5% |
 | Next Steps | 4 | 100.0% | 25.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 50.0% |
-| Quiz | 29 | 100.0% | 100.0% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% | 27.6% |
+| Quiz | 9 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
 | Notifications | 4 | 100.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 
 The body-text migration covers eight Resources descriptions, two Learn action templates, four Optimization messages and five My Journey messages. The section totals are a static inventory, not live coverage. Remaining gaps include individual Learn lessons and talent effects, Optimization verification and raid messages, and My Journey milestone guidance and Advisor recommendations. Blizzard descriptions depend on the language and APIs of the game client.
 
-For Learn and Professions, the dedicated catalog adds a talent rank template, nine My Progress and crafting templates, nine primary profession summaries, and six profession-pair explanations. Quiz prompts and feedback reuse their scenario keys where these exist. The remaining gaps include individual spell and talent lessons, quiz distractors, class-specific profession recommendations, preparation, leveling steps, and recipe acquisition prose.
+For Learn and Professions, the dedicated catalog adds a talent rank template, nine My Progress and crafting templates, nine primary profession summaries, and six profession-pair explanations. The combat quiz uses dedicated keys for two prompts and one explanation per ability. Answer labels use game spell names where available. The remaining gaps include individual spell and talent lessons, class-specific profession recommendations, preparation, leveling steps, and recipe acquisition prose.
 
 ## Romanian Learn gap inventory
 

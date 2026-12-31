@@ -94,6 +94,9 @@ assert(legacy.metrics.damage.value==9999 and db.visits[1].periods[1].diagnostic.
 assert(ForeverCoachingDB.playerLogs==imported and not queried[128])
 
 -- #327: ID 133 grew from 17s to 22s and updated across adjacent periods.
+-- An earlier login used the same numeric meter ID in another instance.
+legacy.meterContext={epoch=engine.epoch-1,instanceID=109,visitID=1,guid=guid,id=321}
+legacy.meterEvents={{id=133,count=2,first=0,last=2}}
 start()
 publish(133,0)
 update(133)
@@ -104,6 +107,10 @@ publish(133,17,1700)
 local first = finish(14.18)
 assert(first.id==322 and #first.observations.casts.value==1 and not first.metrics.damage)
 local s133 = assert(session(133))
+assert(s133.scope=="unclassified","a retired epoch cannot poison the current meter")
+local trashOnly=engine:GetDungeonAnalysis(guid,s133.visitID)
+assert(#trashOnly.bosses==0 and #trashOnly.trashSessions==1 and trashOnly.damage==1700)
+legacy.meterContext,legacy.meterEvents=nil,nil
 assert(s133.phase=="evolving" and s133.metrics.damage.value==1700)
 assert(s133.periodLinks[first.id].state=="verified-update")
 start()
@@ -567,4 +574,45 @@ do
     fire("PLAYER_ENTERING_WORLD",false,false)
     assert(n.health.lastFailure=="registration PLAYER_REGEN_DISABLED")
     recorder.registered.PLAYER_REGEN_DISABLED=true
+end
+
+do
+    local function visit(id)
+        return engine:VisitFor({kind="party",id=id,name="Test",difficulty=1},guid)
+    end
+    local pinned=visit(90001)
+    pinned.favorite=true
+    for id=90002,90009 do visit(id) end
+    local rows=ForeverCoachingDB.nativeCombat.visits
+    assert(#rows==6 and rows[6]==pinned and rows[1].instanceID==90009)
+end
+
+-- Forever instance 109: difficulty stabilizes after entry and the two
+-- dragons can be alive together. A reload must preserve both open keys.
+do
+    local difficulty=0
+    GetInstanceInfo=function() return "Sunken Temple","party",difficulty,nil,nil,nil,nil,109 end
+    UnitGUID=function() return guid end
+    fire("PLAYER_LOGIN")
+    fire("PLAYER_ENTERING_WORLD",true,false)
+    local v=engine:VisitFor({id=109,name="Sunken Temple",kind="party",difficulty=0},guid)
+    difficulty=1
+    fire("ENCOUNTER_START",3588,"Dreamscythe",1,5)
+    fire("ENCOUNTER_START",3587,"Weaver",1,5)
+    assert(engine.visit==v and v.difficulty==1)
+    fire("PLAYER_LOGOUT")
+    fire("PLAYER_LOGIN")
+    fire("PLAYER_ENTERING_WORLD",false,true)
+    assert(engine.visit==v and engine.openEncounters[3588] and engine.openEncounters[3587])
+    now=now+12
+    fire("ENCOUNTER_END",3588,"Dreamscythe",1,5,0)
+    fire("ENCOUNTER_END",3587,"Weaver",1,5,1)
+    local data=engine:GetDungeonAnalysis(guid,v.id)
+    assert(#data.bosses==2 and data.bosses[2].encounter.outcome=="wipe")
+    assert(data.bosses[1].encounter.outcome=="success" and data.bosses[1].encounter.start)
+    assert(not engine:GetDungeonAnalysis("another-character",v.id))
+    fire("PLAYER_LOGOUT")
+    fire("PLAYER_LOGIN")
+    fire("PLAYER_ENTERING_WORLD",true,false)
+    assert(not engine.visit and #engine:GetDungeonAnalysis(guid,v.id).bosses==2)
 end

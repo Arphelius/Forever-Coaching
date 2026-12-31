@@ -732,6 +732,7 @@ for _, event in ipairs({"PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_U
 end
 journeyEvents:SetScript("OnEvent", function(_, event, newLevel)
     if event == "PLAYER_LOGIN" then
+        if FC.MyLogs and FC.MyLogs.MigrateImports then FC.MyLogs:MigrateImports() end
         if FC.MyLogs and FC.MyLogs.CheckJourneyRunHistory then FC.MyLogs:CheckJourneyRunHistory() end
         return
     end
@@ -904,35 +905,79 @@ local function NextQuizVersion(key)
 end
 
 local previousQuiz = {}
-local function BuildCombatQuiz(context, identity, version)
-    local model = context and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context)
-    local questions, seen, byScenario = {}, {}, {}
-    local choices = {
-        aoe={"Keep your single-target priority on the marked enemy.", "Spread your sustained effects before committing to area damage.", "Wait for another enemy to join the group."},
-        movement={"Finish the current cast before repositioning.", "Reposition and wait until the entire mechanic ends to act.", "Save movement tools and take the shortest path back into range."},
-        interrupt={"Finish your next rotation action before trying to interrupt.", "Reserve your interrupt for the next cast in the sequence.", "Use a defensive and plan to take the cast instead."},
-        resources={"Continue your normal priority until your resource is empty.", "Spend the resource on burst while the target remains available.", "Pause your assigned action until your resource recovers naturally."},
-        heal={"Use a slower efficient heal and trust it to land in time.", "Use group healing to cover possible follow-up damage.", "Hold the emergency response for the next damage window."},
-        burst={"Use filler until the next window so more cooldowns can line up.", "Use the cooldown now but hold the rest of the sequence for a later window.", "Save the cooldown for the last part of the encounter."},
-    }
-    local default = {"Continue your usual filler priority.", "Save the action for the next similar opportunity.", "Spend the next action preparing for the follow-up mechanic."}
+-- Only the live scenario model may contribute spells. The question bank
+-- describes mechanics, never grants access to an ability.
+local related = {
+    hit="dot area burst", dot="hit area burst", area="hit dot burst",
+    burst="hit resource heal", resource="burst heal def", heal="def clean burst",
+    clean="heal def cc", def="heal move clean", move="cc stop def",
+    cc="stop move clean", stop="cc move clean",
+}
+-- Competing actions can cross families, especially shared shock cooldowns
+-- and different ways of preventing an enemy cast.
+local competing = {}
+for index, group in ipairs({
+    {"Earth Shock","Flame Shock","Frost Shock","Purge"},
+    {"Counterspell","Polymorph","Frost Nova","Cone of Cold"},
+    {"Spell Lock","Death Coil","Fear","Curse of Exhaustion"},
+    {"Pummel","Shield Bash","Concussion Blow","Intercept","Disarm"},
+    {"Kick","Kidney Shot","Gouge","Blind"},
+    {"Scatter Shot","Freezing Trap","Concussive Shot","Wing Clip"},
+    {"Silence","Psychic Scream","Dispel Magic","Power Word: Shield"},
+    {"Feral Charge","Cyclone","Entangling Roots","Dash"},
+    {"Hammer of Justice","Blessing of Protection","Blessing of Freedom","Cleanse"},
+}) do
+    for _, name in ipairs(group) do competing[name] = index end
+end
+local function quizPools(model)
+    local spells, seen, pools = {}, {}, {}
+    local bank = FC.CombatQuizCards or {}
     for _, scenario in ipairs(model and model.scenarios or {}) do
-        local pool = {}
-        byScenario[#byScenario+1] = pool
-        local alternatives = choices[scenario.id] or default
         for _, step in ipairs(scenario.steps or {}) do
-            local key = step.spell and (step.spell .. ":" .. step.action:lower():gsub("[^%w]", ""))
-            if step.spell and not seen[key] and not step.when:lower():find(step.spell:lower(), 1, true) then
-                seen[key] = true
-                pool[#pool+1] = {
-                    step.when,
-                    step.action, alternatives[1], alternatives[2], alternatives[3], step.why,
-                    scenarioTitle=scenario.title, actionKey=step.actionKey, whenKey=step.whenKey, whyKey=step.whyKey,
-                    topic=scenario.id, ability=step.spell, signature=key,
-                }
+            local name = step.spell
+            if bank[name] and not step.item and not seen[name] then
+                seen[name] = true
+                spells[#spells+1] = {name=name, topic=scenario.id, card=bank[name]}
             end
         end
     end
+    if #spells < 4 then return pools end
+    for _, entry in ipairs(spells) do
+        local card, name = entry.card, entry.name
+        local group = competing[name]
+        local pool = {}
+        pools[#pools+1] = pool
+        for variant = 2, 3 do
+            local prompt = card[variant]
+            local choices = {{}, {}, {}, {}}
+            for _, other in ipairs(spells) do
+                local kind = other.card[1]
+                if other ~= entry and not prompt:lower():find(other.name:lower(), 1, true) then
+                    local tier = group and competing[other.name] == group and 1 or kind == card[1] and 2
+                        or related[card[1]]:find(kind, 1, true) and 3 or 4
+                    table.insert(choices[tier], other.name)
+                end
+            end
+            local question = {prompt, name, topic=entry.topic, ability=name,
+                signature=name..":"..variant, [6]=card[4]}
+            local index = 3
+            for _, tier in ipairs(choices) do
+                while index <= 5 and #tier > 0 do
+                    question[index] = table.remove(tier, math.random(#tier))
+                    index = index + 1
+                end
+            end
+            if index == 6 and not prompt:lower():find(name:lower(),1,true) then
+                pool[#pool+1] = question
+            end
+        end
+    end
+    return pools
+end
+
+local function BuildCombatQuiz(context, identity, version)
+    local model = context and FC.SpecScenarios and FC.SpecScenarios:ForCurrent(context)
+    local questions, byScenario = {}, quizPools(model)
     local more, round = true, 1
     while more do
         more = false
@@ -945,7 +990,7 @@ local function BuildCombatQuiz(context, identity, version)
         round = round + 1
     end
     if #questions > 1 then
-        for _ = 1, (version - 1) % #questions do questions[#questions+1] = table.remove(questions, 1) end
+        for _ = 1, (version - 1) % #questions do table.insert(questions, table.remove(questions, 1)) end
     end
     local selected, recent, abilityCount = {}, previousQuiz[identity] or {}, {}
     local used = {}
@@ -964,8 +1009,13 @@ local function BuildCombatQuiz(context, identity, version)
             end
         end
     end
+    -- Keep both variants eligible without making the second half mirror the first.
+    for i = #selected, 2, -1 do
+        local j = math.random(i)
+        selected[i], selected[j] = selected[j], selected[i]
+    end
     if #selected > 1 and selected[1].signature == recent.first then
-        selected[#selected+1] = table.remove(selected, 1)
+        table.insert(selected, table.remove(selected, 1))
     end
     used.first = selected[1] and selected[1].signature
     previousQuiz[identity] = used
@@ -1074,10 +1124,15 @@ local function OpenJourneyQuiz(context)
         return FC.Localization and FC.Localization:Text(sources and sources[message] or message) or message
     end
     local function answerText(question, option)
-        if option == 2 and question.actionKey and FC.Localization then
-            return FC.Localization:Message(question.actionKey, {spell=question.ability})
+        local name = question[option]
+        if FC.Localization and FC.Localization.GameName then
+            for _, lesson in ipairs(FC.EncounterCoach and FC.EncounterCoach.lessons or {}) do
+                if lesson.canonicalName == name or lesson.name == name then
+                    return FC.Localization:GameName("spell", lesson.spellID or lesson.id, name)
+                end
+            end
         end
-        return localized(question[option])
+        return name
     end
     local function showFeedback(question, option)
         local locale=FC.Localization
@@ -1088,13 +1143,21 @@ local function OpenJourneyQuiz(context)
             local answer=answerText(question,2)
             feedback=locale and locale:Message("quiz.answer",{answer=answer}) or "Answer: "..answer
         end
-        quiz.feedback:SetText(feedback.." "..localized(question.whyKey or question[6]))
+        quiz.feedback:SetText(feedback.." "..localized(question[6]))
+    end
+    local function refreshProgress()
+        local spec=tree > 0 and context.spec or class
+        local current=math.min(index,#questions)
+        quiz.progress:SetText(FC.Localization and FC.Localization:Message("quiz.progress",{
+            spec=spec, role=role, index=current, total=#questions, score=score
+        }) or ("%s  /  %s  /  %d of %d  /  Score %d"):format(spec,role,current,#questions,score))
     end
     function quiz:RefreshQuestionLanguage()
+        refreshProgress()
         local question=questions[index]
         if question then
             local ask=FC.Localization and FC.Localization:Text("quiz.what_to_do") or "What should you do?"
-            self.prompt:SetText(table.concat({localized(question.scenarioTitle),localized(question.whenKey or question[1]),ask},"\n"))
+            self.prompt:SetText(table.concat({localized(question[1]),ask},"\n"))
             for i, button in ipairs(self.options) do
                 button:SetText(("%s. %s"):format(string.char(64+i),answerText(question,question.options[i])))
             end
@@ -1107,7 +1170,6 @@ local function OpenJourneyQuiz(context)
         local question = questions[index]
         quiz.bar:SetMinMaxValues(0, math.max(1, #questions))
         quiz.bar:SetValue(math.min(index - 1, #questions))
-        quiz.progress:SetText(("%s  /  %s  /  %d of %d  /  Score %d"):format(tree > 0 and context.spec or class, role, math.min(index,#questions), #questions, score))
         if not question and #questions>0 and FC.Localization and quiz.prompt.SetMessage then
             quiz.prompt:SetMessage("You got {score} out of {total} correct.",{score=score,total=#questions})
         else
@@ -1135,7 +1197,7 @@ local function OpenJourneyQuiz(context)
                             topics[question.topic] = (topics[question.topic] or 0) + 1
                         end
                     end
-                    quiz.progress:SetText(("%s  /  %s  /  %d of %d  /  Score %d"):format(context.spec or class, role, index, #questions, score))
+                    refreshProgress()
                     quiz.bar:SetValue(index)
                     showFeedback(question,option)
                     quiz:LayoutText()

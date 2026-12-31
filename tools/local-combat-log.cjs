@@ -2,6 +2,7 @@ const fs=require('fs'),readline=require('readline');
 const {resolveDungeon}=require('./forever-dungeons.cjs');
 const reentryWindow=5*60*1000;
 const hyjalSummit={key:'hyjal-summit',finalEncounterID:3343};
+const damageEvents=new Set(['SWING_DAMAGE','SPELL_DAMAGE','SPELL_PERIODIC_DAMAGE','RANGE_DAMAGE','SPELL_BUILDING_DAMAGE','ENVIRONMENTAL_DAMAGE']);
 function csv(text){
  const fields=[];let value='',quoted=false,depth=0;
  for(let i=0;i<text.length;i++){const c=text[i];
@@ -31,6 +32,10 @@ function logParser(){
  function close(s,end,kill){if(!s)return;s.end=Math.max(s.start+1000,end);s.kill=kill;fights.push(s);}
  function closeTrash(){if(trash){close(trash,trash.end,true);trash=null;}}
  function closeZone(){closeTrash();if(boss){close(boss,last,false);boss=null;}zone=null;}
+ function identify(p){
+  if(p[1]?.startsWith('Player-')&&/^0x/i.test(p[3]||'')&&(Number(p[3])&1))identities.set(p[1],p[2]);
+  if(p[5]?.startsWith('Player-')&&/^0x/i.test(p[7]||'')&&(Number(p[7])&1))identities.set(p[5],p[6]);
+ }
  function consume(line){
   const split=line.indexOf('  ');if(split<0)return;const at=timestamp(line.slice(0,split));if(!Number.isFinite(at))return;last=at;
   const p=csv(line.slice(split+2)),type=p[0];
@@ -67,13 +72,19 @@ function logParser(){
    }
    return;
   }
-  if(p[1]?.startsWith('Player-')&&/^0x/i.test(p[3]||'')&&(Number(p[3])&1))identities.set(p[1],p[2]);
-  if(p[5]?.startsWith('Player-')&&/^0x/i.test(p[7]||'')&&(Number(p[7])&1))identities.set(p[5],p[6]);
+  identify(p);
   if(trash&&at-trash.end>15000)closeTrash();
-  const damage=['SWING_DAMAGE','SPELL_DAMAGE','SPELL_PERIODIC_DAMAGE','RANGE_DAMAGE','SPELL_BUILDING_DAMAGE','ENVIRONMENTAL_DAMAGE'].includes(type);
+  const damage=damageEvents.has(type);
   const hostile=!!((Number(p[3])|Number(p[7]))&0x40);
   if(!boss&&hostile&&(damage||type==='SPELL_CAST_SUCCESS'||type==='SPELL_ABSORBED')){if(!trash)trash=segment('trash',at,'Trash mobs');trash.end=at;}
   const current=boss||trash;if(!current)return;
+  record(current,p,at,advanced,true);
+ }
+ // The recovery reader supplies exact non-overlapping windows rather than
+ // relying on final boss kills or the standard importer's trash timeout.
+ function record(current,p,at,advanced,identified=false){
+  const type=p[0],damage=damageEvents.has(type);
+  if(!identified)identify(p);
   const elapsed=(at-current.start)/1000;
   if(type==='UNIT_DIED'&&identities.has(p[5])){
    const stats=actor(current,p[5]);
@@ -171,7 +182,7 @@ function logParser(){
   return {schema:1,source:'Local combat log',malformedDamageEvents:malformed,fights:output.slice(-200),
    runs:[...runs.values()].slice(-50).map(run=>({...run,damage:[...run.damage.values()],casts:[...run.casts.values()]}))};
  }
- return {consume,finish};
+ return {consume,finish,record};
 }
 async function parseLog(file,{end}={}){const parser=logParser();for await(const line of readline.createInterface({input:fs.createReadStream(file,{encoding:'utf8',end}),crlfDelay:Infinity}))parser.consume(line);return parser.finish();}
 module.exports={csv,timestamp,logParser,parseLog,hyjalSummit};

@@ -198,6 +198,37 @@ function FC:BuildMyLogsPage(parent)
  local reference=copyBox('')
  local rotationGuide=copyBox('')
  local importRow=CreateFrame('Frame',nil,document.content)
+ local actions=CreateFrame('Frame',nil,document.content)
+ local favorite=Theme:NewButton(actions,'Favorite',140)
+ local delete=Theme:NewButton(actions,'Delete',145)
+ local cancel=Theme:NewButton(actions,'Cancel',90)
+ actions:SetHeight(favorite:GetHeight())
+ favorite:SetPoint('TOPLEFT')
+ delete:SetPoint('LEFT',favorite,'RIGHT',8,0)
+ cancel:SetPoint('LEFT',delete,'RIGHT',8,0)
+ local pending
+ local function selected()
+  return view.model and view.model.fight
+ end
+ favorite:SetScript('OnClick',function()
+  pending=nil
+  FC.MyLogs:ToggleFavorite(selected())
+  view.refresh()
+ end)
+ cancel:SetScript('OnClick',function()pending=nil;view.refresh()end)
+ delete:SetScript('OnClick',function()
+  local run=selected()
+  if not run then return end
+  if pending==(run.visit or run) then
+   local ok,message=FC.MyLogs:DeleteRecording(run)
+   view.notice=ok and 'Recording deleted.' or message
+   pending=nil
+   view.transfer=nil
+  else
+   pending=run.visit or run
+  end
+  view.refresh()
+ end)
  local import=Theme:NewButton(importRow,'Import logs',200)
  import:SetHeight(36);import:SetNormalFontObject('GameFontHighlightLarge');import:SetHighlightFontObject('GameFontHighlightLarge')
  import.themeStaticHover=true
@@ -211,6 +242,8 @@ function FC:BuildMyLogsPage(parent)
   if FC.myLogsView==view and parent:GetParent()==owner then view.refresh() end
  end
  function view.refresh()
+  actions:Hide()
+  if view.shared or not FC.MyLogs.reviewOpen then pending=nil end
   report:Hide()
   field:Hide();share:Hide();export:Hide();link:Hide()
   categories:SetShown(not view.shared);logging:SetShown(not view.shared);back:SetShown(view.shared~=nil)
@@ -264,6 +297,16 @@ function FC:BuildMyLogsPage(parent)
   spec:SetOptions(model.specs,model.selectedSpec,'Reference spec')
   if view.notice then document:Line(view.notice,false,'caution')end
   local current=model.fight
+  if not current or pending~=(current.visit or current) then pending=nil end
+  if current then
+   local source=(current.native or current.quickReview) and 'Native recording' or 'Imported recording'
+   document:Line(pending and 'Permanently delete this recording and its attempts?' or source,false,pending and 'caution' or 'muted')
+   favorite:SetText((current.visit or current).favorite and 'Unfavorite' or 'Favorite')
+   delete:SetText(pending and 'Confirm deletion' or 'Delete')
+   cancel:SetShown(pending~=nil)
+   actions:Show()
+   document:AddWidget(actions,actions:GetHeight())
+  end
   local importedRaid=current and current.raid and current.raid.attempts
   local personal=current and (current.native or type(importedRaid)=='table')
   if not personal then
@@ -320,9 +363,16 @@ function FC:BuildMyLogsPage(parent)
     local number=attemptNumber or (importedRaid and attempts and 1 or nil)
     if view.analysis then transferRow(run,selected.label,number) end
     document:ReportHeading(selected.label)
-    if run.native then
+    if view.analysis and view.analysis.recovered then
+     local boss=view.analysis.boss
+     document:Line('Local combat log recovery. Overall includes downtime and counts overlapping boss events once. Trash covers time outside encounters.',false,'muted')
+     if boss then document:Line((boss.outcome=='success' and 'Kill' or 'Wipe')..('  /  %.1fs'):format(boss.seconds)) end
+    elseif run.native then
      if attempts and view.analysis then bossSummary(document,view.analysis,view.linkedResult)
-     else document:Line(#view.options>2 and 'Native recording • Select a boss for Next pull coaching.' or 'Native recording • No boss attempts were saved.',false,'muted') end
+     elseif run.entryFragment then
+      document:Line('This short entry was saved while the instance was loading. Select the other visit on the same date for the dungeon report.',false,'muted')
+     elseif #view.options>2 then document:Line('Native recording • Select a boss for Next pull coaching.',false,'muted')
+     else document:Line('No boss markers for this visit. Overall includes any recorded pulls.',false,'muted') end
     elseif number and attempts[number].fight then
      local a=attempts[number].fight
      document:Line(('Attempt %d • %s • %.1fs'):format(number,a.kill and 'Kill' or 'Wipe',(a['end']-a.start)/1000))

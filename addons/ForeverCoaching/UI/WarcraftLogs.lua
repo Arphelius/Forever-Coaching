@@ -430,7 +430,9 @@ local function emptySection(report,kind)
    end
    return 'No isolated meter session for this attempt. Check Cast sequence for recorded actions.'
   end
-  if report.native and report.sessionCount==0 then return 'The game did not provide a separate total for this selection.' end
+  if report.native and report.sessionCount==0 then
+   return 'No usable meter session was retained for this selection. Cast sequence may still contain recorded actions.'
+  end
   return 'The recording does not include a total for '..label..'.'
  end
  if report[kind]==0 then
