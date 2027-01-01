@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.3 — Barrow Deeps Encounter Corrections
+
+### Barrow Deeps
+
+- Fixed Sonya Darkhallow's boss portrait in encounter selectors.
+- Improved recognition of Sonya Darkhallow across older encounter records.
+- Added Umbrinoth as the secret ninth boss of Barrow Deeps.
+- Updated Barrow Deeps to display nine encounters, including one optional boss.
+- Added encounter-specific guidance for Umbrinoth.
+- Improved encounter portrait handling when external journal information is unavailable.
+- Improved compatibility with older raid report catalogs that contain only eight encounters.
+- Improved recognition of recorded Umbrinoth attempts.
+- Prevented duplicate Umbrinoth entries when updated encounter catalogs are available.
+- Preserved the distinction between available encounter information and recorded combat examples.
+
+### Localization
+
+- Added localized Barrow Deeps raid information across all supported languages.
+- Added localized Umbrinoth encounter guidance.
+
 ## 1.3.2
 
 ### My Logs — Recording preservation

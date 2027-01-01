@@ -689,20 +689,51 @@ end
 local raidPortraitNames={
  [3337]='Bandalar',[3340]='Sylvestris Dusksong',[3341]='Anara Chillwind',[3342]='Elder Minderel',
 }
+-- Client encounter IDs from BigWigs Forever. Display IDs come from the
+-- journal portrait records, not the NPCs used to start combat.
+local barrowBosses={
+ [3490]={name='Sonya Darkhallow',display=142071},
+ [3488]={name='Umbrinoth',display=144614},
+}
+local function barrowBoss(raidName,name,id)
+ local zone=key(raidName)
+ if zone~='barrowdeeps' and zone~='thebarrowdeeps' and not barrowBosses[id] then return end
+ if barrowBosses[id] then return barrowBosses[id] end
+ local n=key(name)
+ if n=='sonyadarkhollow' or n=='sonyadarkhallow' then return barrowBosses[3490] end
+ if n=='umbrinoth' then return barrowBosses[3488] end
+end
+-- Warcraft Logs zone 3003 snapshot, in the order of the local raid roster.
+-- Umbrinoth has a client encounter ID but no bundled report ID.
+local barrowReportIDs={3491,3486,3489,3483,3484,3487,3485,3490}
 local function raidBossOption(raidName,bossName,id,value)
+ local info=barrowBoss(raidName,bossName,id)
+ if info and key(bossName)=='sonyadarkhollow' then bossName=info.name end
  local option={value=value,label=bossName,id=id,icon='Interface\\Icons\\INV_Misc_QuestionMark'}
  local journal,lookup=journalIndex()
  local mapped=journal and journal.RUNLOG_ENCOUNTERS and journal.RUNLOG_ENCOUNTERS[id]
  local zone=mapped and mapped[1] or raidName
  local record,_,_,page=journalEntry(journal,lookup,{name=zone,aliases={((zone or ''):gsub('^The ',''))}})
  if record and journal.SetBossPortrait then
-  local wanted=key(mapped and mapped[2] or raidPortraitNames[id] or bossName)
+  local wanted=key(info and info.name or mapped and mapped[2] or raidPortraitNames[id] or bossName)
   for _,boss in ipairs(record.bosses or {}) do
    local matches=key(boss.name)==wanted or key(boss.name)==key(bossName)
    for _,alias in ipairs(boss.aliases or {}) do if key(alias)==wanted then matches=true end end
    if matches and not boss.trash then
     option.portrait=function(texture)return journal.SetBossPortrait(texture,page,boss) end
     break
+   end
+  end
+ end
+ if info then
+  local journalPortrait=option.portrait
+  option.portrait=function(texture)
+   if journalPortrait and journalPortrait(texture) then return true end
+   if type(SetPortraitTextureFromCreatureDisplayID)=='function' then
+    texture:SetTexCoord(0,1,0,1)
+    texture:SetVertexColor(1,1,1,1)
+    local ok,result=pcall(SetPortraitTextureFromCreatureDisplayID,texture,info.display)
+    return ok and result~=false
    end
   end
  end
@@ -714,7 +745,7 @@ function FC:GetReviewEncounterOptions(run,reference)
   for _,entry in ipairs(options) do
    if entry.attempts then
     local boss=raidBossOption(run.visit.name,entry.label,entry.id,entry.value)
-    entry.icon,entry.portrait=boss.icon,boss.portrait
+    entry.label,entry.icon,entry.portrait=boss.label,boss.icon,boss.portrait
    end
   end
   return options
@@ -808,7 +839,7 @@ local raids={
  {value='raid:barrow-deeps',zoneID=3003,name='Barrow Deeps',players=10,
   icon='Interface\\Icons\\INV_Misc_Key_03',bosses={
    'Chillhowl','Elder Tangleclaw','Khalith the Dreadspinner','Well of Sorrow',
-   'Amethrax',"Del'lynar Songwood",'Ravus and Darlissa','Sonya Darkhallow'}},
+   'Amethrax',"Del'lynar Songwood",'Ravus and Darlissa','Sonya Darkhallow','Umbrinoth'}},
 }
 
 function FC:BuildOptimizationPage(parent)
@@ -970,20 +1001,36 @@ function FC:BuildOptimizationPage(parent)
    chosen=chosen or catalogEntries[1];view.raid=chosen and chosen.value
    drawCatalog()
    spec:SetOptions(model.specs,model.selectedSpec,'Choose spec')
-   local sections={}
+   local sections,optional,barrowOptions={},nil,{}
    for _,boss in ipairs(chosen.zone and chosen.zone.encounters or {}) do
-    sections[#sections+1]=raidBossOption(chosen.name,boss.name,boss.id,'boss:'..boss.id)
+    local option=raidBossOption(chosen.name,boss.name,boss.id,'boss:'..boss.id)
+    if chosen.zoneID==3003 then
+     barrowOptions[boss.id]=option
+     barrowOptions[key(option.label)]=option
+    else sections[#sections+1]=option end
    end
-   if #sections==0 then
+   if chosen.zoneID==3003 then
+    -- Older report snapshots only contain the eight normal encounters.
+    -- Keep journal-only selections separate from Warcraft Logs example IDs.
+    for i,name in ipairs(chosen.bosses) do
+     sections[i]=barrowOptions[barrowReportIDs[i]] or barrowOptions[key(name)]
+      or raidBossOption(chosen.name,name,nil,'boss:'..key(name))
+    end
+    optional=sections[#sections]
+   elseif #sections==0 then
     for _,boss in ipairs(chosen.bosses) do sections[#sections+1]=raidBossOption(chosen.name,boss,nil,'boss:'..key(boss)) end
    end
    local selected=sections[1]
    for _,section in ipairs(sections) do if section.value==view.unrecorded then selected=section;break end end
    encounter:SetOptions(sections,selected and selected.value,'Choose encounter')
    document:ReportHeading(chosen.name)
-   if chosen.players then document:Line(('Level 60 / %d players / %d bosses'):format(chosen.players,#sections),true) end
+   if optional and #sections==9 then document:Line(FC.Localization:Text('raid.barrow.count'),true)
+   elseif chosen.players then document:Line(('Level 60 / %d players / %d bosses'):format(chosen.players,#sections),true) end
    if chosen.zone and saved.scan and saved.scan.incomplete then document:Line('Public report collection is incomplete.',false,'muted') end
    if selected then document:ReportHeading(selected.label) end
+   if optional and selected==optional then
+    document:Line(FC.Localization:Text('raid.barrow.umbrinoth'),false,'muted')
+   end
    local role=W:GetOptimizationRole(model.selectedSpec)
    local run,runBracket
    local difficultyNames={}

@@ -67,6 +67,7 @@ loadKeyed('keyed-messages.tsv');
 loadKeyed('shared-content.tsv');
 loadKeyed('scenario-actions.tsv');
 loadKeyed('combat-quiz.tsv');
+loadKeyed('barrow-deeps.tsv');
 loadKeyed('gear-ro.tsv');
 loadKeyed('tab-body.tsv');
 loadKeyed('learn-professions.tsv');

@@ -240,10 +240,39 @@ assert(page.catalogRows[1].entry.name=='Ruins of Lordaeron' and page.catalogRows
 assert(page.catalogRows[1].icon.height>29 and math.abs(page.catalogRows[1].icon.width/page.catalogRows[1].icon.height-2.5)<.01,'Artwork remains proportional at catalog size')
 page.catalogSearch:SetText('');page.catalogSearch.scripts.OnTextChanged()
 page.raidMode=true;page.refresh()
-for i,expected in ipairs({{"Onyxia's Lair",40,1},{"Hyjal Summit",20,13},{"Barrow Deeps",10,8}}) do
+for i,expected in ipairs({{"Onyxia's Lair",40,1},{"Hyjal Summit",20,13},{"Barrow Deeps",10,9}}) do
  local raid=page.catalogRows[i].entry
  assert(raid.name==expected[1] and raid.players==expected[2] and #raid.bosses==expected[3],
   'The Forever raid roster is available without Encounter Journal APIs')
+end
+do
+ local locale,reports,original=fc.Localization,fc.PublicRaidReports,page.sectionPicker.SetOptions
+ local options,tip
+ fc.Localization={RefreshWidget=function()end,Message=function(_,id)return id end,
+  Text=function(_,id) if id=='raid.barrow.umbrinoth' then tip=true end return id end}
+ page.sectionPicker.SetOptions=function(self,rows,...) options=rows;return original(self,rows,...) end
+ page.raid='raid:barrow-deeps'
+ page.unrecorded='boss:umbrinoth'
+ page.refresh()
+ assert(#options==9 and options[9].label=='Umbrinoth' and not options[9].id and tip)
+ local rows={{id=3490,name='Sonya Darkhollow'}}
+ fc.PublicRaidReports={zones={{id=3003,encounters=rows}}}
+ page.refresh()
+ assert(#options==9 and options[8].label=='Sonya Darkhallow' and options[8].id==3490)
+ local display
+ SetPortraitTextureFromCreatureDisplayID=function(_,id)display=id end
+ local texture={SetTexCoord=function()end,SetVertexColor=function()end}
+ assert(options[8].portrait(texture) and display==142071)
+ assert(options[9].portrait(texture) and display==144614)
+ SetPortraitTextureFromCreatureDisplayID=nil
+ rows[2]={name='Umbrinoth',id=3488}
+ page.refresh()
+ assert(#options==9 and options[9].id==3488)
+ local pulls=fc:GetReviewEncounterOptions({raid={name='The Barrow Deeps',attempts={
+  {id=3488,name='Umbrinoth',kill=false},{id=3488,name='Umbrinoth',kill=true}}}})
+ assert(#pulls==3 and #pulls[3].attempts==2 and pulls[3].portrait)
+ fc.Localization,fc.PublicRaidReports,page.sectionPicker.SetOptions=locale,reports,original
+ page.raid=nil;page.unrecorded=nil
 end
 ForeverDungeonJournal_NS.RAIDS={{page='Hyjal Summit',art='HyjalJournalArt'}}
 page.refresh()
